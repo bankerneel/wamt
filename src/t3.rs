@@ -24,7 +24,7 @@ const REQUIRED: &[(&str, &[&str])] = &[
     ("orchestration_events", &["sequence", "event_type", "stream_id", "occurred_at", "payload_json"]),
     (
         "orchestration_v2_projection_threads",
-        &["thread_id", "project_id", "title", "created_at", "updated_at", "archived_at", "deleted_at", "payload_json", "default_provider"],
+        &["thread_id", "project_id", "title", "created_at", "updated_at", "archived_at", "deleted_at", "payload_json", "default_provider", "provider_instance_id"],
     ),
     ("projection_projects", &["project_id", "title"]),
     ("orchestration_v2_projection_runs", &["run_id", "thread_id", "ordinal", "status", "requested_at", "completed_at", "payload_json"]),
@@ -65,6 +65,9 @@ pub struct ThreadMeta {
     pub fast: bool,
     pub source: Option<String>,
     pub provider: String,
+    /// The provider instance behind `provider` (for example a second
+    /// Antigravity instance), when T3 records one.
+    pub instance: Option<String>,
     pub created: i64,
     pub updated: i64,
     pub archived: bool,
@@ -410,7 +413,8 @@ impl T3 {
               json_extract(t.payload_json,'$.settledAt'),
               json_extract(t.payload_json,'$.snoozedUntil'),
               json_extract(t.payload_json,'$.limitRecovery.resetAt'),
-              json_extract(t.payload_json,'$.branch')
+              json_extract(t.payload_json,'$.branch'),
+              t.provider_instance_id
             FROM orchestration_v2_projection_threads t
             LEFT JOIN projection_projects p ON p.project_id = t.project_id
             WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1)";
@@ -438,6 +442,7 @@ impl T3 {
                     snoozed_until: ts(r.get(14)?),
                     reset_at: ts(r.get(15)?),
                     branch: r.get(16)?,
+                    instance: r.get(17)?,
                     launcher: None,
                     prs: Vec::new(),
                 })
@@ -499,6 +504,32 @@ impl T3 {
             self.session_thread.insert(s, t);
         }
         Ok(())
+    }
+
+    /// Recorded token totals per thread from T3's provider turns: for every
+    /// turn, main-agent input (fresh + cached + created) plus output, plus
+    /// the auxiliary `otherUsage` bucket Claude turns sometimes carry.
+    /// Returns thread id -> (tokens, turns with numbers, turns T3 reports
+    /// as unavailable). Numbers only; no message text is selected.
+    pub fn lineage_tokens(&self) -> rusqlite::Result<HashMap<String, (i64, i64, i64)>> {
+        let sql = "SELECT thread_id,
+              coalesce(sum(
+                coalesce(json_extract(payload_json,'$.turnTokenUsage.inputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.outputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.inputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.outputTokens'),0)
+              ),0),
+              sum(json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL),
+              sum(json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable')
+            FROM orchestration_v2_projection_provider_turns
+            GROUP BY thread_id";
+        let mut st = self.conn.prepare_cached(sql)?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<i64>>(3)?)))?;
+        let mut out = HashMap::new();
+        for row in rows.flatten() {
+            out.insert(row.0, (row.1, row.2, row.3.unwrap_or(0)));
+        }
+        Ok(out)
     }
 
     /// One full pass matching launched thread ids inside launch tool items.
@@ -988,7 +1019,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("statev2.sqlite");
         let c = Connection::open(&p).unwrap();
-        let threads_cols = if drop_col { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, default_provider" } else { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, payload_json, default_provider" };
+        let threads_cols = if drop_col { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, default_provider, provider_instance_id" } else { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, payload_json, default_provider, provider_instance_id" };
         c.execute_batch(&format!(
             "CREATE TABLE orchestration_events (sequence INTEGER PRIMARY KEY, event_type TEXT, stream_id TEXT, occurred_at TEXT, payload_json TEXT);
              CREATE TABLE orchestration_v2_projection_threads ({threads_cols});
@@ -1006,9 +1037,9 @@ mod tests {
                 r#"INSERT INTO projection_projects VALUES ('p1','demo');
                  INSERT INTO orchestration_v2_projection_threads VALUES
                    ('orch','p1','Orchestrator','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
-                    '{"modelSelection":{"model":"claude-opus-5-5","options":[{"id":"effort","value":"xhigh"},{"id":"fastMode","value":false}]},"creationSource":"web","pullRequests":[{"number":7,"repository":"o/r","linkedAt":"2026-11-17T09:00:00.000Z","snapshot":{"state":"open","title":"Fix"}}]}','claudeAgent'),
+                    '{"modelSelection":{"model":"claude-opus-5-5","options":[{"id":"effort","value":"xhigh"},{"id":"fastMode","value":false}]},"creationSource":"web","pullRequests":[{"number":7,"repository":"o/r","linkedAt":"2026-11-17T09:00:00.000Z","snapshot":{"state":"open","title":"Fix"}}]}','claudeAgent','claudeAgent'),
                    ('kid','p1','Backend','2026-11-17T08:30:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
-                    '{"modelSelection":{"model":"claude-opus-5-5","options":[]},"creationSource":"mcp"}','claudeAgent');
+                    '{"modelSelection":{"model":"claude-opus-5-5","options":[]},"creationSource":"mcp"}','claudeAgent','claudeAgent');
                  INSERT INTO orchestration_v2_projection_turn_items VALUES
                    ('i1','orch','r1',1,'dynamic_tool','completed','2026-11-17T08:30:01.000Z','{"toolName":"mcp__t3-code__t3_thread_launch","output":{"threadId":"kid","text":"secret"}}'),
                    ('i2','kid','r2',1,'reasoning','completed','2026-11-17T09:00:00.000Z','{}'),
@@ -1203,7 +1234,7 @@ mod tests {
             let c = Connection::open(&p).unwrap();
             c.execute_batch(
                 "INSERT INTO orchestration_v2_projection_threads VALUES
-                   ('waiter','p1','Waiter','2026-11-17T11:00:00.000Z','2026-11-17T12:00:00.000Z',NULL,NULL,'{}','claudeAgent');
+                   ('waiter','p1','Waiter','2026-11-17T11:00:00.000Z','2026-11-17T12:00:00.000Z',NULL,NULL,'{}','claudeAgent','claudeAgent');
                  INSERT INTO orchestration_v2_projection_runs VALUES
                    ('r1','kid',1,'completed','2026-11-17T08:30:00.000Z','2026-11-17T08:40:00.000Z','{\"startedAt\":\"2026-11-17T08:31:00.000Z\",\"modelSelection\":{\"model\":\"claude-sonnet-5-5\"}}'),
                    ('r-old','kid',0,'completed','2026-11-16T08:30:00.000Z','2026-11-16T08:40:00.000Z','{}'),
@@ -1245,7 +1276,7 @@ mod tests {
             let mut sql = String::from("INSERT INTO orchestration_v2_projection_threads VALUES ");
             for i in 0..45 {
                 if i > 0 { sql.push(','); }
-                sql.push_str(&format!("('t{i:02}','p1','T {i:02}','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,'{{}}','claudeAgent')"));
+                sql.push_str(&format!("('t{i:02}','p1','T {i:02}','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,'{{}}','claudeAgent','claudeAgent')"));
             }
             sql.push(';');
             c.execute_batch(&sql).unwrap();

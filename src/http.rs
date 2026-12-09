@@ -202,6 +202,24 @@ impl Server {
                     Err(drill::DrillErr::Db) => respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read thread", head),
                 };
             }
+            "/api/lineage" => {
+                let root = match crate::lineage::root_from_query(&req.query) {
+                    Ok(root) => root,
+                    Err(()) => {
+                        let _ = respond(&mut s, "400 Bad Request", "text/plain", b"bad root id", head);
+                        return;
+                    }
+                };
+                let _ = match crate::lineage::build(&self.shared, &self.t3_db, root.as_deref(), now_ms()) {
+                    Ok(body) => respond(&mut s, "200 OK", "application/json", body.as_bytes(), head),
+                    Err(crate::lineage::LineageErr::NotFound) => {
+                        respond(&mut s, "404 Not Found", "text/plain", b"unknown root thread", head)
+                    }
+                    Err(crate::lineage::LineageErr::Db) => {
+                        respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read the lineage", head)
+                    }
+                };
+            }
             "/api/timeline" => {
                 let day = match timeline::day_from_timeline_query(&req.query) {
                     Ok(day) => day,

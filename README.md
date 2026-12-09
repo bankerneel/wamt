@@ -36,6 +36,7 @@ All images below come from the built-in [demo mode](#demo-mode), so they contain
 ### Live view
 
 - Every active T3 Code thread with its subagents, model, current step, context fill and tokens so far. Click a row, or press Enter on it, for that thread's runs, tool counts, subagents and a 10-minute token timeline.
+- "Who spawned whom": the whole lineage family tree of a root thread, with recorded tokens per agent rolled up per branch (every provider, including OpenCode and Gemini), today's run timelines, a sideways family map, and jump tickets for agents that are eating, waiting or failed.
 - Claude Code and Codex sessions outside T3 appear as their own lanes.
 - Press `/` to filter by title, project, branch or model. The tab title and favicon show the plate and anything waiting on you.
 
@@ -126,7 +127,7 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 ## How the numbers are made
 
-- Tokens are counted from transcripts, once per API response (Claude Code writes one response over several lines), and checked with the independent counter in `tools/crosscheck.py`.
+- Tokens are counted from transcripts, once per API response (Claude Code writes one response over several lines), and checked with the independent counter in `tools/crosscheck.py`. The lineage plate instead sums the per-turn usage T3 itself records for every provider turn, which also covers OpenCode and Antigravity agents that have no transcript the tailer reads; those figures will not always match the transcript totals above.
 - Threads, runs, subagents, PRs and the live step come from T3's database. T3 sessions are joined to transcripts by session id. When T3 does not record which thread launched another, the launch is found inside the `t3_thread_launch` or `create_threads` call that created it.
 - The 5-hour estimate opens a window at the first request after the previous one closed (rounded down to 10 minutes) and lasts five hours; T3-recorded resets override the guess. The meter compares weighted usage against the usage at the last limit hit. Chat on claude.ai and other devices count toward the real limit but cannot be seen here.
 - The forecast projects weighted usage over the last 30 minutes (idle minutes included, never less than 5) to the cap.
@@ -141,7 +142,7 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 ## Demo mode
 
-Open <http://127.0.0.1:7317/?demo>. The page shows a small "demo data" tag in the header and never calls `/api/state`, `/events`, `/api/thread`, `/api/timeline` or `/api/brief`. It loads three synthetic JSON files compiled into the binary and served under `/assets/demo/` instead. The fixture workspace is entirely fictional: `acme-api`, `acme-web`, `docs-site` and `infra`, with threads such as "Refactor auth middleware", "Add billing webhooks" and "Fix flaky e2e tests". It includes an orchestrator with children and subagents, Opus, Sonnet, Haiku and GPT models, a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
+Open <http://127.0.0.1:7317/?demo>. The page shows a small "demo data" tag in the header and never calls `/api/state`, `/events`, `/api/thread`, `/api/timeline` or `/api/brief`. It loads four synthetic JSON files compiled into the binary and served under `/assets/demo/` instead. The fixture workspace is entirely fictional: `acme-api`, `acme-web`, `docs-site` and `infra`, with threads such as "Refactor auth middleware", "Add billing webhooks" and "Fix flaky e2e tests". It includes an orchestrator with children and subagents, Opus, Sonnet, Haiku and GPT models, a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
 
 Regenerate the fixtures after changing the page:
 

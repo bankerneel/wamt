@@ -43,7 +43,7 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 - **`days`**: three detailed days, a seven-day week, week info, a 30-day strip, project rollups and model prices.
 - **`feed`**: the last few hundred activity events (run start and end, tool batches, waiting, PRs, subagents, handoffs).
 
-`/api/state` returns all three together. The drill-down (`src/drill.rs`) and the day timeline (`src/timeline.rs`) build their smaller JSON documents on demand from the shared state and the read-only database. `src/projects.rs` attributes each session to a T3 project title or, outside T3, to a working-folder basename; the month keeps at most twelve projects per day and folds the rest into "Other".
+`/api/state` returns all three together. The drill-down (`src/drill.rs`) and the day timeline (`src/timeline.rs`) build their smaller JSON documents on demand from the shared state and the read-only database. The lineage plate (`src/lineage.rs`, `/api/lineage`) does the same for one family tree: lineage parent links plus threadless built-in subagents, per-agent tokens summed from T3 provider-turn records (the one source that covers OpenCode and Antigravity as well as Claude and Codex), subtree rollups, and today's run segments. `src/projects.rs` attributes each session to a T3 project title or, outside T3, to a working-folder basename; the month keeps at most twelve projects per day and folds the rest into "Other".
 
 ## HTTP and SSE
 
@@ -55,6 +55,7 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 | `/api/state` | All three payloads as JSON |
 | `/api/brief` | A tiny summary for a status line or menu-bar plugin |
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
+| `/api/lineage?root=...` | One lineage family: tree, recorded tokens per agent, today segments (root optional; defaults to the family with most agents moving) |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed` |
 | `/healthz` | `ok` |

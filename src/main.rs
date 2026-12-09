@@ -10,6 +10,7 @@ mod feed;
 mod history;
 mod http;
 mod hub;
+mod lineage;
 mod payload;
 mod projects;
 mod state;
@@ -47,6 +48,7 @@ static ASSETS: &[http::Asset] = &[
     http::Asset { name: "demo/state.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/state.json") },
     http::Asset { name: "demo/thread.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/thread.json") },
     http::Asset { name: "demo/timeline.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/timeline.json") },
+    http::Asset { name: "demo/lineage.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/lineage.json") },
 ];
 
 struct Config {

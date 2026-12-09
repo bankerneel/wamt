@@ -482,13 +482,84 @@ def make_timeline_fixture():
             "wait_available": True}
 
 
+def make_lineage_fixture():
+    def seg(h0, h1, k):
+        return {"a": TODAY_START + int(h0 * HOUR), "b": min(NOW, TODAY_START + int(h1 * HOUR)), "k": k}
+
+    def node(nid, thread, title, provider, instance, model, own, status, doing, segs, kids, edge="lineage"):
+        return {"id": nid, "thread": thread, "title": title, "provider": provider,
+                "instance": instance, "model": model, "effort": None,
+                "project": None, "branch": None, "edge": edge, "rel": None,
+                "own": own, "subtree": own, "turns": rng.randint(20, 400),
+                "unavailable": 0, "status": status, "doing": doing,
+                "segs": segs, "kids": kids}
+
+    repo_map = node("thread:sub:repo-map", "thread:sub:repo-map", "Map the service boundaries",
+                    "claudeAgent", "claudeAgent", "claude-haiku-5-5", 2_100_000, "done", "done",
+                    [seg(9, 9.4, "run")], [])
+    migration = node("thread:sub:migration-check", "thread:sub:migration-check", "Check the migration plan",
+                     "codex", "codex", CODEX_MODEL, 4_900_000, "live", "Bash",
+                     [seg(13, 16.3, "live")], [])
+    auth = node(DEMO_THREAD, DEMO_THREAD, "Refactor auth middleware",
+                "claudeAgent", "claudeAgent", "claude-opus-5-5", 31_400_000, "live", "Edit",
+                [seg(8, 10, "run"), seg(11, 13, "run"), seg(14.5, 16.3, "live")], [repo_map])
+    billing = node("thread:acme-api:billing-webhooks", "thread:acme-api:billing-webhooks", "Add billing webhooks",
+                   "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 12_800_000, "live", "Read",
+                   [seg(9, 12, "run"), seg(13, 16.3, "live")], [migration])
+    flaky = node("thread:acme-web:flaky-e2e", "thread:acme-web:flaky-e2e", "Fix flaky e2e tests",
+                 "claudeAgent", "claudeAgent", "claude-haiku-5-5", 3_900_000, "waiting", "needs you",
+                 [seg(10, 11, "run"), seg(11, 16.3, "wait")], [])
+    cacheh = node("thread:acme-web:cache-headers", "thread:acme-web:cache-headers", "Tune cache headers",
+                  "claudeAgent", "claudeAgent", "claude-opus-5-5", 6_700_000, "done", "done",
+                  [seg(8.5, 10.5, "run")], [])
+    notes = node("thread:docs-site:launch-notes", "thread:docs-site:launch-notes", "Write launch notes",
+                 "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "done", "done",
+                 [seg(12, 13.5, "run")], [])
+    root = node(ORCH, ORCH, "Acme release train 2.4", "claudeAgent", "claudeAgent",
+                "claude-opus-5-5", 48_200_000, "live", "Bash",
+                [seg(8, 10.5, "run"), seg(12, 14, "run"), seg(15, 16.3, "live")],
+                [auth, billing, cacheh, flaky, notes], edge="root")
+    root["kids"].sort(key=lambda k: -(k["own"] + sum(c["own"] for c in k["kids"])))
+
+    def rollup(n):
+        n["subtree"] = n["own"] + sum(rollup(k) for k in n["kids"])
+        return n["subtree"]
+
+    total = rollup(root)
+    flat = []
+
+    def collect(n):
+        flat.append(n)
+        for k in n["kids"]:
+            collect(k)
+
+    collect(root)
+    prov = {}
+    for n in flat:
+        key = (n["provider"], n["instance"])
+        tok, cnt = prov.get(key, (0, 0))
+        prov[key] = (tok + n["own"], cnt + 1)
+    providers = [{"provider": p, "instance": i, "tokens": tok, "agents": cnt}
+                 for (p, i), (tok, cnt) in sorted(prov.items(), key=lambda kv: -kv[1][0])]
+    return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
+            "roots": [{"id": ORCH, "title": "Acme release train 2.4", "provider": "claudeAgent",
+                       "model": "claude-opus-5-5", "agents": len(flat), "tokens": total}],
+            "root_id": ORCH,
+            "totals": {"agents": len(flat), "tokens": total,
+                       "live": sum(1 for n in flat if n["status"] == "live"),
+                       "waiting": sum(1 for n in flat if n["status"] == "waiting"),
+                       "failed": 0},
+            "providers": providers, "tree": root}
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_dir = os.path.join(root, "ui", "assets", "demo")
     os.makedirs(out_dir, exist_ok=True)
     fixtures = {"state.json": make_state(),
                 "thread.json": make_thread_fixture(),
-                "timeline.json": make_timeline_fixture()}
+                "timeline.json": make_timeline_fixture(),
+                "lineage.json": make_lineage_fixture()}
     for name, data in fixtures.items():
         path = os.path.join(out_dir, name)
         with open(path, "w", encoding="utf-8") as f:

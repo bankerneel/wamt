@@ -184,6 +184,129 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .group-label { font-family: "Caveat", cursive; font-weight: 700; font-size: 21px; color: var(--accent-ink); padding: 16px 6px 2px; border-top: 2px solid var(--border); margin-top: 8px; }
 .empty { font-family: "Caveat", cursive; font-size: 22px; color: var(--muted); padding: 18px 6px; }
 
+/* Lineage plate: family tree with recorded tokens and today's timelines.
+   Provider tiles stay light badges in both themes so the real marks read. */
+.lin-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: -34px; }
+.lin-select { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); max-width: 260px; }
+.lin-headline { font-size: 16px; line-height: 1.7; color: var(--ink-soft); margin: 2px 0 12px; }
+.lin-headline .din { background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding-inline: .12em; }
+.lin-headline .need { color: var(--need); font-weight: 850; }
+.lin-attn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.lin-attn .hand { margin-right: 2px; }
+.attn-ticket { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12px; font-weight: 800; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 5px 9px 4px; box-shadow: 3px 3px 0 var(--shadow); cursor: pointer; color: var(--ink); }
+.attn-ticket:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
+.attn-ticket.waiting { border-color: var(--need); }
+.attn-ticket .st { color: var(--muted); font-weight: 700; }
+.attn-ticket.waiting .st { color: var(--need); }
+.lin-layout { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .lin-layout { grid-template-columns: 1fr; } }
+.lin-map { position: sticky; top: 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 12px; overflow-x: auto; box-shadow: 4px 4px 0 var(--shadow); }
+@media (max-width: 1000px) { .lin-map { position: static; } }
+.lin-map h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+.lin-map .mpnote { font-size: 11px; color: var(--muted); font-weight: 700; margin: 10px 0 0; }
+.mpnode { display: flex; align-items: center; gap: 16px; min-width: max-content; padding: 3px 0; }
+.mpkids { display: flex; flex-direction: column; gap: 6px; position: relative; }
+.mpkids::before { content: ""; position: absolute; left: -8px; top: 12px; bottom: 12px; border-left: 2px solid var(--cord); }
+.mpbox { position: relative; display: flex; align-items: center; gap: 6px; width: 118px; flex: none; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 5px 7px; cursor: pointer; color: var(--ink); }
+.mpbox.has-kids::after { content: ""; position: absolute; left: 100%; top: 50%; width: 16px; border-top: 2px solid var(--cord); }
+.mpbox.sel { background: var(--marker); box-shadow: 3px 3px 0 var(--shadow); }
+.mpbox.dim { opacity: .5; }
+.mpbox .mt { min-width: 0; }
+.mpbox .t { font-size: 11px; font-weight: 850; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mpbox .s { font-size: 9.5px; color: var(--muted); font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mpfold { position: absolute; right: -8px; top: -8px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); background: var(--panel); color: var(--ink); font-weight: 900; font-size: 11px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; box-shadow: 2px 2px 0 var(--shadow); z-index: 2; }
+.mpfold:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+.mpbadge { font-size: 9.5px; font-weight: 900; color: var(--accent-ink); }
+.lin-main { display: grid; gap: 14px; min-width: 0; }
+.lbox { border: 2px solid var(--border); border-radius: 2px; background: var(--panel); box-shadow: 5px 5px 0 var(--shadow); }
+.lbox-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; flex-wrap: wrap; background: var(--panel-2); border-bottom: 2px solid var(--border); }
+.lbox .tname { font-weight: 900; font-size: 15px; letter-spacing: -.01em; }
+.lbox .tsub { font-size: 11px; color: var(--muted); font-weight: 700; }
+.lbox .right { margin-left: auto; text-align: right; line-height: 1.15; }
+.lbox .right b { font-size: 18px; font-weight: 900; }
+.lbox .right span { display: block; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.lbox .fold { width: 25px; height: 25px; flex: none; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; cursor: pointer; font-weight: 900; font-size: 13px; line-height: 1; box-shadow: 2px 2px 0 var(--shadow); padding: 0; color: var(--ink); }
+.lbox .fold .chev { display: inline-block; transition: transform .18s; }
+.lbox.folded .fold .chev { transform: rotate(-90deg); }
+.splitbar { display: flex; height: 13px; background: var(--meter-track); border-bottom: 2px solid var(--border); overflow: hidden; }
+.splitbar i { display: block; height: 100%; }
+.splitbar i.own { background: repeating-linear-gradient(45deg, rgba(58,47,61,.4) 0 3px, transparent 3px 7px); }
+.lbox-body { padding: 10px; display: grid; gap: 8px; }
+.lbox.folded .lbox-body { display: none; }
+.foldsummary { padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-top: 2px dashed var(--rule); font-size: 12px; font-weight: 800; }
+.tilestack { display: inline-flex; flex: none; }
+.tilestack .lin-tile { margin-left: -7px; }
+.tilestack .lin-tile:first-child { margin-left: 0; }
+.lin-tile { width: 20px; height: 20px; }
+.lin-row { display: grid; grid-template-columns: 56px minmax(170px, 1fr) minmax(150px, 240px) 118px; gap: 10px; align-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 7px 10px; }
+.lin-row.live { background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
+.lin-row .who { min-width: 0; }
+.lin-row .t { font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.lin-row .t[data-thread] { cursor: pointer; }
+.lin-row .t[data-thread]:hover { text-decoration: underline dotted; }
+.lin-row .s { font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.lin-row .s.live { color: var(--accent-ink); }
+.lin-row .s.need { color: var(--need); }
+.lin-row .amt { text-align: right; }
+.lin-row .amt b { font-size: 15px; font-weight: 900; }
+.lin-row .amt span { display: block; font-size: 9.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.tokmini { height: 8px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; margin-top: 4px; }
+.tokmini i { display: block; height: 100%; }
+.axisrow { display: grid; grid-template-columns: 56px minmax(170px, 1fr) minmax(150px, 240px) 118px; gap: 10px; font-size: 10px; font-weight: 800; color: var(--muted); padding: 0 10px; }
+.axisrow .ax { position: relative; height: 14px; }
+.axisrow .ax span { position: absolute; transform: translateX(-50%); }
+.lin-tl { position: relative; height: 18px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
+.lin-tl .grid0 { position: absolute; inset: 0; background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: calc(100% / 12) 100%; }
+.lseg { position: absolute; top: 3px; bottom: 3px; border: 1.5px solid var(--border); border-radius: 2px; }
+.lseg.run { background: var(--segc, var(--m0)); opacity: .75; }
+.lseg.fail { background: var(--need); }
+.lseg.wait { background: repeating-linear-gradient(45deg, var(--need) 0 4px, transparent 4px 8px); opacity: .85; }
+.lseg.live { background: repeating-linear-gradient(45deg, var(--segc, var(--m0)) 0 7px, color-mix(in srgb, var(--segc, var(--m0)) 55%, white) 7px 14px); background-size: 200% 100%; animation: linmarch 1.1s linear infinite; }
+@keyframes linmarch { to { background-position: -28px 0; } }
+.lnow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--need); }
+.leafgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.leafbox { border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 9px 11px; display: grid; gap: 7px; }
+.leafbox.live { background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
+.leafbox .top { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.leafbox .t { font-weight: 850; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.leafbox .t[data-thread] { cursor: pointer; }
+.leafbox .s { font-size: 11px; color: var(--muted); font-weight: 700; display: block; }
+.leafbox .s.live { color: var(--accent-ink); }
+.leafbox .s.need { color: var(--need); }
+.leafbox .amt { margin-left: auto; text-align: right; flex: none; }
+.leafbox .amt b { font-size: 15px; font-weight: 900; }
+.leafbox .amt span { display: block; font-size: 9.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+.stubnote { font-size: 12px; color: var(--muted); font-weight: 700; border: 2px dashed var(--border); border-radius: 2px; padding: 7px 10px; }
+.flashline { animation: flash 1.4s ease-out; }
+.provpanel { margin-top: 14px; border: 2px solid var(--border); border-radius: 2px; padding: 12px 14px; background: var(--panel-2); }
+.provpanel h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+.provrow { display: grid; grid-template-columns: 148px 1fr 104px; gap: 10px; align-items: center; font-size: 12px; font-weight: 800; padding: 3px 0; }
+.provrow .bar { height: 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
+.provrow .bar i { display: block; height: 100%; }
+.provrow .v { text-align: right; }
+.lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 900; font-size: 12px; }
+.lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
+.lin-tile.claude { background: #f6ddd2; color: #D97757; }
+.lin-tile.codex { background: #e3e6e3; color: #111111; }
+.lin-tile.opencode { background: #e8e8e8; color: #111111; }
+.lin-tile.gemini { background: #e3def2; color: #8E75B2; }
+.lin-tile.unknown { background: var(--panel-2); color: var(--muted); }
+.lin-tile.sm { width: 20px; height: 20px; }
+.lin-tile.sm svg { width: 12px; height: 12px; }
+.eat-ck { position: relative; width: 26px; height: 26px; flex: none; display: inline-block; }
+.eat-ck svg { width: 26px; height: 26px; display: block; }
+.eat-ck .bite { transform-box: fill-box; transform-origin: center; transform: scale(.7); animation: ckbite 2.8s ease-in-out infinite; }
+.eat-ck .b2 { animation-delay: .7s; }
+.eat-ck .b3 { animation-delay: 1.4s; }
+@keyframes ckbite { 0% { transform: scale(.55); } 30% { transform: scale(1.05); } 80% { transform: scale(1.12); } 100% { transform: scale(.55); } }
+.eat-ck .crumb { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #b07d4f; opacity: 0; animation: ckcrumb 2.8s ease-in infinite; }
+.eat-ck .c1 { left: 19px; top: 13px; }
+.eat-ck .c2 { left: 22px; top: 18px; animation-delay: .9s; }
+.eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
+@keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live { animation: none; } }
+@media (max-width: 680px) { .lin-row, .axisrow { grid-template-columns: 56px minmax(130px, 1fr) 96px; } .lin-row .lin-tlwrap, .axisrow .axwrap { display: none; } }
+
 /* The 5-hour plate */
 .window .hero { display: flex; align-items: baseline; gap: 2px 4px; flex-wrap: wrap; }
 .window .big { font-size: 70px; font-weight: 900; letter-spacing: -.05em; line-height: .9; }
@@ -545,6 +668,25 @@ footer b { font-weight: 800; }
       </section>
     </aside>
   </main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="logo-claude" viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="logo-openai" viewBox="-1 -0.1 949.1 959.8"><path d="m925.8 456.3c10.4 23.2 17 48 19.7 73.3 2.6 25.3 1.3 50.9-4.1 75.8-5.3 24.9-14.5 48.8-27.3 70.8-8.4 14.7-18.3 28.5-29.7 41.2-11.3 12.6-23.9 24-37.6 34-13.8 10-28.5 18.4-44.1 25.3-15.5 6.8-31.7 12-48.3 15.4-7.8 24.2-19.4 47.1-34.4 67.7-14.9 20.6-33 38.7-53.6 53.6-20.6 15-43.4 26.6-67.6 34.4-24.2 7.9-49.5 11.8-75 11.8-16.9.1-33.9-1.7-50.5-5.1-16.5-3.5-32.7-8.8-48.2-15.7s-30.2-15.5-43.9-25.5c-13.6-10-26.2-21.5-37.4-34.2-25 5.4-50.6 6.7-75.9 4.1-25.3-2.7-50.1-9.3-73.4-19.7-23.2-10.3-44.7-24.3-63.6-41.4s-35-37.1-47.7-59.1c-8.5-14.7-15.5-30.2-20.8-46.3s-8.8-32.7-10.6-49.6c-1.8-16.8-1.7-33.8.1-50.7 1.8-16.8 5.5-33.4 10.8-49.5-17-18.9-31-40.4-41.4-63.6-10.3-23.3-17-48-19.6-73.3-2.7-25.3-1.3-50.9 4-75.8s14.5-48.8 27.3-70.8c8.4-14.7 18.3-28.6 29.6-41.2s24-24 37.7-34 28.5-18.5 44-25.3c15.6-6.9 31.8-12 48.4-15.4 7.8-24.3 19.4-47.1 34.3-67.7 15-20.6 33.1-38.7 53.7-53.7 20.6-14.9 43.4-26.5 67.6-34.4 24.2-7.8 49.5-11.8 75-11.7 16.9-.1 33.9 1.6 50.5 5.1s32.8 8.7 48.3 15.6c15.5 7 30.2 15.5 43.9 25.5 13.7 10.1 26.3 21.5 37.5 34.2 24.9-5.3 50.5-6.6 75.8-4s50 9.3 73.3 19.6c23.2 10.4 44.7 24.3 63.6 41.4 18.9 17 35 36.9 47.7 59 8.5 14.6 15.5 30.1 20.8 46.3 5.3 16.1 8.9 32.7 10.6 49.6 1.8 16.9 1.8 33.9-.1 50.8-1.8 16.9-5.5 33.5-10.8 49.6 17.1 18.9 31 40.3 41.4 63.6zm-333.2 426.9c21.8-9 41.6-22.3 58.3-39s30-36.5 39-58.4c9-21.8 13.7-45.2 13.7-68.8v-223q-.1-.3-.2-.7-.1-.3-.3-.6-.2-.3-.5-.5-.3-.3-.6-.4l-80.7-46.6v269.4c0 2.7-.4 5.5-1.1 8.1-.7 2.7-1.7 5.2-3.1 7.6s-3 4.6-5 6.5a32.1 32.1 0 0 1 -6.5 5l-191.1 110.3c-1.6 1-4.3 2.4-5.7 3.2 7.9 6.7 16.5 12.6 25.5 17.8 9.1 5.2 18.5 9.6 28.3 13.2 9.8 3.5 19.9 6.2 30.1 8 10.3 1.8 20.7 2.7 31.1 2.7 23.6 0 47-4.7 68.8-13.8zm-455.1-151.4c11.9 20.5 27.6 38.3 46.3 52.7 18.8 14.4 40.1 24.9 62.9 31s46.6 7.7 70 4.6 45.9-10.7 66.4-22.5l193.2-111.5.5-.5q.2-.2.3-.6.2-.3.3-.6v-94l-233.2 134.9c-2.4 1.4-4.9 2.4-7.5 3.2-2.7.7-5.4 1-8.2 1-2.7 0-5.4-.3-8.1-1-2.6-.8-5.2-1.8-7.6-3.2l-191.1-110.4c-1.7-1-4.2-2.5-5.6-3.4-1.8 10.3-2.7 20.7-2.7 31.1s1 20.8 2.8 31.1c1.8 10.2 4.6 20.3 8.1 30.1 3.6 9.8 8 19.2 13.2 28.2zm-50.2-417c-11.8 20.5-19.4 43.1-22.5 66.5s-1.5 47.1 4.6 70c6.1 22.8 16.6 44.1 31 62.9 14.4 18.7 32.3 34.4 52.7 46.2l193.1 111.6q.3.1.7.2h.7q.4 0 .7-.2.3-.1.6-.3l81-46.8-233.2-134.6c-2.3-1.4-4.5-3.1-6.5-5a32.1 32.1 0 0 1 -5-6.5c-1.3-2.4-2.4-4.9-3.1-7.6-.7-2.6-1.1-5.3-1-8.1v-227.1c-9.8 3.6-19.3 8-28.3 13.2-9 5.3-17.5 11.3-25.5 18-7.9 6.7-15.3 14.1-22 22.1-6.7 7.9-12.6 16.5-17.8 25.5zm663.3 154.4c2.4 1.4 4.6 3 6.6 5 1.9 1.9 3.6 4.1 5 6.5 1.3 2.4 2.4 5 3.1 7.6.6 2.7 1 5.4.9 8.2v227.1c32.1-11.8 60.1-32.5 80.8-59.7 20.8-27.2 33.3-59.7 36.2-93.7s-3.9-68.2-19.7-98.5-39.9-55.5-69.5-72.5l-193.1-111.6q-.3-.1-.7-.2h-.7q-.3.1-.7.2-.3.1-.6.3l-80.6 46.6 233.2 134.7zm80.5-121h-.1v.1zm-.1-.1c5.8-33.6 1.9-68.2-11.3-99.7-13.1-31.5-35-58.6-63-78.2-28-19.5-61-30.7-95.1-32.2-34.2-1.4-68 6.9-97.6 23.9l-193.1 111.5q-.3.2-.5.5l-.4.6q-.1.3-.2.7-.1.3-.1.7v93.2l233.2-134.7c2.4-1.4 5-2.4 7.6-3.2 2.7-.7 5.4-1 8.1-1 2.8 0 5.5.3 8.2 1 2.6.8 5.1 1.8 7.5 3.2l191.1 110.4c1.7 1 4.2 2.4 5.6 3.3zm-505.3-103.2c0-2.7.4-5.4 1.1-8.1.7-2.6 1.7-5.2 3.1-7.6 1.4-2.3 3-4.5 5-6.5 1.9-1.9 4.1-3.6 6.5-4.9l191.1-110.3c1.8-1.1 4.3-2.5 5.7-3.2-26.2-21.9-58.2-35.9-92.1-40.2-33.9-4.4-68.3 1-99.2 15.5-31 14.5-57.2 37.6-75.5 66.4-18.3 28.9-28 62.3-28 96.5v223q.1.4.2.7.1.3.3.6.2.3.5.6.2.2.6.4l80.7 46.6zm43.8 294.7 103.9 60 103.9-60v-119.9l-103.8-60-103.9 60z"/></symbol><symbol id="logo-gemini" viewBox="0 0 24 24"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol><symbol id="logo-opencode" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M22 24H2V0h20zM17 4.8H7v14.4h10z"/></symbol></defs></svg>
+  <section class="plate big" aria-labelledby="h-lineage" id="lineageSection">
+    <div class="chart-head">
+      <h2 class="ticket t-rose" id="h-lineage">Who spawned whom</h2>
+      <div class="lin-tools">
+        <label class="muted" for="linRoot" style="font-size:12px;font-weight:800">Family</label>
+        <select class="lin-select" id="linRoot" aria-label="Family root thread"></select>
+        <span class="seg" role="group" aria-label="Lineage filter">
+          <button type="button" id="linAll" aria-pressed="true">Everyone</button>
+          <button type="button" id="linMoving" aria-pressed="false">Only what is moving</button>
+        </span>
+        <button type="button" class="iconbtn" id="linFold">Fold branches</button>
+        <button type="button" class="iconbtn" id="linOpen">Open all</button>
+        <button type="button" class="iconbtn" id="linRefresh">Refresh</button>
+      </div>
+    </div>
+    <div id="lineageBody"><p class="empty">Growing the family tree...</p></div>
+  </section>
 
   <section class="plate big" aria-labelledby="h-days">
     <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
@@ -2411,13 +2553,14 @@ function connect() {
       S.connected = true;
       onLive(s.live); S.lastMsg = now();
       onDays(JSON.stringify(s.days)); onFeed(s.feed, false);
+      loadLineage();
       loadWhen(params.get("timeline"));
       if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day"));
     });
     return;
   }
   if (params.has("snapshot")) {
-    fetch("/api/state").then((r) => r.json()).then((s) => { S.connected = true; onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadWhen(params.get("timeline")); if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day")); });
+    fetch("/api/state").then((r) => r.json()).then((s) => { S.connected = true; onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadLineage(); loadWhen(params.get("timeline")); if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day")); });
     return;
   }
   const es = new EventSource("/events");
@@ -2426,7 +2569,7 @@ function connect() {
     const s = JSON.parse(e.data);
     S.feed.clear(); $("feed").innerHTML = ""; S.feedReady = false;
     // Live first: it carries the time zone every other panel formats with.
-    onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadWhen();
+    onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadLineage(); loadWhen();
   });
   es.addEventListener("live", (e) => { S.connected = true; onLive(JSON.parse(e.data)); });
   es.addEventListener("days", (e) => onDays(e.data));
@@ -2443,6 +2586,285 @@ function connect() {
     }
   };
 }
+// ---------------------------------------------------------------- lineage
+// The family tree plate (section.h-lineage): recorded tokens per agent from
+// T3 provider turns, plus today's run segments. Folded state is shared by
+// the sideways map and the cards; the two are two readings of one tree.
+const LIN = { data: null, rootId: null, folded: new Set(), moving: false, seq: 0, flat: new Map(), parent: new Map(), loaded: false, foldApplied: false };
+{ const lp = new URLSearchParams(location.search); if (lp.get("root")) LIN.rootId = lp.get("root"); if (lp.has("moving")) LIN.moving = true; }
+const LIN_LOGO = { claude: "logo-claude", codex: "logo-openai", opencode: "logo-opencode", gemini: "logo-gemini" };
+function linProv(p) {
+  p = p || "";
+  if (p.startsWith("claude")) return ["claude", "Claude"];
+  if (p.startsWith("codex")) return ["codex", "Codex"];
+  if (p.startsWith("opencode")) return ["opencode", "OpenCode"];
+  if (p.startsWith("antigravity")) return ["gemini", p.includes("2") ? "Gemini 2" : "Gemini"];
+  return ["unknown", p || "Unknown"];
+}
+function linColor(p) {
+  const k = linProv(p)[0];
+  return k === "claude" ? "var(--m1)" : k === "codex" ? "var(--m4)" : k === "gemini" ? "var(--m0)" : k === "opencode" ? "var(--m2)" : "var(--m3)";
+}
+function linTile(node, sm) {
+  const [k, label] = linProv(node.provider);
+  const cls = "lin-tile " + k + (sm ? " sm" : "");
+  if (k === "unknown") return `<span class="${cls}" title="${esc(label)}">?</span>`;
+  return `<span class="${cls}" title="${esc(label)}"><svg aria-hidden="true"><use href="#${LIN_LOGO[k]}"/></svg></span>`;
+}
+function linCookie() {
+  const id = "ck" + (++LIN.seq);
+  return `<span class="eat-ck" aria-hidden="true"><svg viewBox="0 0 30 30"><defs><mask id="${id}"><rect width="30" height="30" fill="#fff"/><circle class="bite b1" cx="26.5" cy="7" r="5.5" fill="#000"/><circle class="bite b2" cx="28" cy="15" r="4.5" fill="#000"/><circle class="bite b3" cx="25" cy="22.5" r="4" fill="#000"/></mask></defs><g mask="url(#${id})"><circle cx="15" cy="15" r="11" fill="#d9a05b" stroke="var(--border)" stroke-width="1.6"/><circle cx="10" cy="11" r="1.8" fill="#6b4423"/><circle cx="17" cy="19" r="1.8" fill="#6b4423"/><circle cx="12" cy="20" r="1.5" fill="#6b4423"/><circle cx="19" cy="10" r="1.5" fill="#6b4423"/></g></svg><i class="crumb c1"></i><i class="crumb c2"></i><i class="crumb c3"></i></span>`;
+}
+function linLamp(status) {
+  const cls = status === "live" ? "on" : status === "waiting" || status === "failed" ? "need" : "done";
+  return `<span class="lamp ${cls}"></span>`;
+}
+function linTl(segs, dayStart, dayEnd, now, provOfSeg) {
+  const span = Math.max(1, dayEnd - dayStart);
+  let h = '<span class="grid0"></span>';
+  for (const s of (segs || []).slice(0, 120)) {
+    const l = Math.max(0, (s.a - dayStart) / span * 100);
+    const w = Math.max(0.6, (s.b - s.a) / span * 100);
+    const c = provOfSeg ? provOfSeg(s) : "";
+    h += `<span class="lseg ${esc(s.k)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;${c ? "--segc:" + c + ";" : ""}"></span>`;
+  }
+  if (now >= dayStart && now <= dayEnd) h += `<span class="lnow" style="left:${((now - dayStart) / span * 100).toFixed(2)}%"></span>`;
+  return h;
+}
+function linIndex() {
+  LIN.flat = new Map(); LIN.parent = new Map();
+  const walk = (n, parent) => {
+    LIN.flat.set(n.id, n);
+    if (parent) LIN.parent.set(n.id, parent);
+    (n.kids || []).forEach((k) => walk(k, n.id));
+  };
+  if (LIN.data && LIN.data.tree) walk(LIN.data.tree, null);
+}
+function linDescendants(node) {
+  const out = [];
+  const walk = (n) => { (n.kids || []).forEach((k) => { out.push(k); walk(k); }); };
+  walk(node);
+  return out;
+}
+function linVisible(node) {
+  if (!LIN.moving) return true;
+  if (node.status !== "done") return true;
+  return (node.kids || []).some(linVisible);
+}
+function linRowVisible(node) { return !LIN.moving || node.status !== "done"; }
+function linSplitbar(node, family) {
+  if (!node.subtree) return "";
+  let h = '<div class="splitbar" aria-hidden="true">';
+  if (node.own > 0) {
+    const c = linColor(node.provider);
+    h += `<i style="width:${Math.max(1.5, node.own / node.subtree * 100).toFixed(2)}%;background:repeating-linear-gradient(45deg, ${c} 0 3px, color-mix(in srgb, ${c} 32%, transparent) 3px 7px)" title="own ${compact(node.own)}"></i>`;
+  }
+  for (const k of node.kids || []) {
+    h += `<i style="width:${(k.subtree / node.subtree * 100).toFixed(2)}%;background:${linColor(k.provider)}" title="${esc(k.title)} ${compact(k.subtree)}"></i>`;
+  }
+  return h + "</div>";
+}
+function linAgentRow(node, branchSubtree, ownTurns) {
+  if (!linRowVisible(node)) return "";
+  const share = branchSubtree ? Math.round(node.own / branchSubtree * 100) : 0;
+  const d = LIN.data;
+  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.doing ? esc(node.doing) : ""].filter(Boolean).join(" - ");
+  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
+  return `<div class="lin-row ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
+    `<span style="display:flex;gap:5px;align-items:center">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node, true)}</span>` +
+    `<span class="who"><span style="min-width:0"><span class="t"${titleAttr}>${esc(ownTurns ? node.title + ", own turns" : node.title)}</span><span class="s ${node.status === "live" ? "live" : node.status === "waiting" ? "need" : ""}">${sub}${node.unavailable ? ` - ${node.unavailable} turns unavailable` : ""}</span></span></span>` +
+    `<span class="lin-tlwrap"><span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span></span>` +
+    `<span class="amt"><b class="num">${compact(node.own)}</b><span>${branchSubtree && node.own ? share + "% of branch" : "own"}</span><span class="tokmini"><i style="width:${branchSubtree ? Math.min(100, node.own / branchSubtree * 100) : 0}%;background:${linColor(node.provider)}"></i></span></span>` +
+    `</div>`;
+}
+function linLeafBox(node) {
+  if (!linRowVisible(node)) return "";
+  const d = LIN.data;
+  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
+  const sub = [esc(node.model ? modelName(node.model) : ""), esc(node.doing || "")].filter(Boolean).join(" - ");
+  return `<div class="leafbox ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
+    `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="s ${node.status === "live" ? "live" : node.status === "waiting" ? "need" : ""}">${sub}</span></span>` +
+    `<span class="amt"><b class="num">${compact(node.own)}</b><span>own</span></span></span>` +
+    `<span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span>` +
+    `</div>`;
+}
+function linBranch(node, isRoot) {
+  const d = LIN.data;
+  const folded = LIN.folded.has(node.id);
+  const desc = linDescendants(node);
+  const pct = d.totals.tokens ? Math.round(node.subtree / d.totals.tokens * 100) : 0;
+  const [pk, plabel] = linProv(node.provider);
+  const subParts = [plabel, node.doing ? esc(node.doing) : "", desc.length ? desc.length + " below" : "", node.instance && node.kids ? "" : ""].filter(Boolean);
+  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
+  let h = `<div class="lbox ${folded ? "folded" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">`;
+  h += `<div class="lbox-head">` +
+    (node.kids.length ? `<button type="button" class="fold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}"><span class="chev">▾</span></button>` : `<span style="width:25px;flex:none"></span>`) +
+    linTile(node) +
+    (node.status === "live" ? linCookie() : linLamp(node.status)) +
+    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><div class="tsub">${subParts.join(" - ")}</div></span>` +
+    (node.model ? `<span class="chip c${family(node.model)}">${esc(modelName(node.model))}</span>` : "") +
+    `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${isRoot ? "family total" : pct + "% of family"} · own ${compact(node.own)}</span></span>` +
+    `</div>`;
+  h += linSplitbar(node, d.totals.tokens);
+  if (folded && node.kids.length) {
+    const provs = [...new Set(desc.map((x) => linProv(x.provider)[0]))];
+    const liveN = desc.filter((x) => x.status === "live").length;
+    const waitN = desc.filter((x) => x.status === "waiting").length;
+    const failN = desc.filter((x) => x.status === "failed").length;
+    const merged = [];
+    for (const x of [node, ...desc]) for (const s of x.segs || []) merged.push({ ...s, _p: x.provider });
+    merged.sort((a, b) => a.a - b.a);
+    h += `<div class="foldsummary"><span class="tilestack">${provs.map((k) => linTile({ provider: k === "claude" ? "claude" : k === "codex" ? "codex" : k === "opencode" ? "opencode" : "antigravity" }, true)).join("")}</span>` +
+      `<span>${desc.length} agent${desc.length === 1 ? "" : "s"} folded inside${liveN ? ` - <span style="color:var(--accent-ink)">${liveN} eating</span>` : ""}${waitN ? ` - <span style="color:var(--need)">${waitN} needs you</span>` : ""}${failN ? ` - ${failN} failed` : ""}</span>` +
+      `<span class="lin-tl" style="display:block;flex:1 1 180px;min-width:140px">${linTl(merged.slice(0, 120), d.day_start, d.day_end, d.now, (s) => linColor(s._p))}</span></div>`;
+  }
+  h += `<div class="lbox-body">`;
+  h += linAgentRow(node, node.subtree, true);
+  const branchKids = (node.kids || []).filter((k) => k.kids && k.kids.length);
+  const leafKids = (node.kids || []).filter((k) => !k.kids || !k.kids.length);
+  for (const k of branchKids) {
+    if (LIN.moving && !linVisible(k)) continue;
+    h += linBranch(k, false);
+  }
+  const leaves = leafKids.map(linLeafBox).join("");
+  if (leaves) h += `<div class="leafgrid">${leaves}</div>`;
+  if (LIN.moving) {
+    const hidden = desc.filter((x) => x.status === "done" && (!x.kids || !x.kids.length || linRowVisible(x)));
+    const hiddenTok = desc.filter((x) => x.status === "done").reduce((s, x) => s + (linRowVisible(x) ? 0 : x.own), 0);
+    const doneBelow = desc.filter((x) => x.status === "done").length;
+    if (doneBelow > 0) h += `<div class="stubnote">${doneBelow} done agents tucked away${hiddenTok ? ` - ${compact(hiddenTok)} still counted above` : ""}</div>`;
+  }
+  h += `</div></div>`;
+  return h;
+}
+function linMapHtml(node) {
+  const folded = LIN.folded.has(node.id);
+  const descCount = linDescendants(node).length;
+  const word = node.status === "live" ? "eating now" : node.status === "waiting" ? "needs you" : node.status === "failed" ? "failed" : compact(node.subtree);
+  const dim = LIN.moving && node.status === "done" ? " dim" : "";
+  const sel = LIN.focusId === node.id ? " sel" : "";
+  let h = `<div class="mpnode"><div class="mpbox${node.kids && node.kids.length ? " has-kids" : ""}${dim}${sel}" data-jump="${esc(node.id)}" tabindex="0" role="button" aria-label="Jump to ${esc(node.title)}">` +
+    (node.kids && node.kids.length ? `<button type="button" class="mpfold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}">${folded ? "+" : "-"}</button>` : "") +
+    linTile(node, true) +
+    `<span class="mt"><span class="t">${esc(node.title)}</span><span class="s">${word}${folded && descCount ? ` <span class="mpbadge">+${descCount}</span>` : ""}</span></span>` +
+    `</div>`;
+  if (node.kids && node.kids.length && !folded) {
+    h += `<div class="mpkids">${node.kids.map(linMapHtml).join("")}</div>`;
+  }
+  return h + `</div>`;
+}
+function linAxisRow() {
+  const labels = [0, 16.7, 33.3, 50, 66.7, 83.3, 100].map((p, i) => `<span style="left:${p}%">${String(i * 4).padStart(2, "0")}</span>`).join("");
+  return `<div class="axisrow" aria-hidden="true"><span></span><span></span><span class="axwrap"><span class="ax" style="display:block">${labels}</span></span><span></span></div>`;
+}
+function renderLineage() {
+  $("linAll").setAttribute("aria-pressed", String(!LIN.moving));
+  $("linMoving").setAttribute("aria-pressed", String(LIN.moving));
+  const body = $("lineageBody");
+  const d = LIN.data;
+  if (!d || !d.tree || !d.tree.id) {
+    body.innerHTML = `<p class="empty">No family recorded yet. When T3 threads spawn subagents, the tree grows here.</p>`;
+    return;
+  }
+  linIndex();
+  const t = d.totals;
+  const headline = `<p class="lin-headline">${esc(d.tree.title)} family of <span class="din num">${t.agents}</span> agents ate <span class="din num">${compact(t.tokens)}</span> recorded tokens.${t.live ? ` <b>${t.live} eating right now</b>` : ""}${t.waiting ? ` <span class="need">${t.waiting} waiting on you</span>` : ""}${t.failed ? ` ${t.failed} failed` : ""}</p>`;
+  const attnNodes = [...LIN.flat.values()]
+    .filter((n) => n.status !== "done")
+    .sort((a, b) => (a.status === "live" ? 0 : a.status === "waiting" ? 1 : 2) - (b.status === "live" ? 0 : b.status === "waiting" ? 1 : 2) || b.subtree - a.subtree)
+    .slice(0, 6);
+  const attn = attnNodes.length
+    ? `<div class="lin-attn"><span class="hand">look here</span>` + attnNodes.map((n) =>
+        `<button type="button" class="attn-ticket ${n.status === "waiting" ? "waiting" : ""}" data-jump="${esc(n.id)}">${n.status === "live" ? linCookie() : linLamp(n.status)}${linTile(n, true)}<span>${esc(n.title)}</span><span class="st">${n.status === "live" ? "eating now" : n.status === "waiting" ? "waiting on you" : "failed"}</span></button>`).join("") + `</div>`
+    : "";
+  const provRows = (d.providers || []).map((p) => {
+    const [k, label] = linProv(p.provider);
+    const pct = t.tokens ? Math.round(p.tokens / t.tokens * 100) : 0;
+    return `<div class="provrow"><span style="display:flex;gap:7px;align-items:center;min-width:0">${linTile({ provider: p.provider }, true)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}${p.instance && p.instance !== p.provider ? " - " + esc(p.instance) : ""}</span></span><span class="bar"><i style="width:${pct}%;background:${linColor(p.provider)}"></i></span><span class="v num">${compact(p.tokens)} - ${pct}%</span></div>`;
+  }).join("");
+  const provPanel = d.providers && d.providers.length
+    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div>${provRows}</div>`
+    : "";
+  body.innerHTML = headline + attn +
+    `<div class="lin-layout"><aside class="lin-side" style="display:grid;gap:14px;position:sticky;top:12px;min-width:0">` +
+    provPanel +
+    `<div class="lin-map"><h4>Family map</h4><p class="mpnote" style="margin-top:0">click a box to jump - round buttons fold</p>${linMapHtml(d.tree)}</div>` +
+    `</aside><div class="lin-main">${linAxisRow()}${linBranch(d.tree, true)}` +
+    `<p class="fine">Tokens are T3-recorded provider-turn totals (input, cache and output, plus Claude auxiliary turns), summed per agent and rolled up per branch. Timelines are today's runs: solid ran, marching stripes eating now, hatched red waiting on you. Lineage links only; threads launched across projects are roots of their own families - pick one in the Family list above. OpenCode and Gemini tokens count here even though they never reach the 5-hour plate.</p>` +
+    `</div></div>`;
+}
+function linJump(id) {
+  LIN.focusId = id;
+  let p = LIN.parent.get(id);
+  const seen = new Set();
+  while (p && !seen.has(p)) { LIN.folded.delete(p); seen.add(p); p = LIN.parent.get(p); }
+  renderLineage();
+  const el = document.querySelector(`#lineageBody [data-lin-id="${CSS.escape(id)}"]`);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("flashline");
+    setTimeout(() => el.classList.remove("flashline"), 1500);
+    el.focus({ preventScroll: true });
+  }
+}
+function loadLineage() {
+  const url = DEMO ? "/assets/demo/lineage.json" : "/api/lineage" + (LIN.rootId ? "?root=" + encodeURIComponent(LIN.rootId) : "");
+  fetch(url).then((r) => {
+    if (!r.ok) throw new Error("lineage " + r.status);
+    return r.json();
+  }).then((d) => {
+    LIN.data = d;
+    LIN.loaded = true;
+    LIN.rootId = d.root_id || LIN.rootId;
+    const ids = new Set();
+    const walk = (n) => { ids.add(n.id); (n.kids || []).forEach(walk); };
+    if (d.tree) walk(d.tree);
+    LIN.folded = new Set([...LIN.folded].filter((x) => ids.has(x)));
+    const sel = $("linRoot");
+    sel.innerHTML = (d.roots || []).map((r) => `<option value="${esc(r.id)}"${r.id === d.root_id ? " selected" : ""}>${esc(r.title)} - ${r.agents} agents, ${compact(r.tokens)} tokens</option>`).join("");
+    renderLineage();
+    if (!LIN.foldApplied && new URLSearchParams(location.search).has("fold")) {
+      LIN.foldApplied = true;
+      linFoldBranches();
+      renderLineage();
+    }
+  }).catch(() => {
+    if (!LIN.loaded) $("lineageBody").innerHTML = `<p class="empty">The family tree could not be read. Press Refresh to try again.</p>`;
+  });
+}
+$("linRoot").addEventListener("change", () => { LIN.rootId = $("linRoot").value || null; LIN.folded.clear(); loadLineage(); });
+$("linRefresh").addEventListener("click", () => loadLineage());
+function linFoldBranches() {
+  if (!LIN.data || !LIN.data.tree) return;
+  const walk = (n, depth) => { if (depth >= 1 && n.kids && n.kids.length) LIN.folded.add(n.id); (n.kids || []).forEach((k) => walk(k, depth + 1)); };
+  walk(LIN.data.tree, 0);
+}
+$("linFold").addEventListener("click", () => { linFoldBranches(); renderLineage(); });
+$("linOpen").addEventListener("click", () => { LIN.folded.clear(); renderLineage(); });
+$("linAll").addEventListener("click", () => { LIN.moving = false; $("linAll").setAttribute("aria-pressed", "true"); $("linMoving").setAttribute("aria-pressed", "false"); renderLineage(); });
+$("linMoving").addEventListener("click", () => { LIN.moving = true; $("linMoving").setAttribute("aria-pressed", "true"); $("linAll").setAttribute("aria-pressed", "false"); renderLineage(); });
+$("lineageSection").addEventListener("click", (e) => {
+  const fold = e.target.closest("[data-linfold]");
+  if (fold) {
+    const id = fold.dataset.linfold;
+    if (LIN.folded.has(id)) LIN.folded.delete(id); else LIN.folded.add(id);
+    renderLineage();
+    return;
+  }
+  const jump = e.target.closest("[data-jump]");
+  if (jump) { linJump(jump.dataset.jump); return; }
+  const thr = e.target.closest("[data-thread]");
+  if (thr) openDrill(thr.dataset.thread, thr, null);
+});
+$("lineageSection").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const thr = e.target.closest && e.target.closest("[data-thread]");
+  const jump = e.target.closest && e.target.closest("[data-jump]");
+  if (thr) { e.preventDefault(); openDrill(thr.dataset.thread, thr, null); }
+  else if (jump) { e.preventDefault(); linJump(jump.dataset.jump); }
+});
+setInterval(() => { if (!document.hidden && LIN.loaded && !DEMO) loadLineage(); }, 60000);
+
 connect();
 </script>
 </body>
