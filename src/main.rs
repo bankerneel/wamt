@@ -325,7 +325,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
                         refresh.insert(ev.thread.clone());
                     }
                     k if k.starts_with("project.") => projects_dirty = true,
-                    "subagent.updated" => subs_dirty = true,
+                    k if k.starts_with("subagent.") => subs_dirty = true,
                     "provider-turn.updated" => {
                         ctx_dirty.insert(ev.thread.clone());
                     }
@@ -372,6 +372,8 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             t3.load_sessions()?;
             sessions_arc = Arc::new(t3.session_thread.clone());
             threads_dirty = true;
+            subs_dirty = true;
+            days_dirty = true;
             // Forget launch checks for threads that no longer exist.
             let before = t3.launch_checked.len();
             t3.launch_checked.retain(|id| t3.threads.contains_key(id));
@@ -381,8 +383,6 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         if projection_change {
             lineage_history.invalidate();
             live_dirty = true;
-            subs_dirty = true;
-            days_dirty = true;
         }
         if version != drift_version && now - last_drift > 10 * 60_000 {
             last_drift = now;
