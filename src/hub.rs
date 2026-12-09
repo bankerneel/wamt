@@ -5,6 +5,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
+use crate::lineage::LineageErr;
+use crate::lineage_cache::LineageCache;
+
 const FEED_KEEP: usize = 400;
 
 /// Cheap 64-bit FNV-1a over the payload bytes. Used only as a filter before
@@ -36,6 +39,10 @@ struct State {
     days_at: i64,
     feed: VecDeque<(u64, String, Arc<String>)>,
     feed_v: u64,
+    lineage: Option<Arc<LineageCache>>,
+    lineage_v: u64,
+    lineage_dirty: bool,
+    lineage_waiters: usize,
 }
 
 #[derive(Default)]
@@ -63,12 +70,14 @@ pub struct Seen {
     pub live: u64,
     pub days: u64,
     pub feed: u64,
+    pub lineage: u64,
 }
 
 pub struct Update {
     pub live: Option<Arc<String>>,
     pub days: Option<Arc<String>>,
     pub feed: Vec<Arc<String>>,
+    pub lineage: Option<u64>,
     pub seen: Seen,
 }
 
@@ -100,6 +109,41 @@ impl Hub {
 
     pub fn take_stale(&self) -> bool {
         self.stale.swap(false, Ordering::Relaxed)
+    }
+
+    /// Records changes even while idle so the next viewer gets fresh data.
+    pub fn lineage_due(&self, changed: bool) -> bool {
+        let mut s = self.st.lock().unwrap();
+        s.lineage_dirty |= changed;
+        (s.lineage_dirty || s.lineage_v == 0)
+            && (s.lineage_waiters != 0 || self.clients.load(Ordering::Relaxed) != 0)
+    }
+
+    /// Publishes a worker revision and wakes streams only after it is ready.
+    pub fn set_lineage(&self, lineage: Option<LineageCache>) {
+        let mut s = self.st.lock().unwrap();
+        if lineage.is_some() || s.lineage.is_some() || s.lineage_v == 0 {
+            s.lineage_v += 1;
+        }
+        let previous = std::mem::replace(&mut s.lineage, lineage.map(Arc::new));
+        s.lineage_dirty = false;
+        self.cv.notify_all();
+        drop(s);
+        drop(previous);
+    }
+
+    /// GET can request the first revision even when no event stream is open.
+    pub fn lineage(&self, timeout: Duration) -> Result<Arc<LineageCache>, LineageErr> {
+        let mut s = self.st.lock().unwrap();
+        if s.lineage_dirty || s.lineage_v == 0 {
+            s.lineage_waiters += 1;
+            (s, _) = self.cv.wait_timeout_while(s, timeout, |s| s.lineage_dirty || s.lineage_v == 0).unwrap();
+            s.lineage_waiters -= 1;
+        }
+        if s.lineage_dirty {
+            return Err(LineageErr::Db);
+        }
+        s.lineage.clone().ok_or(LineageErr::Db)
     }
 
     #[cfg(test)]
@@ -183,7 +227,7 @@ impl Hub {
             out.push_str(j);
         }
         out.push_str("]}");
-        (out, Seen { live: s.live_v, days: s.days_v, feed: s.feed_v })
+        (out, Seen { live: s.live_v, days: s.days_v, feed: s.feed_v, lineage: s.lineage_v })
     }
 
     /// Waits up to `timeout` for anything newer than `seen`.
@@ -191,13 +235,16 @@ impl Hub {
         let s = self.st.lock().unwrap();
         let (s, _) = self
             .cv
-            .wait_timeout_while(s, timeout, |s| s.live_v == seen.live && s.days_v == seen.days && s.feed_v == seen.feed)
+            .wait_timeout_while(s, timeout, |s| {
+                s.live_v == seen.live && s.days_v == seen.days && s.feed_v == seen.feed && s.lineage_v == seen.lineage
+            })
             .unwrap();
         Update {
             live: (s.live_v != seen.live).then(|| s.live.clone()),
             days: (s.days_v != seen.days).then(|| s.days.clone()),
             feed: s.feed.iter().filter(|x| x.0 > seen.feed).map(|x| x.2.clone()).collect(),
-            seen: Seen { live: s.live_v, days: s.days_v, feed: s.feed_v },
+            lineage: (s.lineage_v != seen.lineage).then_some(s.lineage_v),
+            seen: Seen { live: s.live_v, days: s.days_v, feed: s.feed_v, lineage: s.lineage_v },
         }
     }
 }
@@ -260,5 +307,37 @@ mod tests {
         h.set_live("{\"x\":1}".into());
         let up = h.wait(seen, Duration::from_millis(10));
         assert_eq!(up.live.as_deref().map(String::as_str), Some("{\"x\":1}"));
+    }
+
+    #[test]
+    fn lineage_changes_wait_for_a_viewer_and_publish_once() {
+        let hub = Hub::new();
+        let (_, first) = hub.snapshot();
+        assert!(!hub.lineage_due(true));
+        assert!(hub.wait(first, Duration::ZERO).lineage.is_none());
+        let _viewer = hub.client();
+        assert!(hub.lineage_due(false));
+        hub.set_lineage(None);
+        let published = hub.wait(first, Duration::ZERO);
+        assert_eq!(published.lineage, Some(1));
+        assert!(!hub.lineage_due(false));
+        assert!(matches!(hub.lineage(Duration::ZERO), Err(LineageErr::Db)));
+        hub.set_lineage(None);
+        assert!(hub.wait(published.seen, Duration::ZERO).lineage.is_none());
+    }
+
+    #[test]
+    fn a_lineage_request_waiting_without_a_stream_can_trigger_a_build() {
+        let hub = Hub::new();
+        let request_hub = hub.clone();
+        let request = std::thread::spawn(move || request_hub.lineage(Duration::from_secs(2)));
+        let deadline = std::time::Instant::now() + Duration::from_secs(1);
+        while !hub.lineage_due(false) {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        hub.set_lineage(None);
+        assert!(matches!(request.join().unwrap(), Err(LineageErr::Db)));
+        assert!(!hub.lineage_due(false));
     }
 }

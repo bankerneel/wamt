@@ -190,8 +190,8 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
     };
     let mut t3 = T3::open(db).map_err(|_| LineageErr::Db)?;
     if let Some(snapshot) = thread_snapshot {
-        t3.launch.extend(snapshot.values().filter_map(|m| {
-            Some((m.id.clone(), m.launcher.as_ref()?.clone()))
+        t3.launch.extend(snapshot.iter().filter_map(|(id, m)| {
+            Some((id.clone(), m.launcher.as_ref()?.clone()))
         }));
     }
     t3.begin().map_err(|_| LineageErr::Db)?;
@@ -781,6 +781,30 @@ mod tests {
         let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
         let shared = Mutex::new(Shared::new(0));
         assert!(matches!(build(&shared, &p, Some("nope"), now), Err(LineageErr::NotFound)));
+    }
+
+    #[test]
+    fn cached_roots_share_graph_and_attention_after_the_database_changes() {
+        let p = fixture("cached");
+        let mut t3 = T3::open(&p).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        t3.begin().unwrap();
+        t3.load_threads(None).unwrap();
+        let inputs = load(&t3, 0, now).unwrap();
+        t3.end();
+        let cache = crate::lineage_cache::LineageCache::new(inputs.prepare(&t3.threads));
+        drop(t3);
+        std::fs::remove_file(&p).unwrap();
+
+        let default = cache.render(None).unwrap();
+        assert!(Arc::ptr_eq(&default, &cache.render(Some("root")).unwrap()));
+        let family: serde_json::Value = serde_json::from_str(&default).unwrap();
+        let child: serde_json::Value = serde_json::from_str(&cache.render(Some("kid")).unwrap()).unwrap();
+        assert_eq!(child["root_id"], "kid");
+        assert_eq!(child["totals"]["agents"], 2);
+        assert_eq!(child["roots"], family["roots"]);
+        assert_eq!(child["attention"], family["attention"]);
+        assert!(matches!(cache.render(Some("unknown")), Err(LineageErr::NotFound)));
     }
 
     #[test]

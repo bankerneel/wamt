@@ -11,6 +11,7 @@ mod history;
 mod http;
 mod hub;
 mod lineage;
+mod lineage_cache;
 mod payload;
 mod projects;
 mod state;
@@ -32,6 +33,7 @@ use std::time::Duration;
 use crate::agg::{DayAgg, DETAIL_DAYS, WEEK_DAYS};
 use crate::feed::FeedBuilder;
 use crate::hub::Hub;
+use crate::lineage_cache::LineageCache;
 use crate::payload::{build_week, compose_days, compose_live, Shared, T3Part};
 use crate::timeutil::{day_of, day_start_ms, now_ms, MS_PER_MIN};
 
@@ -163,6 +165,7 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                     first_open = false;
                 }
                 shared.lock().unwrap().t3_error = Some(e);
+                hub.set_lineage(None);
                 publish_live(&shared, &hub);
                 thread::sleep(Duration::from_secs(10));
                 continue;
@@ -177,6 +180,7 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                 sh.t3_problems = problems;
                 sh.t3 = None;
             }
+            hub.set_lineage(None);
             publish_live(&shared, &hub);
             publish_days(&shared, &hub, true);
             thread::sleep(Duration::from_secs(60));
@@ -198,9 +202,20 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                 sh.t3_error = Some(e.to_string());
                 sh.t3 = None;
             }
+            hub.set_lineage(None);
             publish_live(&shared, &hub);
             publish_days(&shared, &hub, true);
             thread::sleep(Duration::from_secs(3));
+        }
+    }
+}
+
+fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
+    for event in events.iter().filter(|event| event.kind == "thread.created") {
+        let mcp_root = t3.threads.get(&event.thread)
+            .is_some_and(|thread| thread.source.as_deref() == Some("mcp") && thread.parent.is_none());
+        if mcp_root {
+            t3.note_created(&event.thread, event.seq, now);
         }
     }
 }
@@ -243,6 +258,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         t3.begin()?;
         let batch = t3.events_since(from, 400)?;
         t3.end();
+        note_launches(t3, &batch, now_ms());
         let Some(last) = batch.last() else { break };
         // events_since selects `sequence > from`, so the lower bound is
         // exclusive and the next page starts at the last row we just saw.
@@ -273,17 +289,21 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     let mut runs_pending = true;
     let mut ctx_dirty: HashSet<String> = HashSet::new();
     let mut last_ctx_full = 0i64;
+    let mut lineage_source = None;
+    let mut lineage_retry_at = None;
     log(format!("T3 ready in {} ms: {} threads, {} sessions mapped", t0.elapsed().as_millis(), t3.threads.len(), t3.session_thread.len()));
 
     loop {
         let now = now_ms();
-        let window_start = day_start_ms(day_of(now, off) - 2, off);
+        let day = day_of(now, off);
+        let window_start = day_start_ms(day - 2, off);
         t3.begin()?;
         let seq = t3.max_seq()?;
         let mut live_dirty = force;
         let mut days_dirty = force;
         let mut threads_dirty = false;
         let mut subs_dirty = force;
+        let mut projects_dirty = false;
         if seq != t3.last_seq {
             let evs = t3.events_since(t3.last_seq, 5000)?;
             let mut refresh: HashSet<String> = HashSet::new();
@@ -293,6 +313,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
                     k if k.starts_with("thread.") => {
                         refresh.insert(ev.thread.clone());
                     }
+                    k if k.starts_with("project.") => projects_dirty = true,
                     "subagent.updated" => subs_dirty = true,
                     "provider-turn.updated" => {
                         ctx_dirty.insert(ev.thread.clone());
@@ -303,18 +324,12 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
                 }
             }
             for id in &refresh {
+                // A deleted thread has no row to overwrite the old entry.
+                t3.threads.remove(id);
                 t3.load_threads(Some(id))?;
                 threads_dirty = true;
             }
-            for ev in evs.iter().filter(|e| e.kind == "thread.created") {
-                let mcp_root = t3
-                    .threads
-                    .get(&ev.thread)
-                    .is_some_and(|t| t.source.as_deref() == Some("mcp") && t.parent.is_none());
-                if mcp_root {
-                    t3.note_created(&ev.thread, ev.seq, now);
-                }
-            }
+            note_launches(t3, &evs, now);
             if sessions_dirty {
                 t3.load_sessions()?;
                 sessions_arc = Arc::new(t3.session_thread.clone());
@@ -330,14 +345,15 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             }
             live_dirty = true;
         }
+        let mut launch_changed = false;
         if now - last_launch > 5000 {
             last_launch = now;
-            if t3.resolve_launches(now) {
-                threads_dirty = true;
-                cache_dirty = true;
-            }
+            let before = t3.launch_checked.len();
+            launch_changed = t3.resolve_launches(now);
+            threads_dirty |= launch_changed;
+            cache_dirty |= launch_changed || before != t3.launch_checked.len();
         }
-        if now - last_full > 60_000 {
+        if projects_dirty || now - last_full > 60_000 {
             last_full = now;
             t3.load_threads(None)?;
             t3.load_sessions()?;
@@ -406,6 +422,17 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             runs_pending = false;
             days_dirty = true;
         }
+        // The indexed event watermark already read by the worker covers T3
+        // changes. Launch resolution and the calendar day can move on their own.
+        let source = (seq, day);
+        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed;
+        let retry_due = lineage_retry_at.is_some_and(|at| now >= at);
+        let lineage_due = hub.lineage_due(lineage_changed || retry_due);
+        let lineage = if lineage_due && t3.last_seq >= seq && (lineage_retry_at.is_none() || retry_due) {
+            Some(lineage::load(t3, off, now))
+        } else {
+            None
+        };
         t3.end();
         if threads_dirty {
             threads_arc = Arc::new(t3.threads.clone());
@@ -433,6 +460,18 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             publish_days(shared, hub, force);
         } else {
             flush_days(shared, hub);
+        }
+        match lineage {
+            Some(Ok(inputs)) => {
+                lineage_retry_at = None;
+                hub.set_lineage(Some(LineageCache::new(inputs.prepare(&t3.threads))));
+            }
+            Some(Err(e)) => {
+                log(format!("T3 lineage read error: {e}"));
+                lineage_retry_at = Some(now_ms() + 5000);
+                hub.set_lineage(None);
+            }
+            None => {}
         }
         if cache_dirty {
             let c = LaunchCache { v: 1, launch: t3.launch.clone(), checked: t3.launch_checked.clone(), scanned: true };
