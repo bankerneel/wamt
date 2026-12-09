@@ -68,7 +68,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--attention-inset, 0px); }
+html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; color: var(--ink); background-color: var(--ground); background-image: var(--dream); background-attachment: fixed;
   font: 14px/1.45 "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -98,59 +98,17 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .t-butter { background: var(--c3); transform: rotate(.9deg); } .t-sage { background: var(--c4); transform: rotate(-1.8deg); }
 .t-rose:hover, .t-lilac:hover, .t-butter:hover, .t-sage:hover { transform: rotate(0deg); }
 
-/* Masthead */
-.masthead { display: flex; align-items: center; gap: 16px 22px; flex-wrap: wrap; padding: 6px 2px 0; }
-.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.logo { width: 68px; height: 68px; flex: none; }
 .dark-only { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dark-only { display: block; } :root:not([data-theme="light"]) .light-only { display: none; } }
 :root[data-theme="dark"] .dark-only { display: block; }
 :root[data-theme="dark"] .light-only { display: none; }
-.wordmark { margin: 0; line-height: 0; font-size: 0; min-width: 0; }
-.wordmark svg { display: block; height: 50px; width: auto; max-width: 100%; }
-.tagline { font-family: "Caveat", cursive; font-weight: 600; font-size: 20px; line-height: 1; color: var(--accent-ink); margin-top: 6px; transform: rotate(-1.5deg); transform-origin: left; }
-.mast-right { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.live-ticket { margin: 0; display: inline-flex; align-items: center; gap: 9px; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 7px 12px; color: var(--ink); background: var(--panel); transform: rotate(1deg); }
-.live-ticket b { font-weight: 800; }
-.demo-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-1deg); }
-.demo-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c3); }
-.demo-tag[hidden] { display: none; }
-.clock { font-size: 13px; color: var(--ink-soft); }
-.clock .din { font-size: 22px; color: var(--ink); margin-right: 6px; }
+.demo-tag { color: var(--ink); border: 1px solid var(--rule); border-radius: 2px; background: var(--panel); font-weight: 800; text-transform: uppercase; }
 .iconbtn { background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 6px 11px; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); }
 .iconbtn[aria-pressed="true"] { background: var(--c3); color: var(--chip-ink, var(--ink)); }
 .iconbtn:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
 
 .banner { background: var(--need); color: var(--on-need); border: 2px solid var(--border); border-radius: 2px; padding: 11px 16px; font-weight: 700; box-shadow: 5px 5px 0 var(--shadow); }
 .banner[hidden] { display: none; }
-
-/* Dashboard attention bar */
-.attention-bar { display: grid; gap: 6px; min-width: 0; padding: 8px 10px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); box-shadow: 4px 4px 0 var(--shadow); }
-.attention-bar[hidden] { display: none; }
-.attention-bar[data-attention-urgent] { position: sticky; top: 8px; z-index: 5; }
-.attention-bar[data-attention-urgent][data-attention-expanded] { max-height: min(60vh, 30rem); grid-template-rows: auto minmax(0, 1fr); }
-.attention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.attention-head h2 { margin: 0; font-size: 14px; font-weight: 900; }
-.attention-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); gap: 7px; padding: 4px; }
-.attention-bar[data-attention-urgent][data-attention-expanded] .attention-list { overflow-y: auto; scrollbar-width: thin; }
-.attention-ticket { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 6px 8px; text-align: left; cursor: pointer; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); box-shadow: 2px 2px 0 var(--shadow); }
-.attention-ticket > * { pointer-events: none; }
-.attention-ticket:hover { background: var(--panel); }
-.attention-icons { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; width: 50px; padding-left: 2px; }
-.attention-copy { min-width: 0; overflow-wrap: break-word; font-size: 11px; line-height: 1.25; }
-.attention-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 850; }
-.attention-details, .attention-model { display: block; color: var(--ink-soft); }
-.attention-time { display: inline-block; white-space: nowrap; }
-.attention-time[hidden] { display: none; }
-.attention-model:empty { display: none; }
-.attention-ticket[data-attention-status="waiting"] .attention-status, .attention-ticket[data-attention-status="failed"] .attention-status { color: var(--need); font-weight: 800; }
-.attention-notice { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-@media (prefers-reduced-motion: no-preference) { .attention-bar.attention-enter { animation: attention-slide .2s ease-out; } }
-@media (max-width: 600px) {
-  .attention-list { grid-template-columns: minmax(0, 1fr); }
-  .attention-name { display: block; }
-}
-@keyframes attention-slide { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Lamps */
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1.5px solid var(--border); flex: none; display: inline-block; }
@@ -212,174 +170,15 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .group-label { font-family: "Caveat", cursive; font-weight: 700; font-size: 21px; color: var(--accent-ink); padding: 16px 6px 2px; border-top: 2px solid var(--border); margin-top: 8px; }
 .empty { font-family: "Caveat", cursive; font-size: 22px; color: var(--muted); padding: 18px 6px; }
 
-/* Lineage plate: family tree with recorded tokens and today's timelines.
-   Provider tiles stay light badges in both themes so the real marks read. */
-.lin-tools, .lin-family { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
-#lineageSection .chart-head { display: grid; grid-template-columns: minmax(0, 1fr); }
-#lineageSection .chart-head .ticket { justify-self: start; }
-.lin-tools { margin-bottom: 8px; }
-.lin-tools .iconbtn[aria-disabled="true"] { color: var(--muted); border-color: var(--rule); box-shadow: none; cursor: default; transform: none; }
-.lin-family { max-width: 100%; flex-wrap: nowrap; }
-.lin-family label { flex: none; font-size: 12px; font-weight: 800; }
-.lin-select { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); width: min(250px, 65vw); min-width: 0; text-overflow: ellipsis; }
-#linFilters button { white-space: nowrap; }
-#linFilters button:focus-visible { outline-offset: -2px; }
-.lin-empty .empty { margin: 0; padding: 4px 0 8px; }
-.lin-headline { font-size: 16px; line-height: 1.7; color: var(--ink-soft); margin: 2px 0 12px; }
-.lin-headline .din { background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding-inline: .12em; }
-.lin-headline .need { color: var(--need); font-weight: 850; }
-.lin-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.lin-map { min-width: 0; container-type: inline-size; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 10px; box-shadow: 4px 4px 0 var(--shadow); }
-.lin-map h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
-.lin-map .mpnote { font-size: 11px; color: var(--muted); font-weight: 700; margin: 0 0 8px; }
-.mptree, .mpkids { list-style: none; margin: 0; padding: 0; }
-.mpdesc { padding-inline-start: 11px; }
-.mpitem.capped > .mpdesc { padding-inline-start: 0; }
-.mpitem { position: relative; }
-.mpitem:not(.capped) > .mpdesc > .mpitem::before,
-.mpitem:not(.capped) > .mpdesc > .mpitem:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: -8px; border-inline-start: 1px solid var(--cord); pointer-events: none; }
-.mpitem:not(.capped) > .mpdesc > .mpitem::before { top: 0; width: 7px; height: 13px; border-bottom: 1px solid var(--cord); }
-.mpitem:not(.capped) > .mpdesc > .mpitem.launched::before { border-bottom-style: dashed; }
-.mpitem:not(.capped) > .mpdesc > .mpitem:not(:last-child)::after { top: 13px; bottom: 0; }
-.mpitem.capped > .mpdesc > .mpitem.launched > .mprow { border-inline-start: 1px dashed var(--cord); }
-.mpcrews {
-  --crew-columns: 1;
-  --crew-gap: 12px;
-  --track: calc((100% + var(--crew-gap)) / var(--crew-columns));
-  --first: calc((var(--track) - var(--crew-gap)) / 2);
-  --last: calc(var(--first) + (min(var(--crew-columns), var(--crew-count)) - 1) * var(--track));
-  position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--crew-gap); align-items: start; padding-top: 18px;
-}
-.mpcrews::before, .mpcrews::after, .mpcrew::before { content: ""; position: absolute; pointer-events: none; }
-.mpcrews::before { top: 8px; left: var(--first); right: calc(100% - max(50%, var(--last))); border-top: 1px solid var(--cord); }
-.mpcrews::after { top: 0; left: 50%; height: 8px; border-inline-start: 1px solid var(--cord); }
-.mpcrew { min-width: 0; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); }
-.mpcrew::before { top: -12px; left: 50%; height: 10px; border-inline-start: 1px solid var(--cord); }
-.mpcrew.launched::before { border-inline-start-style: dashed; }
-/* Each new track adds 260px plus the grid gap. The bus joins the first row. */
-@container (width >= 532px) { .mpcrews { --crew-columns: 2; } }
-@container (width >= 804px) { .mpcrews { --crew-columns: 3; } }
-@container (width >= 1076px) { .mpcrews { --crew-columns: 4; } }
-@container (width >= 1348px) { .mpcrews { --crew-columns: 5; } }
-@media (max-width: 680px) { .mpcrews { --crew-columns: 1; grid-template-columns: minmax(0, 1fr); } }
-.mpcrew > .mpkids { padding: 2px 5px 5px; }
-.mpcrew > .mpkids > .mpitem.launched > .mprow { border-inline-start: 1px dashed var(--cord); }
-.mprow { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 26px; min-width: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 2px; text-align: left; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); }
-.mprow > :not(.mpfold), .mpfold > * { pointer-events: none; }
-.mprow:hover { background: var(--panel); border-color: var(--rule); }
-.mpitem:focus-visible { outline: none; }
-.mpitem:focus-visible > .mprow { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-.mpitem[aria-selected="true"] > .mprow { background: var(--marker); border-color: var(--border); }
-.mprow.path, .lbox.path > .lbox-head .tname { color: var(--ink-soft); font-weight: 650; }
-.mphead { gap: 7px; padding: 7px 5px; background: var(--panel-2); }
-.mpcrew[aria-expanded="true"] > .mphead { border-bottom-color: var(--rule); }
-.mproot > .mphead { gap: 9px; padding: 9px; border: 2px solid var(--border); background: var(--panel); }
-.mphead .mptitle { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: 900; }
-.mproot .mphead .mptitle { font-size: 16px; }
-.mphead .mpcopy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mpmeta { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
-.mprole { display: inline-block; max-width: 100%; border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; color: var(--ink-soft); }
-.lin-activity { display: inline-block; white-space: nowrap; }
-.mpamount { flex: none; text-align: end; color: var(--ink-soft); }
-.mpamount span { display: block; font-size: 10px; }
-.mproot .mpamount b { font-size: 14px; color: var(--ink); }
-.mpcrew .mphead .lin-tile { width: 20px; height: 20px; }
-.mpcrew .mphead .lin-tile svg { width: 12px; height: 12px; }
-.mprow .lin-tile.sm { width: 16px; height: 16px; border-width: 1px; font-size: 10px; }
-.mprow .lin-tile.sm svg { width: 11px; height: 11px; }
-.mpstatus { display: grid; place-items: center; width: 17px; flex: none; }
-.mpstatus .lamp { width: 9px; height: 9px; }
-.mpstatus .eat-ck, .mpstatus .eat-ck svg { width: 17px; height: 17px; }
-.mpstatus .eat-ck .crumb { left: 13px; top: 10px; width: 2px; height: 2px; }
-.mptitle { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mptokens, .mpword { flex: none; color: var(--ink-soft); font-size: 10px; }
-.mpword.live { color: var(--accent-ink); }
-.mpword.waiting, .mpword.failed { color: var(--need); }
-.mpfold, .mpspacer { width: 16px; height: 20px; flex: none; }
-.mpfold { display: grid; place-items: center; font-size: 12px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--ink); padding: 0; cursor: pointer; }
-.mpfold:hover { border-color: var(--rule); background: var(--panel-2); }
-.mpgroup { background: none; color: var(--accent-ink); }
-.mpgroup > .mpgroup-icon { text-align: center; }
-.mpidle { margin: 8px 0 0; padding: 2px 0; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 800; text-decoration: underline; cursor: pointer; }
-.lin-main { display: grid; gap: 14px; min-width: 0; }
-.lbox { min-width: 0; container-type: inline-size; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); box-shadow: 5px 5px 0 var(--shadow); }
-.lbox-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; flex-wrap: wrap; background: var(--panel-2); border-bottom: 2px solid var(--border); }
-.lbox .tname { font-weight: 900; font-size: 15px; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.lbox .tsub { font-size: 11px; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
-.lin-crumb { font-size: 10px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lbox > .lin-crumb { padding: 5px 12px 0; background: var(--panel-2); }
-.lin-status { display: block; font-size: 12px; font-weight: 800; color: var(--ink-soft); overflow-wrap: anywhere; }
-.lin-status.live { color: var(--accent-ink); }
-.lin-status.waiting, .lin-status.failed { color: var(--need); }
-.lbox .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.lbox .right { margin-left: auto; text-align: right; line-height: 1.15; }
-.lbox .right b { font-size: 18px; font-weight: 900; }
-.lbox .right span { display: block; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.lbox .fold { width: 25px; height: 25px; flex: none; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; cursor: pointer; font-weight: 900; font-size: 13px; line-height: 1; box-shadow: 2px 2px 0 var(--shadow); padding: 0; color: var(--ink); }
-.lbox .fold .chev { display: inline-block; transition: transform .18s; pointer-events: none; }
-.lbox.folded .fold .chev { transform: rotate(-90deg); }
-.splitbar { display: flex; height: 13px; background: var(--meter-track); border-bottom: 2px solid var(--border); overflow: hidden; }
-.splitbar i { display: block; height: 100%; }
-.splitbar i.own { background: repeating-linear-gradient(45deg, rgba(58,47,61,.4) 0 3px, transparent 3px 7px); }
-.lbox-body { padding: 10px; display: grid; gap: 8px; }
-.lbox.folded .lbox-body { display: none; }
-.foldsummary { padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-top: 2px dashed var(--rule); font-size: 12px; font-weight: 800; }
-.tilestack { display: inline-flex; flex: none; }
-.tilestack .lin-tile { margin-left: -7px; }
-.tilestack .lin-tile:first-child { margin-left: 0; }
-.lin-tile { width: 20px; height: 20px; }
-.lin-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(110px, 32%) 118px; gap: 10px; align-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 7px 10px; }
-.lin-row.live { background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
-.lin-row .who { min-width: 0; }
-.lin-row .t { font-weight: 800; font-size: 13px; white-space: normal; overflow-wrap: anywhere; display: block; }
-.lin-row .t[data-thread] { cursor: pointer; }
-.lin-row .t[data-thread]:hover { text-decoration: underline dotted; }
-.lin-row .s { font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-.lin-row .s.live { color: var(--accent-ink); }
-.lin-row .s.need { color: var(--need); }
-.lin-row .amt { text-align: right; }
-.lin-row .amt b { font-size: 15px; font-weight: 900; }
-.lin-row .amt span { display: block; font-size: 9.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.tokmini { height: 8px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; margin-top: 4px; }
-.tokmini i { display: block; height: 100%; }
-.axisrow { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(110px, 32%) 118px; gap: 10px; font-size: 10px; font-weight: 800; color: var(--muted); padding: 0 12px; }
-.axisrow .ax { position: relative; height: 14px; }
-.axisrow .ax span { position: absolute; transform: translateX(-50%); }
 .lin-tl { position: relative; height: 18px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
 .lin-tl .grid0 { position: absolute; inset: 0; background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: calc(100% / 12) 100%; }
 .lseg { position: absolute; top: 3px; bottom: 3px; border: 1.5px solid var(--border); border-radius: 2px; }
 .lseg.run { background: var(--segc, var(--m0)); opacity: .75; }
 .lseg.fail { background: var(--need); }
 .lseg.wait { background: repeating-linear-gradient(45deg, var(--need) 0 4px, transparent 4px 8px); opacity: .85; }
-.lseg.live { background: repeating-linear-gradient(45deg, var(--segc, var(--m0)) 0 7px, color-mix(in srgb, var(--segc, var(--m0)) 55%, white) 7px 14px); background-size: 200% 100%; animation: linmarch 1.1s linear infinite; }
-@keyframes linmarch { to { background-position: -28px 0; } }
+.lseg.live { background: repeating-linear-gradient(45deg, var(--segc, var(--m0)) 0 7px, color-mix(in srgb, var(--segc, var(--m0)) 55%, white) 7px 14px); }
 .lnow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--need); }
-.leafgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
-.leafbox { border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 9px 11px; display: grid; gap: 7px; }
-.leafbox.live { background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
-.leafbox .top { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.leafbox .t { font-weight: 850; font-size: 13px; white-space: normal; overflow-wrap: anywhere; display: block; }
-.leafbox .t[data-thread] { cursor: pointer; }
-.leafbox .s { font-size: 11px; color: var(--muted); font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.leafbox .s.live { color: var(--accent-ink); }
-.leafbox .s.need { color: var(--need); }
-.leafbox .lin-meta { display: block; font-size: 11px; font-weight: 700; color: var(--ink-soft); overflow-wrap: anywhere; }
-.leafbox .amt { margin-left: auto; text-align: right; flex: none; }
-.leafbox .amt b { font-size: 15px; font-weight: 900; }
-.leafbox .amt span { display: block; font-size: 9.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
-.stubnote { font-size: 12px; color: var(--muted); font-weight: 700; border: 2px dashed var(--border); border-radius: 2px; padding: 7px 10px; }
-.leafgroup { display: grid; place-content: center; min-height: 64px; color: var(--accent-ink); background: var(--panel-2); cursor: pointer; }
-.leafgroup:hover { background: var(--panel); }
-.leafgroup span { color: var(--ink-soft); pointer-events: none; }
-.flashline { animation: flash 1.4s ease-out; }
-.provpanel { min-width: 0; border: 2px solid var(--border); border-radius: 2px; padding: 12px 14px; background: var(--panel-2); }
-.provpanel h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
-.provstrip { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.provstrip > .provrow { flex: 1 1 235px; min-width: 0; }
-.provrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(24px, .7fr) auto; gap: 8px; align-items: center; font-size: 12px; font-weight: 800; padding: 3px 0; }
-.provrow .bar { height: 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
-.provrow .bar i { display: block; height: 100%; }
-.provrow .v { text-align: right; }
+@keyframes flash { from { background: var(--marker); } to { background: transparent; } }
 .lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); box-shadow: 1px 1px 0 var(--shadow); font-weight: 900; font-size: 12px; }
 .lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
 .lin-tile.claude { background: #f6ddd2; color: #a44730; }
@@ -402,11 +201,27 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 @keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live, .flashline { animation: none; } .lbox .fold .chev { transition: none; } }
 @container (max-width: 520px) {
-  .lin-row, .axisrow { grid-template-columns: 51px minmax(0, 1fr) auto; gap: 6px; }
-  .lin-row .lin-tlwrap, .axisrow .axwrap { grid-column: 1 / -1; grid-row: 2; }
-  .axisrow > :not(.axwrap) { display: none; }
-  .lbox-body { padding: 8px 4px; }
-}
+  .lin-row, .lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); box-shadow: 1px 1px 0 var(--shadow); font-weight: 900; font-size: 12px; }
+.lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
+.lin-tile.claude { background: #f6ddd2; color: #a44730; }
+.lin-tile.codex { background: #e3e6e3; color: #111111; }
+.lin-tile.opencode { background: #e8e8e8; color: #1f1f1f; }
+.lin-tile.gemini { background: #e3def2; color: #5d437e; }
+.lin-tile.unknown { background: var(--panel-2); color: var(--muted); }
+.lin-tile.sm { width: 20px; height: 20px; }
+.lin-tile.sm svg { width: 12px; height: 12px; }
+.eat-ck { position: relative; width: 26px; height: 26px; flex: none; display: inline-block; }
+.eat-ck svg { width: 26px; height: 26px; display: block; }
+.eat-ck .bite { transform-box: fill-box; transform-origin: center; transform: scale(.7); animation: ckbite 2.8s ease-in-out infinite; }
+.eat-ck .b2 { animation-delay: .7s; }
+.eat-ck .b3 { animation-delay: 1.4s; }
+@keyframes ckbite { 0% { transform: scale(.55); } 30% { transform: scale(1.05); } 80% { transform: scale(1.12); } 100% { transform: scale(.55); } }
+.eat-ck .crumb { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #b07d4f; opacity: 0; animation: ckcrumb 2.8s ease-in infinite; }
+.eat-ck .c1 { left: 19px; top: 13px; }
+.eat-ck .c2 { left: 22px; top: 18px; animation-delay: .9s; }
+.eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
+@keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live { animation: none; } }
 
 /* The 5-hour plate */
 .window .hero { display: flex; align-items: baseline; gap: 2px 4px; flex-wrap: wrap; }
@@ -708,49 +523,317 @@ footer b { font-weight: 800; }
   .board-head span:nth-child(5), .board-head span:nth-child(6), .board-head span:nth-child(7),
   .row .ctx, .row .tok, .row .ago, .row .model .eff { display: none; }
   .row .now .line2 { display: none; }
-  .logo { width: 48px; height: 48px; }
-  .wordmark svg { height: 34px; }
-  .mast-right { margin-left: 0; }
-  .clock { display: none; }
   .dayrow, .daxis { grid-template-columns: 72px minmax(0, 1fr) 76px; gap: 8px; }
   .dsum .big { font-size: 20px; }
   .window .big { font-size: 54px; }
 }
 @media (forced-colors: active) { .lamp.on, .lamp.need { forced-color-adjust: none; } }
+/* Control room shell */
+[hidden] { display: none !important; }
+body { --rail: 205px; --top: 54px; --tabs: 0px; }
+body[data-route="agents"] { overflow: hidden; }
+html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
+.room-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
+.room-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 13px 10px; border-right: 1px solid var(--rule); background: var(--ground); }
+.room-brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px; color: var(--ink); text-decoration: none; white-space: nowrap; font-size: 17px; font-weight: 900; }
+.room-brand img { width: 33px; height: 33px; flex: none; }
+.room-nav, .room-projects { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.room-link, .room-project { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 8px; color: var(--ink-soft); background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; text-decoration: none; font-size: 13px; font-weight: 700; }
+a.room-link, .room-project { cursor: pointer; }
+a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--ink); }
+.room-link[aria-current="page"], .room-project[aria-current="true"] { background: var(--panel-2); border-color: var(--rule); color: var(--ink); }
+.room-link[aria-disabled="true"] { color: var(--muted); }
+.room-link svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.room-link small { margin-left: auto; font-size: 10px; }
+.room-projects { overflow: auto; scrollbar-width: thin; min-height: 0; }
+.room-projects h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin: 0 8px 5px; color: var(--ink-soft); }
+.room-project { padding-block: 6px; }
+.room-project .lamp { width: 8px; height: 8px; border-width: 1px; }
+.room-project-name, .room-truncate { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.room-main { min-width: 0; }
+.room-top { height: var(--top); padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); background: var(--ground); }
+.room-summary, .room-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.room-summary span { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.room-summary [data-urgent] b { color: var(--need); }
+.room-actions .iconbtn { box-shadow: none; border-width: 1px; font-size: 11px; line-height: 1; padding: 5px 7px; }
+.room-actions .demo-tag { padding: 2px 5px; font-size: 9px; border-width: 1px; box-shadow: none; white-space: nowrap; }
+.room-top .mobile-mark.mobile-mark { display: none; }
+.room-page { min-width: 0; }
+.room-page h1 { font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
+.now-page { padding: 20px 22px 18px; display: grid; align-content: start; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
+.now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+#status { color: var(--ink-soft); font-size: 11px; }
+.now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
+.now-stack { display: grid; gap: 14px; min-width: 0; }
+.room-panel { min-width: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; }
+.now-panel { padding: 12px 14px; }
+.room-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; min-width: 0; }
+.room-heading h2, .agent-detail h3 { margin: 0; font-family: "Archivo", sans-serif; color: var(--ink); font-size: 14px; font-weight: 850; line-height: 1.2; transform: none; }
+.room-heading .ticket { margin: 0; padding: 5px 7px 4px; font-size: 11px; border-width: 1px; box-shadow: 2px 2px 0 var(--shadow); }
+.room-heading .iconbtn { box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
+.room-empty { margin: 6px 0 1px; color: var(--ink-soft); font-size: 13px; }
+.attention-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 228px; overflow: auto; scrollbar-width: thin; padding: 2px; }
+.attention-list:empty { display: none; }
+.attention-ticket { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); border: 1px solid var(--rule); border-left: 2px solid var(--need); border-radius: 3px; background: var(--panel-2); }
+.attention-ticket:hover { border-color: var(--need); }
+.attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
+.attention-name { color: var(--ink); font-weight: 800; font-size: 12px; }
+.attention-notice { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.project-lanes { display: grid; gap: 0; }
+.project-lane { min-width: 0; padding-block: 5px; border-bottom: 1px solid var(--rule); }
+.project-lane:last-child { border-bottom: 0; }
+.project-lane h3 { margin: 2px 0 3px; font: 800 12px/1.2 "Archivo", sans-serif; color: var(--ink-soft); transform: none; }
+.work-path { display: flex; align-items: center; min-width: 0; gap: 5px; margin-block: 2px; min-height: 23px; }
+.work-path a { display: flex; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; }
+.work-path a:hover, .agent-crumb a:hover { text-decoration: underline; }
+.work-path a:last-child { flex: 1 1 38%; font-weight: 750; }
+.work-path a[data-ancestor] { max-width: 26%; color: var(--ink-soft); }
+.work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
+.work-path .crumb { display: none; }
+.work-step { color: var(--ink-soft); font-weight: 500; }
+.quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
+.quiet-projects summary { cursor: pointer; padding-block: 3px; }
+.quiet-projects ul { list-style: none; padding: 2px 0 0; margin: 0; max-height: 100px; overflow: auto; }
+.quiet-projects li { padding-block: 2px; overflow-wrap: anywhere; }
+.room-recent ol { max-height: 430px; margin-top: 0; }
+.room-recent li { grid-template-columns: 37px 8px minmax(0, 1fr); gap: 5px; padding: 5px 1px; font-size: 12px; overflow-wrap: anywhere; }
+.room-recent li .time { font-size: 10px; color: var(--ink-soft); }
+.room-recent li .k { width: 7px; height: 7px; }
+.room-recent li .what .muted { font-size: 11px; color: var(--ink-soft); }
+.room-recent .seg button { padding: 3px 6px; font-size: 10px; }
+.room-today { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 44px; padding: 9px 14px; }
+.room-today h2 { font-family: "Caveat", cursive; color: var(--accent-ink); line-height: 1; font-size: 23px; margin: 0; }
+.today-providers { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
+.today-provider { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); }
+.today-provider b { color: var(--ink); }
+.agents-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 16px 20px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
+.agent-split { display: grid; grid-template-columns: minmax(270px, .86fr) minmax(0, 1.4fr); gap: 12px; min-height: 0; }
+.agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
+.agent-controls label { display: grid; min-width: 0; gap: 3px; color: var(--ink-soft); font-size: 11px; font-weight: 750; }
+.agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
+.agent-controls select { text-overflow: ellipsis; }
+.agent-tabs { justify-self: start; }
+.agent-list { position: relative; min-height: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; scrollbar-gutter: stable; }
+.agent-list-content { position: relative; }
+.agent-line { position: absolute; left: 0; right: 0; height: 43px; display: flex; align-items: center; gap: 5px; padding: 0 8px; border-bottom: 1px solid var(--rule); }
+.agent-line.heading { color: var(--ink-soft); font-size: 11px; font-weight: 850; padding-inline: 12px; background: var(--ground); }
+.agent-row { flex: 1; min-width: 0; height: 100%; display: grid; align-items: center; grid-template-columns: 20px 20px minmax(0, 1fr) auto auto; gap: 6px; padding: 0 3px; background: transparent; border: 0; color: var(--ink); text-decoration: none; cursor: pointer; text-align: left; }
+.agent-row .eat-ck, .agent-row .eat-ck svg { width: 20px; height: 20px; }
+.agent-row .eat-ck .bite { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-line:nth-child(-n+6) .eat-ck .bite { animation: ckbite 2.8s ease-in-out 3; }
+}
+.agent-row .crumb { display: none; }
+.agent-line:has(.agent-row:hover), .agent-line:has(.agent-row[aria-selected="true"]) { background: var(--panel-2); }
+.agent-line:has(.agent-row[aria-selected="true"]) { box-shadow: inset 3px 0 var(--accent-ink); }
+.agent-list:focus-visible .agent-line:has(.agent-row[data-cursor]) { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.agent-row .agent-name { font-weight: 750; font-size: 13px; }
+.agent-row[data-ancestor] .agent-name { color: var(--ink-soft); font-weight: 550; }
+.agent-row .agent-status, .agent-row .agent-time { font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
+.agent-row .agent-status.waiting, .agent-row .agent-status.failed { color: var(--need); }
+.agent-list-empty { padding: 8px 12px; }
+.agent-fold, #closeAgent { flex: none; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel-2); cursor: pointer; padding: 2px 6px; }
+.agent-fold:hover, #closeAgent:hover { border-color: var(--ink-soft); }
+.agent-detail { padding: 14px 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#closeAgent, #agentVeil { display: none; }
+.agent-crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 5px; font-size: 11px; color: var(--ink-soft); margin-bottom: 12px; overflow-wrap: anywhere; }
+.agent-crumb a { color: inherit; }
+.agent-detail-head { display: flex; align-items: flex-start; gap: 10px; }
+.agent-detail-head .lin-tile { width: 35px; height: 35px; }
+.agent-detail-head h2 { margin: 0 0 2px; font-size: 21px; line-height: 1.16; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.agent-detail-head p, .agent-meta { margin: 0; font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.agent-meta { margin: 9px 0 0; display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.agent-meta strong { color: var(--ink); }
+.agent-meta strong.waiting, .agent-meta strong.failed { color: var(--need); }
+.agent-detail-section { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.agent-token-numbers { display: flex; flex-wrap: wrap; gap: 5px 21px; margin: 4px 0; color: var(--ink-soft); font-size: 12px; }
+.agent-token-numbers b { color: var(--ink); font-size: 19px; }
+.splitbar { display: flex; height: 8px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: var(--meter-track); }
+.splitbar i { flex: none; }
+.agent-axis { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; color: var(--ink-soft); }
+.agent-detail .lin-tl { margin-top: 7px; height: 13px; border: 1px solid var(--rule); }
+.agent-detail .lseg.live { animation: none; }
+.agent-helpers { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 5px; font-size: 12px; text-align: left; }
+.agent-helpers th, .agent-helpers td { padding: 4px 3px; border-bottom: 1px solid var(--rule); }
+.agent-helpers th { font-size: 10px; color: var(--ink-soft); }
+.agent-helpers th:first-child { width: 49%; }
+.agent-helpers th:nth-child(2) { width: 19%; }
+.agent-helpers td:not(:first-child) { color: var(--ink-soft); font-size: 11px; overflow-wrap: anywhere; }
+.agent-helpers a { display: flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+.agent-helpers tr:hover td { background: var(--panel-2); }
+.agent-helper-more { padding: 5px 0 0; margin-top: 5px; cursor: pointer; color: var(--accent-ink); }
+.agent-drill { margin-top: 15px; }
+.spend-page { max-width: none; margin: 0; padding-top: 20px; }
+.spend-page > h1 { margin-bottom: 4px; }
+.spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(290px, 370px); }
+.spend-page .col { min-width: 0; }
+.spend-page :is(.empty, footer, #banner) { overflow-wrap: anywhere; }
+@media (max-width: 1190px) {
+  .now-grid { grid-template-columns: minmax(0, 1.46fr) minmax(245px, 1fr); }
+}
+@media (max-width: 1100px) {
+  body { --rail: 56px; }
+  .room-rail { padding-inline: 5px; gap: 12px; }
+  .room-brand, .room-link, .room-project { justify-content: center; }
+  .room-brand span, .room-link span, .room-link small, .room-project-name, .room-projects h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-project .lamp { width: 10px; height: 10px; }
+}
+@media (max-width: 850px) {
+  .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
+  .agent-split { grid-template-columns: minmax(245px, .85fr) minmax(0, 1fr); gap: 8px; }
+  .agent-row .agent-time { display: none; }
+}
+@media (max-width: 690px) {
+  body { --rail: 0px; --top: 46px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
+  .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
+  .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border: 0; border-top: 1px solid var(--rule); padding: 0 5px env(safe-area-inset-bottom); }
+  .room-brand, .room-projects { display: none; }
+  .room-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; height: 100%; }
+  .room-link { display: flex; flex-direction: column; gap: 3px; padding: 3px; font-size: 10px; justify-content: center; }
+  .room-link span { position: static; width: auto; height: auto; clip-path: none; }
+  .room-link[aria-disabled="true"] span { font-size: 9px; }
+  .room-link small { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-size: 8px; line-height: 1; }
+  .room-top { padding-inline: 9px; gap: 7px; }
+  .room-top .mobile-mark { width: 24px; height: 24px; flex: none; }
+  :root:not([data-theme="dark"]) .room-top .mobile-mark.light-only,
+  :root[data-theme="dark"] .room-top .mobile-mark.dark-only { display: block; }
+  .room-summary, .room-actions { gap: 6px; }
+  .room-summary span { font-size: 10px; }
+  .room-summary b { font-size: 12px; }
+  .room-actions .iconbtn { font-size: 10px; padding: 5px; }
+  .room-top #notifyBtn { display: none; }
+  .now-page { padding: 12px 9px 14px; gap: 11px; }
+  .room-page h1 { font-size: 22px; }
+  .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .now-stack { gap: 10px; }
+  .room-recent ol { max-height: 155px; }
+  .now-panel, .room-today { padding: 8px 9px; }
+  .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
+  .work-path a[data-ancestor] { max-width: 24%; }
+  .spend-page { padding-inline: 11px; }
+  .agents-page { padding: 11px 8px 8px; gap: 8px; }
+  .agent-split { grid-template-columns: minmax(0, 1fr); }
+  .agent-row .agent-time { display: inline; }
+  .agent-detail { display: none; position: fixed; z-index: 11; inset: auto 0 0; max-height: 82dvh; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 20px var(--shadow); }
+  .agents-page[data-sheet] .agent-detail { display: block; }
+  .agents-page[data-sheet] #closeAgent { display: block; margin: 0 0 7px auto; }
+  .agents-page[data-sheet] #agentVeil { position: fixed; inset: 0; z-index: 10; border: 0; background: #120c1bc0; display: block; }
+}
+@media (max-width: 360px) {
+  .room-top .mobile-mark, .room-actions .demo-tag { display: none; }
+  .agent-row .agent-time { display: none; }
+}
+
 </style>
 </head>
 <body>
-<div class="chassis">
-  <div class="banner" id="banner" hidden></div>
-  <header class="masthead">
-    <div class="brand">
-      <img class="logo light-only" src="/assets/logo.png" alt="" width="68" height="68">
-      <img class="logo dark-only" src="/assets/logo-dark.png" alt="" width="68" height="68">
-      <div>
-        <h1 class="wordmark" id="wordmark" aria-label="Who Ate My Tokens?">Who Ate My Tokens?</h1>
-        <div class="tagline">your agents, caught snacking live</div>
+<div class="room-shell">
+  <aside class="room-rail" id="roomRail">
+    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens home">
+      <img class="light-only" src="/assets/logo.png" alt="" width="33" height="33">
+      <img class="dark-only" src="/assets/logo-dark.png" alt="" width="33" height="33">
+      <span>WAMT</span>
+    </a>
+    <nav class="room-nav" aria-label="Dashboard">
+      <a class="room-link" href="#/now" data-route="now" title="Now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg><span>Now</span></a>
+      <a class="room-link" href="#/agents" data-route="agents" title="Agents"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2 16v-2a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2m1-12a2.5 2.5 0 0 1 0 5m1 2a3 3 0 0 1 4 3v2"/></svg><span>Agents</span></a>
+      <a class="room-link" href="#/spend" data-route="spend" title="Spend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/></svg><span>Spend</span></a>
+      <span class="room-link" aria-disabled="true" title="Pull requests coming soon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span><small>soon</small></span>
+      <span class="room-link" aria-disabled="true" title="Board coming soon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span><small>soon</small></span>
+    </nav>
+    <section class="room-projects" aria-labelledby="roomProjectsTitle">
+      <h2 id="roomProjectsTitle">Projects</h2>
+      <div id="roomProjectList"></div>
+    </section>
+  </aside>
+
+  <main class="room-main">
+    <header class="room-top" id="roomTop">
+      <img class="mobile-mark light-only" src="/assets/logo.png" alt="WAMT" width="24" height="24">
+      <img class="mobile-mark dark-only" src="/assets/logo-dark.png" alt="WAMT" width="24" height="24">
+      <div class="room-summary" aria-label="Dashboard totals">
+        <span id="topAttention"><b>-</b> needs you</span>
+        <span id="topWorking"><b>-</b> working</span>
+        <span id="topTokens"><b>-</b> tokens today</span>
       </div>
-    </div>
-    <div class="mast-right">
-      <div class="ticket live-ticket"><span class="lamp" id="hdrLamp" aria-hidden="true"></span><span id="status" aria-live="off">Connecting</span></div>
-      <span class="demo-tag" id="demoTag" hidden>demo data</span>
-      <div class="clock" id="clock"></div>
-      <button class="iconbtn" id="notifyBtn" type="button" hidden>Notify me</button>
-      <button class="iconbtn" id="themeBtn" type="button">Light</button>
-    </div>
-  </header>
+      <div class="room-actions">
+        <span class="demo-tag" id="demoTag" hidden>Demo</span>
+        <button class="iconbtn" id="notifyBtn" type="button" hidden>Notify me</button>
+        <button class="iconbtn" id="themeBtn" type="button">Dark</button>
+      </div>
+    </header>
 
-  <section class="attention-bar" id="attentionBar" aria-labelledby="attentionTitle" hidden>
-    <div class="attention-head">
-      <h2 id="attentionTitle">Agent attention</h2>
-      <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
-    </div>
-    <div class="attention-list" id="attentionTickets"></div>
-  </section>
+    <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle">
+      <div class="now-head"><h1 id="nowTitle">Now</h1><span id="status" role="status">Connecting</span></div>
+      <div class="banner" id="banner" hidden></div>
+      <div class="now-grid">
+        <div class="now-stack">
+          <section class="room-panel now-panel" id="attentionBar" aria-labelledby="attentionTitle">
+            <div class="room-heading">
+              <h2 id="attentionTitle">Needs you</h2>
+              <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
+            </div>
+            <p class="room-empty" id="attentionEmpty">Checking for requests</p>
+            <div class="attention-list" id="attentionTickets"></div>
+          </section>
+          <section class="room-panel now-panel" aria-labelledby="runningTitle">
+            <div class="room-heading">
+              <h2 id="runningTitle">Running now</h2>
+              <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
+            </div>
+            <div id="runningProjects"><p class="room-empty">Reading T3 projects</p></div>
+          </section>
+        </div>
+        <section class="room-panel now-panel feed room-recent" aria-labelledby="h-feed">
+          <div class="room-heading">
+            <h2 id="h-feed">Recent</h2>
+            <div class="seg" id="feedFilters" role="group" aria-label="Recent activity filter">
+              <button type="button" data-f="all" aria-pressed="true">All</button>
+              <button type="button" data-f="key" aria-pressed="false">Milestones</button>
+            </div>
+          </div>
+          <ol id="feed" aria-live="off"></ol>
+        </section>
+      </div>
+      <section class="room-panel room-today" aria-labelledby="todayTitle">
+        <h2 id="todayTitle">Today</h2>
+        <div class="today-providers" id="todayProviders"></div>
+      </section>
+    </section>
 
-  <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+    <section class="room-page agents-page" id="agentsPage" aria-labelledby="agentsTitle" hidden>
+      <h1 id="agentsTitle">Agents</h1>
+      <div class="agent-split">
+        <section class="room-panel agent-browser" id="agentBrowser" aria-label="Browse agents">
+          <div class="agent-controls">
+            <label for="agentFamily">Family<select id="agentFamily"><option>Loading families</option></select></label>
+            <label for="agentSearch">Search by title<input type="search" id="agentSearch" placeholder="Search agents" autocomplete="off"></label>
+            <div class="seg agent-tabs" role="group" aria-label="Agent activity">
+              <button type="button" data-agent-view="running" aria-pressed="true">Running</button>
+              <button type="button" data-agent-view="history" aria-pressed="false">History</button>
+            </div>
+          </div>
+          <div class="agent-list" id="agentList" role="listbox" aria-label="Agents in this family" tabindex="0">
+            <div class="agent-list-content" id="agentListContent"></div>
+            <p class="room-empty agent-list-empty" id="agentListEmpty">Loading family</p>
+          </div>
+        </section>
+        <div id="agentVeil" aria-hidden="true"></div>
+        <section class="room-panel agent-detail" id="agentDetail" aria-label="Agent details">
+          <button id="closeAgent" type="button" aria-label="Close agent details">Close</button>
+          <div id="agentDetailBody"><p class="room-empty">Select an agent to see its activity.</p></div>
+        </section>
+      </div>
+    </section>
 
-  <main class="grid">
+    <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
+      <h1 id="spendTitle">Spend</h1>
+
+
+      <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+      <div class="grid">
     <div class="col">
       <section class="plate big" aria-labelledby="h-board">
         <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
@@ -765,60 +848,8 @@ footer b { font-weight: 800; }
     </div>
     <aside class="side">
       <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
-      <section class="plate feed" aria-labelledby="h-feed">
-        <div class="feed-head">
-          <h2 class="ticket t-rose" id="h-feed">Crumbs</h2>
-          <div class="seg" id="feedFilters" role="group" aria-label="Feed filter">
-            <button type="button" data-f="all" aria-pressed="true">All</button>
-            <button type="button" data-f="key" aria-pressed="false">Milestones</button>
-          </div>
-        </div>
-        <ol id="feed" aria-live="off"></ol>
-      </section>
     </aside>
-  </main>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-  <!-- https://claude.com/icon.svg -->
-  <symbol id="logo-claude" viewBox="0 0 248 248">
-    <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
-  </symbol>
-  <!-- https://chatgpt.com/cdn/assets/sprites-shell-41232287.svg#sidebar-codex -->
-  <symbol id="logo-codex" viewBox="0 0 20 20">
-    <path d="M6.426 7.122a.665.665 0 0 1 .912.229l1.257 2.093c.205.343.205.771 0 1.114l-1.257 2.094a.665.665 0 0 1-1.14-.684L7.376 10l-1.18-1.967a.665.665 0 0 1 .229-.912M13.694 11.643a.665.665 0 0 1 0 1.33h-2.77a.665.665 0 0 1 0-1.33z"/>
-    <path fill-rule="evenodd" d="M7.578.961C9.262.51 10.753.998 11.9 2.055c1.585-.329 3.486.098 4.716 1.328a4.9 4.9 0 0 1 1.327 4.488 4.9 4.9 0 0 1-2.13 7.944 4.897 4.897 0 0 1-7.943 2.129 4.898 4.898 0 0 1-5.815-5.816 4.902 4.902 0 0 1 2.129-7.945A4.9 4.9 0 0 1 7.578.96m3.639 2.284c-.892-.943-2.005-1.344-3.295-.999a3.58 3.58 0 0 0-2.554 2.63l-.095.397-.398.094a3.575 3.575 0 0 0-1.63 6.081l.298.282-.117.392a3.575 3.575 0 0 0 4.45 4.451l.393-.117.282.297a3.574 3.574 0 0 0 6.08-1.629l.095-.398.397-.095a3.575 3.575 0 0 0 1.63-6.08l-.297-.281.117-.393a3.58 3.58 0 0 0-.897-3.554c-.95-.949-2.548-1.266-3.785-.897l-.393.117z" clip-rule="evenodd"/>
-  </symbol>
-  <!-- https://opencode.ai/brand/files/opencode-logo-transparent-light.svg -->
-  <symbol id="logo-opencode" viewBox="0 0 240 300">
-    <path d="M180 240H60V120H180V240Z" fill-opacity="0.2"/>
-    <path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z"/>
-  </symbol>
-  <!-- https://antigravity.google/assets/image/icons/sprite-icons.svg#antigravity -->
-  <symbol id="logo-antigravity" viewBox="0 -960 960 960">
-    <path d="M482.04-859.61Q557.08-860 597-803.84t70,127.77q25.23,61.92 49.23,137.5t50.93,151.03q26.3,72.47 57.65,137.05T897-139.62q6.46,8.08 6.46,16.96T897-107.69t-16.35,6.38t-17.1-6.11q-76.71-64.2-122.32-140.01T646.48-376.6q-34.64-38.4-74.56-61.21t-89.63-22.42q-49.72-0.38-89.89,22.42T317.82-376.6q-49.36,53.37-94.98,129.18T100.52-107.42q-7.21,6.42-16.91,6.11t-16.54-6.58q-6.46-5.88-6.27-14.77t6.65-16.96q40.46-45.92 71.81-110.69t57.65-137.24Q223.85-463 247.85-538.3t49.23-137.77q29.18-71.36 69.55-127.64t115.41-55.9Zm-87.46,93.88q-31.27,48.5-53.88,102.27q-35.31,81.54-60.92,169.19T222.31-326.61q24.73-33.65 48.21-62.32t48.87-51.52q36.15-31.54 75.31-48.35t87.35-16.81t87.35,16.81t75.69,48.35q25,22.85 48.48,51.52t48.21,62.32q-31.85-80-57.46-167.65T623.77-663.46q-23-53.77-54.27-102.27t-87.46-48.5t-87.46,48.5Z"/>
-  </symbol>
-</defs></svg>
-  <section class="plate big" aria-labelledby="h-lineage" id="lineageSection">
-    <div class="chart-head">
-      <h2 class="ticket t-rose" id="h-lineage">Who spawned whom</h2>
-      <div class="lin-tools">
-        <span class="lin-family">
-          <label class="muted" for="linRoot">Family</label>
-          <select class="lin-select" id="linRoot"></select>
-        </span>
-        <span class="seg" id="linFilters" role="group" aria-label="Lineage filter">
-          <button type="button" id="linActive" data-lin-view="active" aria-pressed="false">Active</button>
-          <button type="button" id="linInactive" data-lin-view="inactive" aria-pressed="false">Inactive</button>
-          <button type="button" id="linAll" data-lin-view="all" aria-pressed="false">All</button>
-        </span>
-        <button type="button" class="iconbtn" id="linFold" aria-disabled="true" title="Everything is already folded">Fold branches</button>
-        <button type="button" class="iconbtn" id="linOpen" aria-disabled="true" title="Everything is already open">Open all</button>
-        <button type="button" class="iconbtn" id="linRefresh">Refresh</button>
       </div>
-    </div>
-    <div id="lineageBody"><p class="empty">Growing the family tree...</p></div>
-  </section>
-
   <section class="plate big" aria-labelledby="h-days">
     <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
       <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
@@ -846,7 +877,29 @@ footer b { font-weight: 800; }
   </section>
 
   <footer id="foot"></footer>
+    </section>
+  </main>
 </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <!-- https://claude.com/icon.svg -->
+  <symbol id="logo-claude" viewBox="0 0 248 248">
+    <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
+  </symbol>
+  <!-- https://chatgpt.com/cdn/assets/sprites-shell-41232287.svg#sidebar-codex -->
+  <symbol id="logo-codex" viewBox="0 0 20 20">
+    <path d="M6.426 7.122a.665.665 0 0 1 .912.229l1.257 2.093c.205.343.205.771 0 1.114l-1.257 2.094a.665.665 0 0 1-1.14-.684L7.376 10l-1.18-1.967a.665.665 0 0 1 .229-.912M13.694 11.643a.665.665 0 0 1 0 1.33h-2.77a.665.665 0 0 1 0-1.33z"/>
+    <path fill-rule="evenodd" d="M7.578.961C9.262.51 10.753.998 11.9 2.055c1.585-.329 3.486.098 4.716 1.328a4.9 4.9 0 0 1 1.327 4.488 4.9 4.9 0 0 1-2.13 7.944 4.897 4.897 0 0 1-7.943 2.129 4.898 4.898 0 0 1-5.815-5.816 4.902 4.902 0 0 1 2.129-7.945A4.9 4.9 0 0 1 7.578.96m3.639 2.284c-.892-.943-2.005-1.344-3.295-.999a3.58 3.58 0 0 0-2.554 2.63l-.095.397-.398.094a3.575 3.575 0 0 0-1.63 6.081l.298.282-.117.392a3.575 3.575 0 0 0 4.45 4.451l.393-.117.282.297a3.574 3.574 0 0 0 6.08-1.629l.095-.398.397-.095a3.575 3.575 0 0 0 1.63-6.08l-.297-.281.117-.393a3.58 3.58 0 0 0-.897-3.554c-.95-.949-2.548-1.266-3.785-.897l-.393.117z" clip-rule="evenodd"/>
+  </symbol>
+  <!-- https://opencode.ai/brand/files/opencode-logo-transparent-light.svg -->
+  <symbol id="logo-opencode" viewBox="0 0 240 300">
+    <path d="M180 240H60V120H180V240Z" fill-opacity="0.2"/>
+    <path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z"/>
+  </symbol>
+  <!-- https://antigravity.google/assets/image/icons/sprite-icons.svg#antigravity -->
+  <symbol id="logo-antigravity" viewBox="0 -960 960 960">
+    <path d="M482.04-859.61Q557.08-860 597-803.84t70,127.77q25.23,61.92 49.23,137.5t50.93,151.03q26.3,72.47 57.65,137.05T897-139.62q6.46,8.08 6.46,16.96T897-107.69t-16.35,6.38t-17.1-6.11q-76.71-64.2-122.32-140.01T646.48-376.6q-34.64-38.4-74.56-61.21t-89.63-22.42q-49.72-0.38-89.89,22.42T317.82-376.6q-49.36,53.37-94.98,129.18T100.52-107.42q-7.21,6.42-16.91,6.11t-16.54-6.58q-6.46-5.88-6.27-14.77t6.65-16.96q40.46-45.92 71.81-110.69t57.65-137.24Q223.85-463 247.85-538.3t49.23-137.77q29.18-71.36 69.55-127.64t115.41-55.9Zm-87.46,93.88q-31.27,48.5-53.88,102.27q-35.31,81.54-60.92,169.19T222.31-326.61q24.73-33.65 48.21-62.32t48.87-51.52q36.15-31.54 75.31-48.35t87.35-16.81t87.35,16.81t75.69,48.35q25,22.85 48.48,51.52t48.21,62.32q-31.85-80-57.46-167.65T623.77-663.46q-23-53.77-54.27-102.27t-87.46-48.5t-87.46,48.5Z"/>
+  </symbol>
+</defs></svg>
 <p class="attention-notice" id="attentionNotice" aria-live="polite" aria-atomic="true"></p>
 <div id="drill" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="drillTitle" tabindex="-1">
@@ -909,15 +962,17 @@ function family(model) { model = model || ""; return model.includes("opus") ? 0 
 const FAM = ["Opus", "Sonnet", "Haiku", "Other", "GPT"];
 function modelName(m) {
   if (!m) return "Unknown";
-  const x = m.replace(/^claude-/, "").replace(/\[.*\]$/, "");
-  const p = x.split("-");
-  if (!m.startsWith("claude-")) {
-    // Other providers' models, e.g. a Codex subagent: "gpt-6.1-sol" reads "GPT 6.1 Sol".
-    return p.map((q) => (q === "gpt" ? "GPT" : q.charAt(0).toUpperCase() + q.slice(1))).join(" ");
+  const id = m.split("/").at(-1).replace(/\[.*\]$/, "");
+  const plain = id.replace(/^claude-/, "");
+  if (id.startsWith("claude-")) {
+    const [name, ...parts] = plain.split("-");
+    const version = parts.filter((part) => /^\d{1,2}$/.test(part)).join(".");
+    return name[0].toUpperCase() + name.slice(1) + (version ? " " + version : "");
   }
-  const name = p[0].charAt(0).toUpperCase() + p[0].slice(1);
-  const ver = p.slice(1).filter((q) => /^\d+$/.test(q)).join(".");
-  return ver ? name + " " + ver : name;
+  const free = /-free$/.test(plain);
+  const name = plain.replace(/-free$/, "").split(/[-_]/).filter(Boolean).map((part) =>
+    /^(gpt|glm|hy4|api)$/.test(part) ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1)).join(" ");
+  return (name || id) + (free ? " (free)" : "");
 }
 const sw = (fam) => `<i class="sw m${fam}" aria-hidden="true"></i>`;
 // A model as a sticker chip: the site's pastel fill, ink text.
@@ -926,49 +981,6 @@ const chip = (model) => `<span class="chip c${family(model)}" title="${esc(model
 
 // The wordmark, drawn in chunky pixels like the `clean` banner: a 5x7 grid
 // per letter, filled with a vertical gradient, with a hard ink shadow.
-const GLYPHS = {
-  W: ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
-  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-  O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-  Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-  "?": ["01110", "10001", "00001", "00010", "00100", "00000", "00100"],
-};
-function pixelWordmark(text) {
-  const rects = [];
-  let x = 0;
-  for (const ch of text) {
-    if (ch === " ") { x += 3; continue; }
-    const g = GLYPHS[ch];
-    if (!g) continue;
-    g.forEach((row, y) => {
-      // Merge runs of lit pixels in a row into one rect: no seams.
-      let run = -1;
-      for (let i = 0; i <= 5; i++) {
-        const on = i < 5 && row[i] === "1";
-        if (on && run < 0) run = i;
-        if (!on && run >= 0) { rects.push([x + run, y, i - run]); run = -1; }
-      }
-    });
-    x += 6;
-  }
-  // Two units per pixel keeps every edge, and the half-pixel shadow, on
-  // whole numbers, so crisp edges never round unevenly.
-  const w = x * 2, h = 7 * 2 + 1;
-  const body = (dx, dy, fill) => rects.map(([rx, ry, rw]) => `<rect x="${rx * 2 + dx}" y="${ry * 2 + dy}" width="${rw * 2}" height="2" style="fill:${fill}"/>`).join("");
-  return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="Who Ate My Tokens?">
-    <defs><linearGradient id="wm" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${h}">
-      <stop offset="0" style="stop-color:var(--w-top)"/><stop offset=".55" style="stop-color:var(--w-mid)"/><stop offset="1" style="stop-color:var(--w-bot)"/>
-    </linearGradient></defs>
-    <g>${body(1, 1, "var(--w-shadow)")}</g><g>${body(0, 0, "url(#wm)")}</g></svg>`;
-}
-$("wordmark").innerHTML = pixelWordmark("WHO ATE MY TOKENS?");
 const APPS = { t3: "T3", t3code: "T3 Code", desktop: "Claude Desktop", cli: "Claude CLI", sdk: "SDK", notetaker: "Note-taker", codex: "Codex", other: "Other" };
 const EP = { "t3-code": "T3 Code", "claude-desktop": "Claude Desktop", cli: "Claude CLI", "sdk-ts": "SDK" };
 const tokTotal = (t) => (t ? t.reduce((a, b) => a + b, 0) : 0);
@@ -1062,9 +1074,9 @@ document.addEventListener("pointerleave", () => tip.classList.remove("show"));
     const next = isDark() ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("sb-theme", next); } catch (_) {}
-    label(); S.sparkKey = ""; renderSpark(); renderDays(true);
+    label(); redrawSpendCharts();
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); S.sparkKey = ""; renderSpark(); renderDays(true); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); redrawSpendCharts(); });
 })();
 
 // ------------------------------------------------------------------ header + readout
@@ -1082,20 +1094,11 @@ function renderHeader() {
     banner.hidden = false;
     banner.textContent = "T3 changed some fields this dashboard reads, so some thread numbers may be wrong: " + h.warnings.join("; ") + ".";
   } else banner.hidden = true;
-  const live = L.threads.some((t) => t.run && t.run.status !== "waiting") || L.subs.some((s) => s.status === "running");
-  const need = L.today.waiting > 0;
-  $("hdrLamp").className = "lamp" + (need ? " need" : live ? " on" : "");
 }
 function renderStatus() {
-  const st = $("status");
-  if (!S.connected) { st.innerHTML = "Reconnecting to the dashboard"; return; }
-  const L = S.live; if (!L) return;
-  const ev = L.health.last_event;
-  const evtxt = ev ? "last T3 event <b>" + ago(now() - ev) + (now() - ev < 45000 ? "" : " ago") + "</b>" : "no T3 events yet";
-  st.innerHTML = "Live, updated <b>" + Math.max(0, Math.round((now() - S.lastMsg) / 1000)) + "s</b> ago, " + evtxt;
-  const c = $("clock");
-  const d = local(now());
-  c.innerHTML = `<span class="din">${hhmm(now())}</span>${WEEK[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
+  const status = $("status");
+  if (!S.connected) { setRoomText(status, S.live ? "Reconnecting" : "Connecting"); return; }
+  setRoomText(status, DEMO ? "Demo data" : S.live?.health.t3 === "down" ? "T3 unavailable" : "Live");
 }
 function renderReadout() {
   const L = S.live; if (!L) return;
@@ -1544,7 +1547,7 @@ function renderFeed() {
   let items = [...S.feed.values()];
   if (S.feedFilter === "key") items = items.filter((f) => KEY_KINDS.has(f.k));
   items.sort((a, b) => b.ts - a.ts);
-  items = items.slice(0, 160);
+  items = items.slice(0, 50);
   const existing = new Map();
   for (const el of list.children) existing.set(el.dataset.key, el);
   let prev = null;
@@ -1552,7 +1555,7 @@ function renderFeed() {
   for (const f of items) {
     seen.add(f.id);
     const { k, t } = feedText(f);
-    const html = `<span class="time num">${hhmmss(f.ts)}</span><span class="k ${k}" aria-hidden="true"></span><span class="what">${t}</span>`;
+    const html = `<span class="time num">${hhmm(f.ts)}</span><span class="k ${k}" aria-hidden="true"></span><span class="what">${t}</span>`;
     let el = existing.get(f.id);
     if (!el) {
       el = document.createElement("li"); el.dataset.key = f.id;
@@ -1645,7 +1648,7 @@ function renderSpark() {
   $("sparkLegend").innerHTML = (unit ? '<span class="muted">Each column is five minutes, as a share of the last limit</span>' : '<span class="muted">Each column is five minutes of weighted usage</span>') + fams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 }
 let resizeT = 0;
-addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { S.sparkKey = ""; renderSpark(); renderDays(true); }, 150); });
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { redrawSpendCharts(); }, 150); });
 
 // ------------------------------------------------------------------ days
 function stripSvg(d, isToday, maxW, width) {
@@ -2335,27 +2338,25 @@ function renderFoot() {
   const h = L.health;
   $("foot").innerHTML = `<span>Reads T3, Claude Code and Codex files read-only.</span>
     <span>T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
-    <span>This dashboard itself: <b>${(h.mem / 1048576).toFixed(1)} MB</b> memory, ${h.cpu}% CPU, up ${dur(h.uptime * 1000)}.</span>`;
+    <span title="${h.cpu}% of one core in the last sample">Dashboard: <b>${(h.mem / 1048576).toFixed(1)} MB</b>, ${h.cpu_machine ?? 0}% of this PC (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}.</span>`;
 }
 
 // ------------------------------------------------------------------ ticking
 function tick() {
   const t = now();
-  for (const el of document.querySelectorAll("[data-since]")) {
+  for (const el of $("spendPage").querySelectorAll("[data-since]")) {
     const age = t - Number(el.dataset.since);
-    const v = el.classList.contains("attention-age") ? attentionDuration(age) : dur(age);
+    const v = dur(age);
     if (el.textContent !== v) el.textContent = v;
   }
-  for (const el of document.querySelectorAll("[data-until]")) { const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
-  for (const el of document.querySelectorAll("[data-ago]")) {
+  for (const el of $("spendPage").querySelectorAll("[data-until]")) { const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
+  for (const el of $("spendPage").querySelectorAll("[data-ago]")) {
     const ms = t - Number(el.dataset.ago);
     const a = ago(ms);
     const v = Number(el.dataset.ago) ? (a === "now" || el.classList.contains("ago") ? a : a + " ago") : "";
     if (el.textContent !== v) el.textContent = v;
   }
-  renderStatus();
 }
-setInterval(tick, 1000);
 
 // ------------------------------------------------------------------ standup
 // Plain text for a standup, from the days payload: metadata only.
@@ -2457,13 +2458,6 @@ function alerts(L) {
   const w = plateOf(L);
   const pct = w && w.active && w.cap && w.pct != null ? w.pct : null;
   const waiting = L.threads.filter((t) => t.waiting || (t.run && t.run.status === "waiting"));
-  const eating = L.threads.filter((t) => t.run && t.run.status !== "waiting").length;
-  const parts = [];
-  if (pct != null) parts.push(`${Math.round(pct * 100)}%`);
-  if (eating) parts.push(`${eating} eating`);
-  attentionState.title = [...parts, "Who Ate My Tokens"].join(" · ");
-  attentionState.legacyWaiting = waiting.length;
-  attentionUpdateTitle();
   // Favicon: a ring that fills with the plate, a red dot when a thread waits.
   const key = `${pct == null ? "-" : Math.round(pct * 50)}|${waiting.length > 0}`;
   if (A.icon && key !== A.key) {
@@ -2523,7 +2517,7 @@ function alerts(L) {
 // ------------------------------------------------------------------ drill-down
 // One thread's day: runs, tool counts, subagents and a 10-minute token
 // timeline, fetched on demand from /api/thread (counts and names only).
-const D = { id: null, day: null, opener: null, timer: 0, seq: 0 };
+const D = { id: null, day: null, opener: null, fetchedAt: 0, seq: 0 };
 const drillEl = $("drill"), drillBody = $("drillBody");
 
 function openDrill(id, opener, day) {
@@ -2535,19 +2529,17 @@ function openDrill(id, opener, day) {
   document.body.style.overflow = "hidden";
   if (!again) drillBody.innerHTML = '<span class="ticket t-sky">Thread</span><p class="none">Loading the day for this thread.</p>';
   loadDrill(id, !again, day);
-  clearInterval(D.timer);
-  D.timer = setInterval(() => loadDrill(id, false, day), 20000);
   if (!again) $("drillClose").focus();
 }
 function closeDrill() {
   if (drillEl.hidden) return;
   drillEl.hidden = true; D.id = null; D.day = null; D.seq++;
-  clearInterval(D.timer);
   document.body.style.overflow = "";
   const o = D.opener; D.opener = null;
   if (o && o.isConnected) o.focus();
 }
 function loadDrill(id, first, day) {
+  D.fetchedAt = performance.now();
   const seq = ++D.seq;
   const url = DEMO ? "/assets/demo/thread.json"
     : "/api/thread?id=" + encodeURIComponent(id) + (day ? "&day=" + encodeURIComponent(day) : "");
@@ -2662,232 +2654,99 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ stream
-// While the tab is hidden, keep the data and the alerts (title, favicon,
-// notifications) current but skip drawing; draw once when it is shown again.
-function drawAll() {
-  if (S.live) { renderHeader(); renderReadout(); renderBoard(); renderWindow(); renderSpark(); renderFoot(); tick(); }
-  if (S.days) renderDays(false);
-  renderFeed();
+function redrawSpendCharts() {
+  if (document.hidden || ROOM.route?.name !== "spend") return;
+  S.sparkKey = "";
+  renderSpark();
+  renderDays(true);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.behind) { S.behind = false; drawAll(); } });
+function drawSpend() {
+  if (document.hidden) return;
+  if (S.live) { renderReadout(); renderBoard(); renderWindow(); renderSpark(); renderFoot(); tick(); }
+  if (S.days) renderDays(false);
+  if (S.days && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+}
+function drawAll() {
+  renderHeader();
+  renderStatus();
+  drawShell();
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (ROOM.route?.name === "now") renderFeed();
+  if (ROOM.route?.name === "agents") syncAgents();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) drawAll(); });
 function onLive(L) {
-  S.live = L; S.skew = L.now - Date.now(); S.lastMsg = Date.now();
-  if (document.hidden) S.behind = true;
-  else { renderHeader(); renderReadout(); renderBoard(); renderWindow(); renderSpark(); renderFoot(); tick(); }
+  S.live = L;
+  S.skew = L.now - Date.now();
+  if (document.hidden) return;
+  renderHeader();
+  renderStatus();
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (!ROOM.summary) drawShell();
   alerts(L);
 }
-function onDays(raw) { S.rawDays = raw; S.days = JSON.parse(raw); if (document.hidden) S.behind = true; else { renderDays(false); renderReadout(); } }
-function onFeed(items, fresh) {
-  for (const f of items) { if (fresh && !S.feed.has(f.id)) S.fresh.add(f.id); S.feed.set(f.id, f); }
-  if (S.feed.size > 600) { const sorted = [...S.feed.values()].sort((a, b) => a.ts - b.ts); for (const f of sorted.slice(0, S.feed.size - 600)) S.feed.delete(f.id); }
-  if (document.hidden) S.behind = true; else renderFeed();
+function onDays(raw) {
+  S.rawDays = raw;
+  S.days = JSON.parse(raw);
+  if (document.hidden) return;
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (!ROOM.summary) drawShell();
 }
-function connect() {
-  const params = new URLSearchParams(location.search);
-  if (DEMO) {
-    fetch("/assets/demo/state.json").then((r) => r.json()).then((s) => {
-      S.skew = s.live.now - Date.now();
-      S.connected = true;
-      onLive(s.live); S.lastMsg = now();
-      onDays(JSON.stringify(s.days)); onFeed(s.feed, false);
-      loadLineage();
-      loadWhen(params.get("timeline"));
-      if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day"));
-    });
-    return;
+function onFeed(items, fresh) {
+  for (const event of items) {
+    if (fresh && !S.feed.has(event.id) && !document.hidden) S.fresh.add(event.id);
+    S.feed.set(event.id, event);
   }
-  if (params.has("snapshot")) {
-    fetch("/api/state").then((r) => r.json()).then((s) => { S.connected = true; onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadLineage(); loadWhen(params.get("timeline")); if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day")); });
+  if (S.feed.size > 600) {
+    const sorted = [...S.feed.values()].sort((a, b) => a.ts - b.ts);
+    for (const event of sorted.slice(0, S.feed.size - 600)) S.feed.delete(event.id);
+  }
+  if (!document.hidden && ROOM.route?.name === "now") renderFeed();
+}
+const PARAMS = new URLSearchParams(location.search);
+function connect() {
+  function initial(state) {
+    S.connected = true;
+    onLive(state.live);
+    onDays(JSON.stringify(state.days));
+    onFeed(state.feed, false);
+    loadLineage();
+    if (PARAMS.get("thread")) openDrill(PARAMS.get("thread"), null, PARAMS.get("day"));
+  }
+  if (DEMO || PARAMS.has("snapshot")) {
+    fetch(DEMO ? "/assets/demo/state.json" : "/api/state")
+      .then((response) => {
+        if (!response.ok) throw Error("Dashboard unavailable");
+        return response.json();
+      })
+      .then(initial)
+      .catch(() => setRoomText($("status"), "Dashboard unavailable"));
     return;
   }
   const es = new EventSource("/events");
-  es.addEventListener("hello", (e) => {
-    S.connected = true;
-    const s = JSON.parse(e.data);
-    S.feed.clear(); $("feed").innerHTML = ""; S.feedReady = false;
-    // Live first: it carries the time zone every other panel formats with.
-    onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadLineage(); loadWhen();
+  es.addEventListener("hello", (event) => {
+    S.feed.clear();
+    initial(JSON.parse(event.data));
   });
-  es.addEventListener("live", (e) => { S.connected = true; onLive(JSON.parse(e.data)); });
-  es.addEventListener("days", (e) => onDays(e.data));
-  es.addEventListener("feed", (e) => onFeed(JSON.parse(e.data), true));
+  es.addEventListener("live", (event) => { S.connected = true; onLive(JSON.parse(event.data)); });
+  es.addEventListener("days", (event) => onDays(event.data));
+  es.addEventListener("feed", (event) => onFeed(JSON.parse(event.data), true));
+  es.addEventListener("lineage", () => {
+    loadLineage({ update: true });
+    if (!document.hidden && D.id && performance.now() - D.fetchedAt > 10000) loadDrill(D.id, false, D.day);
+  });
   es.onopen = () => { S.connected = true; S.retry = 1000; };
   es.onerror = () => {
-    S.connected = false; renderStatus(); $("hdrLamp").className = "lamp";
-    // The browser retries dropped streams itself, but gives up for good
-    // after an HTTP error (a restart mid-request, the connection cap).
-    // Then reconnect here, backing off up to 30 s.
+    S.connected = false;
+    if (!document.hidden) renderStatus();
     if (es.readyState === EventSource.CLOSED) {
       S.retry = Math.min(30000, (S.retry || 1000) * 2);
       setTimeout(connect, S.retry);
     }
   };
 }
-// ---------------------------------------------------------------- attention
-const attentionState = {
-  items: [], now: 0, waiting: null, expanded: false,
-  title: "Who Ate My Tokens", legacyWaiting: 0
-};
-const attentionLimit = 5;
-const attentionPriority = new Map([["waiting", 0], ["failed", 1], ["live", 2]]);
-function attentionSetInset() {
-  const bar = $("attentionBar");
-  const height = bar.hasAttribute("data-attention-urgent") && !bar.hidden ? bar.offsetHeight + 12 : 0;
-  document.documentElement.style.setProperty("--attention-inset", height + "px");
-}
-new ResizeObserver(attentionSetInset).observe($("attentionBar"));
-function attentionUpdateTitle() {
-  const count = attentionState.waiting?.size ?? attentionState.legacyWaiting;
-  const title = (count ? `(${count}) ` : "") + attentionState.title;
-  if (document.title !== title) document.title = title;
-}
-function attentionDuration(ms) {
-  const minutes = Math.max(0, Math.floor(ms / 60000));
-  if (!minutes) return "less than a minute";
-  if (minutes < 60) return minutes + " min";
-  if (minutes < 1440) return Math.floor(minutes / 60) + " h";
-  const days = Math.floor(minutes / 1440);
-  return days + (days === 1 ? " day" : " days");
-}
-function attentionUpdateTicket(button, node) {
-  const title = node.title || "Untitled agent";
-  const provider = node.provider || "";
-  if (button.dataset.attentionStatus !== node.status || button.dataset.attentionProvider !== provider) {
-    const icons = button.querySelector(".attention-icons");
-    icons.innerHTML = (node.status === "live" ? linCookie() : linLamp(node.status)) + linTile(node, true);
-    icons.setAttribute("aria-label", linProv(provider)[1]);
-    button.dataset.attentionStatus = node.status;
-    button.dataset.attentionProvider = provider;
-  }
-  button.dataset.attentionRootId = node.root_id;
-  const name = button.querySelector(".attention-name");
-  name.textContent = name.title = title;
-  const request = node.status === "waiting" ? node.waiting_kind : "";
-  const kind = request?.replace(/[_-]+/g, " ");
-  button.querySelector(".attention-status").textContent = [linStatus(node, true), kind].filter(Boolean).join(" · ");
-  button.querySelector(".attention-model").textContent = node.model ? modelName(node.model) : "";
-  const time = button.querySelector(".attention-time");
-  const age = time.querySelector(".attention-age");
-  time.hidden = !(Number.isFinite(node.since) && node.since > 0);
-  if (time.hidden) delete age.dataset.since;
-  else {
-    age.dataset.since = node.since;
-    age.textContent = attentionDuration(attentionState.now - node.since);
-  }
-  time.firstElementChild.textContent = node.status === "failed" ? " · " : " · for ";
-  time.querySelector(".attention-ago").textContent = node.status === "failed" ? " ago" : "";
-}
-function attentionRenderTickets() {
-  const bar = $("attentionBar"), more = $("attentionMore"), list = $("attentionTickets");
-  const active = document.activeElement;
-  const focused = bar.contains(active);
-  const { items, expanded } = attentionState;
-  const extra = Math.max(0, items.length - attentionLimit);
-  const visible = expanded ? items : items.slice(0, attentionLimit);
-  const current = new Map(Array.from(list.children, (button) => [button.dataset.attentionId, button]));
-  for (const [index, node] of visible.entries()) {
-    const existing = current.get(node.id);
-    const button = existing || document.createElement("button");
-    if (!existing) {
-      button.type = "button";
-      button.className = "attention-ticket";
-      button.dataset.attentionId = node.id;
-      button.innerHTML = '<span class="attention-icons" role="img"></span><span class="attention-copy">' +
-        '<span class="attention-name"></span><span class="attention-details"><span class="attention-status"></span>' +
-        '<span class="attention-time"><span></span><span class="attention-age num"></span><span class="attention-ago"></span></span></span>' +
-        '<span class="attention-model"></span></span>';
-    }
-    attentionUpdateTicket(button, node);
-    const next = list.children[index] || null;
-    if (next !== button) {
-      if (existing && list.moveBefore) list.moveBefore(button, next);
-      else list.insertBefore(button, next);
-    }
-    current.delete(node.id);
-  }
-  for (const button of current.values()) button.remove();
-  more.hidden = !extra;
-  more.textContent = expanded ? "Show fewer" : `+${extra} more`;
-  more.setAttribute("aria-expanded", String(expanded));
-  bar.dataset.attentionCount = items.length;
-  bar.toggleAttribute("data-attention-urgent", items.some((node) => node.status !== "live"));
-  bar.toggleAttribute("data-attention-expanded", expanded);
-  if (bar.hidden || !items.length) bar.classList.toggle("attention-enter", items.length > 0);
-  bar.hidden = !items.length;
-  attentionSetInset();
-  if (focused && (document.activeElement !== active || active.hidden || bar.hidden)) {
-    const fallback = !more.hidden ? more : list.firstElementChild || $("boardFilter");
-    (bar.contains(active) && !active.hidden ? active : fallback).focus({ preventScroll: true });
-  }
-}
-function renderAttention(d) {
-  const hasAttention = Array.isArray(d.attention);
-  const items = (hasAttention ? d.attention : [])
-    .map((node) => node.status === "error" ? { ...node, status: "failed" } : node)
-    .filter((node) => attentionPriority.has(node.status))
-    .sort((a, b) => attentionPriority.get(a.status) - attentionPriority.get(b.status));
-  const waiting = items.filter((node) => node.status === "waiting");
-  const added = waiting.filter((node) => !attentionState.waiting?.has(node.id));
-  const names = added.map((node) => node.title || "An agent");
-  $("attentionNotice").textContent = names.length
-    ? new Intl.ListFormat("en").format(names) + (names.length === 1 ? " is waiting for you." : " are waiting for you.")
-    : "";
-  attentionState.waiting = hasAttention ? new Set(waiting.map((node) => node.id)) : null;
-  attentionState.items = items;
-  attentionState.now = d.now;
-  // A change in priority can move the focused ticket past the first five.
-  const focusedId = document.activeElement?.dataset.attentionId;
-  attentionState.expanded = items.length > attentionLimit && (attentionState.expanded ||
-    items.findIndex((node) => node.id === focusedId) >= attentionLimit);
-  attentionRenderTickets();
-  attentionUpdateTitle();
-}
-async function attentionJump(button) {
-  const { attentionId: id, attentionRootId: root } = button.dataset;
-  if (LIN.rootId !== root || LIN.data?.root_id !== root) {
-    linSetRoot(root);
-    const d = await loadLineage();
-    if (d?.root_id !== root) return;
-  }
-  linJump(id);
-}
-$("attentionMore").addEventListener("click", () => {
-  attentionState.expanded = !attentionState.expanded;
-  attentionRenderTickets();
-});
-$("attentionTickets").addEventListener("click", (e) => {
-  const button = e.target.closest(".attention-ticket");
-  if (button) attentionJump(button);
-});
-$("attentionTickets").addEventListener("keydown", (e) => {
-  const button = e.target.closest(".attention-ticket");
-  if (button && e.key === "Enter") {
-    e.preventDefault();
-    if (!e.repeat) button.click();
-  }
-});
 
-// ---------------------------------------------------------------- lineage
-// The family map and cards share the same filter, folds and leaf groups.
-const linParams = new URLSearchParams(location.search);
-const linViews = ["active", "inactive", "all"];
-function linInitialView() {
-  const preset = linViews.find((view) => linParams.has(view));
-  if (preset) return preset;
-  if (linParams.has("moving")) return "active";
-  try {
-    const saved = localStorage.getItem("wamt-lineage-view");
-    if (linViews.includes(saved)) return saved;
-  } catch (_) {}
-  return null;
-}
-const LIN = {
-  data: null, rootId: linParams.get("root"), viewChoice: linInitialView(), view: "all",
-  folded: new Set(), openGroups: new Set(), visible: new Set(), flat: new Map(),
-  parent: new Map(), seq: 0, request: 0, loaded: false, foldApplied: false,
-  selected: null, mapFocus: null, helpersFolded: false, openRows: new Set()
-};
-const LIN_MAP_LIMIT = 8;
+let cookieSequence = 0;
 const LIN_LOGO = { claude: "logo-claude", codex: "logo-codex", opencode: "logo-opencode", gemini: "logo-antigravity" };
 function linProv(p) {
   p = p || "";
@@ -2908,7 +2767,7 @@ function linTile(node, sm) {
   return `<span class="${cls}" title="${esc(label)}"><svg aria-hidden="true"><use href="#${LIN_LOGO[k]}"/></svg></span>`;
 }
 function linCookie() {
-  const id = "ck" + (++LIN.seq);
+  const id = "ck" + (++cookieSequence);
   return `<span class="eat-ck" aria-hidden="true"><svg viewBox="0 0 30 30"><defs><mask id="${id}"><rect width="30" height="30" fill="#fff"/><circle class="bite b1" cx="26.5" cy="7" r="5.5" fill="#000"/><circle class="bite b2" cx="28" cy="15" r="4.5" fill="#000"/><circle class="bite b3" cx="25" cy="22.5" r="4" fill="#000"/></mask></defs><g mask="url(#${id})"><circle cx="15" cy="15" r="11" fill="#d9a05b" stroke="var(--border)" stroke-width="1.6"/><circle cx="10" cy="11" r="1.8" fill="#6b4423"/><circle cx="17" cy="19" r="1.8" fill="#6b4423"/><circle cx="12" cy="20" r="1.5" fill="#6b4423"/><circle cx="19" cy="10" r="1.5" fill="#6b4423"/></g></svg><i class="crumb c1"></i><i class="crumb c2"></i><i class="crumb c3"></i></span>`;
 }
 function linLamp(status) {
@@ -2927,637 +2786,575 @@ function linTl(segs, dayStart, dayEnd, now, provOfSeg) {
   if (now >= dayStart && now <= dayEnd) h += `<span class="lnow" style="left:${((now - dayStart) / span * 100).toFixed(2)}%"></span>`;
   return h;
 }
-function linIndex() {
-  LIN.flat.clear();
-  LIN.parent.clear();
-  const walk = (n, parent) => {
-    LIN.flat.set(n.id, n);
-    if (parent) LIN.parent.set(n.id, parent);
-    (n.kids || []).forEach((k) => walk(k, n.id));
-  };
-  if (LIN.data && LIN.data.tree) walk(LIN.data.tree, null);
-}
-function linDescendants(node) {
-  const out = [];
-  const walk = (n) => { (n.kids || []).forEach((k) => { out.push(k); walk(k); }); };
-  walk(node);
-  return out;
-}
-function linActive(node) {
-  return node.status === "live" || node.status === "waiting";
-}
-function linMatches(node) {
-  return LIN.view === "all" || linActive(node) === (LIN.view === "active");
-}
-function linFilterTree(node) {
-  let visible = linMatches(node);
-  for (const child of node.kids) if (linFilterTree(child)) visible = true;
-  if (visible) LIN.visible.add(node.id);
-  return visible;
-}
-function linKidOrder(a, b, view) {
-  if (view === "inactive") return (b.last_activity || 0) - (a.last_activity || 0) || b.subtree - a.subtree;
-  return Number(linActive(b)) - Number(linActive(a)) || b.subtree - a.subtree;
-}
-function linChildren(node, members = node.kids) {
-  const kids = members.filter((k) => LIN.visible.has(k.id))
-    .sort((a, b) => linKidOrder(a, b, LIN.view));
-  const inactiveLeaves = kids.filter((k) => !k.kids.length && !linActive(k));
-  const extra = inactiveLeaves.length > 4 ? inactiveLeaves.slice(3) : [];
-  return { kids, extra };
-}
-function linGroupLabel(extra, open) {
-  return open ? "Show fewer done" : "+" + extra.length + " more done";
-}
-function linGroupTokens(extra) {
-  return compact(extra.reduce((sum, n) => sum + n.subtree, 0));
-}
-function linRole(node) {
-  if (node === LIN.data?.tree || node.edge === "root") return "Main thread";
-  if (/^review(?:er)?$/i.test(node.rel || "")) return "Reviewer";
-  if (node.edge === "launched") {
-    const launcher = LIN.flat.get(LIN.parent.get(node.id));
-    return launcher ? "Lead · launched by " + launcher.title : "Lead";
-  }
-  return "Subagent";
-}
 const LIN_STEPS = new Map([
   ["Bash", "running a command"], ["Read", "reading a file"], ["Edit", "editing files"],
   ["WebSearch", "searching the web"], ["Subagent", "working with a helper"],
   ...["running", "live", "queued", "starting", "preparing", "pending", "built-in subagent", "subagent"].map((label) => [label, ""])
 ]);
-function linStatus(node, brand = false) {
-  if (node.status === "waiting") return "Waiting for you";
-  if (node.status === "failed") return "Stopped with an error";
-  if (node.status === "done") return "Finished";
-  const step = LIN_STEPS.get(node.doing) ?? node.doing;
-  return (brand ? "Eating now (working)" : "Working") + (step ? " · " + step : "");
+// One shell and one active route. Agent links also work when copied or opened in a new tab.
+const ROOM = {
+  route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
+  view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
+  rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false
+};
+const SHEET = matchMedia("(max-width: 690px)");
+const ROW_HEIGHT = 43;
+const agentViews = [...document.querySelectorAll("[data-agent-view]")];
+const routeLinks = [...document.querySelectorAll(".room-nav [data-route]")];
+const agentList = $("agentList");
+const statusText = { live: "Working", waiting: "Waiting for you", failed: "Error", done: "Finished" };
+const activeAgent = (node) => node.status === "live" || node.status === "waiting";
+const byActivity = (a, b) => (b.last_activity || 0) - (a.last_activity || 0) || a.id.localeCompare(b.id);
+
+function readRoute() {
+  const [name, query = ""] = location.hash.slice(2).split("?", 2);
+  const params = new URLSearchParams(query);
+  if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
+  if (name === "spend") return { name };
+  return { name: "now", project: params.get("project") };
 }
-function linActivity(node) {
-  if (!node.last_activity) return "Activity time unavailable";
-  const { now, day_start, day_end } = LIN.data;
-  const minutes = Math.floor(Math.max(0, now - node.last_activity) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return minutes + " min ago";
-  if (node.last_activity >= day_start) return Math.floor(minutes / 60) + " h ago";
-  const days = Math.ceil((day_start - node.last_activity) / (day_end - day_start));
-  return days === 1 ? "yesterday" : days + " days ago";
+function agentHref(familyId, agentId) {
+  const params = new URLSearchParams();
+  if (familyId) params.set("family", familyId);
+  if (agentId) params.set("agent", agentId);
+  return "#/agents" + (params.size ? "?" + params : "");
 }
-function linBreadcrumb(node) {
-  let parent = LIN.parent.get(node.id);
-  if (!parent) return "";
-  const path = [node.title];
-  while (parent) {
-    path.push(LIN.flat.get(parent).title);
-    parent = LIN.parent.get(parent);
+function projectHref(project) {
+  return "#/now?" + new URLSearchParams({ project });
+}
+function changeRoute() {
+  const route = readRoute();
+  const previous = ROOM.route;
+  ROOM.route = route;
+  document.body.dataset.route = route.name;
+  for (const name of ["now", "agents", "spend"]) $(name + "Page").hidden = name !== route.name;
+  for (const link of routeLinks) {
+    if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
-  const label = esc(path.reverse().join(" › "));
-  return `<div class="lin-crumb" title="${label}">${label}</div>`;
+  if (route.name !== previous?.name) window.scrollTo(0, 0);
+  if (route.name === "agents") {
+    if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
+      ROOM.viewChosen = false;
+      ROOM.foldedOpen.clear();
+      $("agentSearch").value = "";
+    }
+    if (route.agent !== previous?.agent) {
+      ROOM.displayCount = 20;
+      $("agentDetail").scrollTop = 0;
+    }
+    syncAgents(previous?.name !== "agents" || previous?.agent !== route.agent);
+    loadLineage();
+  } else {
+    syncSheet(false);
+    if (route.name === "spend") drawSpend();
+    else { drawNow(); renderFeed(); }
+  }
 }
-function linBulkAvailability(root, crews = []) {
-  let canFold = crews.some((crew) => crew.rows.length);
-  let canOpen = crews.some((crew) => crew.folded ||
-    (crew.rowCount > LIN_MAP_LIMIT && !LIN.openRows.has(crew.key)));
-  const visit = (node) => {
-    const { kids, extra } = linChildren(node);
-    if (!kids.length) return;
-    if (LIN.folded.has(node.id)) {
-      canOpen = true;
-      if (node === root) canFold = true;
-      return;
+
+function activityAge(at) {
+  if (!at) return "No activity yet";
+  const age = Math.max(0, now() - at);
+  if (age < 60000) return "just now";
+  if (age < 3600000) return Math.floor(age / 60000) + " min ago";
+  if (age < 86400000) return Math.floor(age / 3600000) + " h ago";
+  const days = Math.floor(age / 86400000);
+  return days + (days === 1 ? " day ago" : " days ago");
+}
+function setRoomHtml(el, html) {
+  if (el._roomHtml === html) return;
+  const focused = document.activeElement?.closest("a, button");
+  const key = focused && el.contains(focused) && (focused.id || focused.getAttribute("href"));
+  el.innerHTML = html;
+  el._roomHtml = html;
+  if (key) [...el.querySelectorAll("a, button")].find((item) =>
+    (item.id || item.getAttribute("href")) === key)?.focus({ preventScroll: true });
+}
+function setRoomText(el, value) {
+  if (el.textContent !== String(value)) el.textContent = value;
+}
+function roomLamp(state) {
+  return `<span aria-hidden="true" class="lamp ${state}"></span>`;
+}
+function stepText(node) {
+  return LIN_STEPS.get(node.doing) ?? node.doing ?? "";
+}
+function populateSummary(data) {
+  const lookup = new Map();
+  const needsLookup = !data.projects || data.attention?.some((node) => !node.path);
+  for (const tree of needsLookup ? [data.tree, ...(data.families || []).map((f) => f.tree)] : []) {
+    if (!tree?.id) continue;
+    const stack = [[tree, []]];
+    while (stack.length) {
+      const [node, path] = stack.pop();
+      lookup.set(node.id, { ...node, path });
+      for (const child of node.kids || []) stack.push([child, [...path, node]]);
     }
-    if (node !== root) canFold = true;
-    if (extra.length) {
-      if (LIN.openGroups.has(node.id)) canFold = true;
-      else canOpen = true;
+  }
+  const fallbackProjects = Object.create(null);
+  if (!data.projects) {
+    for (const node of lookup.values()) {
+      if (!node.project) continue;
+      const state = fallbackProjects[node.project] ||= { last_activity: 0, working: 0, waiting: 0 };
+      state.last_activity = Math.max(state.last_activity, node.last_activity || 0);
+      state.working += Number(node.status === "live");
+      state.waiting += Number(node.status === "waiting");
     }
-    for (const child of kids) {
-      if (canFold && canOpen) break;
-      if (child.kids.length) visit(child);
-    }
+  }
+  const attention = (data.attention || []).map((node) => ({
+    ...node,
+    project: node.project ?? lookup.get(node.id)?.project,
+    path: node.path ?? lookup.get(node.id)?.path ?? []
+  }));
+  ROOM.summary = { attention, projects: data.projects ?? fallbackProjects, today: data.today_by_provider ?? {} };
+  if (!document.hidden) drawShell();
+}
+function providerToday() {
+  const providers = new Map();
+  const add = (provider, tokens) => {
+    const [key, label] = linProv(provider);
+    const id = key === "unknown" ? label : key;
+    const item = providers.get(id) || { provider, label, tokens: 0 };
+    item.tokens += tokens;
+    providers.set(id, item);
   };
-  if (root && LIN.visible.has(root.id)) visit(root);
-  for (const [id, canChange, reason] of [
-    ["linFold", canFold, "Everything is already folded"],
-    ["linOpen", canOpen, "Everything is already open"]
-  ]) {
-    const button = $(id);
-    button.setAttribute("aria-disabled", String(!canChange));
-    if (canChange) button.removeAttribute("title");
-    else button.title = reason;
-  }
-}
-function linSplitbar(node) {
-  if (!node.subtree) return "";
-  let h = '<div class="splitbar" aria-hidden="true">';
-  if (node.own > 0) {
-    const c = linColor(node.provider);
-    h += `<i style="width:${Math.max(1.5, node.own / node.subtree * 100).toFixed(2)}%;background:repeating-linear-gradient(45deg, ${c} 0 3px, color-mix(in srgb, ${c} 32%, transparent) 3px 7px)" title="this thread ${compact(node.own)}"></i>`;
-  }
-  for (const k of node.kids || []) {
-    h += `<i style="width:${(k.subtree / node.subtree * 100).toFixed(2)}%;background:${linColor(k.provider)}" title="${esc(k.title)} ${compact(k.subtree)}"></i>`;
-  }
-  return h + "</div>";
-}
-function linAgentRow(node) {
-  const branchSubtree = node.subtree;
-  const d = LIN.data;
-  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.turns === 0 && node.rel ? "tokens recorded on the calling thread" : ""].filter(Boolean).join(" - ");
-  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
-  return `<div class="lin-row ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
-    `<span style="display:flex;gap:5px;align-items:center">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node, true)}</span>` +
-    `<span class="who"><span class="t"${titleAttr}>${esc(node.title)} itself</span><span class="s">${sub}${node.unavailable ? ` - ${node.unavailable} turns unavailable` : ""}</span></span>` +
-    `<span class="lin-tlwrap"><span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span></span>` +
-    `<span class="amt"><b class="num">${compact(node.own)}</b><span>This thread</span><span class="tokmini"><i style="width:${branchSubtree ? Math.min(100, node.own / branchSubtree * 100) : 0}%;background:${linColor(node.provider)}"></i></span></span>` +
-    `</div>`;
-}
-function linLeafBox(node) {
-  const d = LIN.data;
-  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
-  const sub = [esc(node.model ? modelName(node.model) : ""), node.turns === 0 && node.rel ? "tokens recorded on the calling thread" : ""].filter(Boolean).join(" - ");
-  const meta = `${esc(linRole(node))} · <span class="lin-activity">${esc(linActivity(node))}</span>`;
-  return `<div class="leafbox ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
-    linBreadcrumb(node) +
-    `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="lin-meta">${meta}</span>${sub ? `<span class="s" title="${sub}">${sub}</span>` : ""}</span>` +
-    `<span class="amt"><b class="num">${compact(node.own)}</b><span>Tokens</span></span></span>` +
-    `<span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span>` +
-    `</div>`;
-}
-function linBranch(node, isRoot) {
-  const d = LIN.data;
-  const { kids, extra } = linChildren(node);
-  const folded = kids.length > 0 && LIN.folded.has(node.id);
-  const path = !linMatches(node);
-  const desc = linDescendants(node);
-  const plabel = linProv(node.provider)[1];
-  const helpers = desc.length ? desc.length + (desc.length === 1 ? " helper" : " helpers") : "";
-  const subParts = [esc(linRole(node)), `<span class="lin-activity">${esc(linActivity(node))}</span>`, helpers, esc(plabel)].filter(Boolean);
-  const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
-  let h = `<div class="lbox${folded ? " folded" : ""}${path ? " path" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">`;
-  h += linBreadcrumb(node) + `<div class="lbox-head">` +
-    (kids.length ? `<button type="button" class="fold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}"><span class="chev" aria-hidden="true">▾</span></button>` : "") +
-    linTile(node) +
-    (node.status === "live" ? linCookie() : linLamp(node.status)) +
-    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub lin-meta">${subParts.join(" · ")}</span></span>` +
-    (node.model ? `<span class="chip c${family(node.model)}">${esc(modelName(node.model))}</span>` : "") +
-    `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${desc.length ? "Tokens with helpers" : "Tokens on this thread"}</span>${desc.length ? `<span>${compact(node.own)} on this thread</span>` : ""}</span>` +
-    `</div>`;
-  h += linSplitbar(node);
-  if (folded) {
-    const provs = [...new Set(desc.map((x) => linProv(x.provider)[0]))];
-    const liveN = desc.filter((x) => x.status === "live").length;
-    const waitN = desc.filter((x) => x.status === "waiting").length;
-    const failN = desc.filter((x) => x.status === "failed").length;
-    const merged = [];
-    for (const x of [node, ...desc]) for (const s of x.segs || []) merged.push({ ...s, _p: x.provider });
-    merged.sort((a, b) => a.a - b.a);
-    h += `<div class="foldsummary"><span class="tilestack">${provs.map((k) => linTile({ provider: k === "claude" ? "claude" : k === "codex" ? "codex" : k === "opencode" ? "opencode" : "antigravity" }, true)).join("")}</span>` +
-      `<span>${desc.length} agent${desc.length === 1 ? "" : "s"} folded inside${liveN ? ` - <span style="color:var(--accent-ink)">${liveN} eating</span>` : ""}${waitN ? ` - <span style="color:var(--need)">${waitN} needs you</span>` : ""}${failN ? ` - ${failN} failed` : ""} - ${compact(node.subtree)} counted above</span>` +
-      `<span class="lin-tl" style="display:block;flex:1 1 180px;min-width:140px">${linTl(merged.slice(0, 120), d.day_start, d.day_end, d.now, (s) => linColor(s._p))}</span></div>`;
-    return h + "</div>";
-  }
-  h += `<div class="lbox-body">`;
-  if (!path) {
-    if (isRoot) h += linAxisRow();
-    h += linAgentRow(node);
-  }
-  const open = LIN.openGroups.has(node.id);
-  const group = extra.length ? `<button type="button" class="leafgroup stubnote" data-lingroup="${esc(node.id)}" aria-expanded="${open}">${linGroupLabel(extra, open)}${open ? "" : `<span>${linGroupTokens(extra)} tokens counted above</span>`}</button>` : "";
-  let leaves = "";
-  for (const k of kids) {
-    if (k.kids.length) {
-      if (LIN.view === "inactive" && leaves) {
-        h += `<div class="leafgrid">${leaves}</div>`;
-        leaves = "";
-      }
-      h += linBranch(k, false);
-    } else if (open || !extra.includes(k)) {
-      leaves += linLeafBox(k);
-    } else if (k === extra[0]) {
-      leaves += group;
+  if (ROOM.summary && (Object.keys(ROOM.summary.projects).length || Object.keys(ROOM.summary.today).length)) {
+    for (const [provider, tokens] of Object.entries(ROOM.summary.today)) add(provider, tokens);
+  } else if (S.days?.days?.[0]) {
+    for (const [name, item] of Object.entries(S.days.days[0].models || {})) {
+      const provider = /^claude-/.test(name) ? "claudeAgent" : /^(gpt|o\d|codex)/.test(name) ? "codex" : "Other";
+      const tokens = tokTotal(item.t);
+      if (tokens) add(provider, tokens);
     }
   }
-  if (open) leaves += group;
-  if (leaves) h += `<div class="leafgrid">${leaves}</div>`;
-  const hidden = node.kids.filter((k) => !LIN.visible.has(k.id));
-  const hiddenCount = hidden.reduce((sum, k) => sum + 1 + linDescendants(k).length, Number(path));
-  if (hiddenCount) {
-    const tokens = hidden.reduce((sum, k) => sum + k.subtree, path ? node.own : 0);
-    h += `<div class="stubnote">${hiddenCount} agent${hiddenCount === 1 ? "" : "s"} outside this view - ${compact(tokens)} tokens counted above</div>`;
-  }
-  h += `</div></div>`;
-  return h;
+  return [...providers.values()].sort((a, b) => b.tokens - a.tokens);
 }
-function linMapEntries(owner, members) {
-  const { kids, extra } = linChildren(owner, members);
-  const grouped = new Set(extra);
-  const agent = (node) => ({ node, kids: LIN.folded.has(node.id) ? [] : linMapEntries(node) });
+function drawShell() {
+  const summary = ROOM.summary;
+  const attention = summary?.attention.filter((node) => node.status === "waiting" || node.status === "failed");
+  const urgent = attention?.length ?? S.live?.today.waiting;
+  const working = summary?.attention.filter((node) => node.status === "live").length ??
+    (S.live ? S.live.today.runs_live + S.live.today.subagents_live : null);
+  const providers = providerToday();
+  const tokens = (summary && Object.keys(summary.projects).length) || providers.length
+    ? providers.reduce((total, provider) => total + provider.tokens, 0) : S.live?.today.tokens;
+  for (const [id, value] of [["topAttention", urgent], ["topWorking", working], ["topTokens", tokens == null ? null : compact(tokens)]]) {
+    setRoomText($(id).firstElementChild, value ?? "-");
+  }
+  $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
+  document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
+  if (summary) {
+    const projects = Object.entries(summary.projects).sort(([a, av], [b, bv]) =>
+      Number(bv.waiting > 0) - Number(av.waiting > 0) ||
+      Number(bv.working > 0) - Number(av.working > 0) || a.localeCompare(b));
+    setRoomHtml($("roomProjectList"), projects.map(([name, value]) => {
+      const status = value.waiting ? "Waiting for you" : value.working ? "Working" : "Quiet";
+      const current = ROOM.route?.name === "now" && ROOM.route.project === name;
+      return `<a class="room-project" href="${esc(projectHref(name))}" title="${esc(name)}: ${status}"${current ? ' aria-current="true"' : ""}>${roomLamp(value.waiting ? "need" : value.working ? "on" : "")}<span class="room-project-name">${esc(name)}</span></a>`;
+    }).join(""));
+  }
+  if (ROOM.route?.name === "now") drawNow(attention, providers);
+}
+function drawNow(attention = null, providers = providerToday()) {
+  const summary = ROOM.summary;
+  const scope = ROOM.route.project;
+  $("clearProject").hidden = !scope;
+  if (summary) {
+    attention ||= summary.attention.filter((node) => node.status === "waiting" || node.status === "failed");
+    attention = attention.filter((node) => !scope || node.project === scope)
+      .sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
+    const list = $("attentionTickets");
+    const activeHref = list.contains(document.activeElement) && document.activeElement.getAttribute("href");
+    if (activeHref && attention.findIndex((n) => agentHref(n.root_id, n.id) === activeHref) >= 4) ROOM.queueOpen = true;
+    $("attentionEmpty").hidden = attention.length > 0;
+    setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : "Nothing needs you");
+    const more = $("attentionMore");
+    more.hidden = attention.length <= 4;
+    more.setAttribute("aria-expanded", String(ROOM.queueOpen));
+    setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
+    setRoomHtml(list, (ROOM.queueOpen ? attention : attention.slice(0, 4)).map((node) =>
+      `<a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
+        ${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
+        <span class="room-truncate">${statusText[node.status]}${node.waiting_kind ? " · " + esc(node.waiting_kind.replace(/[_-]/g, " ")) : ""} · ${activityAge(node.since)}</span></span></a>`).join(""));
+    drawRunning(summary, scope);
+  } else if (ROOM.lineageError) {
+    setRoomText($("attentionEmpty"), "Could not read agent requests");
+    setRoomHtml($("runningProjects"), '<p class="room-empty">T3 project activity is unavailable.</p>');
+  }
+  setRoomHtml($("todayProviders"), providers.map((entry) =>
+    `<span class="today-provider" title="${full(entry.tokens)} tokens">${linTile(entry, true)} ${esc(entry.label)} <b class="num">${compact(entry.tokens)}</b></span>`
+  ).join("") || '<span class="room-empty">No tokens recorded today</span>');
+}
+function drawRunning(summary, scope) {
+  const grouped = new Map();
+  const running = summary.attention.filter((node) => node.status === "live" && (!scope || node.project === scope));
+  const ancestors = new Set(running.flatMap((node) => node.path.map((ancestor) => ancestor.id)));
+  for (const node of running) {
+    if (ancestors.has(node.id)) continue;
+    const project = node.project || "Other threads";
+    if (!grouped.has(project)) grouped.set(project, []);
+    grouped.get(project).push(node);
+  }
+  const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, nodes]) => {
+    const paths = nodes.map((node) => {
+      const path = [...node.path, node];
+      const visible = path.length > 3 ? [path[0], null, ...path.slice(-2)] : path;
+      return `<div class="work-path" title="${esc(path.map((item) => item.title).join(" › "))}">${visible.map((entry) => {
+        if (!entry) return '<span aria-hidden="true">…</span>';
+        const step = entry.status === "live" ? stepText(entry) : "";
+        return `<a href="${esc(agentHref(node.root_id, entry.id))}"${entry !== node ? " data-ancestor" : ""} title="${esc(entry.title)}">
+          ${entry.status === "live" ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : ""}<span class="room-truncate">${esc(entry.title)}${step ? ` <span class="work-step">· ${esc(step)}</span>` : ""}</span></a>`;
+      }).join('<span aria-hidden="true">›</span>')}</div>`;
+    }).join("");
+    return `<section class="project-lane"><h3>${esc(project)}</h3>${paths}</section>`;
+  }).join("");
+  const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
+    .sort(([a], [b]) => a.localeCompare(b));
+  const quietText = ([name, state]) => `${esc(name)}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + activityAge(state.last_activity) : "quiet"}`;
+  const quietHtml = scope && quiet.length ? `<p class="room-empty">${quietText(quiet[0])}</p>` : quiet.length ?
+    `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
+  const box = $("runningProjects");
+  const expanded = box.querySelector("details")?.open;
+  setRoomHtml(box, (lanes ? `<div class="project-lanes">${lanes}</div>` :
+    quiet.length && scope ? "" : '<p class="room-empty">No agents are working right now.</p>') + quietHtml);
+  if (expanded && box.querySelector("details")) box.querySelector("details").open = true;
+}
+
+function indexFamily(data) {
+  ROOM.family = data;
+  ROOM.nodes.clear();
+  ROOM.parents.clear();
+  const stack = data.tree?.id ? [[data.tree, null, 0]] : [];
+  while (stack.length) {
+    const [node, parent, depth] = stack.pop();
+    ROOM.nodes.set(node.id, { node, depth });
+    if (parent) ROOM.parents.set(node.id, parent);
+    for (let i = (node.kids || []).length - 1; i >= 0; i--) {
+      stack.push([node.kids[i], node, depth + 1]);
+    }
+  }
+}
+function ancestorsOf(node) {
+  const path = [];
+  for (let parent = ROOM.parents.get(node.id); parent; parent = ROOM.parents.get(parent.id)) path.push(parent);
+  return path.reverse();
+}
+function agentEntry(node, extra = {}) {
+  return { key: "agent:" + node.id, node, depth: ROOM.nodes.get(node.id).depth, ...extra };
+}
+function rebuildAgentItems(query, selected) {
+  const data = ROOM.family;
   const rows = [];
-  for (const k of kids) {
-    if (k === extra[0]) rows.push({
-      group: owner.id, extra, kids: LIN.openGroups.has(owner.id) ? extra.map(agent) : []
-    });
-    if (!grouped.has(k)) rows.push(agent(k));
+  if (!data) return rows;
+  const matches = (node) => !query || node.title.toLowerCase().includes(query);
+  const nodes = [...ROOM.nodes.values()].map((entry) => entry.node);
+  if (ROOM.view === "running") {
+    const hits = nodes.filter((node) => activeAgent(node) && matches(node));
+    const show = new Set(hits.map((node) => node.id));
+    for (const hit of hits) for (const parent of ancestorsOf(hit)) show.add(parent.id);
+    for (const node of nodes) if (show.has(node.id)) rows.push(agentEntry(node, { muted: !activeAgent(node) }));
+  } else {
+    const historical = nodes.filter((node) => !activeAgent(node)).sort(byActivity);
+    const isLead = (node) => (node.edge === "launched" || node.edge === "root") && node.kids?.length > 0;
+    const selectedPath = new Set(selected ? ancestorsOf(selected).map((node) => node.id) : []);
+    const bucket = (node) => node.last_activity >= data.day_start ? "Today" :
+      node.last_activity >= data.day_start - (data.day_end - data.day_start) ? "Yesterday" : "Earlier";
+    let group = "";
+    for (const node of historical) {
+      if (!matches(node)) continue;
+      if (!query && ancestorsOf(node).some((parent) =>
+        !activeAgent(parent) && isLead(parent) && !ROOM.foldedOpen.has(parent.id) && !selectedPath.has(parent.id))) continue;
+      const heading = bucket(node);
+      if (group !== heading) { group = heading; rows.push({ key: "date:" + group, group }); }
+      rows.push(agentEntry(node, { fold: !query && isLead(node), opened: ROOM.foldedOpen.has(node.id) || selectedPath.has(node.id) }));
+    }
   }
   return rows;
 }
-function linMapRowCount(rows) {
-  return rows.reduce((sum, row) => sum + 1 + linMapRowCount(row.kids), 0);
-}
-function linOwnHelper(node) {
-  return !node.kids.length && node.edge !== "launched";
-}
-function linMapCrews(root) {
-  const crews = [];
-  const helpers = [];
-  const add = (node, members, agents) => {
-    const status = ["waiting", "live", "failed", "done"].find((s) => agents.some((n) => n.status === s)) || "done";
-    const rank = status === "waiting" ? 2 : status === "live" ? 1 : 0;
-    const last_activity = agents.reduce((last, n) => Math.max(last, n.last_activity || 0), 0);
-    const tokens = node ? node.subtree : members.reduce((sum, n) => sum + n.subtree, 0);
-    const hasRows = members.some((n) => LIN.visible.has(n.id));
-    const folded = hasRows && (node ? LIN.folded.has(node.id) : LIN.helpersFolded);
-    const rows = hasRows && !folded ? linMapEntries(node || root, members) : [];
-    crews.push({
-      node, key: node ? "agent:" + node.id : "crew:helpers", rank, status, last_activity, tokens,
-      visible: node ? LIN.visible.has(node.id) : hasRows, hasRows, folded, rows,
-      rowCount: linMapRowCount(rows)
-    });
-  };
-  for (const node of root.kids) {
-    if (linOwnHelper(node)) helpers.push(node);
-    else add(node, node.kids, [node, ...linDescendants(node)]);
-  }
-  if (helpers.length) add(null, helpers, helpers);
-  return crews.sort((a, b) => b.rank - a.rank || b.last_activity - a.last_activity || b.tokens - a.tokens);
-}
-const LIN_MAP_STATUS = { live: "Working", waiting: "Waiting", failed: "Failed", done: "Finished" };
-function linMapAttrs(key, label, expanded) {
-  return `role="treeitem" tabindex="-1" data-map-key="${esc(key)}" aria-label="${esc(label)}"${expanded === undefined ? "" : ` aria-expanded="${expanded}"`}`;
-}
-function linMapFold(node, open) {
-  return open === undefined ? '<span class="mpspacer"></span>' :
-    `<button type="button" tabindex="-1" class="mpfold" data-linfold="${esc(node.id)}" aria-expanded="${open}" aria-label="${open ? "Fold" : "Expand"} ${esc(node.title)}">${open ? "▾" : "▸"}</button>`;
-}
-function linMapIndicator(node) {
-  return `<span class="mpstatus" aria-hidden="true">${node.status === "live" ? linCookie() : linLamp(node.status)}</span>`;
-}
-function linMapButton(label, tokens, attrs, open) {
-  return `<button type="button" tabindex="-1" class="mprow mpgroup" ${attrs} aria-expanded="${open}"><span class="mpspacer mpgroup-icon" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="mptitle">${label}</span>${tokens ? `<span class="mptokens">${tokens}</span>` : ""}</button>`;
-}
-function linMapRows(rows, depth, budget) {
-  let h = "";
-  for (const row of rows) {
-    if (!budget.left) break;
-    budget.left--;
-    const capped = depth >= 2 ? " capped" : "";
-    if (row.node) {
-      const n = row.node;
-      const tokens = compact(n.subtree);
-      const name = [n.title, linRole(n), linStatus(n), linActivity(n),
-        tokens + (n.kids.length ? " tokens with helpers" : " tokens")].join(", ");
-      const expanded = n.kids.some((k) => LIN.visible.has(k.id)) ? !LIN.folded.has(n.id) : undefined;
-      const path = linMatches(n) ? "" : " path";
-      h += `<li class="mpitem${capped}${n.edge === "launched" ? " launched" : ""}" ${linMapAttrs("agent:" + n.id, name, expanded)} aria-selected="${LIN.selected === n.id}">` +
-        `<div class="mprow${path}" data-jump="${esc(n.id)}" title="${esc(name)}">${linMapFold(n, expanded)}${linMapIndicator(n)}${linTile(n, true)}` +
-        `<span class="mptitle">${esc(n.title)}</span><span class="mpword ${n.status}">${LIN_MAP_STATUS[n.status] || "Working"}</span><span class="mptokens num">${tokens}</span></div>`;
-    } else {
-      const open = LIN.openGroups.has(row.group);
-      const label = linGroupLabel(row.extra, open);
-      const tokens = linGroupTokens(row.extra) + " tokens";
-      h += `<li class="mpitem${capped}" ${linMapAttrs("group:" + row.group, label + ", " + tokens, open)}>` +
-        linMapButton(label, open ? "" : tokens, `data-lingroup="${esc(row.group)}"`, open);
+function syncAgents(reveal = false) {
+  if (ROOM.route?.name !== "agents") return;
+  const data = ROOM.family;
+  const ready = data && (!ROOM.route.family || ROOM.route.family === data.root_id);
+  const picked = ready && ROOM.nodes.get(ROOM.route.agent)?.node;
+  if (picked && reveal) ROOM.view = activeAgent(picked) ? "running" : "history";
+  else if (ready && !ROOM.viewChosen && !picked) ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+  for (const button of agentViews) button.setAttribute("aria-pressed", String(button.dataset.agentView === ROOM.view));
+  if (data) {
+    const options = [...(data.roots || [])];
+    if (data.root_id && !options.some((option) => option.id === data.root_id)) {
+      options.unshift({ id: data.root_id, title: data.tree.title, agents: data.totals.agents });
     }
-    const kids = linMapRows(row.kids, depth + 1, budget);
-    if (kids) h += `<ul role="group" class="mpkids mpdesc">${kids}</ul>`;
-    h += "</li>";
+    const select = $("agentFamily");
+    const html = options.map((option) => `<option value="${esc(option.id)}">${esc(option.title)}${option.project ? " (" + esc(option.project) + ")" : ""} · ${option.agents}</option>`).join("");
+    setRoomHtml(select, html || "<option>No families available</option>");
+    if (select.value !== data.root_id) select.value = data.root_id;
+    select.disabled = !options.length;
   }
-  return h;
+  const focused = ROOM.items[ROOM.cursor]?.key;
+  ROOM.items = ready ? rebuildAgentItems($("agentSearch").value.trim().toLowerCase(), picked) : [];
+  ROOM.cursor = ROOM.items.findIndex((item) => item.key === focused);
+  if (reveal) {
+    const index = ROOM.items.findIndex((item) => item.node?.id === picked?.id && item.node);
+    if (index >= 0) { ROOM.cursor = index; scrollToAgentRow(index); }
+  }
+  if (ROOM.cursor < 0) ROOM.cursor = ROOM.items.findIndex((item) => item.node);
+  const empty = $("agentListEmpty");
+  empty.hidden = ROOM.items.length > 0;
+  setRoomText(empty, !ready ? ROOM.lineageError ? "Could not load this family." : "Loading family" :
+    $("agentSearch").value.trim() ? "No matching agents." : ROOM.view === "running" ? "No agents are working or waiting in this family." : "No agent history in this family.");
+  renderAgentRows();
+  drawAgentDetail(ready ? picked : null, ready);
+  syncSheet(Boolean(ROOM.route.agent), Boolean(picked));
 }
-function linMapHeader(node, tokens, open, root) {
-  const role = linRole(node);
-  const status = linStatus(node);
-  const activity = linActivity(node);
-  const name = [node.title, role, status, activity, compact(tokens) + " tokens",
-    root ? compact(node.own) + " tokens itself" : ""].filter(Boolean).join(", ");
-  const amount = root
-    ? `<span><b class="num">${compact(node.own)}</b> itself</span><span><b class="mptokens num">${compact(tokens)}</b> with helpers</span>`
-    : `<b class="mptokens num">${compact(tokens)}</b><span>${node.kids.length ? "with helpers" : "tokens"}</span>`;
-  return `<div class="mprow mphead${linMatches(node) ? "" : " path"}" data-jump="${esc(node.id)}" title="${esc(name)}">` +
-    linMapFold(node, open) + linTile(node) + linMapIndicator(node) +
-    `<span class="mpcopy"><span class="mptitle">${esc(node.title)}</span><span class="mpmeta"><span class="mprole">${esc(role)}</span> · <span class="lin-activity">${esc(activity)}</span></span><span class="lin-status ${node.status}">${esc(status)}</span></span><span class="mpamount">${amount}</span></div>`;
+function agentRowHtml(row, index, selected) {
+  const n = row.node;
+  const status = row.muted ? "Ancestor" : statusText[n.status] || "Unknown";
+  const indent = Math.min(row.depth, 3) * 8;
+  const age = activityAge(n.last_activity);
+  const icon = n.status === "live" ? linCookie() : linLamp(n.status);
+  return `<a class="agent-row" id="agent-option-${index}" href="${esc(agentHref(ROOM.family.root_id, n.id))}"
+    tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
+    ${icon}${linTile(n, true)}<span class="room-truncate agent-name" title="${esc(n.title)}">${esc(n.title)}</span>
+    <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span></a>
+    ${row.fold ? `<button class="agent-fold" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
+      aria-label="${row.opened ? "Fold" : "Show"} helpers of ${esc(n.title)}">${row.opened ? "−" : "+"}</button>` : ""}`;
 }
-function linMapCrewHtml(crew) {
-  const n = crew.node;
-  const expanded = crew.hasRows ? !crew.folded : undefined;
-  const title = n ? n.title : LIN.data.tree.title + "'s own helpers";
-  const name = [title, n ? linRole(n) : "Direct helpers", linStatus(n || crew), linActivity(n || crew),
-    compact(crew.tokens) + " tokens"].join(", ");
-  let h = `<li class="mpitem mpcrew${n?.edge === "launched" ? " launched" : ""}" ${linMapAttrs(crew.key, name, expanded)}${n ? ` aria-selected="${LIN.selected === n.id}"` : ""}>`;
-  if (n) h += linMapHeader(n, crew.tokens, expanded, false);
-  else h += `<button type="button" tabindex="-1" class="mprow mphead" data-linhelpers aria-expanded="${expanded}"><span class="mpspacer" aria-hidden="true">${expanded ? "▾" : "▸"}</span>` +
-    linMapIndicator(crew) + `<span class="mpcopy"><span class="mptitle">${esc(title)}</span><span class="mpmeta">Direct helpers · ${esc(linActivity(crew))}</span><span class="lin-status ${crew.status}">${esc(linStatus(crew))}</span></span><span class="mpamount"><b class="num">${compact(crew.tokens)}</b><span>tokens</span></span></button>`;
-  if (expanded) {
-    const openRows = LIN.openRows.has(crew.key);
-    h += `<ul role="group" class="mpkids">${linMapRows(crew.rows, 0, { left: openRows ? Infinity : LIN_MAP_LIMIT })}`;
-    if (crew.rowCount > LIN_MAP_LIMIT) {
-      const label = openRows ? "Show fewer rows" : "+" + (crew.rowCount - LIN_MAP_LIMIT) + " more";
-      h += `<li class="mpitem mpmore" ${linMapAttrs("more:" + crew.key, label, openRows)}>` +
-        linMapButton(label, "", `data-linmore="${esc(crew.key)}"`, openRows) + "</li>";
+function renderAgentRows() {
+  if (document.hidden || ROOM.route?.name !== "agents") return;
+  const content = $("agentListContent");
+  const height = ROOM.items.length * ROW_HEIGHT;
+  const top = Math.min(agentList.scrollTop, Math.max(0, height - agentList.clientHeight));
+  const start = Math.max(0, Math.floor(top / ROW_HEIGHT) - 4);
+  const end = Math.min(ROOM.items.length, Math.ceil((top + agentList.clientHeight) / ROW_HEIGHT) + 4);
+  if (content.style.height !== height + "px") content.style.height = height + "px";
+  const keep = new Set();
+  for (let i = start; i < end; i++) {
+    const item = ROOM.items[i];
+    keep.add(item.key);
+    let el = ROOM.rows.get(item.key);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = item.group ? "agent-line heading" : "agent-line";
+      ROOM.rows.set(item.key, el);
+      content.append(el);
     }
-    h += "</ul>";
-  }
-  return h + "</li>";
-}
-function linMapHtml(root, crews, hiddenCrews) {
-  const open = crews.length ? !LIN.folded.has(root.id) : undefined;
-  const label = [root.title, linRole(root), linStatus(root), linActivity(root),
-    compact(root.own) + " tokens itself", compact(root.subtree) + " tokens with helpers"].join(", ");
-  const idle = hiddenCrews ? hiddenCrews + (hiddenCrews === 1 ? " crew " : " crews ") +
-    (LIN.view === "inactive" ? "active" : "idle") : "";
-  return `<div class="lin-map"><h4 id="linMapTitle">Family overview</h4><p class="mpnote">Select a row to jump to its card. Dashed links are launches.</p>` +
-    `<ul role="tree" class="mptree" aria-labelledby="linMapTitle"><li class="mpitem mproot" ${linMapAttrs("agent:" + root.id, label, open)} aria-selected="${LIN.selected === root.id}">` +
-    linMapHeader(root, root.subtree, open, true) +
-    (open ? `<ul role="group" class="mpkids mpcrews" style="--crew-count:${crews.length}">${crews.map(linMapCrewHtml).join("")}</ul>` : "") +
-    "</li></ul>" + (idle ? `<button type="button" class="mpidle" id="linShowAll" aria-label="${idle}, show all crews">${idle}</button>` : "") + "</div>";
-}
-function linAxisRow() {
-  const labels = [0, 16.7, 33.3, 50, 66.7, 83.3, 100].map((p, i) => `<span style="left:${p}%">${String(i * 4).padStart(2, "0")}</span>`).join("");
-  return `<div class="axisrow" aria-hidden="true"><span></span><span></span><span class="axwrap"><span class="ax" style="display:block">${labels}</span></span><span></span></div>`;
-}
-function linMapItem(key) {
-  return key ? $("lineageBody").querySelector(`[data-map-key="${CSS.escape(key)}"]`) : null;
-}
-function linMapFocus(item, preventScroll = false) {
-  const previous = item.closest(".mptree").querySelector('.mpitem[tabindex="0"]');
-  if (previous) previous.tabIndex = -1;
-  LIN.mapFocus = item.dataset.mapKey;
-  item.tabIndex = 0;
-  item.focus({ preventScroll: true });
-  if (!preventScroll) item.firstElementChild.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-function linMapReveal(crews, id) {
-  for (const crew of crews) {
-    if (crew.rowCount <= LIN_MAP_LIMIT || LIN.openRows.has(crew.key)) continue;
-    let index = 0;
-    const find = (rows) => rows.some((row) => {
-      index++;
-      return row.node?.id === id || find(row.kids);
-    });
-    if (find(crew.rows) && index > LIN_MAP_LIMIT) LIN.openRows.add(crew.key);
-  }
-}
-function renderLineage(revealId) {
-  const body = $("lineageBody");
-  // Restore the focused row, or its nearest visible ancestor, after a refresh.
-  const active = document.activeElement;
-  const focusedMap = body.contains(active) && active.closest(".mpitem");
-  const mapKeys = [];
-  for (let item = focusedMap || linMapItem(LIN.mapFocus); item; item = item.parentElement.closest(".mpitem")) {
-    mapKeys.push(item.dataset.mapKey);
-  }
-  mapKeys.push(LIN.mapFocus);
-  const focusedCard = body.contains(active) && active.closest("[data-lin-id]");
-  const control = ["data-linfold", "data-lingroup", "data-thread"].find((attr) => active?.hasAttribute(attr));
-  const d = LIN.data;
-  if (!d || !d.tree || !d.tree.id) {
-    linBulkAvailability(null);
-    body.innerHTML = `<p class="empty">No family recorded yet. When T3 threads spawn subagents, the tree grows here.</p>`;
-    return;
-  }
-  const t = d.totals;
-  const count = { active: t.live + t.waiting, inactive: t.agents - t.live - t.waiting, all: t.agents };
-  LIN.view = LIN.viewChoice || (count.active ? "active" : "all");
-  for (const button of $("linFilters").querySelectorAll("button")) {
-    const view = button.dataset.linView;
-    const label = view[0].toUpperCase() + view.slice(1) + " " + count[view];
-    if (button.textContent !== label) button.textContent = label;
-    button.setAttribute("aria-pressed", String(view === LIN.view));
-  }
-  LIN.visible.clear();
-  linFilterTree(d.tree);
-  const crews = linMapCrews(d.tree);
-  const shown = crews.filter((crew) => crew.visible);
-  if (revealId) linMapReveal(shown, revealId);
-  linBulkAvailability(d.tree, shown);
-  const headline = `<p class="lin-headline"><b>${esc(d.tree.title)} · ${esc(linStatus(d.tree))}</b><br><span class="din num">${t.agents}</span> agents used <span class="din num">${compact(t.tokens)}</span> recorded tokens.${t.live ? ` ${t.live} eating now (working).` : ""}${t.waiting ? ` <span class="need">${t.waiting} waiting for you.</span>` : ""}${t.failed ? ` ${t.failed} stopped with an error.` : ""}</p>`;
-  const provRows = (d.providers || []).map((p) => {
-    const label = linProv(p.provider)[1];
-    const pct = t.tokens ? Math.round(p.tokens / t.tokens * 100) : 0;
-    return `<div class="provrow"><span style="display:flex;gap:7px;align-items:center;min-width:0">${linTile({ provider: p.provider }, true)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}${p.instance && p.instance !== p.provider ? " - " + esc(p.instance) : ""}</span></span><span class="bar"><i style="width:${pct}%;background:${linColor(p.provider)}"></i></span><span class="v num">${compact(p.tokens)} - ${pct}%</span></div>`;
-  }).join("");
-  const legend = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:2px solid var(--rule);font-size:11px;font-weight:800;color:var(--ink-soft)"><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--ink-soft)"></i>ran</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-soft) 0 3px,transparent 3px 6px)"></i>eating now (working)</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--need) 0 3px,transparent 3px 6px)"></i>waiting for you</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--need)"></i>failed</span></div>`;
-  const provPanel = d.providers && d.providers.length
-    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div><div class="provstrip">${provRows}</div>${legend}</div>`
-    : "";
-  const hiddenCrews = crews.length - shown.length;
-  let cards;
-  if (!LIN.visible.size) {
-    const message = LIN.view === "active" ? "Nothing is eating right now." : "There are no inactive agents in this family.";
-    cards = `<div class="lin-empty"><p class="empty">${message}</p>${hiddenCrews ? "" : '<button type="button" class="iconbtn" id="linShowAll">Show all</button>'}<p class="stubnote">${compact(t.tokens)} tokens counted above</p></div>`;
-  } else {
-    cards = `<div class="lin-main">${linBranch(d.tree, true)}` +
-      `<p class="fine">T3 records tokens for this thread and each of its helpers, including threads launched across projects. Timelines show today's work, waits and errors.</p></div>`;
-  }
-  body.innerHTML = headline + `<div class="lin-layout">${linMapHtml(d.tree, shown, hiddenCrews)}${provPanel}${cards}</div>`;
-  const map = body.querySelector(".mptree");
-  const tabStop = mapKeys.map(linMapItem).find(Boolean) || map.firstElementChild;
-  LIN.mapFocus = tabStop.dataset.mapKey;
-  tabStop.tabIndex = 0;
-  if (focusedMap) tabStop.focus({ preventScroll: true });
-  if (focusedCard) {
-    const card = body.querySelector(`[data-lin-id="${CSS.escape(focusedCard.dataset.linId)}"]`);
-    const restored = card && control && card.querySelector(`[${control}="${CSS.escape(active.getAttribute(control))}"]`);
-    (restored || card || tabStop).focus({ preventScroll: true });
-  }
-  if (active?.id === "linShowAll") ($("linShowAll") || $("linAll")).focus({ preventScroll: true });
-}
-function linJump(id) {
-  const agent = LIN.flat.get(id);
-  if (!agent) return;
-  if (!LIN.visible.has(id)) LIN.viewChoice = "all";
-  LIN.selected = id;
-  LIN.mapFocus = "agent:" + id;
-  const parent = LIN.flat.get(LIN.parent.get(id));
-  const direct = parent === LIN.data.tree;
-  if (direct && linOwnHelper(agent)) LIN.helpersFolded = false;
-  if (parent && !agent.kids.length && !linActive(agent)) {
-    const view = LIN.visible.has(id) ? LIN.view : "all";
-    const inactiveLeaves = parent.kids.filter((k) => !k.kids.length && !linActive(k)).sort((a, b) => linKidOrder(a, b, view));
-    const ownLeaves = direct ? inactiveLeaves.filter(linOwnHelper) : [];
-    if ((inactiveLeaves.length > 4 && inactiveLeaves.indexOf(agent) >= 3) ||
-        (ownLeaves.length > 4 && ownLeaves.indexOf(agent) >= 3)) LIN.openGroups.add(parent.id);
-  }
-  for (let p = LIN.parent.get(id); p; p = LIN.parent.get(p)) LIN.folded.delete(p);
-  renderLineage(id);
-  const el = document.querySelector(`#lineageBody [data-lin-id="${CSS.escape(id)}"]`);
-  if (el) {
-    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-    el.scrollIntoView({ behavior, block: "center" });
-    el.classList.add("flashline");
-    setTimeout(() => el.classList.remove("flashline"), 1500);
-    el.focus({ preventScroll: true });
-  }
-}
-async function loadLineage() {
-  const request = ++LIN.request;
-  const root = LIN.rootId;
-  const url = DEMO ? "/assets/demo/lineage.json" : "/api/lineage" + (root ? "?root=" + encodeURIComponent(root) : "");
-  try {
-    const r = await fetch(url);
-    if (request !== LIN.request) return;
-    // A pinned or deep-linked root that was deleted or mistyped must not
-    // strand the plate: fall back to the default family and retry once.
-    if ((r.status === 404 || r.status === 400) && root) {
-      LIN.rootId = null;
-      return loadLineage();
+    const y = i * ROW_HEIGHT + "px";
+    if (el.style.top !== y) el.style.top = y;
+    if (item.group) { setRoomText(el, item.group); continue; }
+    const selected = ROOM.route.agent === item.node.id;
+    const visual = JSON.stringify([i, item.node.title, item.node.provider, item.node.status, item.node.last_activity,
+      item.depth, item.muted, item.fold, item.opened, ROOM.family.root_id]);
+    if (visual !== el._agentVisual) {
+      setRoomHtml(el, agentRowHtml(item, i, selected));
+      el._agentVisual = visual;
     }
-    if (!r.ok) throw new Error("lineage " + r.status);
-    const data = await r.json();
-    const demoFamily = DEMO && data.families?.find((family) => family.root_id === root);
-    const d = demoFamily ? { ...data, ...demoFamily } : data;
-    if (request !== LIN.request) return;
-    LIN.data = d;
-    LIN.loaded = true;
-    LIN.rootId = d.root_id || root;
-    linIndex();
-    for (const set of [LIN.folded, LIN.openGroups]) for (const id of set) if (!LIN.flat.has(id)) set.delete(id);
-    const sel = $("linRoot");
-    const roots = [...(d.roots || [])];
-    if (d.root_id && !roots.some((r) => r.id === d.root_id)) {
-      roots.unshift({ id: d.root_id, title: d.tree.title, agents: d.totals.agents, tokens: d.totals.tokens });
-    }
-    const options = roots.map((r) => `<option value="${esc(r.id)}">${esc(r.title)} - ${r.agents} agents, ${compact(r.tokens)} tokens</option>`).join("");
-    if (options !== sel.innerHTML) sel.innerHTML = options;
-    sel.value = d.root_id || "";
-    if (!LIN.foldApplied && linParams.has("fold")) {
-      LIN.foldApplied = true;
-      linFoldBranches();
-    }
-    renderLineage();
-    renderAttention(d);
-    return d;
-  } catch (_) {
-    if (request === LIN.request && !LIN.loaded) $("lineageBody").innerHTML = `<p class="empty">The family tree could not be read. Press Refresh to try again.</p>`;
+    const row = el.firstElementChild;
+    if (row.getAttribute("aria-selected") !== String(selected)) row.setAttribute("aria-selected", String(selected));
+    row.toggleAttribute("data-cursor", i === ROOM.cursor);
+  }
+  for (const [key, el] of ROOM.rows) if (!keep.has(key)) { el.remove(); ROOM.rows.delete(key); }
+  if (ROOM.cursor >= start && ROOM.cursor < end) agentList.setAttribute("aria-activedescendant", "agent-option-" + ROOM.cursor);
+  else agentList.removeAttribute("aria-activedescendant");
+}
+function scrollToAgentRow(index) {
+  const y = index * ROW_HEIGHT;
+  if (y < agentList.scrollTop) agentList.scrollTop = y;
+  else if (y + ROW_HEIGHT > agentList.scrollTop + agentList.clientHeight) {
+    const content = $("agentListContent");
+    content.style.height = ROOM.items.length * ROW_HEIGHT + "px";
+    agentList.scrollTop = y + ROW_HEIGHT - agentList.clientHeight;
   }
 }
-function linSetRoot(root) {
-  LIN.rootId = root;
-  LIN.folded.clear();
-  LIN.openGroups.clear();
-  LIN.openRows.clear();
-  LIN.helpersFolded = false;
-  LIN.selected = null;
-  LIN.mapFocus = null;
-}
-$("linRoot").addEventListener("change", () => {
-  linSetRoot($("linRoot").value || null);
-  loadLineage();
-});
-$("linRefresh").addEventListener("click", () => loadLineage());
-function linFoldBranches() {
-  LIN.folded.clear();
-  for (const n of LIN.flat.values()) if (n.kids.length && LIN.parent.has(n.id)) LIN.folded.add(n.id);
-  LIN.openGroups.clear();
-  LIN.openRows.clear();
-  LIN.helpersFolded = true;
-}
-$("linFold").addEventListener("click", () => {
-  if ($("linFold").getAttribute("aria-disabled") === "true") return;
-  linFoldBranches();
-  renderLineage();
-});
-$("linOpen").addEventListener("click", () => {
-  if ($("linOpen").getAttribute("aria-disabled") === "true") return;
-  LIN.folded.clear();
-  LIN.helpersFolded = false;
-  for (const crew of linMapCrews(LIN.data.tree)) LIN.openRows.add(crew.key);
-  for (const n of LIN.flat.values()) {
-    if (n.kids.filter((k) => !k.kids.length && !linActive(k)).length > 4) LIN.openGroups.add(n.id);
-  }
-  renderLineage();
-});
-function linSetView(view) {
-  LIN.viewChoice = view;
-  try { localStorage.setItem("wamt-lineage-view", view); } catch (_) {}
-  renderLineage();
-}
-for (const button of $("linFilters").querySelectorAll("button")) {
-  button.addEventListener("click", () => linSetView(button.dataset.linView));
-}
-function linToggle(set, id) {
-  if (set.has(id)) set.delete(id); else set.add(id);
-  renderLineage();
-}
-$("lineageSection").addEventListener("click", (e) => {
-  if (e.target.closest("#linShowAll")) { linSetView("all"); return; }
-  const fold = e.target.closest("[data-linfold]");
-  const group = e.target.closest("[data-lingroup]");
-  const helpers = e.target.closest("[data-linhelpers]");
-  const more = e.target.closest("[data-linmore]");
-  const item = e.target.closest(".mpitem");
-  if (item && (fold || group || helpers || more)) linMapFocus(item, true);
-  if (fold) {
-    linToggle(LIN.folded, fold.dataset.linfold);
-    return;
-  }
-  if (group) { linToggle(LIN.openGroups, group.dataset.lingroup); return; }
-  if (helpers) {
-    LIN.helpersFolded = !LIN.helpersFolded;
-    renderLineage();
-    return;
-  }
-  if (more) { linToggle(LIN.openRows, more.dataset.linmore); return; }
-  const jump = e.target.closest("[data-jump]");
-  if (jump) { linJump(jump.dataset.jump); return; }
-  const thr = e.target.closest("[data-thread]");
-  if (thr) openDrill(thr.dataset.thread, thr, null);
-});
-$("lineageBody").addEventListener("keydown", (e) => {
-  if (!e.target.matches(".mpitem")) return;
-  const item = e.target;
-  const { key } = e;
-  const rows = Array.from(item.closest(".mptree").querySelectorAll(".mpitem"));
-  const expanded = item.getAttribute("aria-expanded");
-  const row = item.firstElementChild;
-  const toggle = row.matches("button") ? row : row.querySelector(".mpfold");
-  const parent = item.parentElement.closest(".mpitem");
-  let next;
-  switch (key) {
-    case "ArrowUp": next = rows[rows.indexOf(item) - 1]; break;
-    case "ArrowDown": next = rows[rows.indexOf(item) + 1]; break;
-    case "Home": next = rows[0]; break;
-    case "End": next = rows[rows.length - 1]; break;
-    case "ArrowRight":
-      if (item.classList.contains("mpmore")) {
-        if (expanded === "false") toggle.click();
-        const revealed = linMapItem(parent.dataset.mapKey).querySelectorAll(".mpkids .mpitem")[LIN_MAP_LIMIT];
-        next = revealed;
-      } else if (expanded === "false") toggle.click();
-      else if (expanded === "true") {
-        next = item.querySelector(":scope > .mpkids > .mpitem");
-        if (!next) next = item.closest(".mpcrew")?.querySelector(".mpmore");
-      }
-      break;
-    case "ArrowLeft":
-      if (expanded === "true") toggle.click();
-      else next = parent;
-      break;
-    case "Enter":
-    case " ": row.click(); break;
-    default: return;
-  }
-  e.preventDefault();
-  if (next) linMapFocus(next);
-});
-$("lineageSection").addEventListener("keydown", (e) => {
-  if (e.defaultPrevented || (e.key !== "Enter" && e.key !== " ")) return;
-  const thr = e.target.closest && e.target.closest("[data-thread]");
-  if (thr) { e.preventDefault(); openDrill(thr.dataset.thread, thr, null); }
-});
-setInterval(() => { if (!document.hidden && LIN.loaded && !DEMO) loadLineage(); }, 60000);
 
+function drawAgentDetail(node, ready) {
+  const body = $("agentDetailBody");
+  if (!node) {
+    setRoomHtml(body, `<p class="room-empty">${ROOM.route.agent ? ready ? "This agent is unavailable in this family." :
+      ROOM.lineageError ? "Could not load agent details." : "Loading agent details" : "Select an agent to see its activity."}</p>`);
+    return;
+  }
+  const data = ROOM.family;
+  const parents = ancestorsOf(node);
+  const separator = '<span aria-hidden="true">›</span>';
+  const trail = parents.map((parent) => `<a href="${esc(agentHref(data.root_id, parent.id))}">${esc(parent.title)}</a>`).join(separator);
+  const role = node.id === data.root_id ? "Main thread" : /^review(?:er)?$/i.test(node.rel || "") ? "Reviewer" :
+    node.edge === "launched" ? "Lead, launched by " + (parents.at(-1)?.title || "another thread") : "Subagent";
+  const step = node.status === "live" && stepText(node);
+  const kids = [...(node.kids || [])].sort((a, b) => Number(activeAgent(b)) - Number(activeAgent(a)) || byActivity(a, b));
+  const helpers = kids.slice(0, ROOM.displayCount).map((child) =>
+    `<tr><td><a data-agent-sibling href="${esc(agentHref(data.root_id, child.id))}" title="${esc(child.title)}">
+      ${linTile(child, true)}<span class="room-truncate">${esc(child.title)}</span></a></td>
+      <td>${statusText[child.status] || "Unknown"}</td><td class="num">${compact(child.subtree)}</td><td>${activityAge(child.last_activity)}</td></tr>`).join("");
+  const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(local(data.day_start));
+  const timeline = node.segs?.length ? `<div class="lin-tl" aria-label="Agent activity from midnight to midnight local time">
+      ${linTl(node.segs, data.day_start, data.day_end, data.now, () => linColor(node.provider))}</div>
+      <div class="agent-axis num"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>` :
+    '<p class="room-empty">No recorded activity today.</p>';
+  const split = node.subtree > 0 ? `<div class="splitbar" aria-hidden="true">
+      <i style="width:${node.own / node.subtree * 100}%;background:repeating-linear-gradient(45deg,${linColor(node.provider)} 0 3px,transparent 3px 6px)"></i>
+      <i style="width:${(node.subtree - node.own) / node.subtree * 100}%;background:${linColor(node.provider)}"></i></div>` : "";
+  setRoomHtml(body, `${trail ? `<nav class="agent-crumb" aria-label="Agent ancestry">${trail}${separator}<span aria-current="page">${esc(node.title)}</span></nav>` : ""}
+    <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
+    <p>${esc(role)}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
+    <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step ? " · " + esc(step) : ""}</strong>
+      <span>Last activity ${activityAge(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
+    <section class="agent-detail-section"><h3>Recorded tokens</h3><div class="agent-token-numbers">
+      <span><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself</span>
+      <span><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers</span></div>${split}
+      ${node.unavailable ? `<p class="room-empty">Usage was unavailable for ${node.unavailable} ${node.unavailable === 1 ? "turn" : "turns"}.</p>` : ""}</section>
+    <section class="agent-detail-section"><h3>Today's timeline <span class="ink2">· ${date}</span></h3>${timeline}</section>
+    <section class="agent-detail-section"><h3>Helpers${kids.length ? " (" + kids.length + ")" : ""}</h3>
+      ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
+      '<p class="room-empty">No helpers.</p>'}
+      ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
+    ${node.thread ? `<button type="button" class="iconbtn agent-drill" data-thread="${esc(node.thread)}">Open drill-down</button>` : ""}`);
+}
+
+function syncSheet(open, selected = false) {
+  const page = $("agentsPage"), detail = $("agentDetail");
+  const isOpen = open && SHEET.matches && ROOM.route?.name === "agents";
+  const wasOpen = page.hasAttribute("data-sheet");
+  page.toggleAttribute("data-sheet", isOpen);
+  for (const id of ["roomRail", "roomTop", "agentBrowser"]) $(id).inert = isOpen;
+  detail.setAttribute("role", isOpen ? "dialog" : "region");
+  if (isOpen) detail.setAttribute("aria-modal", "true");
+  else detail.removeAttribute("aria-modal");
+  if (isOpen && !wasOpen) $("closeAgent").focus({ preventScroll: true });
+  if (!isOpen && wasOpen && ROOM.route?.name === "agents") agentList.focus({ preventScroll: true });
+  if (selected && isOpen && document.activeElement === document.body) $("closeAgent").focus({ preventScroll: true });
+}
+function closeAgent() {
+  if (ROOM.route?.name !== "agents" || !ROOM.route.agent) return;
+  history.replaceState(null, "", agentHref(ROOM.route.family || ROOM.family?.root_id));
+  changeRoute();
+}
+
+async function loadLineage({ update = false } = {}) {
+  if (document.hidden) { ROOM.refresh = true; return; }
+  const wantsFamily = ROOM.route?.name === "agents";
+  const root = wantsFamily ? ROOM.route.family : null;
+  if (!update && ROOM.summary && (!wantsFamily || ROOM.family && (!root || root === ROOM.family.root_id))) return;
+  if (ROOM.requested === (root ?? "")) { ROOM.refresh ||= update; return; }
+  ROOM.requested = root ?? "";
+  const request = ++ROOM.request;
+  ROOM.refresh = false;
+  const source = DEMO ? "/assets/demo/lineage.json" : "/api/lineage";
+  try {
+    const response = await fetch(source + (!DEMO && root ? "?root=" + encodeURIComponent(root) : ""));
+    if (request !== ROOM.request) return;
+    if (root && (response.status === 400 || response.status === 404)) {
+      if (ROOM.route?.family === root) {
+        history.replaceState(null, "", agentHref());
+        ROOM.requested = null;
+        changeRoute();
+      }
+      return;
+    }
+    if (!response.ok) throw Error("Could not read lineage");
+    const data = await response.json();
+    if (request !== ROOM.request) return;
+    const fixture = DEMO && data.families?.find((family) => family.root_id === root);
+    const family = fixture ? { ...data, ...fixture } : data;
+    if (DEMO && root && !fixture && root !== data.root_id && ROOM.route?.family === root) {
+      history.replaceState(null, "", agentHref());
+      ROOM.route = readRoute();
+    }
+    ROOM.lineageError = false;
+    if (wantsFamily || !ROOM.family) indexFamily(family);
+    populateSummary(data);
+    syncAgents(Boolean(ROOM.route?.agent));
+  } catch (_) {
+    if (request === ROOM.request) {
+      ROOM.lineageError = true;
+      if (!document.hidden) {
+        if (ROOM.route?.name === "now") drawNow();
+        syncAgents();
+      }
+    }
+  } finally {
+    if (request === ROOM.request) {
+      ROOM.requested = null;
+      if (ROOM.refresh && !document.hidden) loadLineage({ update: true });
+    }
+  }
+}
+
+window.addEventListener("hashchange", changeRoute);
+$("attentionMore").addEventListener("click", () => { ROOM.queueOpen = !ROOM.queueOpen; drawNow(); });
+$("agentFamily").addEventListener("change", (event) => { location.hash = agentHref(event.target.value); });
+$("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM.cursor = -1; syncAgents(); });
+for (const button of agentViews) button.addEventListener("click", () => {
+  ROOM.view = button.dataset.agentView;
+  ROOM.viewChosen = true;
+  agentList.scrollTop = 0;
+  ROOM.cursor = -1;
+  syncAgents();
+});
+agentList.addEventListener("scroll", renderAgentRows, { passive: true });
+agentList.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("[data-agent-row]")) agentList.focus({ preventScroll: true });
+});
+new ResizeObserver(renderAgentRows).observe(agentList);
+agentList.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-agent-fold]");
+  if (!toggle) return;
+  const id = toggle.dataset.agentFold;
+  if (ROOM.foldedOpen.has(id)) ROOM.foldedOpen.delete(id);
+  else ROOM.foldedOpen.add(id);
+  syncAgents();
+});
+function agentKeys(event) {
+  if (event.key === "Enter" && event.target === agentList) {
+    const node = ROOM.items[ROOM.cursor]?.node;
+    if (node) { event.preventDefault(); location.hash = agentHref(ROOM.family.root_id, node.id); }
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  const fromSearch = event.target === $("agentSearch");
+  const direction = event.key === "ArrowDown" ? 1 : -1;
+  let index = fromSearch ? direction > 0 ? -1 : ROOM.items.length : ROOM.cursor;
+  do { index += direction; } while (ROOM.items[index] && !ROOM.items[index].node);
+  if (!ROOM.items[index]) return;
+  ROOM.cursor = index;
+  if (fromSearch) agentList.focus({ preventScroll: true });
+  scrollToAgentRow(index);
+  renderAgentRows();
+}
+agentList.addEventListener("keydown", agentKeys);
+$("agentSearch").addEventListener("keydown", agentKeys);
+$("closeAgent").addEventListener("click", closeAgent);
+$("agentVeil").addEventListener("click", closeAgent);
+$("agentDetail").addEventListener("click", (event) => {
+  if (event.target.id !== "agentHelperMore") return;
+  ROOM.displayCount += 20;
+  drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+});
+document.addEventListener("keydown", (event) => {
+  if (!drillEl.hidden || !$("agentsPage").hasAttribute("data-sheet")) return;
+  if (event.key === "Escape") { event.preventDefault(); closeAgent(); }
+  if (event.key !== "Tab") return;
+  const controls = [...$("agentDetail").querySelectorAll("button, a[href]")];
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (document.activeElement === edge) {
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0]).focus();
+  }
+});
+SHEET.addEventListener("change", () => {
+  if (ROOM.route?.name === "agents") syncSheet(Boolean(ROOM.route.agent));
+});
+document.addEventListener("visibilitychange", () => {
+  document.documentElement.toggleAttribute("data-paused", document.hidden);
+  if (!document.hidden && ROOM.refresh) loadLineage({ update: true });
+});
+document.documentElement.toggleAttribute("data-paused", document.hidden);
+if (!location.hash && new URLSearchParams(location.search).has("thread")) {
+  history.replaceState(null, "", "#/spend");
+}
+changeRoute();
 connect();
+
 </script>
 </body>
 </html>
