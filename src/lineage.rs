@@ -7,7 +7,7 @@
 //! models, statuses, times and token numbers ever reach the response.
 
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -75,6 +75,7 @@ struct NodeOut {
 struct RootOut {
     id: String,
     title: String,
+    project: Option<String>,
     provider: String,
     model: Option<String>,
     agents: usize,
@@ -109,6 +110,23 @@ struct Attention<'a> {
     doing: &'a str,
     waiting_kind: Option<&'a str>,
     since: i64,
+    project: Option<&'a str>,
+    path: Vec<PathEntry<'a>>,
+}
+
+#[derive(Serialize)]
+struct PathEntry<'a> {
+    id: &'a str,
+    title: &'a str,
+    status: &'static str,
+    doing: &'a str,
+}
+
+#[derive(Default, Serialize)]
+struct ProjectActivity {
+    last_activity: i64,
+    working: usize,
+    waiting: usize,
 }
 
 #[derive(Serialize)]
@@ -122,6 +140,8 @@ struct Body<'a> {
     providers: Vec<ProviderOut>,
     tree: NodeOut,
     attention: Vec<Attention<'a>>,
+    projects: BTreeMap<String, ProjectActivity>,
+    today_by_provider: BTreeMap<&'a str, i64>,
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -176,14 +196,15 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
     t3.begin().map_err(|_| LineageErr::Db)?;
     let loaded = (|| -> rusqlite::Result<_> {
         t3.load_threads(None)?;
-        let tokens = t3.lineage_tokens()?;
+        let tokens = t3.lineage_tokens(day_start, day_end)?;
+        let projects = t3.project_names()?;
         let active = t3.active_runs()?;
         let waiting = t3.waiting_since(0)?;
         let lanes = t3.timeline_lanes(day_start, day_end, now, usize::MAX)?;
         let subs = t3.subagents(0)?;
-        Ok((tokens, active, waiting, lanes, subs))
+        Ok((tokens, projects, active, waiting, lanes, subs))
     })();
-    let (tokens, active, waiting, lanes, subs) = match loaded {
+    let (tokens, projects, active, waiting, lanes, subs) = match loaded {
         Ok(v) => v,
         Err(_) => {
             t3.end();
@@ -234,7 +255,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
 
     let mut agents: HashMap<String, Ag> = HashMap::new();
     for (id, m) in &threads {
-        let (own, turns, unavailable) = tokens.get(id).copied().unwrap_or((0, 0, 0));
+        let usage = tokens.get(id);
         let run = active_by_thread.get(id.as_str());
         let live = run.is_some_and(|r| r.status != "waiting");
         let request = waiting_by_thread.get(id.as_str()).copied();
@@ -285,9 +306,9 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                 rel: m.rel.clone(),
                 parent,
                 edge,
-                own,
-                turns,
-                unavailable,
+                own: usage.map_or(0, |u| u.total),
+                turns: usage.map_or(0, |u| u.turns),
+                unavailable: usage.map_or(0, |u| u.unavailable),
                 status,
                 doing,
                 last_activity,
@@ -346,30 +367,47 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             _ => roots.push(ag.id.clone()),
         }
     }
-    let attention_root = |agent: &Ag| {
-        let mut id = agent.id.as_str();
-        let mut seen = HashSet::new();
-        while let Some(parent) = agents.get(id).and_then(|ag| ag.parent.as_deref()) {
-            if !seen.insert(id) {
-                return None;
-            }
-            id = parent;
+    let mut projects: BTreeMap<_, ProjectActivity> = projects.into_iter().map(|name| (name, ProjectActivity::default())).collect();
+    let mut today_by_provider = BTreeMap::new();
+    for ag in agents.values() {
+        if let Some(project) = &ag.project {
+            let state = projects.entry(project.clone()).or_default();
+            state.last_activity = state.last_activity.max(ag.last_activity);
+            state.working += usize::from(ag.status == "live");
+            state.waiting += usize::from(ag.status == "waiting");
         }
-        agents.get(id).map(|ag| ag.id.as_str())
-    };
+        if let Some(usage) = ag.thread.as_ref().and_then(|id| tokens.get(id)).filter(|u| u.today > 0) {
+            *today_by_provider.entry(ag.provider.as_str()).or_insert(0) += usage.today;
+        }
+    }
     let mut attention: Vec<_> = agents.values()
         .filter(|ag| ag.status != "done")
-        .filter_map(|ag| Some(Attention {
-            id: &ag.id,
-            root_id: attention_root(ag)?,
-            title: &ag.title,
-            provider: &ag.provider,
-            model: ag.model.as_deref(),
-            status: ag.status,
-            doing: &ag.doing,
-            waiting_kind: ag.waiting_kind.as_deref(),
-            since: ag.since,
-        }))
+        .filter_map(|ag| {
+            let mut path = Vec::new();
+            let mut seen = HashSet::new();
+            let mut ancestor = ag;
+            while let Some(parent) = ancestor.parent.as_deref().and_then(|id| agents.get(id)) {
+                if !seen.insert(parent.id.as_str()) {
+                    return None;
+                }
+                path.push(PathEntry { id: &parent.id, title: &parent.title, status: parent.status, doing: &parent.doing });
+                ancestor = parent;
+            }
+            path.reverse();
+            Some(Attention {
+                id: &ag.id,
+                root_id: &ancestor.id,
+                title: &ag.title,
+                provider: &ag.provider,
+                model: ag.model.as_deref(),
+                status: ag.status,
+                doing: &ag.doing,
+                waiting_kind: ag.waiting_kind.as_deref(),
+                since: ag.since,
+                project: ag.project.as_deref(),
+                path,
+            })
+        })
         .collect();
     attention.sort_unstable_by(|a, b| {
         let rank = |status| match status { "waiting" => 0, "failed" => 1, _ => 2 };
@@ -461,6 +499,8 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                     totals: Totals { agents: 0, tokens: 0, live: 0, waiting: 0, failed: 0 },
                     providers: Vec::new(),
                     attention,
+                    projects,
+                    today_by_provider,
                     tree: NodeOut {
                         id: String::new(),
                         thread: None,
@@ -564,6 +604,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             Some(RootOut {
                 id: id.clone(),
                 title: ag.title.clone(),
+                project: ag.project.clone(),
                 provider: ag.provider.clone(),
                 model: ag.model.clone(),
                 agents: count_nodes(id, &kids, &mut seen),
@@ -588,6 +629,8 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         providers,
         tree,
         attention,
+        projects,
+        today_by_provider,
     };
     Ok(serde_json::to_string(&body).unwrap_or_else(|_| "{}".into()))
 }
@@ -681,6 +724,30 @@ mod tests {
         let codex = v["providers"].as_array().unwrap().iter().find(|p| p["provider"] == "codex").unwrap();
         assert_eq!(codex["tokens"], 60);
         assert_eq!(codex["agents"], 1);
+    }
+
+    #[test]
+    fn control_room_summary_covers_projects_paths_and_today_across_families() {
+        let p = fixture("control-room");
+        let c = Connection::open(&p).unwrap();
+        c.execute_batch(
+            "INSERT INTO projection_projects VALUES ('p2','Empty project');
+             INSERT INTO projection_projects VALUES ('p3','Other crew');
+             UPDATE orchestration_v2_projection_threads SET project_id = 'p3' WHERE thread_id = 'solo';
+             INSERT INTO orchestration_v2_projection_provider_turns VALUES
+               ('yesterday','root',NULL,NULL,NULL,0,'completed','2026-11-16T23:50:00Z','2026-11-16T23:59:59Z','{\"turnTokenUsage\":{\"inputTokens\":20}}'),
+               ('midnight','solo',NULL,NULL,NULL,1,'completed','2026-11-16T23:59:59Z','2026-11-17T00:00:00Z','{\"turnTokenUsage\":{\"inputTokens\":30}}');",
+        ).unwrap();
+        let v = build_at(&p, Some("solo"));
+        assert_eq!(v["totals"]["tokens"], 30);
+        assert_eq!(v["today_by_provider"], serde_json::json!({"claudeAgent":116,"codex":60,"opencode":5,"antigravity":30}));
+        assert_eq!(v["projects"]["Empty project"]["last_activity"], 0);
+        assert_eq!(v["projects"]["demo"]["working"], 1);
+        assert_eq!(v["projects"]["Other crew"]["working"], 0);
+        let active = &v["attention"][0];
+        assert_eq!(active["project"], "demo");
+        assert_eq!(active["path"][0]["id"], "root");
+        assert_eq!(active["path"][1]["id"], "kid");
     }
 
     #[test]

@@ -223,6 +223,14 @@ pub struct Ev {
     pub pr_repo: Option<String>,
 }
 
+#[derive(Default)]
+pub struct LineageUsage {
+    pub total: i64,
+    pub turns: i64,
+    pub unavailable: i64,
+    pub today: i64,
+}
+
 pub struct T3 {
     conn: Connection,
     pub threads: HashMap<String, ThreadMeta>,
@@ -511,25 +519,36 @@ impl T3 {
     /// the auxiliary `otherUsage` bucket Claude turns sometimes carry.
     /// Returns thread id -> (tokens, turns with numbers, turns T3 reports
     /// as unavailable). Numbers only; no message text is selected.
-    pub fn lineage_tokens(&self) -> rusqlite::Result<HashMap<String, (i64, i64, i64)>> {
-        let sql = "SELECT thread_id,
-              coalesce(sum(
+    pub fn lineage_tokens(&self, day_start: i64, day_end: i64) -> rusqlite::Result<HashMap<String, LineageUsage>> {
+        let sql = "WITH turns AS (
+            SELECT thread_id,
                 coalesce(json_extract(payload_json,'$.turnTokenUsage.inputTokens'),0)
                 + coalesce(json_extract(payload_json,'$.turnTokenUsage.outputTokens'),0)
                 + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.inputTokens'),0)
-                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.outputTokens'),0)
-              ),0),
-              sum(json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL),
-              sum(json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable')
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.outputTokens'),0) AS tokens,
+                json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL AS recorded,
+                json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable' AS unavailable,
+                unixepoch(coalesce(completed_at,started_at)) AS at
             FROM orchestration_v2_projection_provider_turns
-            GROUP BY thread_id";
+          )
+          SELECT thread_id, sum(tokens), sum(recorded), coalesce(sum(unavailable),0),
+              sum(CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END)
+          FROM turns GROUP BY thread_id";
         let mut st = self.conn.prepare_cached(sql)?;
-        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<i64>>(3)?)))?;
+        let rows = st.query_map(params![day_start / 1000, day_end / 1000], |r| {
+            Ok((r.get(0)?, LineageUsage { total: r.get(1)?, turns: r.get(2)?, unavailable: r.get(3)?, today: r.get(4)? }))
+        })?;
         let mut out = HashMap::new();
         for row in rows.flatten() {
-            out.insert(row.0, (row.1, row.2, row.3.unwrap_or(0)));
+            out.insert(row.0, row.1);
         }
         Ok(out)
+    }
+
+    pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
+        let mut st = self.conn.prepare_cached("SELECT DISTINCT title FROM projection_projects WHERE title IS NOT NULL ORDER BY title")?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        rows.collect()
     }
 
     /// One full pass matching launched thread ids inside launch tool items.
