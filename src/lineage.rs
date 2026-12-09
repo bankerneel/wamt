@@ -1,4 +1,4 @@
-//! `GET /api/lineage`, built on demand like the thread drill-down: one
+//! `GET /api/lineage`: one
 //! family tree (a root thread, its lineage and launch descendants and any built-in
 //! subagents without threads) with recorded tokens per agent and today's
 //! run segments. Tokens come from T3's own provider-turn records, which
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
-use crate::t3::T3;
+use crate::t3::{LineageUsage, ActiveRun, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
 use crate::timeutil::{day_of, day_start_ms, MS_PER_DAY};
 
 #[derive(Debug)]
@@ -100,26 +100,26 @@ struct Totals {
 }
 
 #[derive(Serialize)]
-struct Attention<'a> {
-    id: &'a str,
-    root_id: &'a str,
-    title: &'a str,
-    provider: &'a str,
-    model: Option<&'a str>,
+struct Attention {
+    id: String,
+    root_id: String,
+    title: String,
+    provider: String,
+    model: Option<String>,
     status: &'static str,
-    doing: &'a str,
-    waiting_kind: Option<&'a str>,
+    doing: String,
+    waiting_kind: Option<String>,
     since: i64,
-    project: Option<&'a str>,
-    path: Vec<PathEntry<'a>>,
+    project: Option<String>,
+    path: Vec<PathEntry>,
 }
 
 #[derive(Serialize)]
-struct PathEntry<'a> {
-    id: &'a str,
-    title: &'a str,
+struct PathEntry {
+    id: String,
+    title: String,
     status: &'static str,
-    doing: &'a str,
+    doing: String,
 }
 
 #[derive(Default, Serialize)]
@@ -134,14 +134,14 @@ struct Body<'a> {
     now: i64,
     day_start: i64,
     day_end: i64,
-    roots: Vec<RootOut>,
-    root_id: String,
+    roots: &'a [RootOut],
+    root_id: &'a str,
     totals: Totals,
     providers: Vec<ProviderOut>,
     tree: NodeOut,
-    attention: Vec<Attention<'a>>,
-    projects: BTreeMap<String, ProjectActivity>,
-    today_by_provider: BTreeMap<&'a str, i64>,
+    attention: &'a [Attention],
+    projects: &'a BTreeMap<String, ProjectActivity>,
+    today_by_provider: &'a BTreeMap<String, i64>,
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -181,39 +181,77 @@ fn status_of(live: bool, waiting: bool, failed: bool) -> &'static str {
     }
 }
 
-/// Builds the lineage JSON for `root` (or the most active family when None).
-/// Take the worker's resolved launch links from its thread snapshot. SQLite
-/// reads happen after releasing the lock, on a fresh read-only connection.
+/// Builds lineage on demand for callers that do not use the worker cache.
+#[allow(dead_code)]
 pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) -> Result<String, LineageErr> {
     let (off, thread_snapshot) = {
         let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
         (sh.off, sh.t3.as_ref().map(|t| Arc::clone(&t.threads)))
     };
+    let mut t3 = T3::open(db).map_err(|_| LineageErr::Db)?;
+    if let Some(snapshot) = thread_snapshot {
+        t3.launch.extend(snapshot.values().filter_map(|m| {
+            Some((m.id.clone(), m.launcher.as_ref()?.clone()))
+        }));
+    }
+    t3.begin().map_err(|_| LineageErr::Db)?;
+    let loaded = t3.load_threads(None).and_then(|()| load(&t3, off, now));
+    t3.end();
+    loaded.map_err(|_| LineageErr::Db)?.prepare(&t3.threads).render(root)
+}
+
+pub struct Inputs {
+    now: i64,
+    day_start: i64,
+    day_end: i64,
+    tokens: HashMap<String, LineageUsage>,
+    projects: Vec<String>,
+    active: Vec<ActiveRun>,
+    waiting: Vec<Waiting>,
+    lanes: Vec<TimelineLane>,
+    subs: Vec<Subagent>,
+}
+
+/// Reads projection data inside the caller's read transaction.
+pub fn load(t3: &T3, off: i32, now: i64) -> rusqlite::Result<Inputs> {
     let day_start = day_start_ms(day_of(now, off), off);
     let day_end = day_start + MS_PER_DAY;
+    Ok(Inputs {
+        now,
+        day_start,
+        day_end,
+        tokens: t3.lineage_tokens(day_start, day_end)?,
+        projects: t3.project_names()?,
+        active: t3.active_runs()?,
+        waiting: t3.waiting_since(0)?,
+        lanes: t3.timeline_lanes(day_start, day_end, now, usize::MAX)?,
+        subs: t3.subagents(0)?,
+    })
+}
 
-    let mut t3 = T3::open(db).map_err(|_| LineageErr::Db)?;
-    t3.begin().map_err(|_| LineageErr::Db)?;
-    let loaded = (|| -> rusqlite::Result<_> {
-        t3.load_threads(None)?;
-        let tokens = t3.lineage_tokens(day_start, day_end)?;
-        let projects = t3.project_names()?;
-        let active = t3.active_runs()?;
-        let waiting = t3.waiting_since(0)?;
-        let lanes = t3.timeline_lanes(day_start, day_end, now, usize::MAX)?;
-        let subs = t3.subagents(0)?;
-        Ok((tokens, projects, active, waiting, lanes, subs))
-    })();
-    let (tokens, projects, active, waiting, lanes, subs) = match loaded {
-        Ok(v) => v,
-        Err(_) => {
-            t3.end();
-            return Err(LineageErr::Db);
-        }
-    };
-    let threads = std::mem::take(&mut t3.threads);
-    t3.end();
+pub struct Prepared {
+    now: i64,
+    day_start: i64,
+    day_end: i64,
+    agents: HashMap<String, Ag>,
+    kids: HashMap<String, Vec<String>>,
+    sub_of: HashMap<String, i64>,
+    roots: Vec<RootOut>,
+    default_root: Option<String>,
+    attention: Vec<Attention>,
+    projects: BTreeMap<String, ProjectActivity>,
+    today_by_provider: BTreeMap<String, i64>,
+}
 
+impl Inputs {
+    /// Builds the shared graph, family index and attention list without SQLite.
+    pub fn prepare(self, threads: &HashMap<String, ThreadMeta>) -> Prepared {
+        prepare(self, threads)
+    }
+}
+
+fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
+    let Inputs { now, day_start, day_end, tokens, projects, active, waiting, lanes, subs } = inputs;
     // Today segments and failed-today flags per thread.
     let mut segs_by_thread: HashMap<String, Vec<Seg>> = HashMap::new();
     let mut failed_today: HashSet<String> = HashSet::new();
@@ -254,7 +292,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
     }
 
     let mut agents: HashMap<String, Ag> = HashMap::new();
-    for (id, m) in &threads {
+    for (id, m) in threads {
         let usage = tokens.get(id);
         let run = active_by_thread.get(id.as_str());
         let live = run.is_some_and(|r| r.status != "waiting");
@@ -284,9 +322,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             "failed" => segs.iter().rev().find(|s| s.k == "fail").map_or(last_activity, |s| s.b),
             _ => last_activity,
         };
-        let launcher = thread_snapshot.as_ref()
-            .and_then(|snapshot| snapshot.get(id))
-            .and_then(|m| m.launcher.as_deref());
+        let launcher = m.launcher.as_deref();
         let link = m.parent.as_deref().map(|p| (p, "lineage"))
             .or_else(|| launcher.map(|p| (p, "launched")))
             .filter(|(p, _)| threads.contains_key(*p));
@@ -377,7 +413,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             state.waiting += usize::from(ag.status == "waiting");
         }
         if let Some(usage) = ag.thread.as_ref().and_then(|id| tokens.get(id)).filter(|u| u.today > 0) {
-            *today_by_provider.entry(ag.provider.as_str()).or_insert(0) += usage.today;
+            *today_by_provider.entry(ag.provider.clone()).or_insert(0) += usage.today;
         }
     }
     let mut attention: Vec<_> = agents.values()
@@ -390,28 +426,28 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                 if !seen.insert(parent.id.as_str()) {
                     return None;
                 }
-                path.push(PathEntry { id: &parent.id, title: &parent.title, status: parent.status, doing: &parent.doing });
+                path.push(PathEntry { id: parent.id.clone(), title: parent.title.clone(), status: parent.status, doing: parent.doing.clone() });
                 ancestor = parent;
             }
             path.reverse();
             Some(Attention {
-                id: &ag.id,
-                root_id: &ancestor.id,
-                title: &ag.title,
-                provider: &ag.provider,
-                model: ag.model.as_deref(),
+                id: ag.id.clone(),
+                root_id: ancestor.id.clone(),
+                title: ag.title.clone(),
+                provider: ag.provider.clone(),
+                model: ag.model.clone(),
                 status: ag.status,
-                doing: &ag.doing,
-                waiting_kind: ag.waiting_kind.as_deref(),
+                doing: ag.doing.clone(),
+                waiting_kind: ag.waiting_kind.clone(),
                 since: ag.since,
-                project: ag.project.as_deref(),
+                project: ag.project.clone(),
                 path,
             })
         })
         .collect();
     attention.sort_unstable_by(|a, b| {
         let rank = |status| match status { "waiting" => 0, "failed" => 1, _ => 2 };
-        rank(a.status).cmp(&rank(b.status)).then(a.since.cmp(&b.since)).then(a.id.cmp(b.id))
+        rank(a.status).cmp(&rank(b.status)).then(a.since.cmp(&b.since)).then(a.id.cmp(&b.id))
     });
 
     // Subtree sums with a cycle guard: a node already on the stack adds
@@ -451,99 +487,72 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         ks.sort_by(|a, b| {
             sub_of.get(b).cmp(&sub_of.get(a)).then_with(|| {
                 agents.get(a).map(|x| x.title.as_str()).cmp(&agents.get(b).map(|x| x.title.as_str()))
-            })
+            }).then(a.cmp(b))
         });
     }
-    roots.sort_by(|a, b| sub_of.get(b).cmp(&sub_of.get(a)).then_with(|| agents[a].title.cmp(&agents[b].title)));
+    roots.sort_by(|a, b| {
+        sub_of.get(b).cmp(&sub_of.get(a)).then_with(|| agents[a].title.cmp(&agents[b].title)).then(a.cmp(b))
+    });
 
-    let root_id = match root {
-        Some(r) => {
-            if !agents.contains_key(r) {
-                return Err(LineageErr::NotFound);
+    // Prefer the family with the most live or waiting agents, then tokens.
+    let default_root = roots.iter().max_by_key(|id| {
+        let mut seen = HashSet::new();
+        let mut moving = 0usize;
+        let mut stack = vec![id.as_str()];
+        while let Some(cur) = stack.pop() {
+            if !seen.insert(cur) {
+                continue;
             }
-            r.to_string()
+            let ag = &agents[cur];
+            if ag.status == "live" || ag.status == "waiting" {
+                moving += 1;
+            }
+            if let Some(ks) = kids.get(cur) {
+                stack.extend(ks.iter().map(String::as_str));
+            }
         }
-        // Default family: the one with the most agents moving right now
-        // (live or waiting), then the most recorded tokens. A dormant
-        // giant import should not win by bulk alone.
-        None => match roots
-            .iter()
-            .max_by_key(|id| {
-                let mut seen = HashSet::new();
-                let mut moving = 0usize;
-                let mut stack = vec![(*id).clone()];
-                while let Some(cur) = stack.pop() {
-                    if !seen.insert(cur.clone()) {
-                        continue;
-                    }
-                    if let Some(ag) = agents.get(&cur) {
-                        if ag.status == "live" || ag.status == "waiting" {
-                            moving += 1;
-                        }
-                        if let Some(ks) = kids.get(&cur) {
-                            stack.extend(ks.iter().cloned());
-                        }
-                    }
-                }
-                (moving, sub_of.get(*id).copied().unwrap_or(0))
-            })
-            .or_else(|| roots.first()) {
-            Some(r) => r.clone(),
-            None => {
-                let body = Body {
-                    now,
-                    day_start,
-                    day_end,
-                    roots: Vec::new(),
-                    root_id: String::new(),
-                    totals: Totals { agents: 0, tokens: 0, live: 0, waiting: 0, failed: 0 },
-                    providers: Vec::new(),
-                    attention,
-                    projects,
-                    today_by_provider,
-                    tree: NodeOut {
-                        id: String::new(),
-                        thread: None,
-                        title: String::new(),
-                        provider: String::new(),
-                        instance: None,
-                        model: None,
-                        effort: None,
-                        project: None,
-                        branch: None,
-                        edge: "root",
-                        rel: None,
-                        own: 0,
-                        subtree: 0,
-                        turns: 0,
-                        unavailable: 0,
-                        status: "done",
-                        doing: String::new(),
-                        last_activity: 0,
-                        segs: Vec::new(),
-                        kids: Vec::new(),
-                    },
-                };
-                return Ok(serde_json::to_string(&body).unwrap_or_else(|_| "{}".into()));
-            }
-        },
-    };
+        (moving, sub_of.get(*id).copied().unwrap_or(0))
+    }).cloned();
+
+    let roots = roots.into_iter().map(|id| {
+        let ag = &agents[&id];
+        let mut seen = HashSet::new();
+        RootOut {
+            title: ag.title.clone(),
+            project: ag.project.clone(),
+            provider: ag.provider.clone(),
+            model: ag.model.clone(),
+            agents: count_nodes(&id, &kids, &mut seen),
+            tokens: sub_of.get(&id).copied().unwrap_or(0),
+            id,
+        }
+    }).collect();
+    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider }
+}
+
+impl Prepared {
+    /// Resolves the default family and accepts any known node as an explicit root.
+    pub fn root_id<'a>(&'a self, root: Option<&'a str>) -> Result<&'a str, LineageErr> {
+        match root {
+            Some(id) if self.agents.contains_key(id) => Ok(id),
+            Some(_) => Err(LineageErr::NotFound),
+            None => Ok(self.default_root.as_deref().unwrap_or_default()),
+        }
+    }
 
     fn build_out(
+        &self,
         id: &str,
-        agents: &HashMap<String, Ag>,
-        kids: &HashMap<String, Vec<String>>,
-        sub_of: &HashMap<String, i64>,
         stack: &mut HashSet<String>,
     ) -> Option<NodeOut> {
-        let ag = agents.get(id)?;
+        let ag = self.agents.get(id)?;
         if !stack.insert(id.to_string()) {
             return None;
         }
         let mut child_outs = Vec::new();
-        if let Some(ks) = kids.get(id) {
+        if let Some(ks) = self.kids.get(id) {
             for k in ks {
-                if let Some(c) = build_out(k, agents, kids, sub_of, stack) {
+                if let Some(c) = self.build_out(k, stack) {
                     child_outs.push(c);
                 }
             }
@@ -562,7 +571,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             edge: ag.edge,
             rel: ag.rel.clone(),
             own: ag.own,
-            subtree: sub_of.get(id).copied().unwrap_or(ag.own),
+            subtree: self.sub_of.get(id).copied().unwrap_or(ag.own),
             turns: ag.turns,
             unavailable: ag.unavailable,
             status: ag.status,
@@ -572,67 +581,79 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             kids: child_outs,
         })
     }
-    let mut build_stack: HashSet<String> = HashSet::new();
-    let tree = build_out(&root_id, &agents, &kids, &sub_of, &mut build_stack).ok_or(LineageErr::NotFound)?;
-
-    // Totals and provider rollup over the selected tree only.
-    fn flatten<'a>(n: &'a NodeOut, out: &mut Vec<&'a NodeOut>) {
-        out.push(n);
-        for k in &n.kids {
-            flatten(k, out);
+    /// Serializes a selected family with the shared family and attention lists.
+    pub fn render(&self, root: Option<&str>) -> Result<String, LineageErr> {
+        let root_id = self.root_id(root)?;
+        let mut flat = Vec::new();
+        let tree = if let Some(tree) = self.build_out(root_id, &mut HashSet::new()) {
+            tree
+        } else {
+            NodeOut {
+                id: String::new(),
+                thread: None,
+                title: String::new(),
+                provider: String::new(),
+                instance: None,
+                model: None,
+                effort: None,
+                project: None,
+                branch: None,
+                edge: "root",
+                rel: None,
+                own: 0,
+                subtree: 0,
+                turns: 0,
+                unavailable: 0,
+                status: "done",
+                doing: String::new(),
+                last_activity: 0,
+                segs: Vec::new(),
+                kids: Vec::new(),
+            }
+        };
+        fn flatten<'a>(n: &'a NodeOut, out: &mut Vec<&'a NodeOut>) {
+            out.push(n);
+            for k in &n.kids {
+                flatten(k, out);
+            }
         }
-    }
-    let mut flat: Vec<&NodeOut> = Vec::new();
-    flatten(&tree, &mut flat);
-    let mut prov_map: HashMap<(String, Option<String>), (i64, usize)> = HashMap::new();
-    for n in &flat {
-        let e = prov_map.entry((n.provider.clone(), n.instance.clone())).or_default();
-        e.0 += n.own;
-        e.1 += 1;
-    }
-    let mut providers: Vec<ProviderOut> = prov_map
-        .into_iter()
-        .map(|((provider, instance), (tokens, agents))| ProviderOut { provider, instance, tokens, agents })
-        .collect();
-    providers.sort_by(|a, b| b.tokens.cmp(&a.tokens).then(a.provider.cmp(&b.provider)));
+        // The response still carries an empty tree when the graph has no roots.
+        if !root_id.is_empty() {
+            flatten(&tree, &mut flat);
+        }
+        let mut prov_map: HashMap<(String, Option<String>), (i64, usize)> = HashMap::new();
+        for n in &flat {
+            let e = prov_map.entry((n.provider.clone(), n.instance.clone())).or_default();
+            e.0 += n.own;
+            e.1 += 1;
+        }
+        let mut providers: Vec<ProviderOut> = prov_map.into_iter()
+            .map(|((provider, instance), (tokens, agents))| ProviderOut { provider, instance, tokens, agents })
+            .collect();
+        providers.sort_by(|a, b| b.tokens.cmp(&a.tokens).then(a.provider.cmp(&b.provider)).then(a.instance.cmp(&b.instance)));
 
-    let roots_out: Vec<RootOut> = roots
-        .iter()
-        .filter_map(|id| {
-            let ag = agents.get(id)?;
-            let mut seen = HashSet::new();
-            Some(RootOut {
-                id: id.clone(),
-                title: ag.title.clone(),
-                project: ag.project.clone(),
-                provider: ag.provider.clone(),
-                model: ag.model.clone(),
-                agents: count_nodes(id, &kids, &mut seen),
-                tokens: sub_of.get(id).copied().unwrap_or(0),
-            })
-        })
-        .collect();
-
-    let body = Body {
-        now,
-        day_start,
-        day_end,
-        roots: roots_out,
-        root_id: root_id.clone(),
-        totals: Totals {
+        let totals = Totals {
             agents: flat.len(),
             tokens: tree.subtree,
             live: flat.iter().filter(|n| n.status == "live").count(),
             waiting: flat.iter().filter(|n| n.status == "waiting").count(),
             failed: flat.iter().filter(|n| n.status == "failed").count(),
-        },
-        providers,
-        tree,
-        attention,
-        projects,
-        today_by_provider,
-    };
-    Ok(serde_json::to_string(&body).unwrap_or_else(|_| "{}".into()))
+        };
+        let body = Body {
+            now: self.now,
+            day_start: self.day_start,
+            day_end: self.day_end,
+            roots: &self.roots,
+            root_id,
+            totals,
+            providers,
+            tree,
+            attention: &self.attention,
+            projects: &self.projects,
+            today_by_provider: &self.today_by_provider,
+        };
+        serde_json::to_string(&body).map_err(|_| LineageErr::Db)
+    }
 }
 
 #[cfg(test)]
