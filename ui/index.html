@@ -199,29 +199,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .eat-ck .c2 { left: 22px; top: 18px; animation-delay: .9s; }
 .eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
 @keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live, .flashline { animation: none; } .lbox .fold .chev { transition: none; } }
-@container (max-width: 520px) {
-  .lin-row, .lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); box-shadow: 1px 1px 0 var(--shadow); font-weight: 900; font-size: 12px; }
-.lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
-.lin-tile.claude { background: #f6ddd2; color: #a44730; }
-.lin-tile.codex { background: #e3e6e3; color: #111111; }
-.lin-tile.opencode { background: #e8e8e8; color: #1f1f1f; }
-.lin-tile.gemini { background: #e3def2; color: #5d437e; }
-.lin-tile.unknown { background: var(--panel-2); color: var(--muted); }
-.lin-tile.sm { width: 20px; height: 20px; }
-.lin-tile.sm svg { width: 12px; height: 12px; }
-.eat-ck { position: relative; width: 26px; height: 26px; flex: none; display: inline-block; }
-.eat-ck svg { width: 26px; height: 26px; display: block; }
-.eat-ck .bite { transform-box: fill-box; transform-origin: center; transform: scale(.7); animation: ckbite 2.8s ease-in-out infinite; }
-.eat-ck .b2 { animation-delay: .7s; }
-.eat-ck .b3 { animation-delay: 1.4s; }
-@keyframes ckbite { 0% { transform: scale(.55); } 30% { transform: scale(1.05); } 80% { transform: scale(1.12); } 100% { transform: scale(.55); } }
-.eat-ck .crumb { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #b07d4f; opacity: 0; animation: ckcrumb 2.8s ease-in infinite; }
-.eat-ck .c1 { left: 19px; top: 13px; }
-.eat-ck .c2 { left: 22px; top: 18px; animation-delay: .9s; }
-.eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
-@keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb { animation: none; } }
 
 /* The 5-hour plate */
 .window .hero { display: flex; align-items: baseline; gap: 2px 4px; flex-wrap: wrap; }
