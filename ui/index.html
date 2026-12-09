@@ -2629,7 +2629,7 @@ function drillHtml(d) {
     <span class="hand aside">what it ate ${when}</span>`;
   // Buckets are kept for the current day only; other days get one quiet line.
   h += `<h4>Daily transcript tokens <span class="sub2">per 10 minutes</span></h4>
-    <p class="none">Source: Claude Code and Codex transcripts.</p>` +
+    <p class="none">From Claude Code and Codex transcripts.</p>` +
     (d.is_today ? drillTimeline(d) : '<p class="none">The 10-minute token timeline is available for today only.</p>');
 
   h += `<h4>Runs ${when} <span class="sub2">${d.runs.length}</span></h4>`;
@@ -3066,7 +3066,8 @@ function drawShell() {
       const status = state.waiting ? " (waiting)" : state.working ? " (working)" : "";
       return `<option value="${esc(name)}">${esc(name + status)}</option>`;
     }).join(""));
-    picker.value = ROOM.route?.project || "";
+    const selectedProject = ROOM.route?.project || "";
+    if (picker.value !== selectedProject) picker.value = selectedProject;
     picker.disabled = !projects.length;
   }
   if (ROOM.route?.name === "now") drawNow(attention, providers);

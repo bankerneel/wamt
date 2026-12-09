@@ -489,6 +489,11 @@ async function run(cdp, outputDir) {
     await click('#clearProject', async () => !(await visible('#clearProject')), 'returns to all projects');
     await click('.current-work', () => visible('#agentSelectedTitle'), 'running thread opens agent details');
     await click('.room-brand', () => visible('#nowPage'), 'WAMT mark opens Now');
+    await size(...sizes[2]);
+    await click('#nowProject', async () => (await value('#nowProject')) !== '' &&
+      /^#\/now\?project=/.test(await evaluate('location.hash')), 'phone project filter selects a named project', {
+        afterInput: async () => { await key('Escape', 27); await key('End', 35); },
+      });
   });
 
   await check('Open in T3 links target the installed thread route', async () => {
@@ -666,6 +671,13 @@ async function run(cdp, outputDir) {
     await load('demo', 'now', 'dark', { thread: demo.tree.thread });
     await waitVisible('#drillTitle');
     await click('#drillClose', async () => !(await visible('#drill')), 'linked thread detail closes');
+    await load('demo', 'now');
+    await click('.current-work', () => visible('#agentSelectedTitle'), 'running path opens agent');
+    await click('#openAgentDrill', () => visible('#drillTitle'), 'drill-down opens from agent');
+    const history = await send('Page.getNavigationHistory');
+    await send('Page.navigateToHistoryEntry', { entryId: history.entries[history.currentIndex - 1].id });
+    await routeIs('now');
+    assert.ok(!(await visible('#drill')), 'Back closes the drill-down while returning to Now');
   });
 
   for (const route of Object.keys(pages)) {
