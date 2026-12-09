@@ -206,8 +206,10 @@ async function run(cdp, outputDir) {
       }
     }, `the ${mode} document to load`);
     await routeIs(route || 'now');
-    await until(async () => (await text('#readout')) && (await text('#readout')) !== 'Counting crumbs',
-      'state to render in #readout');
+    await until(async () => (await text('#topTokens b')) !== '-', 'dashboard totals');
+    if (!route || route === 'now') {
+      await until(async () => (await text('#attentionEmpty')) !== 'Checking for requests', 'Now data');
+    }
     assert.equal(await attr('html', 'data-theme'), theme);
     await frames();
   }
@@ -319,6 +321,7 @@ async function run(cdp, outputDir) {
 
   async function switchView(view) {
     const target = viewButton(view);
+    if ((await attr(target, 'aria-pressed')) === 'true') return;
     const previous = await html('#agentList');
     await click(target, async () => {
       const selected = (await attr(target, 'aria-pressed')) === 'true' ||
@@ -331,8 +334,11 @@ async function run(cdp, outputDir) {
     const first = `${agentRows}:first-of-type`;
     const target = await visible(first) ? first : agentRows;
     const previous = await html('#agentDetail');
-    await click(target, async () => await visible('#agentDetail') && await visible('#closeAgent') &&
-      (await html('#agentDetail')) !== previous, 'agent detail and close control');
+    await click(target, async () => await visible('#agentSelectedTitle') &&
+      (await html('#agentDetail')) !== previous, 'selected agent detail');
+    const selection = report.clicks.at(-1);
+    assert.equal(selection.clickScrollDelta, 0, 'Agent selection must keep document scroll unchanged');
+    return selection;
   }
 
   async function closeAgent() {
@@ -347,17 +353,22 @@ async function run(cdp, outputDir) {
       const sections = [...page.children].filter(visible);
       const left = Math.min(...sections.map((el) => el.getBoundingClientRect().left));
       const right = Math.max(...sections.map((el) => el.getBoundingClientRect().right));
-      const candidates = [[selector, page], ['#agentList', q('#agentList')], ['#agentDetail', q('#agentDetail')]];
+      const candidates = [
+        [selector, page], ['#agentList', q('#agentList')], ['#agentDetail', q('#agentDetail')],
+        ...all('#roomRail .room-projects, #spendPage .tablewrap, #spendPage .when-scroll').map((el, index) =>
+          [`scroll region ${index}`, el]),
+      ];
       const overflow = Object.fromEntries(candidates.filter(([, el]) => visible(el)).map(([name, el]) =>
         [name, Math.max(0, el.scrollWidth - el.clientWidth)]));
       const rows = all(routeName === 'agents' ? rowsSelector : routeName === 'now' ?
-        '#board > *, #attentionTickets > *, #feed > *' : '#ledger tbody tr').filter(visible);
+        '.work-path, #attentionTickets .attention-ticket, #feed > *' : '#ledger tbody tr').filter(visible);
       return {
         viewportWidth: innerWidth, viewportHeight: innerHeight, documentHeight: root.scrollHeight,
         documentOverflowPx: Math.max(0, root.scrollWidth - root.clientWidth),
         pageWidthPx: page.getBoundingClientRect().width,
         contentWidthPx: sections.length ? right - left : page.getBoundingClientRect().width,
-        renderedCount: rows.length, overflow, scrollY,
+        renderedCount: rows.length, runningAgents: Number(q('#topWorking b')?.textContent),
+        familyAgents: routeName === 'agents' ? ROOM.family?.totals.agents : null, overflow, scrollY,
       };
     }, pages[route], agentRows, route);
     const { overflow, ...rest } = data;
@@ -374,6 +385,9 @@ async function run(cdp, outputDir) {
     assert.equal(data.viewportWidth, width, 'CSS viewport width');
     assert.equal(data.viewportHeight, height, 'CSS viewport height');
     assert.ok(data.documentOverflowPx <= 1, `document overflows by ${data.documentOverflowPx}px`);
+    if (route === 'agents' || (route === 'now' && width === 1440 && data.runningAgents <= 10)) {
+      assert.equal(data.documentHeight, height, `${view} fits the viewport`);
+    }
     for (const [selector, pixels] of Object.entries(overflow)) {
       assert.ok(pixels <= 1, `${selector} overflows by ${pixels}px`);
     }
@@ -385,7 +399,7 @@ async function run(cdp, outputDir) {
     if (route === 'agents') await agentsReady('real');
     if (route === 'spend') await spendReady();
     if (view) await switchView(view);
-    if (detail) await openAgent();
+    if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
     await evaluate('document.fonts.ready.then(() => true)');
     await frames();
@@ -400,11 +414,9 @@ async function run(cdp, outputDir) {
 
   async function agentsReady(mode) {
     await waitVisible('#agentList');
-    if (mode === 'real') {
-      await until(async () => (await text('#agentList')) || (await value('#agentFamily')), 'real agent data or empty state');
-    } else {
-      await until(async () => (await value('#agentFamily')) && await count(agentRows), 'demo family and agent rows');
-    }
+    await until(async () => (await value('#agentFamily')) !== 'Loading families' &&
+      ((await count(agentRows)) || await visible('#agentListEmpty') &&
+        (await text('#agentListEmpty')) !== 'Loading family'), `${mode} family or empty state`);
     await frames();
   }
 
@@ -430,17 +442,18 @@ async function run(cdp, outputDir) {
     await click('#themeBtn', async () => (await theme()) === 'dark', 'dark theme');
     await click('#notifyBtn', async () => (await attr('#notifyBtn', 'aria-pressed')) === 'true', 'notifications enabled');
     await click('#notifyBtn', async () => (await attr('#notifyBtn', 'aria-pressed')) === 'false', 'notifications disabled');
-    const tickets = () => count('#attentionTickets button');
+    const tickets = () => count('#attentionTickets .attention-ticket');
     const collapsed = await tickets();
     const expanded = () => attr('#attentionMore', 'aria-expanded');
     await click('#attentionMore', async () => (await expanded()) === 'true' && (await tickets()) > collapsed,
       'attention tickets expand');
     await click('#attentionMore', async () => (await expanded()) === 'false' && (await tickets()) === collapsed,
       'attention tickets collapse');
-    const ticket = '#attentionTickets button';
-    await click(ticket, async () => await visible('#agentDetail') && await visible('#closeAgent'),
+    const ticket = '#attentionTickets .attention-ticket';
+    await click(ticket, async () => await visible('#agentSelectedTitle'),
       'attention ticket opens agent detail');
     await routeIs('agents');
+    await size(...sizes[2]);
     await closeAgent();
   });
 
@@ -465,7 +478,7 @@ async function run(cdp, outputDir) {
   }
 
   await check('Agents views, search, siblings, drilldown and dismiss', async () => {
-    await size(...sizes[0]);
+    await size(...sizes[2]);
     await load('demo', 'agents');
     await agentsReady('demo');
     await switchView('history');
@@ -483,6 +496,21 @@ async function run(cdp, outputDir) {
       'thread drilldown opens and renders');
     await click('#drillClose', async () => !(await visible('#drill')), 'thread drilldown closes');
     await closeAgent();
+  });
+
+  await check('Agent keyboard selection and layered Escape', async () => {
+    await size(...sizes[2]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await search('migration plan', async () => (await count(agentRows)) > 0);
+    await key('ArrowDown', 40);
+    await key('Enter', 13);
+    await until(async () => /Check the migration plan/.test(await text('#agentSelectedTitle')), 'matching agent selected by keyboard');
+    await click('#agentDetail [data-thread]', async () => await visible('#drillTitle'), 'drill-down above agent detail');
+    await key('Escape', 27);
+    assert.ok(!(await visible('#drill')) && await visible('#closeAgent'), 'First Escape closes just the drill-down');
+    await key('Escape', 27);
+    assert.ok(!(await visible('#closeAgent')), 'Second Escape closes agent detail');
   });
 
   await check('Spend ledger, diet and timeline controls', async () => {
@@ -547,9 +575,17 @@ async function run(cdp, outputDir) {
           assert.equal(await value('#agentFamily'), synthetic.root_id, 'Synthetic family is selected');
         }
         const capacity = { demo: demo.totals.agents, tiny: tiny.totals.agents, synthetic: 2000 }[mode];
+        const initialRender = runningClick;
+        if (await count(agentRows)) runningClick = await openAgent();
         await metric(mode, viewport, 'running', 'agents', runningClick, capacity);
+        report.metrics.at(-1).listReadyMs = initialRender?.renderMs ?? null;
+        if (await visible('#closeAgent')) await closeAgent();
         await switchView('history');
-        await metric(mode, viewport, 'history', 'agents', report.clicks.at(-1), capacity);
+        const historyRender = report.clicks.at(-1);
+        const historyClick = await count(agentRows) ? await openAgent() : historyRender;
+        await metric(mode, viewport, 'history', 'agents', historyClick, capacity);
+        report.metrics.at(-1).listReadyMs = historyRender?.renderMs ?? null;
+        if (await visible('#closeAgent')) await closeAgent();
         if (mode === 'synthetic') {
           await search('Synthetic agent 1999', async () =>
             (await count(agentRows)) === 1 && /Synthetic agent 1999/.test(await text('#agentList')));
