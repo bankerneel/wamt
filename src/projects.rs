@@ -41,7 +41,7 @@ pub fn add(map: &mut Map, project: &str, w: f64, n: u64, out: u64) {
 /// the tailer already reduced; a stray full path is reduced again here so it
 /// can never reach a payload.
 pub fn folder_name(p: &str) -> &str {
-    p.trim_end_matches('/').rsplit('/').next().unwrap_or(p)
+    crate::timeutil::path_base(p)
 }
 
 /// T3 threads are named by their project title, everything else by the

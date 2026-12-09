@@ -132,6 +132,67 @@ pub(crate) fn ino(m: &fs::Metadata) -> u64 {
     m.ino()
 }
 
+/// File identity on Windows: volume serial + NTFS file index, from
+/// GetFileInformationByHandle. Zero when the file cannot be opened for
+/// attributes (the caller then falls back to the size check).
+#[cfg(windows)]
+pub(crate) fn ino(path: &Path) -> u64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct ByHandle {
+        attrs: u32,
+        creation: [u32; 2],
+        access: [u32; 2],
+        write: [u32; 2],
+        volume: u32,
+        idx_high: u32,
+        idx_low: u32,
+        links: u32,
+        size_high: u32,
+        size_low: u32,
+    }
+    extern "system" {
+        fn CreateFileW(
+            name: *const u16,
+            access: u32,
+            share: u32,
+            security: *const std::ffi::c_void,
+            disposition: u32,
+            flags: u32,
+            template: *mut std::ffi::c_void,
+        ) -> *mut std::ffi::c_void;
+        fn GetFileInformationByHandle(file: *mut std::ffi::c_void, info: *mut ByHandle) -> i32;
+        fn CloseHandle(file: *mut std::ffi::c_void) -> i32;
+    }
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: attribute-only open (shared, so writers are never disturbed);
+    // the handle is closed on every path out.
+    unsafe {
+        let handle = CreateFileW(
+            wide.as_ptr(),
+            0x0080, // FILE_READ_ATTRIBUTES
+            0x0007, // FILE_SHARE_READ | WRITE | DELETE
+            std::ptr::null(),
+            3, // OPEN_EXISTING
+            0x0200_0000, // FILE_FLAG_BACKUP_SEMANTICS
+            std::ptr::null_mut(),
+        );
+        if handle.is_null() || handle == (-1isize) as *mut _ {
+            return 0;
+        }
+        let mut info = ByHandle::default();
+        let ok = GetFileInformationByHandle(handle, &mut info);
+        CloseHandle(handle);
+        if ok == 0 {
+            return 0;
+        }
+        let idx = ((info.idx_high as u64) << 32) | info.idx_low as u64;
+        idx ^ (info.volume as u64).rotate_left(32)
+    }
+}
+
+
 /// Ask the OS not to keep what we read in its page cache: a backfill must not
 /// push the user's apps out of memory.
 pub(crate) fn no_cache(f: &File) {
@@ -395,6 +456,9 @@ impl Tailer {
 
     fn read_if_grown(&mut self, path: &Path, meta: &fs::Metadata, window_start_ms: i64, now_ms: i64) -> bool {
         let size = meta.len();
+        #[cfg(windows)]
+        let file_ino = ino(path);
+        #[cfg(not(windows))]
         let file_ino = ino(meta);
         let mt = mtime_ms(meta);
         let Some(t) = self.files.get_mut(path) else { return false };
@@ -480,7 +544,7 @@ impl Tailer {
         if !t.sub {
             if s.cwd.is_none() {
                 // Keep only the folder name, never the full path.
-                s.cwd = l.cwd.as_deref().map(|c| c.trim_end_matches('/').rsplit('/').next().unwrap_or(c).to_string());
+                s.cwd = l.cwd.as_deref().map(|c| crate::timeutil::path_base(c).to_string());
             }
             if s.ep.is_none() {
                 s.ep = l.entrypoint.clone();

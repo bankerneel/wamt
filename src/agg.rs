@@ -675,9 +675,15 @@ mod tests {
 
     const OFF: i32 = 330;
 
+    /// Fixed reference "now" for the 17 Nov 2026 fixtures, so the detail
+    /// window does not depend on the date the tests happen to run.
+    fn fixed_now() -> i64 {
+        parse_ts_ms("2026-11-17T18:30:00Z").unwrap()
+    }
+
     fn usage(a: &mut Agg, ts: &str, model: &str, out: u64, id: &str) -> bool {
         let t = Tokens { output: out, ..Default::default() };
-        a.add_usage(
+        a.add_usage_at(
             UsageIn {
                 session: "s1",
                 sub: false,
@@ -691,6 +697,7 @@ mod tests {
                 codex: false,
             },
             OFF,
+            fixed_now(),
         )
     }
 
@@ -732,11 +739,11 @@ mod tests {
         };
         static T: Tokens = Tokens { input: 0, output: 5, cache_read: 0, cache_w5m: 80_000, cache_w1h: 0 };
         let prev = parse_ts_ms("2026-11-17T10:00:00Z").unwrap();
-        assert!(a.add_usage(mk("2026-11-17T10:20:00Z", "c1", prev, &T), OFF));
+        assert!(a.add_usage_at(mk("2026-11-17T10:20:00Z", "c1", prev, &T), OFF, fixed_now()));
         // Same message id again (split lines) must not count twice.
-        assert!(!a.add_usage(mk("2026-11-17T10:20:00Z", "c1", prev, &T), OFF));
+        assert!(!a.add_usage_at(mk("2026-11-17T10:20:00Z", "c1", prev, &T), OFF, fixed_now()));
         // A warm request does not count.
-        assert!(a.add_usage(mk("2026-11-17T10:22:00Z", "c2", prev + 20 * MS_PER_MIN, &T), OFF));
+        assert!(a.add_usage_at(mk("2026-11-17T10:22:00Z", "c2", prev + 20 * MS_PER_MIN, &T), OFF, fixed_now()));
         let c = a.days.values().next().unwrap().sessions["s1"].cold;
         assert_eq!((c.n, c.tok), (1, 80_000));
         assert!((c.w - 80_000.0 * 4.0 * 1.25).abs() < 1e-6, "{}", c.w);

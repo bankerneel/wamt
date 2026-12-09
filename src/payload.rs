@@ -425,7 +425,7 @@ pub(crate) fn app_of(session: &str, info: Option<&SessionInfo>, map: &HashMap<St
 }
 
 fn base_name(p: &str) -> &str {
-    p.trim_end_matches('/').rsplit('/').next().unwrap_or(p)
+    crate::timeutil::path_base(p)
 }
 
 fn session_label(session: &str, info: Option<&SessionInfo>) -> String {

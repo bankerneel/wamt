@@ -9,6 +9,7 @@ pub struct Sys {
     pub cpu_pct: f64,
 }
 
+#[cfg(not(windows))]
 fn cpu_seconds() -> f64 {
     // SAFETY: getrusage fills a struct we own.
     unsafe {
@@ -18,6 +19,75 @@ fn cpu_seconds() -> f64 {
         }
         let t = |tv: libc::timeval| tv.tv_sec as f64 + tv.tv_usec as f64 / 1e6;
         t(ru.ru_utime) + t(ru.ru_stime)
+    }
+}
+
+#[cfg(windows)]
+mod win {
+    /// `FILETIME` from the Windows headers: 100 ns units since 1601.
+    #[repr(C)]
+    #[derive(Default)]
+    pub struct FileTime {
+        pub lo: u32,
+        pub hi: u32,
+    }
+    impl FileTime {
+        pub fn ticks(&self) -> u64 {
+            ((self.hi as u64) << 32) | self.lo as u64
+        }
+    }
+    extern "system" {
+        pub fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        pub fn GetProcessTimes(
+            process: *mut std::ffi::c_void,
+            creation: *mut FileTime,
+            exit: *mut FileTime,
+            kernel: *mut FileTime,
+            user: *mut FileTime,
+        ) -> i32;
+    }
+    /// `PROCESS_MEMORY_COUNTERS` from psapi.h (the size field comes first).
+    #[repr(C)]
+    #[derive(Default)]
+    pub struct MemCounters {
+        pub cb: u32,
+        pub page_faults: u32,
+        pub peak_working_set: usize,
+        pub working_set: usize,
+        pub quota_peak_paged: usize,
+        pub quota_paged: usize,
+        pub quota_peak_nonpaged: usize,
+        pub quota_nonpaged: usize,
+        pub pagefile: usize,
+        pub peak_pagefile: usize,
+    }
+    #[link(name = "psapi")]
+    extern "system" {
+        pub fn GetProcessMemoryInfo(process: *mut std::ffi::c_void, counters: *mut MemCounters, size: u32) -> i32;
+    }
+}
+
+#[cfg(windows)]
+fn cpu_seconds() -> f64 {
+    // SAFETY: GetProcessTimes fills structs we own; the pseudo-handle from
+    // GetCurrentProcess needs no closing.
+    unsafe {
+        let mut kernel = win::FileTime::default();
+        let mut user = win::FileTime::default();
+        // GetProcessTimes writes through all four pointers unconditionally.
+        let mut creation = win::FileTime::default();
+        let mut exit = win::FileTime::default();
+        let ok = win::GetProcessTimes(
+            win::GetCurrentProcess(),
+            &mut creation,
+            &mut exit,
+            &mut kernel,
+            &mut user,
+        );
+        if ok == 0 {
+            return 0.0;
+        }
+        (kernel.ticks() + user.ticks()) as f64 / 1e7
     }
 }
 
@@ -66,7 +136,16 @@ pub fn memory_bytes() -> u64 {
         }
         0
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        // Resident set (working set), the closest match to VmRSS.
+        let mut counters = win::MemCounters::default();
+        counters.cb = std::mem::size_of::<win::MemCounters>() as u32;
+        // SAFETY: we pass a struct we own, sized via its cb field.
+        let rc = unsafe { win::GetProcessMemoryInfo(win::GetCurrentProcess(), &mut counters, counters.cb) };
+        if rc != 0 { counters.working_set as u64 } else { 0 }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         std::fs::read_to_string("/proc/self/status")
             .ok()

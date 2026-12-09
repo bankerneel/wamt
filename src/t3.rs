@@ -245,6 +245,9 @@ fn uri_path(p: &Path) -> String {
             '?' => out.push_str("%3f"),
             '#' => out.push_str("%23"),
             ' ' => out.push_str("%20"),
+            // A SQLite URI on Windows wants forward slashes; a backslash in
+            // the name would be read as an escape starter by the URI parser.
+            '\\' if cfg!(windows) => out.push('/'),
             _ => out.push(c),
         }
     }
