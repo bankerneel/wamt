@@ -708,6 +708,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-top .mobile-mark { width: 24px; height: 24px; flex: none; }
   :root:not([data-theme="dark"]) .room-top .mobile-mark.light-only,
   :root[data-theme="dark"] .room-top .mobile-mark.dark-only { display: block; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .room-top .mobile-mark.light-only { display: none; }
+    :root:not([data-theme]) .room-top .mobile-mark.dark-only { display: block; }
+  }
   .room-summary, .room-actions { gap: 6px; }
   .room-summary span { font-size: 10px; }
   .room-summary b { font-size: 12px; }
@@ -2721,6 +2725,13 @@ function onLive(L) {
   renderStatus();
   if (ROOM.route?.name === "spend") drawSpend();
   if (!ROOM.summary) drawShell();
+  const minute = Math.floor(L.now / 60000);
+  if (S.ageMinute !== minute) {
+    S.ageMinute = minute;
+    for (const el of document.querySelectorAll(".room-page:not([hidden]) [data-activity]")) {
+      setRoomText(el, activityAge(Number(el.dataset.activity)));
+    }
+  }
   alerts(L);
 }
 function onDays(raw) {
@@ -2929,6 +2940,9 @@ function activityAge(at) {
   const days = Math.floor(age / 86400000);
   return days + (days === 1 ? " day ago" : " days ago");
 }
+function timeLabel(at) {
+  return `<time data-activity="${Number(at) || 0}">${activityAge(at)}</time>`;
+}
 function setRoomHtml(el, html) {
   if (el._roomHtml === html) return;
   const focused = document.activeElement?.closest("a, button");
@@ -3059,7 +3073,7 @@ function drawNow(attention = null, providers = providerToday()) {
       const href = t3Href(node.thread);
       return `<div class="attention-card"><a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
         ${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
-        <span class="room-truncate">${statusText[node.status]}${attentionReason(node) ? " · " + esc(attentionReason(node)) : ""} · ${activityAge(node.since)}</span></span></a>
+        <span class="room-truncate">${statusText[node.status]}${attentionReason(node) ? " · " + esc(attentionReason(node)) : ""} · ${timeLabel(node.since)}</span></span></a>
         ${href ? `<details class="attention-menu"><summary aria-label="More actions for ${esc(node.title)}">⋯</summary><a href="${esc(href)}">Open in T3</a></details>` : ""}</div>`;
     }).join(""));
     drawRunning(summary, scope);
@@ -3101,7 +3115,7 @@ function drawRunning(summary, scope) {
   }).join("");
   const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
     .sort(([a], [b]) => a.localeCompare(b));
-  const quietText = ([name, state]) => `${esc(name)}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + activityAge(state.last_activity) : "quiet"}`;
+  const quietText = ([name, state]) => `${esc(name)}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
   const quietHtml = scope && quiet.length ? `<p class="room-empty">${quietText(quiet[0])}</p>` : quiet.length ?
     `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
   const box = $("runningProjects");
@@ -3225,7 +3239,7 @@ function agentRowHtml(row, index, selected) {
   const n = row.node;
   const status = row.muted ? "Ancestor" : statusText[n.status] || "Unknown";
   const indent = Math.min(row.depth, 3) * 8;
-  const age = activityAge(n.last_activity);
+  const age = timeLabel(n.last_activity);
   const icon = n.status === "live" ? linCookie() : linLamp(n.status);
   return `<a class="agent-row" id="agent-option-${index}" href="${esc(agentHref(ROOM.family.root_id, n.id))}"
     tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
@@ -3299,7 +3313,7 @@ function drawAgentDetail(node, ready) {
   const helpers = kids.slice(0, ROOM.displayCount).map((child) =>
     `<tr><td><a data-agent-sibling href="${esc(agentHref(data.root_id, child.id))}" title="${esc(child.title)}">
       ${linTile(child, true)}<span class="room-truncate">${esc(child.title)}</span></a></td>
-      <td>${statusText[child.status] || "Unknown"}</td><td class="num">${compact(child.subtree)}</td><td>${activityAge(child.last_activity)}</td></tr>`).join("");
+      <td>${statusText[child.status] || "Unknown"}</td><td class="num">${compact(child.subtree)}</td><td>${timeLabel(child.last_activity)}</td></tr>`).join("");
   const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(local(data.day_start));
   const timeline = node.segs?.length ? `<div class="lin-tl" aria-label="Agent activity from midnight to midnight local time">
       ${linTl(node.segs, data.day_start, data.day_end, data.now, () => linColor(node.provider))}</div>
@@ -3313,7 +3327,7 @@ function drawAgentDetail(node, ready) {
     <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
     <p>${esc(role)}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
     <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step || attentionReason(node) ? " · " + esc(step || attentionReason(node)) : ""}</strong>
-      <span>Last activity ${activityAge(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
+      <span>Last activity ${timeLabel(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
     <section class="agent-detail-section"><h3>Recorded tokens</h3><div class="agent-token-numbers">
       <span><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself</span>
       <span><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers</span></div>${split}

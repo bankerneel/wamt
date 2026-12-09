@@ -101,6 +101,7 @@ fn log(msg: impl AsRef<str>) {
 
 fn publish_live(shared: &Mutex<Shared>, hub: &Hub) {
     if hub.idle() {
+        shared.lock().unwrap().sys.sample();
         return;
     }
     let now = now_ms();
