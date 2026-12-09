@@ -180,16 +180,23 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
     for lane in &lanes {
         let mut segs: Vec<Seg> = Vec::new();
         for r in &lane.runs {
+            // Status waiting is already a wait segment below (the lane
+            // carries it in both places); unknown statuses count as runs.
             let k = match r.status.as_str() {
                 "completed" => "run",
-                "waiting" => "wait",
                 "failed" | "interrupted" | "cancelled" => "fail",
-                _ => "live",
+                "running" | "starting" | "preparing" | "queued" | "pending" => "live",
+                "waiting" => continue,
+                _ => "run",
             };
-            if k == "fail" {
+            segs.push(Seg { a: r.at, b: r.to, k });
+        }
+        // Failed means the last run today failed. An agent stopped once
+        // and finished later is done, not failed all day.
+        if let Some(last) = lane.runs.iter().max_by_key(|r| (r.to, r.at)) {
+            if last.status == "failed" {
                 failed_today.insert(lane.thread.clone());
             }
-            segs.push(Seg { a: r.at, b: r.to, k });
         }
         for w in &lane.waits {
             segs.push(Seg { a: w.at, b: w.to, k: "wait" });
@@ -230,8 +237,8 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                 project: m.project.clone(),
                 branch: m.branch.clone(),
                 rel: m.rel.clone(),
-                parent,
-                edge: if m.parent.is_some() { "lineage" } else { "root" },
+                parent: parent.clone(),
+                edge: if parent.is_some() { "lineage" } else { "root" },
                 own,
                 turns,
                 unavailable,
@@ -295,7 +302,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         }
         let Some(ag) = agents.get(id) else { return 0 };
         if !stack.insert(id.to_string()) {
-            return ag.own;
+            return 0;
         }
         let mut total = ag.own;
         if let Some(ks) = kids.get(id) {
@@ -588,6 +595,69 @@ mod tests {
         let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
         let shared = Mutex::new(Shared::new(0));
         assert!(matches!(build(&shared, &p, Some("nope"), now), Err(LineageErr::NotFound)));
+    }
+
+    #[test]
+    fn moving_family_beats_bigger_dormant_one() {
+        let p = fixture("moving");
+        {
+            let c = Connection::open(&p).unwrap();
+            c.execute_batch(
+                "INSERT INTO orchestration_v2_projection_provider_turns VALUES
+                   ('t9','solo',NULL,NULL,NULL,1,'completed','2026-11-17T08:10:00.000Z','2026-11-17T08:20:00.000Z','{\"turnTokenUsage\":{\"inputTokens\":100000,\"outputTokens\":0,\"usageStatus\":\"complete\"}}');
+                 INSERT INTO orchestration_v2_projection_runs VALUES
+                   ('rs','solo',1,'failed','2026-11-17T10:00:00.000Z','2026-11-17T10:30:00.000Z','{\"startedAt\":\"2026-11-17T10:01:00.000Z\"}');",
+            )
+            .unwrap();
+        }
+        // Solo now holds far more tokens, but the root family has a live
+        // agent and solo's last run failed: moving wins the default.
+        let v = build_at(&p, None);
+        assert_eq!(v["root_id"], "root");
+        let solo = build_at(&p, Some("solo"));
+        assert_eq!(solo["tree"]["status"], "failed");
+    }
+
+    #[test]
+    fn native_subagent_without_thread_becomes_a_leaf() {
+        let p = fixture("native");
+        {
+            let c = Connection::open(&p).unwrap();
+            c.execute_batch(
+                "INSERT INTO orchestration_v2_projection_subagents VALUES
+                   ('s1','root',NULL,NULL,'provider_native','completed','2026-11-17T08:15:00.000Z','2026-11-17T08:20:00.000Z','2026-11-17T08:20:00.000Z','{\"title\":\"Built-in helper\",\"model\":\"claude-haiku-5-5\"}'),
+                   ('s2','root',NULL,'kid','app_owned','completed','2026-11-17T08:15:00.000Z','2026-11-17T08:20:00.000Z','2026-11-17T08:20:00.000Z','{\"title\":\"Duplicate\"}');",
+            )
+            .unwrap();
+        }
+        let v = build_at(&p, Some("root"));
+        let ids: Vec<&str> = v["tree"]["kids"].as_array().unwrap().iter().map(|k| k["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"sub:s1"), "{ids:?}");
+        assert!(!ids.contains(&"sub:s2"), "a subagent with a thread is not duplicated: {ids:?}");
+        let native = v["tree"]["kids"].as_array().unwrap().iter().find(|k| k["id"] == "sub:s1").unwrap();
+        assert_eq!(native["edge"], "native");
+        assert_eq!(native["thread"], serde_json::Value::Null);
+        assert_eq!(native["title"], "Built-in helper");
+    }
+
+    #[test]
+    fn parent_cycle_does_not_hang_or_leak_into_trees() {
+        let p = fixture("cycle");
+        {
+            let c = Connection::open(&p).unwrap();
+            c.execute_batch(
+                "INSERT INTO orchestration_v2_projection_threads VALUES
+                   ('loop1','p1','Loop One','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
+                    '{\"modelSelection\":{\"model\":\"claude-opus-5-5\"},\"lineage\":{\"parentThreadId\":\"loop2\",\"relationshipToParent\":\"subagent\",\"rootThreadId\":\"loop1\"}}','claudeAgent','claudeAgent'),
+                   ('loop2','p1','Loop Two','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
+                    '{\"modelSelection\":{\"model\":\"claude-opus-5-5\"},\"lineage\":{\"parentThreadId\":\"loop1\",\"relationshipToParent\":\"subagent\",\"rootThreadId\":\"loop1\"}}','claudeAgent','claudeAgent');",
+            )
+            .unwrap();
+        }
+        let v = build_at(&p, None);
+        assert_eq!(v["root_id"], "root");
+        assert_eq!(v["totals"]["agents"], 3);
+        assert!(v["roots"].as_array().unwrap().iter().all(|r| r["id"] != "loop1" && r["id"] != "loop2"));
     }
 
     #[test]

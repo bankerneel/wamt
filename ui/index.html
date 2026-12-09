@@ -2668,7 +2668,7 @@ function linAgentRow(node, branchSubtree, ownTurns) {
   if (!linRowVisible(node)) return "";
   const share = branchSubtree ? Math.round(node.own / branchSubtree * 100) : 0;
   const d = LIN.data;
-  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.doing ? esc(node.doing) : ""].filter(Boolean).join(" - ");
+  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.doing ? esc(node.doing) : "", node.turns === 0 && node.rel ? "spend recorded on parent" : ""].filter(Boolean).join(" - ");
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
   return `<div class="lin-row ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
     `<span style="display:flex;gap:5px;align-items:center">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node, true)}</span>` +
@@ -2681,7 +2681,7 @@ function linLeafBox(node) {
   if (!linRowVisible(node)) return "";
   const d = LIN.data;
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
-  const sub = [esc(node.model ? modelName(node.model) : ""), esc(node.doing || "")].filter(Boolean).join(" - ");
+  const sub = [esc(node.model ? modelName(node.model) : ""), esc(node.doing || ""), node.turns === 0 && node.rel ? "spend recorded on parent" : ""].filter(Boolean).join(" - ");
   return `<div class="leafbox ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
     `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="s ${node.status === "live" ? "live" : node.status === "waiting" ? "need" : ""}">${sub}</span></span>` +
     `<span class="amt"><b class="num">${compact(node.own)}</b><span>own</span></span></span>` +
@@ -2761,6 +2761,11 @@ function renderLineage() {
   $("linAll").setAttribute("aria-pressed", String(!LIN.moving));
   $("linMoving").setAttribute("aria-pressed", String(LIN.moving));
   const body = $("lineageBody");
+  // A refresh must not steal keyboard focus or reset the map rail scroll.
+  const mapBefore = body.querySelector(".lin-map");
+  const mapScroll = mapBefore ? mapBefore.scrollLeft : 0;
+  const activeEl = document.activeElement;
+  const focusId = activeEl && body.contains(activeEl) ? (activeEl.closest("[data-lin-id]") || {}).dataset?.linId || null : null;
   const d = LIN.data;
   if (!d || !d.tree || !d.tree.id) {
     body.innerHTML = `<p class="empty">No family recorded yet. When T3 threads spawn subagents, the tree grows here.</p>`;
@@ -2782,8 +2787,9 @@ function renderLineage() {
     const pct = t.tokens ? Math.round(p.tokens / t.tokens * 100) : 0;
     return `<div class="provrow"><span style="display:flex;gap:7px;align-items:center;min-width:0">${linTile({ provider: p.provider }, true)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}${p.instance && p.instance !== p.provider ? " - " + esc(p.instance) : ""}</span></span><span class="bar"><i style="width:${pct}%;background:${linColor(p.provider)}"></i></span><span class="v num">${compact(p.tokens)} - ${pct}%</span></div>`;
   }).join("");
+  const legend = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:2px solid var(--rule);font-size:10.5px;font-weight:800;color:var(--muted)"><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--m4)"></i>ran</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--m2) 0 3px,#ffffff55 3px 6px)"></i>eating now</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--need) 0 3px,transparent 3px 6px)"></i>waiting on you</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--need)"></i>failed</span></div>`;
   const provPanel = d.providers && d.providers.length
-    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div>${provRows}</div>`
+    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div>${provRows}${legend}</div>`
     : "";
   body.innerHTML = headline + attn +
     `<div class="lin-layout"><aside class="lin-side" style="display:grid;gap:14px;position:sticky;top:12px;min-width:0">` +
@@ -2792,6 +2798,12 @@ function renderLineage() {
     `</aside><div class="lin-main">${linAxisRow()}${linBranch(d.tree, true)}` +
     `<p class="fine">Tokens are T3-recorded provider-turn totals (input, cache and output, plus Claude auxiliary turns), summed per agent and rolled up per branch. Timelines are today's runs: solid ran, marching stripes eating now, hatched red waiting on you. Lineage links only; threads launched across projects are roots of their own families - pick one in the Family list above. OpenCode and Gemini tokens count here even though they never reach the 5-hour plate.</p>` +
     `</div></div>`;
+  const mapAfter = body.querySelector(".lin-map");
+  if (mapAfter) mapAfter.scrollLeft = mapScroll;
+  if (focusId) {
+    const el = body.querySelector(`[data-lin-id="${CSS.escape(focusId)}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
 }
 function linJump(id) {
   LIN.focusId = id;
@@ -2810,9 +2822,17 @@ function linJump(id) {
 function loadLineage() {
   const url = DEMO ? "/assets/demo/lineage.json" : "/api/lineage" + (LIN.rootId ? "?root=" + encodeURIComponent(LIN.rootId) : "");
   fetch(url).then((r) => {
+    // A pinned or deep-linked root that was deleted or mistyped must not
+    // strand the plate: fall back to the default family and retry once.
+    if ((r.status === 404 || r.status === 400) && LIN.rootId) {
+      LIN.rootId = null;
+      loadLineage();
+      return null;
+    }
     if (!r.ok) throw new Error("lineage " + r.status);
     return r.json();
   }).then((d) => {
+    if (!d) return;
     LIN.data = d;
     LIN.loaded = true;
     LIN.rootId = d.root_id || LIN.rootId;
