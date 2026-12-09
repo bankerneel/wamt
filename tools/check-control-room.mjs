@@ -205,7 +205,7 @@ async function run(cdp, outputDir) {
         return false;
       }
     }, `the ${mode} document to load`);
-    await routeIs(route || 'now');
+    await routeIs(route.split('?')[0] || 'now');
     await until(async () => (await text('#topTokens b')) !== '-', 'dashboard totals');
     if (!route || route === 'now') {
       await until(async () => (await text('#attentionEmpty')) !== 'Checking for requests', 'Now data');
@@ -686,6 +686,19 @@ async function run(cdp, outputDir) {
       assert.equal(await evaluate('location.hash'), `#/${route}`);
     });
   }
+
+  await check('Direct agent URL preserves both family and selection', async () => {
+    await size(...sizes[2]);
+    const helper = tiny.tree.kids[0];
+    const params = new URLSearchParams({ family: tiny.root_id, agent: helper.id });
+    await load('demo', 'agents?' + params);
+    await until(async () => (await value('#agentFamily')) === tiny.root_id &&
+      (await text('#agentSelectedTitle')) === helper.title, 'direct family and agent selection');
+    assert.equal(await attr('#agentDetail', 'aria-modal'), 'true');
+    assert.equal(await evaluate("modelName('opencode/muse-ember-1.1-free')"), 'Muse Ember 1.1 (free)');
+    await closeAgent();
+    assert.equal(await value('#agentFamily'), tiny.root_id, 'Closing preserves the family');
+  });
 
   for (const mode of ['real', 'demo', 'tiny', 'synthetic']) {
     fixture = mode === 'synthetic' ? syntheticBody : undefined;
