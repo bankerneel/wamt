@@ -875,11 +875,15 @@ impl T3 {
     /// Open requests for the user (approvals, input) from the last day.
     /// T3 marks them `pending` until resolved or cancelled.
     pub fn waiting(&self, now: i64) -> rusqlite::Result<Vec<Waiting>> {
+        self.waiting_since(now - 24 * 60 * MS_PER_MIN)
+    }
+
+    pub fn waiting_since(&self, since: i64) -> rusqlite::Result<Vec<Waiting>> {
         let mut st = self.conn.prepare_cached(
             "SELECT thread_id, kind, created_at FROM orchestration_v2_projection_runtime_requests
              WHERE status = 'pending' AND created_at >= ?1",
         )?;
-        let rows = st.query_map([iso_ms(now - 24 * 60 * MS_PER_MIN)], |r| {
+        let rows = st.query_map([iso_ms(since)], |r| {
             Ok(Waiting { thread: r.get(0)?, kind: r.get(1)?, since: ts(r.get(2)?).unwrap_or(0) })
         })?;
         rows.collect()

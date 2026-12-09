@@ -188,6 +188,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
    Provider tiles stay light badges in both themes so the real marks read. */
 .lin-tools, .lin-family { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .lin-tools { margin-bottom: 8px; }
+.lin-tools .iconbtn[aria-disabled="true"] { color: var(--muted); border-color: var(--rule); box-shadow: none; cursor: default; transform: none; }
 .lin-family { max-width: 100%; }
 .lin-select { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); width: min(250px, 65vw); max-width: 100%; text-overflow: ellipsis; }
 #linFilters button { white-space: nowrap; }
@@ -196,13 +197,12 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .lin-headline { font-size: 16px; line-height: 1.7; color: var(--ink-soft); margin: 2px 0 12px; }
 .lin-headline .din { background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding-inline: .12em; }
 .lin-headline .need { color: var(--need); font-weight: 850; }
-.lin-attn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
-.lin-attn .hand { margin-right: 2px; }
 .attn-ticket { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; text-align: left; font: inherit; font-size: 12px; font-weight: 800; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 5px 9px 4px; box-shadow: 3px 3px 0 var(--shadow); cursor: pointer; color: var(--ink); }
-.attn-ticket .attn-title { min-width: 0; overflow-wrap: anywhere; }
+.attn-copy { min-width: 0; overflow-wrap: anywhere; }
+.attn-ticket .attn-title, .attn-ticket .st { display: block; }
 .attn-ticket:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
 .attn-ticket.waiting { border-color: var(--need); }
-.attn-ticket .st { color: var(--muted); font-weight: 700; white-space: nowrap; }
+.attn-ticket .st { color: var(--ink-soft); font-size: 11px; font-weight: 700; }
 .attn-ticket.waiting .st { color: var(--need); }
 .lin-layout { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 18px; align-items: start; }
 .lin-side { display: grid; gap: 14px; min-width: 0; position: sticky; top: 12px; }
@@ -217,6 +217,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .mpitem { position: relative; }
 .mpkids > .mpitem::before, .mpkids > .mpitem:not(:last-child)::after { content: ""; position: absolute; left: -10px; border-left: 1px solid var(--cord); pointer-events: none; }
 .mpkids > .mpitem::before { top: 0; width: 9px; height: 14px; border-bottom: 1px solid var(--cord); }
+.mpkids > .mpitem.launched::before { border-bottom-style: dashed; }
 .mpkids > .mpitem:not(:last-child)::after { top: 14px; bottom: 0; }
 .mprow { display: flex; align-items: center; gap: 4px; width: 100%; height: 26px; min-width: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 2px; text-align: left; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); }
 .mprow > :not(.mpfold), .mpfold > * { pointer-events: none; }
@@ -245,6 +246,11 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .lbox-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; flex-wrap: wrap; background: var(--panel-2); border-bottom: 2px solid var(--border); }
 .lbox .tname { font-weight: 900; font-size: 15px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .lbox .tsub { font-size: 11px; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
+.lin-crumb { font-size: 10px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lbox > .lin-crumb { padding: 5px 12px 0; background: var(--panel-2); }
+.lin-status { display: block; font-size: 12px; font-weight: 800; color: var(--ink-soft); overflow-wrap: anywhere; }
+.lin-status.live { color: var(--accent-ink); }
+.lin-status.waiting, .lin-status.failed { color: var(--need); }
 .lbox .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .lbox .right { margin-left: auto; text-align: right; line-height: 1.15; }
 .lbox .right b { font-size: 18px; font-weight: 900; }
@@ -297,6 +303,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .leafbox .s { font-size: 11px; color: var(--muted); font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leafbox .s.live { color: var(--accent-ink); }
 .leafbox .s.need { color: var(--need); }
+.leafbox .lin-meta { display: block; font-size: 11px; font-weight: 700; color: var(--ink-soft); overflow-wrap: anywhere; }
 .leafbox .amt { margin-left: auto; text-align: right; flex: none; }
 .leafbox .amt b { font-size: 15px; font-weight: 900; }
 .leafbox .amt span { display: block; font-size: 9.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
@@ -313,10 +320,10 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .provrow .v { text-align: right; }
 .lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 900; font-size: 12px; }
 .lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
-.lin-tile.claude { background: #f6ddd2; color: #D97757; }
+.lin-tile.claude { background: #f6ddd2; color: #a44730; }
 .lin-tile.codex { background: #e3e6e3; color: #111111; }
-.lin-tile.opencode { background: #e8e8e8; color: #111111; }
-.lin-tile.gemini { background: #e3def2; color: #8E75B2; }
+.lin-tile.opencode { background: #e8e8e8; color: #1f1f1f; }
+.lin-tile.gemini { background: #e3def2; color: #5d437e; }
 .lin-tile.unknown { background: var(--panel-2); color: var(--muted); }
 .lin-tile.sm { width: 20px; height: 20px; }
 .lin-tile.sm svg { width: 12px; height: 12px; }
@@ -702,7 +709,26 @@ footer b { font-weight: 800; }
     </aside>
   </main>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="logo-claude" viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="logo-openai" viewBox="-1 -0.1 949.1 959.8"><path d="m925.8 456.3c10.4 23.2 17 48 19.7 73.3 2.6 25.3 1.3 50.9-4.1 75.8-5.3 24.9-14.5 48.8-27.3 70.8-8.4 14.7-18.3 28.5-29.7 41.2-11.3 12.6-23.9 24-37.6 34-13.8 10-28.5 18.4-44.1 25.3-15.5 6.8-31.7 12-48.3 15.4-7.8 24.2-19.4 47.1-34.4 67.7-14.9 20.6-33 38.7-53.6 53.6-20.6 15-43.4 26.6-67.6 34.4-24.2 7.9-49.5 11.8-75 11.8-16.9.1-33.9-1.7-50.5-5.1-16.5-3.5-32.7-8.8-48.2-15.7s-30.2-15.5-43.9-25.5c-13.6-10-26.2-21.5-37.4-34.2-25 5.4-50.6 6.7-75.9 4.1-25.3-2.7-50.1-9.3-73.4-19.7-23.2-10.3-44.7-24.3-63.6-41.4s-35-37.1-47.7-59.1c-8.5-14.7-15.5-30.2-20.8-46.3s-8.8-32.7-10.6-49.6c-1.8-16.8-1.7-33.8.1-50.7 1.8-16.8 5.5-33.4 10.8-49.5-17-18.9-31-40.4-41.4-63.6-10.3-23.3-17-48-19.6-73.3-2.7-25.3-1.3-50.9 4-75.8s14.5-48.8 27.3-70.8c8.4-14.7 18.3-28.6 29.6-41.2s24-24 37.7-34 28.5-18.5 44-25.3c15.6-6.9 31.8-12 48.4-15.4 7.8-24.3 19.4-47.1 34.3-67.7 15-20.6 33.1-38.7 53.7-53.7 20.6-14.9 43.4-26.5 67.6-34.4 24.2-7.8 49.5-11.8 75-11.7 16.9-.1 33.9 1.6 50.5 5.1s32.8 8.7 48.3 15.6c15.5 7 30.2 15.5 43.9 25.5 13.7 10.1 26.3 21.5 37.5 34.2 24.9-5.3 50.5-6.6 75.8-4s50 9.3 73.3 19.6c23.2 10.4 44.7 24.3 63.6 41.4 18.9 17 35 36.9 47.7 59 8.5 14.6 15.5 30.1 20.8 46.3 5.3 16.1 8.9 32.7 10.6 49.6 1.8 16.9 1.8 33.9-.1 50.8-1.8 16.9-5.5 33.5-10.8 49.6 17.1 18.9 31 40.3 41.4 63.6zm-333.2 426.9c21.8-9 41.6-22.3 58.3-39s30-36.5 39-58.4c9-21.8 13.7-45.2 13.7-68.8v-223q-.1-.3-.2-.7-.1-.3-.3-.6-.2-.3-.5-.5-.3-.3-.6-.4l-80.7-46.6v269.4c0 2.7-.4 5.5-1.1 8.1-.7 2.7-1.7 5.2-3.1 7.6s-3 4.6-5 6.5a32.1 32.1 0 0 1 -6.5 5l-191.1 110.3c-1.6 1-4.3 2.4-5.7 3.2 7.9 6.7 16.5 12.6 25.5 17.8 9.1 5.2 18.5 9.6 28.3 13.2 9.8 3.5 19.9 6.2 30.1 8 10.3 1.8 20.7 2.7 31.1 2.7 23.6 0 47-4.7 68.8-13.8zm-455.1-151.4c11.9 20.5 27.6 38.3 46.3 52.7 18.8 14.4 40.1 24.9 62.9 31s46.6 7.7 70 4.6 45.9-10.7 66.4-22.5l193.2-111.5.5-.5q.2-.2.3-.6.2-.3.3-.6v-94l-233.2 134.9c-2.4 1.4-4.9 2.4-7.5 3.2-2.7.7-5.4 1-8.2 1-2.7 0-5.4-.3-8.1-1-2.6-.8-5.2-1.8-7.6-3.2l-191.1-110.4c-1.7-1-4.2-2.5-5.6-3.4-1.8 10.3-2.7 20.7-2.7 31.1s1 20.8 2.8 31.1c1.8 10.2 4.6 20.3 8.1 30.1 3.6 9.8 8 19.2 13.2 28.2zm-50.2-417c-11.8 20.5-19.4 43.1-22.5 66.5s-1.5 47.1 4.6 70c6.1 22.8 16.6 44.1 31 62.9 14.4 18.7 32.3 34.4 52.7 46.2l193.1 111.6q.3.1.7.2h.7q.4 0 .7-.2.3-.1.6-.3l81-46.8-233.2-134.6c-2.3-1.4-4.5-3.1-6.5-5a32.1 32.1 0 0 1 -5-6.5c-1.3-2.4-2.4-4.9-3.1-7.6-.7-2.6-1.1-5.3-1-8.1v-227.1c-9.8 3.6-19.3 8-28.3 13.2-9 5.3-17.5 11.3-25.5 18-7.9 6.7-15.3 14.1-22 22.1-6.7 7.9-12.6 16.5-17.8 25.5zm663.3 154.4c2.4 1.4 4.6 3 6.6 5 1.9 1.9 3.6 4.1 5 6.5 1.3 2.4 2.4 5 3.1 7.6.6 2.7 1 5.4.9 8.2v227.1c32.1-11.8 60.1-32.5 80.8-59.7 20.8-27.2 33.3-59.7 36.2-93.7s-3.9-68.2-19.7-98.5-39.9-55.5-69.5-72.5l-193.1-111.6q-.3-.1-.7-.2h-.7q-.3.1-.7.2-.3.1-.6.3l-80.6 46.6 233.2 134.7zm80.5-121h-.1v.1zm-.1-.1c5.8-33.6 1.9-68.2-11.3-99.7-13.1-31.5-35-58.6-63-78.2-28-19.5-61-30.7-95.1-32.2-34.2-1.4-68 6.9-97.6 23.9l-193.1 111.5q-.3.2-.5.5l-.4.6q-.1.3-.2.7-.1.3-.1.7v93.2l233.2-134.7c2.4-1.4 5-2.4 7.6-3.2 2.7-.7 5.4-1 8.1-1 2.8 0 5.5.3 8.2 1 2.6.8 5.1 1.8 7.5 3.2l191.1 110.4c1.7 1 4.2 2.4 5.6 3.3zm-505.3-103.2c0-2.7.4-5.4 1.1-8.1.7-2.6 1.7-5.2 3.1-7.6 1.4-2.3 3-4.5 5-6.5 1.9-1.9 4.1-3.6 6.5-4.9l191.1-110.3c1.8-1.1 4.3-2.5 5.7-3.2-26.2-21.9-58.2-35.9-92.1-40.2-33.9-4.4-68.3 1-99.2 15.5-31 14.5-57.2 37.6-75.5 66.4-18.3 28.9-28 62.3-28 96.5v223q.1.4.2.7.1.3.3.6.2.3.5.6.2.2.6.4l80.7 46.6zm43.8 294.7 103.9 60 103.9-60v-119.9l-103.8-60-103.9 60z"/></symbol><symbol id="logo-gemini" viewBox="0 0 24 24"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol><symbol id="logo-opencode" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M22 24H2V0h20zM17 4.8H7v14.4h10z"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <!-- https://claude.com/icon.svg -->
+  <symbol id="logo-claude" viewBox="0 0 248 248">
+    <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
+  </symbol>
+  <!-- https://chatgpt.com/cdn/assets/sprites-shell-41232287.svg#sidebar-codex -->
+  <symbol id="logo-codex" viewBox="0 0 20 20">
+    <path d="M6.426 7.122a.665.665 0 0 1 .912.229l1.257 2.093c.205.343.205.771 0 1.114l-1.257 2.094a.665.665 0 0 1-1.14-.684L7.376 10l-1.18-1.967a.665.665 0 0 1 .229-.912M13.694 11.643a.665.665 0 0 1 0 1.33h-2.77a.665.665 0 0 1 0-1.33z"/>
+    <path fill-rule="evenodd" d="M7.578.961C9.262.51 10.753.998 11.9 2.055c1.585-.329 3.486.098 4.716 1.328a4.9 4.9 0 0 1 1.327 4.488 4.9 4.9 0 0 1-2.13 7.944 4.897 4.897 0 0 1-7.943 2.129 4.898 4.898 0 0 1-5.815-5.816 4.902 4.902 0 0 1 2.129-7.945A4.9 4.9 0 0 1 7.578.96m3.639 2.284c-.892-.943-2.005-1.344-3.295-.999a3.58 3.58 0 0 0-2.554 2.63l-.095.397-.398.094a3.575 3.575 0 0 0-1.63 6.081l.298.282-.117.392a3.575 3.575 0 0 0 4.45 4.451l.393-.117.282.297a3.574 3.574 0 0 0 6.08-1.629l.095-.398.397-.095a3.575 3.575 0 0 0 1.63-6.08l-.297-.281.117-.393a3.58 3.58 0 0 0-.897-3.554c-.95-.949-2.548-1.266-3.785-.897l-.393.117z" clip-rule="evenodd"/>
+  </symbol>
+  <!-- https://opencode.ai/brand/files/opencode-logo-transparent-light.svg -->
+  <symbol id="logo-opencode" viewBox="0 0 240 300">
+    <path d="M180 240H60V120H180V240Z" fill-opacity="0.2"/>
+    <path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z"/>
+  </symbol>
+  <!-- https://antigravity.google/assets/image/icons/sprite-icons.svg#antigravity -->
+  <symbol id="logo-antigravity" viewBox="0 -960 960 960">
+    <path d="M482.04-859.61Q557.08-860 597-803.84t70,127.77q25.23,61.92 49.23,137.5t50.93,151.03q26.3,72.47 57.65,137.05T897-139.62q6.46,8.08 6.46,16.96T897-107.69t-16.35,6.38t-17.1-6.11q-76.71-64.2-122.32-140.01T646.48-376.6q-34.64-38.4-74.56-61.21t-89.63-22.42q-49.72-0.38-89.89,22.42T317.82-376.6q-49.36,53.37-94.98,129.18T100.52-107.42q-7.21,6.42-16.91,6.11t-16.54-6.58q-6.46-5.88-6.27-14.77t6.65-16.96q40.46-45.92 71.81-110.69t57.65-137.24Q223.85-463 247.85-538.3t49.23-137.77q29.18-71.36 69.55-127.64t115.41-55.9Zm-87.46,93.88q-31.27,48.5-53.88,102.27q-35.31,81.54-60.92,169.19T222.31-326.61q24.73-33.65 48.21-62.32t48.87-51.52q36.15-31.54 75.31-48.35t87.35-16.81t87.35,16.81t75.69,48.35q25,22.85 48.48,51.52t48.21,62.32q-31.85-80-57.46-167.65T623.77-663.46q-23-53.77-54.27-102.27t-87.46-48.5t-87.46,48.5Z"/>
+  </symbol>
+</defs></svg>
   <section class="plate big" aria-labelledby="h-lineage" id="lineageSection">
     <div class="chart-head">
       <h2 class="ticket t-rose" id="h-lineage">Who spawned whom</h2>
@@ -716,8 +742,8 @@ footer b { font-weight: 800; }
           <button type="button" id="linInactive" data-lin-view="inactive" aria-pressed="false">Inactive</button>
           <button type="button" id="linAll" data-lin-view="all" aria-pressed="false">All</button>
         </span>
-        <button type="button" class="iconbtn" id="linFold">Fold branches</button>
-        <button type="button" class="iconbtn" id="linOpen">Open all</button>
+        <button type="button" class="iconbtn" id="linFold" aria-disabled="true" title="Everything is already folded">Fold branches</button>
+        <button type="button" class="iconbtn" id="linOpen" aria-disabled="true" title="Everything is already open">Open all</button>
         <button type="button" class="iconbtn" id="linRefresh">Refresh</button>
       </div>
     </div>
@@ -2643,13 +2669,13 @@ const LIN = {
   parent: new Map(), seq: 0, request: 0, loaded: false, foldApplied: false,
   selected: null, mapFocus: null
 };
-const LIN_LOGO = { claude: "logo-claude", codex: "logo-openai", opencode: "logo-opencode", gemini: "logo-gemini" };
+const LIN_LOGO = { claude: "logo-claude", codex: "logo-codex", opencode: "logo-opencode", gemini: "logo-antigravity" };
 function linProv(p) {
   p = p || "";
   if (p.startsWith("claude")) return ["claude", "Claude"];
   if (p.startsWith("codex")) return ["codex", "Codex"];
   if (p.startsWith("opencode")) return ["opencode", "OpenCode"];
-  if (p.startsWith("antigravity")) return ["gemini", p.includes("2") ? "Gemini 2" : "Gemini"];
+  if (p.startsWith("antigravity")) return ["gemini", "Antigravity"];
   return ["unknown", p || "Unknown"];
 }
 function linColor(p) {
@@ -2710,9 +2736,13 @@ function linFilterTree(node) {
   if (visible) LIN.visible.add(node.id);
   return visible;
 }
+function linKidOrder(a, b, view) {
+  if (view === "inactive") return (b.last_activity || 0) - (a.last_activity || 0) || b.subtree - a.subtree;
+  return Number(linActive(b)) - Number(linActive(a)) || b.subtree - a.subtree;
+}
 function linChildren(node) {
   const kids = node.kids.filter((k) => LIN.visible.has(k.id))
-    .sort((a, b) => Number(linActive(b)) - Number(linActive(a)) || b.subtree - a.subtree);
+    .sort((a, b) => linKidOrder(a, b, LIN.view));
   const inactiveLeaves = kids.filter((k) => !k.kids.length && !linActive(k));
   const extra = inactiveLeaves.length > 4 ? inactiveLeaves.slice(3) : [];
   return { kids, extra };
@@ -2722,6 +2752,80 @@ function linGroupLabel(extra, open) {
 }
 function linGroupTokens(extra) {
   return compact(extra.reduce((sum, n) => sum + n.subtree, 0));
+}
+function linRole(node) {
+  if (node.edge === "root") return "Main thread";
+  if (/^review(?:er)?$/i.test(node.rel || "")) return "Reviewer";
+  if (node.edge === "launched") {
+    const launcher = LIN.flat.get(LIN.parent.get(node.id));
+    return launcher ? "Lead · launched by " + launcher.title : "Lead";
+  }
+  return "Subagent";
+}
+const LIN_STEPS = new Map([
+  ["Bash", "running a command"], ["Read", "reading a file"], ["Edit", "editing files"],
+  ["WebSearch", "searching the web"], ["Subagent", "working with a helper"],
+  ...["running", "live", "queued", "starting", "preparing", "pending", "built-in subagent", "subagent"].map((label) => [label, ""])
+]);
+function linStatus(node, brand = false) {
+  if (node.status === "waiting") return "Waiting for you";
+  if (node.status === "failed") return "Stopped with an error";
+  if (node.status === "done") return "Finished";
+  const step = LIN_STEPS.get(node.doing) ?? node.doing;
+  return (brand ? "Eating now (working)" : "Working") + (step ? " · " + step : "");
+}
+function linActivity(node) {
+  if (!node.last_activity) return "Activity time unavailable";
+  const { now, day_start, day_end } = LIN.data;
+  const minutes = Math.floor(Math.max(0, now - node.last_activity) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return minutes + " min ago";
+  if (node.last_activity >= day_start) return Math.floor(minutes / 60) + " h ago";
+  const days = Math.ceil((day_start - node.last_activity) / (day_end - day_start));
+  return days === 1 ? "yesterday" : days + " days ago";
+}
+function linBreadcrumb(node) {
+  let parent = LIN.parent.get(node.id);
+  if (!parent) return "";
+  const path = [node.title];
+  while (parent) {
+    path.push(LIN.flat.get(parent).title);
+    parent = LIN.parent.get(parent);
+  }
+  const label = esc(path.reverse().join(" › "));
+  return `<div class="lin-crumb" title="${label}">${label}</div>`;
+}
+function linBulkAvailability(root) {
+  let canFold = false;
+  let canOpen = false;
+  const visit = (node) => {
+    const { kids, extra } = linChildren(node);
+    if (!kids.length) return;
+    if (LIN.folded.has(node.id)) {
+      canOpen = true;
+      if (node === root) canFold = true;
+      return;
+    }
+    if (node !== root) canFold = true;
+    if (extra.length) {
+      if (LIN.openGroups.has(node.id)) canFold = true;
+      else canOpen = true;
+    }
+    for (const child of kids) {
+      if (canFold && canOpen) break;
+      if (child.kids.length) visit(child);
+    }
+  };
+  if (root && LIN.visible.has(root.id)) visit(root);
+  for (const [id, canChange, reason] of [
+    ["linFold", canFold, "Everything is already folded"],
+    ["linOpen", canOpen, "Everything is already open"]
+  ]) {
+    const button = $(id);
+    button.setAttribute("aria-disabled", String(!canChange));
+    if (canChange) button.removeAttribute("title");
+    else button.title = reason;
+  }
 }
 function linSplitbar(node) {
   if (!node.subtree) return "";
@@ -2735,25 +2839,27 @@ function linSplitbar(node) {
   }
   return h + "</div>";
 }
-function linAgentRow(node, branchSubtree, ownTurns) {
-  const share = branchSubtree ? Math.round(node.own / branchSubtree * 100) : 0;
+function linAgentRow(node) {
+  const branchSubtree = node.subtree;
   const d = LIN.data;
-  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.doing ? esc(node.doing) : "", node.turns === 0 && node.rel ? "spend recorded on parent" : ""].filter(Boolean).join(" - ");
+  const sub = [esc(node.provider ? linProv(node.provider)[1] : ""), node.model ? esc(modelName(node.model)) : "", node.turns === 0 && node.rel ? "tokens recorded on the calling thread" : ""].filter(Boolean).join(" - ");
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
   return `<div class="lin-row ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
     `<span style="display:flex;gap:5px;align-items:center">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node, true)}</span>` +
-    `<span class="who"><span style="min-width:0"><span class="t"${titleAttr}>${esc(ownTurns ? node.title + ", own turns" : node.title)}</span><span class="s ${node.status === "live" ? "live" : node.status === "waiting" ? "need" : ""}">${sub}${node.unavailable ? ` - ${node.unavailable} turns unavailable` : ""}</span></span></span>` +
+    `<span class="who"><span class="t"${titleAttr}>${esc(node.title)} itself</span><span class="s">${sub}${node.unavailable ? ` - ${node.unavailable} turns unavailable` : ""}</span></span>` +
     `<span class="lin-tlwrap"><span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span></span>` +
-    `<span class="amt"><b class="num">${compact(node.own)}</b><span>${branchSubtree && node.own ? share + "% of branch" : "own"}</span><span class="tokmini"><i style="width:${branchSubtree ? Math.min(100, node.own / branchSubtree * 100) : 0}%;background:${linColor(node.provider)}"></i></span></span>` +
+    `<span class="amt"><b class="num">${compact(node.own)}</b><span>This thread</span><span class="tokmini"><i style="width:${branchSubtree ? Math.min(100, node.own / branchSubtree * 100) : 0}%;background:${linColor(node.provider)}"></i></span></span>` +
     `</div>`;
 }
 function linLeafBox(node) {
   const d = LIN.data;
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
-  const sub = [esc(node.model ? modelName(node.model) : ""), esc(node.doing || ""), node.turns === 0 && node.rel ? "spend recorded on parent" : ""].filter(Boolean).join(" - ");
+  const sub = [esc(node.model ? modelName(node.model) : ""), node.turns === 0 && node.rel ? "tokens recorded on the calling thread" : ""].filter(Boolean).join(" - ");
+  const meta = esc(linRole(node) + " · " + linActivity(node));
   return `<div class="leafbox ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
-    `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="s ${node.status === "live" ? "live" : node.status === "waiting" ? "need" : ""}" title="${sub}">${sub}</span></span>` +
-    `<span class="amt"><b class="num">${compact(node.own)}</b><span>own</span></span></span>` +
+    linBreadcrumb(node) +
+    `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="lin-meta">${meta}</span>${sub ? `<span class="s" title="${sub}">${sub}</span>` : ""}</span>` +
+    `<span class="amt"><b class="num">${compact(node.own)}</b><span>Tokens</span></span></span>` +
     `<span class="lin-tl" style="display:block">${linTl(node.segs, d.day_start, d.day_end, d.now, () => linColor(node.provider))}</span>` +
     `</div>`;
 }
@@ -2763,18 +2869,18 @@ function linBranch(node, isRoot) {
   const folded = kids.length > 0 && LIN.folded.has(node.id);
   const path = !linMatches(node);
   const desc = linDescendants(node);
-  const pct = d.totals.tokens ? Math.round(node.subtree / d.totals.tokens * 100) : 0;
   const plabel = linProv(node.provider)[1];
-  const subParts = [esc(plabel), node.doing ? esc(node.doing) : "", desc.length ? desc.length + " below" : "", path ? "path to matching agents" : ""].filter(Boolean);
+  const helpers = desc.length ? desc.length + (desc.length === 1 ? " helper" : " helpers") : "";
+  const subParts = [linRole(node), linActivity(node), helpers, plabel].filter(Boolean);
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
   let h = `<div class="lbox${folded ? " folded" : ""}${path ? " path" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">`;
-  h += `<div class="lbox-head">` +
+  h += linBreadcrumb(node) + `<div class="lbox-head">` +
     (kids.length ? `<button type="button" class="fold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}"><span class="chev" aria-hidden="true">▾</span></button>` : "") +
     linTile(node) +
     (node.status === "live" ? linCookie() : linLamp(node.status)) +
-    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><div class="tsub">${subParts.join(" - ")}</div></span>` +
+    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub">${esc(subParts.join(" · "))}</span></span>` +
     (node.model ? `<span class="chip c${family(node.model)}">${esc(modelName(node.model))}</span>` : "") +
-    `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${isRoot ? "family total" : pct + "% of family"} · own ${compact(node.own)}</span></span>` +
+    `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${desc.length ? "Tokens with helpers" : "Tokens on this thread"}</span>${desc.length ? `<span>${compact(node.own)} on this thread</span>` : ""}</span>` +
     `</div>`;
   h += linSplitbar(node);
   if (folded) {
@@ -2793,14 +2899,25 @@ function linBranch(node, isRoot) {
   h += `<div class="lbox-body">`;
   if (!path) {
     if (isRoot) h += linAxisRow();
-    h += linAgentRow(node, node.subtree, true);
+    h += linAgentRow(node);
   }
-  for (const k of kids) if (k.kids.length) h += linBranch(k, false);
   const open = LIN.openGroups.has(node.id);
-  let leaves = kids.filter((k) => !k.kids.length && (open || !extra.includes(k))).map(linLeafBox).join("");
-  if (extra.length) {
-    leaves += `<button type="button" class="leafgroup stubnote" data-lingroup="${esc(node.id)}" aria-expanded="${open}">${linGroupLabel(extra, open)}${open ? "" : `<span>${linGroupTokens(extra)} tokens counted above</span>`}</button>`;
+  const group = extra.length ? `<button type="button" class="leafgroup stubnote" data-lingroup="${esc(node.id)}" aria-expanded="${open}">${linGroupLabel(extra, open)}${open ? "" : `<span>${linGroupTokens(extra)} tokens counted above</span>`}</button>` : "";
+  let leaves = "";
+  for (const k of kids) {
+    if (k.kids.length) {
+      if (LIN.view === "inactive" && leaves) {
+        h += `<div class="leafgrid">${leaves}</div>`;
+        leaves = "";
+      }
+      h += linBranch(k, false);
+    } else if (open || !extra.includes(k)) {
+      leaves += linLeafBox(k);
+    } else if (k === extra[0]) {
+      leaves += group;
+    }
   }
+  if (open) leaves += group;
   if (leaves) h += `<div class="leafgrid">${leaves}</div>`;
   const hidden = node.kids.filter((k) => !LIN.visible.has(k.id));
   const hiddenCount = hidden.reduce((sum, k) => sum + 1 + linDescendants(k).length, Number(path));
@@ -2826,8 +2943,9 @@ function linMapHtml(node, depth = 0) {
   const descCount = folded ? linDescendants(node).filter((n) => LIN.visible.has(n.id)).length : 0;
   const path = !linMatches(node);
   const tokens = compact(node.subtree);
-  const name = `${esc(node.title)}, ${node.status}, ${tokens} subtree tokens${path ? ", path to matching agents" : ""}`;
-  let h = `<li class="mpitem${depth >= 6 ? " capped" : ""}" role="treeitem" tabindex="-1" data-map-key="agent:${esc(node.id)}" aria-label="${name}" aria-selected="${LIN.selected === node.id}"${kids.length ? ` aria-expanded="${!folded}"` : ""}>` +
+  const name = esc([node.title, linRole(node), linStatus(node), linActivity(node),
+    tokens + (node.kids.length ? " tokens with helpers" : " tokens"), path ? "path to matching agents" : ""].filter(Boolean).join(", "));
+  let h = `<li class="mpitem${depth >= 6 ? " capped" : ""}${node.edge === "launched" ? " launched" : ""}" role="treeitem" tabindex="-1" data-map-key="agent:${esc(node.id)}" aria-label="${name}" aria-selected="${LIN.selected === node.id}"${kids.length ? ` aria-expanded="${!folded}"` : ""}>` +
     `<div class="mprow${path ? " path" : ""}" data-jump="${esc(node.id)}" title="${name}">` +
     (kids.length ? `<button type="button" tabindex="-1" class="mpfold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}">${folded ? "▸" : "▾"}</button>` : `<span class="mpspacer"></span>`) +
     `<span class="mpstatus" aria-hidden="true">${node.status === "live" ? linCookie() : linLamp(node.status)}</span>` +
@@ -2870,10 +2988,10 @@ function renderLineage() {
   }
   mapKeys.push(LIN.mapFocus);
   const focusedCard = body.contains(active) && active.closest("[data-lin-id]");
-  const focusedTicket = active?.matches(".attn-ticket") && active.dataset.jump;
   const control = ["data-linfold", "data-lingroup", "data-thread"].find((attr) => active?.hasAttribute(attr));
   const d = LIN.data;
   if (!d || !d.tree || !d.tree.id) {
+    linBulkAvailability(null);
     body.innerHTML = `<p class="empty">No family recorded yet. When T3 threads spawn subagents, the tree grows here.</p>`;
     return;
   }
@@ -2888,15 +3006,8 @@ function renderLineage() {
   }
   LIN.visible.clear();
   linFilterTree(d.tree);
-  const headline = `<p class="lin-headline">${esc(d.tree.title)} family of <span class="din num">${t.agents}</span> agents ate <span class="din num">${compact(t.tokens)}</span> recorded tokens.${t.live ? ` <b>${t.live} eating right now</b>` : ""}${t.waiting ? ` <span class="need">${t.waiting} waiting on you</span>` : ""}${t.failed ? ` ${t.failed} failed` : ""}</p>`;
-  const attnNodes = [...LIN.flat.values()]
-    .filter((n) => n.status !== "done")
-    .sort((a, b) => (a.status === "live" ? 0 : a.status === "waiting" ? 1 : 2) - (b.status === "live" ? 0 : b.status === "waiting" ? 1 : 2) || b.subtree - a.subtree)
-    .slice(0, 6);
-  const attn = attnNodes.length
-    ? `<div class="lin-attn"><span class="hand">look here</span>` + attnNodes.map((n) =>
-        `<button type="button" class="attn-ticket ${n.status === "waiting" ? "waiting" : ""}" data-jump="${esc(n.id)}">${n.status === "live" ? linCookie() : linLamp(n.status)}${linTile(n, true)}<span class="attn-title">${esc(n.title)}</span><span class="st">${n.status === "live" ? "eating now" : n.status === "waiting" ? "waiting on you" : "failed"}</span></button>`).join("") + `</div>`
-    : "";
+  linBulkAvailability(d.tree);
+  const headline = `<p class="lin-headline"><b>${esc(d.tree.title)} · ${esc(linStatus(d.tree))}</b><br><span class="din num">${t.agents}</span> agents used <span class="din num">${compact(t.tokens)}</span> recorded tokens.${t.live ? ` ${t.live} eating now (working).` : ""}${t.waiting ? ` <span class="need">${t.waiting} waiting for you.</span>` : ""}${t.failed ? ` ${t.failed} stopped with an error.` : ""}</p>`;
   const provRows = (d.providers || []).map((p) => {
     const label = linProv(p.provider)[1];
     const pct = t.tokens ? Math.round(p.tokens / t.tokens * 100) : 0;
@@ -2908,16 +3019,15 @@ function renderLineage() {
     : "";
   if (!LIN.visible.size) {
     const message = LIN.view === "active" ? "Nothing is eating right now." : "There are no inactive agents in this family.";
-    body.innerHTML = headline + attn + `<div class="lin-empty"><p class="empty">${message}</p><button type="button" class="iconbtn" id="linShowAll">Show all</button><p class="stubnote">${compact(t.tokens)} tokens counted above</p></div>` + provPanel;
+    body.innerHTML = headline + `<div class="lin-empty"><p class="empty">${message}</p><button type="button" class="iconbtn" id="linShowAll">Show all</button><p class="stubnote">${compact(t.tokens)} tokens counted above</p></div>` + provPanel;
     if (focusedMap || focusedCard || active?.id === "linShowAll") $("linShowAll").focus({ preventScroll: true });
-    if (focusedTicket) linRestoreTicket(focusedTicket, $("linShowAll"));
     return;
   }
-  body.innerHTML = headline + attn +
-    `<div class="lin-layout"><aside class="lin-side"><div class="lin-map"><h4 id="linMapTitle">Family map</h4><p class="mpnote">Select a row to jump to its card.</p><ul role="tree" class="mptree" aria-labelledby="linMapTitle">${linMapHtml(d.tree)}</ul></div>` +
+  body.innerHTML = headline +
+    `<div class="lin-layout"><aside class="lin-side"><div class="lin-map"><h4 id="linMapTitle">Family map</h4><p class="mpnote">Select a row to jump to its card. Dashed links are launches.</p><ul role="tree" class="mptree" aria-labelledby="linMapTitle">${linMapHtml(d.tree)}</ul></div>` +
     provPanel +
     `</aside><div class="lin-main">${linBranch(d.tree, true)}` +
-    `<p class="fine">Tokens are T3-recorded provider-turn totals (input, cache and output, plus Claude auxiliary turns), summed per agent and rolled up per branch. Timelines are today's runs: solid ran, marching stripes eating now, hatched red waiting on you. Lineage links only; threads launched across projects are roots of their own families - pick one in the Family list above. OpenCode and Gemini tokens count here even though they never reach the 5-hour plate.</p>` +
+    `<p class="fine">T3 records tokens for this thread and each of its helpers, including threads launched across projects. Timelines show today's work, waits and errors.</p>` +
     `</div></div>`;
   const map = body.querySelector(".mptree");
   const tabStop = mapKeys.map(linMapItem).find(Boolean) || map.firstElementChild;
@@ -2931,11 +3041,6 @@ function renderLineage() {
     (restored || card || tabStop).focus({ preventScroll: true });
   }
   if (active?.id === "linShowAll") $("linAll").focus({ preventScroll: true });
-  if (focusedTicket) linRestoreTicket(focusedTicket, tabStop);
-}
-function linRestoreTicket(id, fallback) {
-  const ticket = $("lineageBody").querySelector(`.attn-ticket[data-jump="${CSS.escape(id)}"]`);
-  (ticket || fallback).focus({ preventScroll: true });
 }
 function linJump(id) {
   const agent = LIN.flat.get(id);
@@ -2945,7 +3050,8 @@ function linJump(id) {
   LIN.mapFocus = "agent:" + id;
   const parent = LIN.flat.get(LIN.parent.get(id));
   if (parent && !agent.kids.length && !linActive(agent)) {
-    const inactiveLeaves = parent.kids.filter((k) => !k.kids.length && !linActive(k)).sort((a, b) => b.subtree - a.subtree);
+    const view = LIN.visible.has(id) ? LIN.view : "all";
+    const inactiveLeaves = parent.kids.filter((k) => !k.kids.length && !linActive(k)).sort((a, b) => linKidOrder(a, b, view));
     if (inactiveLeaves.length > 4 && inactiveLeaves.indexOf(agent) >= 3) LIN.openGroups.add(parent.id);
   }
   for (let p = LIN.parent.get(id); p; p = LIN.parent.get(p)) LIN.folded.delete(p);
@@ -2973,7 +3079,9 @@ async function loadLineage() {
       return loadLineage();
     }
     if (!r.ok) throw new Error("lineage " + r.status);
-    const d = await r.json();
+    const data = await r.json();
+    const demoFamily = DEMO && data.families?.find((family) => family.root_id === root);
+    const d = demoFamily ? { ...data, ...demoFamily } : data;
     if (request !== LIN.request) return;
     LIN.data = d;
     LIN.loaded = true;
@@ -2981,7 +3089,11 @@ async function loadLineage() {
     linIndex();
     for (const set of [LIN.folded, LIN.openGroups]) for (const id of set) if (!LIN.flat.has(id)) set.delete(id);
     const sel = $("linRoot");
-    const options = (d.roots || []).map((r) => `<option value="${esc(r.id)}">${esc(r.title)} - ${r.agents} agents, ${compact(r.tokens)} tokens</option>`).join("");
+    const roots = [...(d.roots || [])];
+    if (d.root_id && !roots.some((r) => r.id === d.root_id)) {
+      roots.unshift({ id: d.root_id, title: d.tree.title, agents: d.totals.agents, tokens: d.totals.tokens });
+    }
+    const options = roots.map((r) => `<option value="${esc(r.id)}">${esc(r.title)} - ${r.agents} agents, ${compact(r.tokens)} tokens</option>`).join("");
     if (options !== sel.innerHTML) sel.innerHTML = options;
     sel.value = d.root_id || "";
     if (!LIN.foldApplied && linParams.has("fold")) {
@@ -3007,8 +3119,13 @@ function linFoldBranches() {
   for (const n of LIN.flat.values()) if (n.kids.length && LIN.parent.has(n.id)) LIN.folded.add(n.id);
   LIN.openGroups.clear();
 }
-$("linFold").addEventListener("click", () => { linFoldBranches(); renderLineage(); });
+$("linFold").addEventListener("click", () => {
+  if ($("linFold").getAttribute("aria-disabled") === "true") return;
+  linFoldBranches();
+  renderLineage();
+});
 $("linOpen").addEventListener("click", () => {
+  if ($("linOpen").getAttribute("aria-disabled") === "true") return;
   LIN.folded.clear();
   for (const n of LIN.flat.values()) {
     if (n.kids.filter((k) => !k.kids.length && !linActive(k)).length > 4) LIN.openGroups.add(n.id);

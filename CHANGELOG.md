@@ -4,6 +4,7 @@
 
 - Lineage plate ("Who spawned whom"): one family tree from T3 lineage links with recorded tokens per agent (all providers, from T3 provider turns), subtree rollups, today timelines per agent, attention tickets for live/waiting/failed agents, and a by-provider panel. Served on demand at `/api/lineage`.
 - The compact lineage map supports keyboard navigation and shares Active, Inactive and All filters, branch folds, and expandable leaf groups with the cards. Lineage and Crumbs filters work independently.
+- Lineage includes resolved cross-project launches. Fold branches and Open all are disabled when the current view has nothing to fold or open.
 - Windows support: the server builds and runs natively on Windows (file identity, process CPU/memory and timezone offset via hand-declared Win32 calls; USERPROFILE paths; both path separators in labels), and CI gains a windows-latest leg.
 - Release automation: pushing a version tag builds Windows, macOS and Linux assets, verifies their checksums on a draft release before publishing, updates the Homebrew formula in bankerneel/homebrew-tap, and builds a prebuilt Homebrew bottle (arm64) that pours without a compiler.
 - Windows installer (`scripts/install.ps1`, attached to each release): checksum-verified, no-admin install to the user folder with a user-PATH entry and a recorded uninstall.

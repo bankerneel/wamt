@@ -1,5 +1,5 @@
 //! `GET /api/lineage`, built on demand like the thread drill-down: one
-//! family tree (a root thread, its lineage descendants and any built-in
+//! family tree (a root thread, its lineage and launch descendants and any built-in
 //! subagents without threads) with recorded tokens per agent and today's
 //! run segments. Tokens come from T3's own provider-turn records, which
 //! cover every provider (Claude, Codex, OpenCode, Antigravity), unlike the
@@ -9,7 +9,7 @@
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
@@ -55,7 +55,7 @@ struct NodeOut {
     effort: Option<String>,
     project: Option<String>,
     branch: Option<String>,
-    /// lineage, native (built-in subagent) or root.
+    /// lineage, launched, native (built-in subagent) or root.
     edge: &'static str,
     rel: Option<String>,
     own: i64,
@@ -65,6 +65,8 @@ struct NodeOut {
     /// live, waiting, failed or done.
     status: &'static str,
     doing: String,
+    /// The latest known activity in Unix milliseconds, or zero if unavailable.
+    last_activity: i64,
     segs: Vec<Seg>,
     kids: Vec<NodeOut>,
 }
@@ -97,7 +99,20 @@ struct Totals {
 }
 
 #[derive(Serialize)]
-struct Body {
+struct Attention<'a> {
+    id: &'a str,
+    root_id: &'a str,
+    title: &'a str,
+    provider: &'a str,
+    model: Option<&'a str>,
+    status: &'static str,
+    doing: &'a str,
+    waiting_kind: Option<&'a str>,
+    since: i64,
+}
+
+#[derive(Serialize)]
+struct Body<'a> {
     now: i64,
     day_start: i64,
     day_end: i64,
@@ -106,6 +121,7 @@ struct Body {
     totals: Totals,
     providers: Vec<ProviderOut>,
     tree: NodeOut,
+    attention: Vec<Attention<'a>>,
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -127,14 +143,17 @@ struct Ag {
     unavailable: i64,
     status: &'static str,
     doing: String,
+    last_activity: i64,
+    since: i64,
+    waiting_kind: Option<String>,
     segs: Vec<Seg>,
 }
 
 fn status_of(live: bool, waiting: bool, failed: bool) -> &'static str {
-    if live {
-        "live"
-    } else if waiting {
+    if waiting {
         "waiting"
+    } else if live {
+        "live"
     } else if failed {
         "failed"
     } else {
@@ -142,13 +161,13 @@ fn status_of(live: bool, waiting: bool, failed: bool) -> &'static str {
     }
 }
 
-/// Builds the lineage JSON for `root` (or the largest family when None).
-/// Shared state is locked only to copy the UTC offset; every SQLite read
-/// happens afterwards on a fresh read-only connection.
+/// Builds the lineage JSON for `root` (or the most active family when None).
+/// Take the worker's resolved launch links from its thread snapshot. SQLite
+/// reads happen after releasing the lock, on a fresh read-only connection.
 pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) -> Result<String, LineageErr> {
-    let off = {
+    let (off, thread_snapshot) = {
         let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-        sh.off
+        (sh.off, sh.t3.as_ref().map(|t| Arc::clone(&t.threads)))
     };
     let day_start = day_start_ms(day_of(now, off), off);
     let day_end = day_start + MS_PER_DAY;
@@ -159,7 +178,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         t3.load_threads(None)?;
         let tokens = t3.lineage_tokens()?;
         let active = t3.active_runs()?;
-        let waiting = t3.waiting(now)?;
+        let waiting = t3.waiting_since(0)?;
         let lanes = t3.timeline_lanes(day_start, day_end, now, usize::MAX)?;
         let subs = t3.subagents(0)?;
         Ok((tokens, active, waiting, lanes, subs))
@@ -205,14 +224,21 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         segs_by_thread.insert(lane.thread.clone(), segs);
     }
     let active_by_thread: HashMap<&str, &crate::t3::ActiveRun> = active.iter().map(|r| (r.thread.as_str(), r)).collect();
-    let waiting_threads: HashSet<&str> = waiting.iter().map(|w| w.thread.as_str()).collect();
+    let mut waiting_by_thread = HashMap::new();
+    for request in &waiting {
+        let first = waiting_by_thread.entry(request.thread.as_str()).or_insert(request);
+        if request.since < first.since {
+            *first = request;
+        }
+    }
 
     let mut agents: HashMap<String, Ag> = HashMap::new();
     for (id, m) in &threads {
         let (own, turns, unavailable) = tokens.get(id).copied().unwrap_or((0, 0, 0));
         let run = active_by_thread.get(id.as_str());
         let live = run.is_some_and(|r| r.status != "waiting");
-        let is_waiting = waiting_threads.contains(id.as_str()) || run.is_some_and(|r| r.status == "waiting");
+        let request = waiting_by_thread.get(id.as_str()).copied();
+        let is_waiting = request.is_some() || run.is_some_and(|r| r.status == "waiting");
         let status = status_of(live, is_waiting, failed_today.contains(id));
         let doing = if is_waiting {
             "needs you".to_string()
@@ -223,7 +249,27 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         } else {
             "done".to_string()
         };
-        let parent = m.parent.clone().filter(|p| threads.contains_key(p) || agents.contains_key(p));
+        let segs = segs_by_thread.remove(id).unwrap_or_default();
+        let last_run = run.map_or(0, |r| r.step.as_ref().map_or(r.requested, |s| s.since));
+        let last_segment = segs.iter()
+            .map(|s| if matches!(s.k, "live" | "wait") { s.a } else { s.b })
+            .max().unwrap_or(0);
+        let last_activity = m.updated.max(m.created).max(last_run).max(last_segment);
+        let since = match status {
+            "waiting" => request.map(|w| w.since).filter(|at| *at > 0)
+                .or_else(|| segs.iter().rev().find(|s| s.k == "wait").map(|s| s.a))
+                .unwrap_or(last_activity),
+            "live" => run.map_or(last_activity, |r| r.started.unwrap_or(r.requested)),
+            "failed" => segs.iter().rev().find(|s| s.k == "fail").map_or(last_activity, |s| s.b),
+            _ => last_activity,
+        };
+        let launcher = thread_snapshot.as_ref()
+            .and_then(|snapshot| snapshot.get(id))
+            .and_then(|m| m.launcher.as_deref());
+        let link = m.parent.as_deref().map(|p| (p, "lineage"))
+            .or_else(|| launcher.map(|p| (p, "launched")))
+            .filter(|(p, _)| threads.contains_key(*p));
+        let (parent, edge) = link.map_or((None, "root"), |(p, edge)| (Some(p.to_string()), edge));
         agents.insert(
             id.clone(),
             Ag {
@@ -237,14 +283,17 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                 project: m.project.clone(),
                 branch: m.branch.clone(),
                 rel: m.rel.clone(),
-                parent: parent.clone(),
-                edge: if parent.is_some() { "lineage" } else { "root" },
+                parent,
+                edge,
                 own,
                 turns,
                 unavailable,
                 status,
                 doing,
-                segs: segs_by_thread.remove(id).unwrap_or_default(),
+                last_activity,
+                since,
+                waiting_kind: request.map(|w| w.kind.clone()),
+                segs,
             },
         );
     }
@@ -258,6 +307,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         let Some(parent) = threads.get(&s.thread) else { continue };
         let status = match s.status.as_str() {
             "running" | "starting" | "queued" | "preparing" => "live",
+            "waiting" => "waiting",
             "failed" | "interrupted" | "cancelled" => "failed",
             _ => "done",
         };
@@ -280,6 +330,9 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             unavailable: 0,
             status,
             doing: if s.origin == "provider_native" { "built-in subagent".to_string() } else { "subagent".to_string() },
+            last_activity: s.updated.max(s.completed.unwrap_or(0)).max(s.started.unwrap_or(0)),
+            since: if status == "live" { s.started.unwrap_or(s.updated) } else { s.completed.unwrap_or(s.updated) },
+            waiting_kind: None,
             segs: Vec::new(),
         });
     }
@@ -293,6 +346,35 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             _ => roots.push(ag.id.clone()),
         }
     }
+    let attention_root = |agent: &Ag| {
+        let mut id = agent.id.as_str();
+        let mut seen = HashSet::new();
+        while let Some(parent) = agents.get(id).and_then(|ag| ag.parent.as_deref()) {
+            if !seen.insert(id) {
+                return None;
+            }
+            id = parent;
+        }
+        agents.get(id).map(|ag| ag.id.as_str())
+    };
+    let mut attention: Vec<_> = agents.values()
+        .filter(|ag| ag.status != "done")
+        .filter_map(|ag| Some(Attention {
+            id: &ag.id,
+            root_id: attention_root(ag)?,
+            title: &ag.title,
+            provider: &ag.provider,
+            model: ag.model.as_deref(),
+            status: ag.status,
+            doing: &ag.doing,
+            waiting_kind: ag.waiting_kind.as_deref(),
+            since: ag.since,
+        }))
+        .collect();
+    attention.sort_unstable_by(|a, b| {
+        let rank = |status| match status { "waiting" => 0, "failed" => 1, _ => 2 };
+        rank(a.status).cmp(&rank(b.status)).then(a.since.cmp(&b.since)).then(a.id.cmp(b.id))
+    });
 
     // Subtree sums with a cycle guard: a node already on the stack adds
     // only its own tokens, so a corrupt loop cannot spin forever.
@@ -378,6 +460,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                     root_id: String::new(),
                     totals: Totals { agents: 0, tokens: 0, live: 0, waiting: 0, failed: 0 },
                     providers: Vec::new(),
+                    attention,
                     tree: NodeOut {
                         id: String::new(),
                         thread: None,
@@ -396,6 +479,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
                         unavailable: 0,
                         status: "done",
                         doing: String::new(),
+                        last_activity: 0,
                         segs: Vec::new(),
                         kids: Vec::new(),
                     },
@@ -443,6 +527,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
             unavailable: ag.unavailable,
             status: ag.status,
             doing: ag.doing.clone(),
+            last_activity: ag.last_activity,
             segs: ag.segs.clone(),
             kids: child_outs,
         })
@@ -502,6 +587,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         },
         providers,
         tree,
+        attention,
     };
     Ok(serde_json::to_string(&body).unwrap_or_else(|_| "{}".into()))
 }
@@ -558,6 +644,18 @@ mod tests {
         serde_json::from_str(&body).unwrap()
     }
 
+    fn launch_snapshot(p: &Path, child: &str, launcher: &str) -> Mutex<Shared> {
+        let mut t3 = T3::open(p).unwrap();
+        t3.launch.insert(child.to_string(), launcher.to_string());
+        t3.load_threads(None).unwrap();
+        let mut shared = Shared::new(0);
+        shared.t3 = Some(crate::payload::T3Part {
+            threads: Arc::new(t3.threads),
+            ..Default::default()
+        });
+        Mutex::new(shared)
+    }
+
     #[test]
     fn rolls_up_the_default_largest_root() {
         let v = build_at(&fixture("rollup"), None);
@@ -595,6 +693,46 @@ mod tests {
         let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
         let shared = Mutex::new(Shared::new(0));
         assert!(matches!(build(&shared, &p, Some("nope"), now), Err(LineageErr::NotFound)));
+    }
+
+    #[test]
+    fn last_activity_uses_recent_runs_and_thread_updates() {
+        let p = fixture("activity");
+        Connection::open(&p).unwrap().execute(
+            "UPDATE orchestration_v2_projection_threads SET updated_at = '2026-11-17T08:30:00Z'
+             WHERE thread_id = 'kid'",
+            [],
+        ).unwrap();
+        let v = build_at(&p, Some("root"));
+        assert_eq!(v["tree"]["last_activity"], parse_ts_ms("2026-11-17T09:00:00Z").unwrap());
+        assert_eq!(v["tree"]["kids"][0]["last_activity"], parse_ts_ms("2026-11-17T08:40:00Z").unwrap());
+    }
+
+    #[test]
+    fn attention_reports_waits_errors_and_work_across_families() {
+        let p = fixture("attention");
+        Connection::open(&p).unwrap().execute_batch(
+            "INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+               ('solo','approval','pending','2026-11-15T08:00:00Z');
+             INSERT INTO orchestration_v2_projection_runs VALUES
+               ('rs','solo',1,'running','2026-11-17T09:30:00Z',NULL,'{}'),
+               ('rr','root',1,'failed','2026-11-17T08:00:00Z','2026-11-17T08:45:00Z','{}');",
+        ).unwrap();
+        let v = build_at(&p, Some("solo"));
+        assert_eq!(v["totals"]["agents"], 1);
+        assert_eq!(v["totals"]["waiting"], 1);
+        let attention = v["attention"].as_array().unwrap();
+        assert_eq!(attention.len(), 3);
+        assert_eq!(attention[0]["id"], "solo");
+        assert_eq!(attention[0]["root_id"], "solo");
+        assert_eq!(attention[0]["status"], "waiting");
+        assert_eq!(attention[0]["waiting_kind"], "approval");
+        assert_eq!(attention[0]["since"], parse_ts_ms("2026-11-15T08:00:00Z").unwrap());
+        assert_eq!(attention[1]["status"], "failed");
+        assert_eq!(attention[1]["since"], parse_ts_ms("2026-11-17T08:45:00Z").unwrap());
+        assert_eq!(attention[2]["id"], "leaf");
+        assert_eq!(attention[2]["root_id"], "root");
+        assert_eq!(attention[2]["status"], "live");
     }
 
     #[test]
@@ -638,6 +776,7 @@ mod tests {
         assert_eq!(native["edge"], "native");
         assert_eq!(native["thread"], serde_json::Value::Null);
         assert_eq!(native["title"], "Built-in helper");
+        assert_eq!(native["last_activity"], parse_ts_ms("2026-11-17T08:20:00Z").unwrap());
     }
 
     #[test]
@@ -658,6 +797,63 @@ mod tests {
         assert_eq!(v["root_id"], "root");
         assert_eq!(v["totals"]["agents"], 3);
         assert!(v["roots"].as_array().unwrap().iter().all(|r| r["id"] != "loop1" && r["id"] != "loop2"));
+    }
+
+    #[test]
+    fn launched_thread_brings_its_subagents_under_the_launcher() {
+        let p = fixture("launched");
+        Connection::open(&p).unwrap().execute(
+            "UPDATE orchestration_v2_projection_threads
+             SET payload_json = json_remove(payload_json, '$.lineage')
+             WHERE thread_id = 'kid'",
+            [],
+        ).unwrap();
+        let shared = launch_snapshot(&p, "kid", "solo");
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let v: serde_json::Value = serde_json::from_str(&build(&shared, &p, None, now).unwrap()).unwrap();
+
+        assert_eq!(v["root_id"], "solo");
+        assert_eq!(v["totals"]["agents"], 3);
+        assert_eq!(v["totals"]["tokens"], 65);
+        assert_eq!(v["tree"]["kids"][0]["edge"], "launched");
+        assert_eq!(v["tree"]["kids"][0]["id"], "kid");
+        assert_eq!(v["tree"]["kids"][0]["kids"][0]["id"], "leaf");
+        let roots = v["roots"].as_array().unwrap();
+        assert_eq!(roots.len(), 2);
+        assert_eq!(roots.iter().find(|r| r["id"] == "solo").unwrap()["agents"], 3);
+        assert_eq!(roots.iter().find(|r| r["id"] == "root").unwrap()["agents"], 1);
+    }
+
+    #[test]
+    fn lineage_parent_takes_precedence_over_launcher() {
+        let p = fixture("parent-wins");
+        let shared = launch_snapshot(&p, "kid", "solo");
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let v: serde_json::Value = serde_json::from_str(&build(&shared, &p, None, now).unwrap()).unwrap();
+
+        assert_eq!(v["root_id"], "root");
+        assert_eq!(v["tree"]["kids"][0]["id"], "kid");
+        assert_eq!(v["tree"]["kids"][0]["edge"], "lineage");
+        let roots = v["roots"].as_array().unwrap();
+        assert_eq!(roots.len(), 2);
+        assert_eq!(roots.iter().find(|r| r["id"] == "solo").unwrap()["agents"], 1);
+    }
+
+    #[test]
+    fn launcher_cycle_terminates_and_is_excluded_from_roots() {
+        let p = fixture("launcher-cycle");
+        let shared = launch_snapshot(&p, "root", "leaf");
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let default: serde_json::Value = serde_json::from_str(&build(&shared, &p, None, now).unwrap()).unwrap();
+        assert_eq!(default["root_id"], "solo");
+        assert_eq!(default["roots"].as_array().unwrap().len(), 1);
+
+        let cycle: serde_json::Value = serde_json::from_str(&build(&shared, &p, Some("leaf"), now).unwrap()).unwrap();
+        assert_eq!(cycle["totals"]["agents"], 3);
+        let launched = &cycle["tree"]["kids"][0];
+        assert_eq!(launched["id"], "root");
+        assert_eq!(launched["edge"], "launched");
+        assert!(launched["kids"][0]["kids"].as_array().unwrap().is_empty());
     }
 
     #[test]
