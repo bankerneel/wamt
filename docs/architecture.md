@@ -55,7 +55,7 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 | `/api/state` | All three payloads as JSON |
 | `/api/brief` | A tiny summary for a status line or menu-bar plugin |
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
-| `/api/lineage?root=...` | One lineage family: tree, recorded tokens per agent, today segments (root optional; defaults to the family with most agents moving) |
+| `/api/lineage?root=...` | One lineage family: tree, recorded tokens per agent, today segments (root optional, defaults to the family with the most live or waiting agents) |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed` |
 | `/healthz` | `ok` |

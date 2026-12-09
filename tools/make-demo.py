@@ -504,8 +504,8 @@ def make_lineage_fixture():
                 "claudeAgent", "claudeAgent", "claude-opus-5-5", 31_400_000, "live", "Edit",
                 [seg(8, 10, "run"), seg(11, 13, "run"), seg(14.5, 16.3, "live")], [repo_map])
     billing = node("thread:acme-api:billing-webhooks", "thread:acme-api:billing-webhooks", "Add billing webhooks",
-                   "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 12_800_000, "live", "Read",
-                   [seg(9, 12, "run"), seg(13, 16.3, "live")], [migration])
+                   "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 12_800_000, "done", "done",
+                   [seg(9, 12, "run")], [migration])
     flaky = node("thread:acme-web:flaky-e2e", "thread:acme-web:flaky-e2e", "Fix flaky e2e tests",
                  "claudeAgent", "claudeAgent", "claude-haiku-5-5", 3_900_000, "waiting", "needs you",
                  [seg(10, 11, "run"), seg(11, 16.3, "wait")], [])
@@ -515,10 +515,19 @@ def make_lineage_fixture():
     notes = node("thread:docs-site:launch-notes", "thread:docs-site:launch-notes", "Write launch notes",
                  "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "done", "done",
                  [seg(12, 13.5, "run")], [])
+    schema = node("thread:acme-api:schema-check", None, "Check webhook signatures",
+                  "codex", "codex", CODEX_MODEL, 2_400_000, "failed", "failed",
+                  [seg(14, 14.8, "fail")], [])
+    links = node("thread:docs-site:link-check", None, "Check release links",
+                 "opencode", "opencode", "gpt-5.4", 860_000, "done", "done",
+                 [seg(11, 11.5, "run")], [])
+    routes = node("thread:acme-web:route-check", None, "Review the rollout routes",
+                  "antigravity", "antigravity", "gemini-3-pro", 540_000, "done", "done",
+                  [seg(12, 12.4, "run")], [])
     root = node(ORCH, ORCH, "Acme release train 2.4", "claudeAgent", "claudeAgent",
                 "claude-opus-5-5", 48_200_000, "live", "Bash",
                 [seg(8, 10.5, "run"), seg(12, 14, "run"), seg(15, 16.3, "live")],
-                [auth, billing, cacheh, flaky, notes], edge="root")
+                [auth, billing, cacheh, flaky, notes, schema, links, routes], edge="root")
     root["kids"].sort(key=lambda k: -(k["own"] + sum(c["own"] for c in k["kids"])))
 
     def rollup(n):
@@ -548,7 +557,7 @@ def make_lineage_fixture():
             "totals": {"agents": len(flat), "tokens": total,
                        "live": sum(1 for n in flat if n["status"] == "live"),
                        "waiting": sum(1 for n in flat if n["status"] == "waiting"),
-                       "failed": 0},
+                       "failed": sum(1 for n in flat if n["status"] == "failed")},
             "providers": providers, "tree": root}
 
 

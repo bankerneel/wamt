@@ -36,7 +36,7 @@ All images below come from the built-in [demo mode](#demo-mode), so they contain
 ### Live view
 
 - Every active T3 Code thread with its subagents, model, current step, context fill and tokens so far. Click a row, or press Enter on it, for that thread's runs, tool counts, subagents and a 10-minute token timeline.
-- "Who spawned whom": the whole lineage family tree of a root thread, with recorded tokens per agent rolled up per branch (every provider, including OpenCode and Gemini), today's run timelines, a sideways family map, and jump tickets for agents that are eating, waiting or failed.
+- "Who spawned whom": a compact family map and cards with recorded tokens rolled up per branch, today's run timelines, and jump tickets for agents that are eating, waiting or failed. Switch between Active (live and waiting), Inactive (done and failed) and All. The view keeps each matching agent's path in the tree, and the totals count the whole family.
 - Claude Code and Codex sessions outside T3 appear as their own lanes.
 - Press `/` to filter by title, project, branch or model. The tab title and favicon show the plate and anything waiting on you.
 
@@ -151,6 +151,8 @@ python3 tools/make-demo.py
 ```
 
 The script is seeded, so output is identical on every run. Add `&theme=dark` for the dark theme and `&thread=thread:acme-api:refactor-auth-middleware` to open the drill-down.
+
+Use `?active`, `?inactive` or `?all` to open a specific lineage view. The page remembers your last selection, and otherwise opens on Active when the family has active agents.
 
 ## FAQ
 
