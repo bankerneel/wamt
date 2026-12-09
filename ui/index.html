@@ -124,6 +124,32 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .banner { background: var(--need); color: var(--on-need); border: 2px solid var(--border); border-radius: 2px; padding: 11px 16px; font-weight: 700; box-shadow: 5px 5px 0 var(--shadow); }
 .banner[hidden] { display: none; }
 
+/* Dashboard attention bar */
+.attention-bar { display: grid; gap: 6px; min-width: 0; padding: 8px 10px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); box-shadow: 4px 4px 0 var(--shadow); }
+.attention-bar[hidden] { display: none; }
+.attention-bar[data-attention-urgent] { position: sticky; top: 8px; z-index: 5; }
+.attention-bar[data-attention-urgent][data-attention-expanded] { max-height: min(60vh, 30rem); grid-template-rows: auto minmax(0, 1fr); }
+.attention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.attention-head h2 { margin: 0; font-size: 14px; font-weight: 900; }
+.attention-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); gap: 7px; padding: 4px; }
+.attention-bar[data-attention-urgent][data-attention-expanded] .attention-list { overflow-y: auto; scrollbar-width: thin; }
+.attention-ticket { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 6px 8px; text-align: left; cursor: pointer; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); box-shadow: 2px 2px 0 var(--shadow); }
+.attention-ticket > * { pointer-events: none; }
+.attention-ticket:hover { background: var(--panel); }
+.attention-icons { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; width: 50px; padding-left: 2px; }
+.attention-copy { min-width: 0; overflow-wrap: anywhere; font-size: 11px; line-height: 1.25; }
+.attention-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 850; }
+.attention-details, .attention-model { display: block; color: var(--ink-soft); }
+.attention-model:empty { display: none; }
+.attention-ticket[data-attention-status="waiting"] .attention-status, .attention-ticket[data-attention-status="failed"] .attention-status { color: var(--need); font-weight: 800; }
+.attention-notice { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: no-preference) { .attention-bar.attention-enter { animation: attention-slide .2s ease-out; } }
+@media (max-width: 600px) {
+  .attention-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); }
+  .attention-name { display: block; }
+}
+@keyframes attention-slide { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* Lamps */
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1.5px solid var(--border); flex: none; display: inline-block; }
 .lamp.on { background: var(--lamp-on); box-shadow: 0 0 0 3px var(--lamp-glow); animation: breathe 2.4s ease-in-out infinite; }
@@ -318,7 +344,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .provrow .bar { height: 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
 .provrow .bar i { display: block; height: 100%; }
 .provrow .v { text-align: right; }
-.lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 900; font-size: 12px; }
+.lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); box-shadow: 1px 1px 0 var(--shadow); font-weight: 900; font-size: 12px; }
 .lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
 .lin-tile.claude { background: #f6ddd2; color: #a44730; }
 .lin-tile.codex { background: #e3e6e3; color: #111111; }
@@ -679,6 +705,14 @@ footer b { font-weight: 800; }
     </div>
   </header>
 
+  <section class="attention-bar" id="attentionBar" aria-labelledby="attentionTitle" hidden>
+    <div class="attention-head">
+      <h2 id="attentionTitle">Agent attention</h2>
+      <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
+    </div>
+    <div class="attention-list" id="attentionTickets"></div>
+  </section>
+
   <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
 
   <main class="grid">
@@ -778,6 +812,7 @@ footer b { font-weight: 800; }
 
   <footer id="foot"></footer>
 </div>
+<p class="attention-notice" id="attentionNotice" aria-live="polite" aria-atomic="true"></p>
 <div id="drill" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="drillTitle" tabindex="-1">
     <button class="iconbtn x" id="drillClose" type="button" aria-label="Close thread details">Close</button>
@@ -2271,7 +2306,11 @@ function renderFoot() {
 // ------------------------------------------------------------------ ticking
 function tick() {
   const t = now();
-  for (const el of document.querySelectorAll("[data-since]")) { const v = dur(t - Number(el.dataset.since)); if (el.textContent !== v) el.textContent = v; }
+  for (const el of document.querySelectorAll("[data-since]")) {
+    const age = t - Number(el.dataset.since);
+    const v = el.classList.contains("attention-age") ? attentionDuration(age) : dur(age);
+    if (el.textContent !== v) el.textContent = v;
+  }
   for (const el of document.querySelectorAll("[data-until]")) { const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
   for (const el of document.querySelectorAll("[data-ago]")) {
     const ms = t - Number(el.dataset.ago);
@@ -2384,12 +2423,12 @@ function alerts(L) {
   const pct = w && w.active && w.cap && w.pct != null ? w.pct : null;
   const waiting = L.threads.filter((t) => t.waiting || (t.run && t.run.status === "waiting"));
   const eating = L.threads.filter((t) => t.run && t.run.status !== "waiting").length;
-  // Title: the most urgent part first, since tabs cut titles short.
   const parts = [];
-  if (waiting.length) parts.push(`${waiting.length} needs you`);
   if (pct != null) parts.push(`${Math.round(pct * 100)}%`);
   if (eating) parts.push(`${eating} eating`);
-  document.title = parts.length ? parts.join(" · ") + " · Who Ate My Tokens" : "Who Ate My Tokens";
+  attentionState.title = [...parts, "Who Ate My Tokens"].join(" · ");
+  attentionState.legacyWaiting = waiting.length;
+  attentionUpdateTitle();
   // Favicon: a ring that fills with the plate, a red dot when a thread waits.
   const key = `${pct == null ? "-" : Math.round(pct * 50)}|${waiting.length > 0}`;
   if (A.icon && key !== A.key) {
@@ -2649,6 +2688,142 @@ function connect() {
     }
   };
 }
+// ---------------------------------------------------------------- attention
+const attentionState = {
+  items: [], now: 0, waiting: null, expanded: false, shown: false,
+  title: "Who Ate My Tokens", legacyWaiting: 0
+};
+const attentionLimit = 5;
+const attentionPriority = new Map([["waiting", 0], ["failed", 1], ["live", 2]]);
+function attentionUpdateTitle() {
+  const count = attentionState.waiting?.size ?? attentionState.legacyWaiting;
+  const title = (count ? `(${count}) ` : "") + attentionState.title;
+  if (document.title !== title) document.title = title;
+}
+function attentionDuration(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  if (!minutes) return "less than a minute";
+  if (minutes < 60) return minutes + " min";
+  if (minutes < 1440) return Math.floor(minutes / 60) + " h";
+  const days = Math.floor(minutes / 1440);
+  return days + (days === 1 ? " day" : " days");
+}
+function attentionUpdateTicket(button, node) {
+  const title = node.title || "Untitled agent";
+  const provider = node.provider || "";
+  if (button.dataset.attentionStatus !== node.status || button.dataset.attentionProvider !== provider) {
+    const icons = button.querySelector(".attention-icons");
+    icons.innerHTML = (node.status === "live" ? linCookie() : linLamp(node.status)) + linTile(node, true);
+    icons.setAttribute("aria-label", linProv(provider)[1]);
+    button.dataset.attentionStatus = node.status;
+    button.dataset.attentionProvider = provider;
+  }
+  button.dataset.attentionRootId = node.root_id;
+  const name = button.querySelector(".attention-name");
+  name.textContent = name.title = title;
+  const request = node.status === "waiting" ? node.waiting_kind : "";
+  const kind = /approval/i.test(request || "") ? "approval" :
+    /question|input/i.test(request || "") ? "question" : request?.replace(/[_-]+/g, " ");
+  button.querySelector(".attention-status").textContent = [linStatus(node, true), kind].filter(Boolean).join(" · ");
+  button.querySelector(".attention-model").textContent = node.model ? modelName(node.model) : "";
+  const time = button.querySelector(".attention-time");
+  const age = time.querySelector(".attention-age");
+  time.hidden = !(Number.isFinite(node.since) && node.since > 0);
+  if (time.hidden) delete age.dataset.since;
+  else {
+    age.dataset.since = node.since;
+    age.textContent = attentionDuration(attentionState.now - node.since);
+  }
+  time.firstElementChild.textContent = node.status === "failed" ? " · " : " · for ";
+  time.querySelector(".attention-ago").textContent = node.status === "failed" ? " ago" : "";
+}
+function attentionRenderTickets() {
+  const bar = $("attentionBar"), more = $("attentionMore"), list = $("attentionTickets");
+  const active = document.activeElement;
+  const focused = bar.contains(active);
+  const { items, expanded } = attentionState;
+  const extra = Math.max(0, items.length - attentionLimit);
+  const visible = expanded ? items : items.slice(0, attentionLimit);
+  const current = new Map(Array.from(list.children, (button) => [button.dataset.attentionId, button]));
+  for (const [index, node] of visible.entries()) {
+    const existing = current.get(node.id);
+    const button = existing || document.createElement("button");
+    if (!existing) {
+      button.type = "button";
+      button.className = "attention-ticket";
+      button.dataset.attentionId = node.id;
+      button.innerHTML = '<span class="attention-icons" role="img"></span><span class="attention-copy">' +
+        '<span class="attention-name"></span><span class="attention-details"><span class="attention-status"></span>' +
+        '<span class="attention-time"><span></span><span class="attention-age num"></span><span class="attention-ago"></span></span></span>' +
+        '<span class="attention-model"></span></span>';
+    }
+    attentionUpdateTicket(button, node);
+    const next = list.children[index] || null;
+    if (next !== button) {
+      if (existing && list.moveBefore) list.moveBefore(button, next);
+      else list.insertBefore(button, next);
+    }
+    current.delete(node.id);
+  }
+  for (const button of current.values()) button.remove();
+  more.hidden = !extra;
+  more.textContent = expanded ? "Show fewer" : `+${extra} more`;
+  more.setAttribute("aria-expanded", String(expanded));
+  bar.dataset.attentionCount = items.length;
+  bar.toggleAttribute("data-attention-urgent", items.some((node) => node.status !== "live"));
+  bar.toggleAttribute("data-attention-expanded", expanded);
+  if (bar.hidden) bar.classList.toggle("attention-enter", items.length > 0 && !attentionState.shown);
+  bar.hidden = !items.length;
+  if (!bar.hidden) attentionState.shown = true;
+  if (focused && (document.activeElement !== active || active.hidden || bar.hidden)) {
+    const fallback = !more.hidden ? more : list.firstElementChild || $("boardFilter");
+    (bar.contains(active) && !active.hidden ? active : fallback).focus({ preventScroll: true });
+  }
+}
+function renderAttention(d) {
+  const hasAttention = Array.isArray(d.attention);
+  const items = (hasAttention ? d.attention : [])
+    .map((node) => node.status === "error" ? { ...node, status: "failed" } : node)
+    .filter((node) => attentionPriority.has(node.status))
+    .sort((a, b) => attentionPriority.get(a.status) - attentionPriority.get(b.status));
+  const waiting = items.filter((node) => node.status === "waiting");
+  const added = waiting.filter((node) => !attentionState.waiting?.has(node.id));
+  const names = added.map((node) => node.title || "An agent");
+  $("attentionNotice").textContent = names.length
+    ? new Intl.ListFormat("en").format(names) + (names.length === 1 ? " is waiting for you." : " are waiting for you.")
+    : "";
+  attentionState.waiting = hasAttention ? new Set(waiting.map((node) => node.id)) : null;
+  attentionState.items = items;
+  attentionState.now = d.now;
+  // A change in priority can move the focused ticket past the first five.
+  const focusedId = document.activeElement?.dataset.attentionId;
+  attentionState.expanded = items.length > attentionLimit && (attentionState.expanded ||
+    items.findIndex((node) => node.id === focusedId) >= attentionLimit);
+  attentionRenderTickets();
+  attentionUpdateTitle();
+}
+async function attentionJump(button) {
+  const { attentionId: id, attentionRootId: root } = button.dataset;
+  if (LIN.rootId !== root || LIN.data?.root_id !== root) {
+    LIN.rootId = root;
+    LIN.folded.clear();
+    LIN.openGroups.clear();
+    LIN.selected = null;
+    LIN.mapFocus = null;
+    const d = await loadLineage();
+    if (d?.root_id !== root) return;
+  }
+  linJump(id);
+}
+$("attentionMore").addEventListener("click", () => {
+  attentionState.expanded = !attentionState.expanded;
+  attentionRenderTickets();
+});
+$("attentionTickets").addEventListener("click", (e) => {
+  const button = e.target.closest(".attention-ticket");
+  if (button) attentionJump(button);
+});
+
 // ---------------------------------------------------------------- lineage
 // The family map and cards share the same filter, folds and leaf groups.
 const linParams = new URLSearchParams(location.search);
@@ -2754,7 +2929,7 @@ function linGroupTokens(extra) {
   return compact(extra.reduce((sum, n) => sum + n.subtree, 0));
 }
 function linRole(node) {
-  if (node.edge === "root") return "Main thread";
+  if (node === LIN.data?.tree || node.edge === "root") return "Main thread";
   if (/^review(?:er)?$/i.test(node.rel || "")) return "Reviewer";
   if (node.edge === "launched") {
     const launcher = LIN.flat.get(LIN.parent.get(node.id));
@@ -2832,7 +3007,7 @@ function linSplitbar(node) {
   let h = '<div class="splitbar" aria-hidden="true">';
   if (node.own > 0) {
     const c = linColor(node.provider);
-    h += `<i style="width:${Math.max(1.5, node.own / node.subtree * 100).toFixed(2)}%;background:repeating-linear-gradient(45deg, ${c} 0 3px, color-mix(in srgb, ${c} 32%, transparent) 3px 7px)" title="own ${compact(node.own)}"></i>`;
+    h += `<i style="width:${Math.max(1.5, node.own / node.subtree * 100).toFixed(2)}%;background:repeating-linear-gradient(45deg, ${c} 0 3px, color-mix(in srgb, ${c} 32%, transparent) 3px 7px)" title="this thread ${compact(node.own)}"></i>`;
   }
   for (const k of node.kids || []) {
     h += `<i style="width:${(k.subtree / node.subtree * 100).toFixed(2)}%;background:${linColor(k.provider)}" title="${esc(k.title)} ${compact(k.subtree)}"></i>`;
@@ -2878,7 +3053,7 @@ function linBranch(node, isRoot) {
     (kids.length ? `<button type="button" class="fold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}"><span class="chev" aria-hidden="true">▾</span></button>` : "") +
     linTile(node) +
     (node.status === "live" ? linCookie() : linLamp(node.status)) +
-    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub">${esc(subParts.join(" · "))}</span></span>` +
+    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub lin-meta">${esc(subParts.join(" · "))}</span></span>` +
     (node.model ? `<span class="chip c${family(node.model)}">${esc(modelName(node.model))}</span>` : "") +
     `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${desc.length ? "Tokens with helpers" : "Tokens on this thread"}</span>${desc.length ? `<span>${compact(node.own)} on this thread</span>` : ""}</span>` +
     `</div>`;
@@ -3013,7 +3188,7 @@ function renderLineage() {
     const pct = t.tokens ? Math.round(p.tokens / t.tokens * 100) : 0;
     return `<div class="provrow"><span style="display:flex;gap:7px;align-items:center;min-width:0">${linTile({ provider: p.provider }, true)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}${p.instance && p.instance !== p.provider ? " - " + esc(p.instance) : ""}</span></span><span class="bar"><i style="width:${pct}%;background:${linColor(p.provider)}"></i></span><span class="v num">${compact(p.tokens)} - ${pct}%</span></div>`;
   }).join("");
-  const legend = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:2px solid var(--rule);font-size:11px;font-weight:800;color:var(--ink-soft)"><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--ink-soft)"></i>ran</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-soft) 0 3px,transparent 3px 6px)"></i>eating now</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--need) 0 3px,transparent 3px 6px)"></i>waiting on you</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--need)"></i>failed</span></div>`;
+  const legend = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:2px solid var(--rule);font-size:11px;font-weight:800;color:var(--ink-soft)"><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--ink-soft)"></i>ran</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-soft) 0 3px,transparent 3px 6px)"></i>eating now (working)</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--need) 0 3px,transparent 3px 6px)"></i>waiting for you</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--need)"></i>failed</span></div>`;
   const provPanel = d.providers && d.providers.length
     ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div>${provRows}${legend}</div>`
     : "";
@@ -3101,6 +3276,8 @@ async function loadLineage() {
       linFoldBranches();
     }
     renderLineage();
+    renderAttention(d);
+    return d;
   } catch (_) {
     if (request === LIN.request && !LIN.loaded) $("lineageBody").innerHTML = `<p class="empty">The family tree could not be read. Press Refresh to try again.</p>`;
   }
