@@ -17,7 +17,7 @@ const sizes = [[1440, 900], [1280, 800], [390, 844]];
 const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage' };
 const agentRows = '#agentList [data-agent-row]';
 const viewButton = (view) => `[data-agent-view="${view}"]`;
-const nav = (route) => `a[href="#/${route}"]`;
+const nav = (route) => `.room-nav a[href="#/${route}"]`;
 const report = { checks: [], clicks: [], metrics: [], screenshots: [] };
 const round = (value) => Math.round(value * 10) / 10;
 
@@ -253,31 +253,31 @@ async function run(cdp, outputDir) {
     }, target);
   }
 
-  async function click(target, changed, description, { afterInput } = {}) {
+  async function click(target, changed, description, { afterInput, yFraction = 0.5 } = {}) {
     await waitVisible(target);
     const initial = await scrollState(target);
-    await dom((selector) => {
+    await dom((selector, fraction) => {
       const el = q(selector);
       const { left, top, width, height } = el.getBoundingClientRect();
       const x = left + width / 2;
-      const y = top + height / 2;
+      const y = top + height * fraction;
       if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       }
-    }, target);
+    }, target, yFraction);
     await frames();
     const before = await scrollState(target);
-    const point = await dom((selector) => {
+    const point = await dom((selector, fraction) => {
       const el = q(selector);
       const rect = el.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
+      const y = rect.top + rect.height * fraction;
       const hit = document.elementFromPoint(x, y);
       return {
         x, y, hit: !!hit && (hit === el || el.contains(hit)),
         hitElement: hit && (hit.id ? `#${hit.id}` : hit.tagName),
       };
-    }, target);
+    }, target, yFraction);
     const entry = { check: context, target, ...point, expectedChange: description, initial, before };
     report.clicks.push(entry);
     assert.ok(point.hit, `${target} is covered at (${round(point.x)}, ${round(point.y)}) by ${point.hitElement}`);
@@ -655,7 +655,24 @@ async function run(cdp, outputDir) {
     }
     if (await visible('#wkOpen')) {
       await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens');
+      await click('#wkIn', async () => (await value('#wkIn')) === '45', 'weekly calibration accepts percent', {
+        afterInput: () => send('Input.insertText', { text: '45' }),
+      });
+      const reset = await evaluate('weekInputTime(now() + 4 * 86400000)');
+      await click('#wkReset', async () => (await value('#wkReset')) === reset, 'weekly calibration accepts reset time', {
+        afterInput: () => dom((value) => { q('#wkReset').value = value; }, reset),
+      });
+      await click('#wkSet', async () => (await text('#wkOpen')) === 'recalibrate', 'weekly calibration applies');
+      await click('#wkOpen', () => visible('#wkClear'), 'weekly calibration reopens');
+      await click('#wkClear', async () => (await text('#wkOpen')) !== 'recalibrate', 'weekly calibration clears');
+      await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens again');
       await click('#wkCancel', async () => !(await visible('#wkIn')), 'weekly calibration cancels');
+    }
+    for (const selector of ['#board [data-thread]', '#when [data-thread]', '#ledger tr[data-thread]', '#days tr[data-thread]']) {
+      if (await visible(selector)) {
+        await click(selector, () => visible('#drillTitle'), 'Spend thread opens a drill-down');
+        await click('#drillClose', async () => !(await visible('#drill')), 'Spend thread closes');
+      }
     }
   });
 
@@ -700,6 +717,22 @@ async function run(cdp, outputDir) {
     assert.equal(await evaluate("modelName('opencode/muse-ember-1.1-free')"), 'Muse Ember 1.1 (free)');
     await closeAgent();
     assert.equal(await value('#agentFamily'), tiny.root_id, 'Closing preserves the family');
+  });
+
+  await check('Large families page helpers and dismiss the phone sheet', async () => {
+    fixture = syntheticBody;
+    try {
+      await size(...sizes[2]);
+      const params = new URLSearchParams({ family: synthetic.root_id, agent: synthetic.tree.id });
+      await load('synthetic', 'agents?' + params);
+      await waitVisible('#agentHelperMore');
+      const before = await count('#agentDetail [data-agent-sibling]');
+      await click('#agentHelperMore', async () => (await count('#agentDetail [data-agent-sibling]')) > before,
+        'helper list shows its next page');
+      await click('#agentVeil', async () => !(await visible('#closeAgent')), 'tapping outside closes agent details', { yFraction: 0.08 });
+    } finally {
+      fixture = undefined;
+    }
   });
 
   for (const mode of ['real', 'demo', 'tiny', 'synthetic']) {
