@@ -36,7 +36,8 @@ All images below come from the built-in [demo mode](#demo-mode), so they contain
 ### Live view
 
 - Every active T3 Code thread with its subagents, model, current step, context fill and tokens so far. Click a row, or press Enter on it, for that thread's runs, tool counts, subagents and a 10-minute token timeline.
-- "Who spawned whom": a compact family map and cards with recorded tokens rolled up per branch, today's run timelines, and jump tickets for agents that are eating, waiting or failed. The map shows resolved launches as dashed links, including launches across projects. Switch between Active (live and waiting), Inactive (done and failed) and All. The view keeps each matching agent's path in the tree, and the totals count the whole family.
+- "Who spawned whom": a family overview and detailed cards with roles, last activity, today's run timelines, and token totals for each thread and its helpers. Dashed links show resolved launches, including launches across projects. Active, Inactive and All keep each matching agent's path in view.
+- The dashboard's attention tickets show who is waiting for you, who stopped with an error, and who is working across all families. Select a ticket to jump to that agent's card.
 - Claude Code and Codex sessions outside T3 appear as their own lanes.
 - Press `/` to filter by title, project, branch or model. The tab title and favicon show the plate and anything waiting on you.
 

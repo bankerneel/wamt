@@ -68,7 +68,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--attention-inset, 0px); }
 body {
   margin: 0; color: var(--ink); background-color: var(--ground); background-image: var(--dream); background-attachment: fixed;
   font: 14px/1.45 "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -137,15 +137,17 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .attention-ticket > * { pointer-events: none; }
 .attention-ticket:hover { background: var(--panel); }
 .attention-icons { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; width: 50px; padding-left: 2px; }
-.attention-copy { min-width: 0; overflow-wrap: anywhere; font-size: 11px; line-height: 1.25; }
+.attention-copy { min-width: 0; overflow-wrap: break-word; font-size: 11px; line-height: 1.25; }
 .attention-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 850; }
 .attention-details, .attention-model { display: block; color: var(--ink-soft); }
+.attention-time { display: inline-block; white-space: nowrap; }
+.attention-time[hidden] { display: none; }
 .attention-model:empty { display: none; }
 .attention-ticket[data-attention-status="waiting"] .attention-status, .attention-ticket[data-attention-status="failed"] .attention-status { color: var(--need); font-weight: 800; }
 .attention-notice { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: no-preference) { .attention-bar.attention-enter { animation: attention-slide .2s ease-out; } }
 @media (max-width: 600px) {
-  .attention-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); }
+  .attention-list { grid-template-columns: minmax(0, 1fr); }
   .attention-name { display: block; }
 }
 @keyframes attention-slide { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -213,45 +215,76 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 /* Lineage plate: family tree with recorded tokens and today's timelines.
    Provider tiles stay light badges in both themes so the real marks read. */
 .lin-tools, .lin-family { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+#lineageSection .chart-head { display: grid; grid-template-columns: minmax(0, 1fr); }
+#lineageSection .chart-head .ticket { justify-self: start; }
 .lin-tools { margin-bottom: 8px; }
 .lin-tools .iconbtn[aria-disabled="true"] { color: var(--muted); border-color: var(--rule); box-shadow: none; cursor: default; transform: none; }
-.lin-family { max-width: 100%; }
-.lin-select { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); width: min(250px, 65vw); max-width: 100%; text-overflow: ellipsis; }
+.lin-family { max-width: 100%; flex-wrap: nowrap; }
+.lin-family label { flex: none; font-size: 12px; font-weight: 800; }
+.lin-select { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); width: min(250px, 65vw); min-width: 0; text-overflow: ellipsis; }
 #linFilters button { white-space: nowrap; }
 #linFilters button:focus-visible { outline-offset: -2px; }
 .lin-empty .empty { margin: 0; padding: 4px 0 8px; }
 .lin-headline { font-size: 16px; line-height: 1.7; color: var(--ink-soft); margin: 2px 0 12px; }
 .lin-headline .din { background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding-inline: .12em; }
 .lin-headline .need { color: var(--need); font-weight: 850; }
-.attn-ticket { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; text-align: left; font: inherit; font-size: 12px; font-weight: 800; background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 5px 9px 4px; box-shadow: 3px 3px 0 var(--shadow); cursor: pointer; color: var(--ink); }
-.attn-copy { min-width: 0; overflow-wrap: anywhere; }
-.attn-ticket .attn-title, .attn-ticket .st { display: block; }
-.attn-ticket:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
-.attn-ticket.waiting { border-color: var(--need); }
-.attn-ticket .st { color: var(--ink-soft); font-size: 11px; font-weight: 700; }
-.attn-ticket.waiting .st { color: var(--need); }
-.lin-layout { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 18px; align-items: start; }
-.lin-side { display: grid; gap: 14px; min-width: 0; position: sticky; top: 12px; }
-@media (width < 1000px) { .lin-layout { grid-template-columns: minmax(0, 1fr); } .lin-side { position: static; } }
-.lin-map { min-width: 0; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 10px; box-shadow: 4px 4px 0 var(--shadow); }
+.lin-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.lin-map { min-width: 0; container-type: inline-size; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); padding: 10px; box-shadow: 4px 4px 0 var(--shadow); }
 .lin-map h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
 .lin-map .mpnote { font-size: 11px; color: var(--muted); font-weight: 700; margin: 0 0 8px; }
 .mptree, .mpkids { list-style: none; margin: 0; padding: 0; }
-.mptree { max-height: min(70vh, 640px); overflow-y: auto; padding-inline: 2px; }
-.mpkids { padding-inline-start: 14px; }
-.mpitem.capped > .mpkids { padding-inline-start: 0; }
+.mpdesc { padding-inline-start: 11px; }
+.mpitem.capped > .mpdesc { padding-inline-start: 0; }
 .mpitem { position: relative; }
-.mpkids > .mpitem::before, .mpkids > .mpitem:not(:last-child)::after { content: ""; position: absolute; left: -10px; border-left: 1px solid var(--cord); pointer-events: none; }
-.mpkids > .mpitem::before { top: 0; width: 9px; height: 14px; border-bottom: 1px solid var(--cord); }
-.mpkids > .mpitem.launched::before { border-bottom-style: dashed; }
-.mpkids > .mpitem:not(:last-child)::after { top: 14px; bottom: 0; }
-.mprow { display: flex; align-items: center; gap: 4px; width: 100%; height: 26px; min-width: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 2px; text-align: left; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); }
+.mpitem:not(.capped) > .mpdesc > .mpitem::before,
+.mpitem:not(.capped) > .mpdesc > .mpitem:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: -8px; border-inline-start: 1px solid var(--cord); pointer-events: none; }
+.mpitem:not(.capped) > .mpdesc > .mpitem::before { top: 0; width: 7px; height: 13px; border-bottom: 1px solid var(--cord); }
+.mpitem:not(.capped) > .mpdesc > .mpitem.launched::before { border-bottom-style: dashed; }
+.mpitem:not(.capped) > .mpdesc > .mpitem:not(:last-child)::after { top: 13px; bottom: 0; }
+.mpitem.capped > .mpdesc > .mpitem.launched > .mprow { border-inline-start: 1px dashed var(--cord); }
+.mpcrews {
+  --crew-columns: 1;
+  --crew-gap: 12px;
+  --track: calc((100% + var(--crew-gap)) / var(--crew-columns));
+  --first: calc((var(--track) - var(--crew-gap)) / 2);
+  --last: calc(var(--first) + (min(var(--crew-columns), var(--crew-count)) - 1) * var(--track));
+  position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--crew-gap); align-items: start; padding-top: 18px;
+}
+.mpcrews::before, .mpcrews::after, .mpcrew::before { content: ""; position: absolute; pointer-events: none; }
+.mpcrews::before { top: 8px; left: var(--first); right: calc(100% - max(50%, var(--last))); border-top: 1px solid var(--cord); }
+.mpcrews::after { top: 0; left: 50%; height: 8px; border-inline-start: 1px solid var(--cord); }
+.mpcrew { min-width: 0; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); }
+.mpcrew::before { top: -12px; left: 50%; height: 10px; border-inline-start: 1px solid var(--cord); }
+.mpcrew.launched::before { border-inline-start-style: dashed; }
+/* Each new track adds 260px plus the grid gap. The bus joins the first row. */
+@container (width >= 532px) { .mpcrews { --crew-columns: 2; } }
+@container (width >= 804px) { .mpcrews { --crew-columns: 3; } }
+@container (width >= 1076px) { .mpcrews { --crew-columns: 4; } }
+@container (width >= 1348px) { .mpcrews { --crew-columns: 5; } }
+@media (max-width: 680px) { .mpcrews { --crew-columns: 1; grid-template-columns: minmax(0, 1fr); } }
+.mpcrew > .mpkids { padding: 2px 5px 5px; }
+.mpcrew > .mpkids > .mpitem.launched > .mprow { border-inline-start: 1px dashed var(--cord); }
+.mprow { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 26px; min-width: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 2px; text-align: left; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); }
 .mprow > :not(.mpfold), .mpfold > * { pointer-events: none; }
 .mprow:hover { background: var(--panel); border-color: var(--rule); }
 .mpitem:focus-visible { outline: none; }
 .mpitem:focus-visible > .mprow { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 .mpitem[aria-selected="true"] > .mprow { background: var(--marker); border-color: var(--border); }
 .mprow.path, .lbox.path > .lbox-head .tname { color: var(--ink-soft); font-weight: 650; }
+.mphead { gap: 7px; padding: 7px 5px; background: var(--panel-2); }
+.mpcrew[aria-expanded="true"] > .mphead { border-bottom-color: var(--rule); }
+.mproot > .mphead { gap: 9px; padding: 9px; border: 2px solid var(--border); background: var(--panel); }
+.mphead .mptitle { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: 900; }
+.mproot .mphead .mptitle { font-size: 16px; }
+.mphead .mpcopy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mpmeta { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
+.mprole { display: inline-block; max-width: 100%; border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; color: var(--ink-soft); }
+.lin-activity { display: inline-block; white-space: nowrap; }
+.mpamount { flex: none; text-align: end; color: var(--ink-soft); }
+.mpamount span { display: block; font-size: 10px; }
+.mproot .mpamount b { font-size: 14px; color: var(--ink); }
+.mpcrew .mphead .lin-tile { width: 20px; height: 20px; }
+.mpcrew .mphead .lin-tile svg { width: 12px; height: 12px; }
 .mprow .lin-tile.sm { width: 16px; height: 16px; border-width: 1px; font-size: 10px; }
 .mprow .lin-tile.sm svg { width: 11px; height: 11px; }
 .mpstatus { display: grid; place-items: center; width: 17px; flex: none; }
@@ -259,14 +292,15 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .mpstatus .eat-ck, .mpstatus .eat-ck svg { width: 17px; height: 17px; }
 .mpstatus .eat-ck .crumb { left: 13px; top: 10px; width: 2px; height: 2px; }
 .mptitle { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mptokens, .mpbadge { flex: none; font-size: 10px; }
-.mptokens { color: var(--ink-soft); }
-.mpbadge { color: var(--accent-ink); }
+.mptokens, .mpword { flex: none; color: var(--ink-soft); font-size: 10px; }
+.mpword.live { color: var(--accent-ink); }
+.mpword.waiting, .mpword.failed { color: var(--need); }
 .mpfold, .mpspacer { width: 16px; height: 20px; flex: none; }
 .mpfold { display: grid; place-items: center; font-size: 12px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--ink); padding: 0; cursor: pointer; }
 .mpfold:hover { border-color: var(--rule); background: var(--panel-2); }
 .mpgroup { background: none; color: var(--accent-ink); }
 .mpgroup > .mpgroup-icon { text-align: center; }
+.mpidle { margin: 8px 0 0; padding: 2px 0; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 800; text-decoration: underline; cursor: pointer; }
 .lin-main { display: grid; gap: 14px; min-width: 0; }
 .lbox { min-width: 0; container-type: inline-size; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); box-shadow: 5px 5px 0 var(--shadow); }
 .lbox-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; flex-wrap: wrap; background: var(--panel-2); border-bottom: 2px solid var(--border); }
@@ -340,6 +374,8 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .flashline { animation: flash 1.4s ease-out; }
 .provpanel { min-width: 0; border: 2px solid var(--border); border-radius: 2px; padding: 12px 14px; background: var(--panel-2); }
 .provpanel h4 { margin: 0 0 2px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+.provstrip { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.provstrip > .provrow { flex: 1 1 235px; min-width: 0; }
 .provrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(24px, .7fr) auto; gap: 8px; align-items: center; font-size: 12px; font-weight: 800; padding: 3px 0; }
 .provrow .bar { height: 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
 .provrow .bar i { display: block; height: 100%; }
@@ -365,7 +401,6 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
 @keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb, .lseg.live, .flashline { animation: none; } .lbox .fold .chev { transition: none; } }
-@media (max-width: 680px) { .mptree { max-height: min(45vh, 360px); } }
 @container (max-width: 520px) {
   .lin-row, .axisrow { grid-template-columns: 51px minmax(0, 1fr) auto; gap: 6px; }
   .lin-row .lin-tlwrap, .axisrow .axwrap { grid-column: 1 / -1; grid-row: 2; }
@@ -768,7 +803,7 @@ footer b { font-weight: 800; }
       <h2 class="ticket t-rose" id="h-lineage">Who spawned whom</h2>
       <div class="lin-tools">
         <span class="lin-family">
-          <label class="muted" for="linRoot" style="font-size:12px;font-weight:800">Family</label>
+          <label class="muted" for="linRoot">Family</label>
           <select class="lin-select" id="linRoot"></select>
         </span>
         <span class="seg" id="linFilters" role="group" aria-label="Lineage filter">
@@ -2690,11 +2725,17 @@ function connect() {
 }
 // ---------------------------------------------------------------- attention
 const attentionState = {
-  items: [], now: 0, waiting: null, expanded: false, shown: false,
+  items: [], now: 0, waiting: null, expanded: false,
   title: "Who Ate My Tokens", legacyWaiting: 0
 };
 const attentionLimit = 5;
 const attentionPriority = new Map([["waiting", 0], ["failed", 1], ["live", 2]]);
+function attentionSetInset() {
+  const bar = $("attentionBar");
+  const height = bar.hasAttribute("data-attention-urgent") && !bar.hidden ? bar.offsetHeight + 12 : 0;
+  document.documentElement.style.setProperty("--attention-inset", height + "px");
+}
+new ResizeObserver(attentionSetInset).observe($("attentionBar"));
 function attentionUpdateTitle() {
   const count = attentionState.waiting?.size ?? attentionState.legacyWaiting;
   const title = (count ? `(${count}) ` : "") + attentionState.title;
@@ -2722,8 +2763,7 @@ function attentionUpdateTicket(button, node) {
   const name = button.querySelector(".attention-name");
   name.textContent = name.title = title;
   const request = node.status === "waiting" ? node.waiting_kind : "";
-  const kind = /approval/i.test(request || "") ? "approval" :
-    /question|input/i.test(request || "") ? "question" : request?.replace(/[_-]+/g, " ");
+  const kind = request?.replace(/[_-]+/g, " ");
   button.querySelector(".attention-status").textContent = [linStatus(node, true), kind].filter(Boolean).join(" · ");
   button.querySelector(".attention-model").textContent = node.model ? modelName(node.model) : "";
   const time = button.querySelector(".attention-time");
@@ -2772,9 +2812,9 @@ function attentionRenderTickets() {
   bar.dataset.attentionCount = items.length;
   bar.toggleAttribute("data-attention-urgent", items.some((node) => node.status !== "live"));
   bar.toggleAttribute("data-attention-expanded", expanded);
-  if (bar.hidden) bar.classList.toggle("attention-enter", items.length > 0 && !attentionState.shown);
+  if (bar.hidden || !items.length) bar.classList.toggle("attention-enter", items.length > 0);
   bar.hidden = !items.length;
-  if (!bar.hidden) attentionState.shown = true;
+  attentionSetInset();
   if (focused && (document.activeElement !== active || active.hidden || bar.hidden)) {
     const fallback = !more.hidden ? more : list.firstElementChild || $("boardFilter");
     (bar.contains(active) && !active.hidden ? active : fallback).focus({ preventScroll: true });
@@ -2805,11 +2845,7 @@ function renderAttention(d) {
 async function attentionJump(button) {
   const { attentionId: id, attentionRootId: root } = button.dataset;
   if (LIN.rootId !== root || LIN.data?.root_id !== root) {
-    LIN.rootId = root;
-    LIN.folded.clear();
-    LIN.openGroups.clear();
-    LIN.selected = null;
-    LIN.mapFocus = null;
+    linSetRoot(root);
     const d = await loadLineage();
     if (d?.root_id !== root) return;
   }
@@ -2822,6 +2858,13 @@ $("attentionMore").addEventListener("click", () => {
 $("attentionTickets").addEventListener("click", (e) => {
   const button = e.target.closest(".attention-ticket");
   if (button) attentionJump(button);
+});
+$("attentionTickets").addEventListener("keydown", (e) => {
+  const button = e.target.closest(".attention-ticket");
+  if (button && e.key === "Enter") {
+    e.preventDefault();
+    if (!e.repeat) button.click();
+  }
 });
 
 // ---------------------------------------------------------------- lineage
@@ -2842,8 +2885,9 @@ const LIN = {
   data: null, rootId: linParams.get("root"), viewChoice: linInitialView(), view: "all",
   folded: new Set(), openGroups: new Set(), visible: new Set(), flat: new Map(),
   parent: new Map(), seq: 0, request: 0, loaded: false, foldApplied: false,
-  selected: null, mapFocus: null
+  selected: null, mapFocus: null, helpersFolded: false, openRows: new Set()
 };
+const LIN_MAP_LIMIT = 8;
 const LIN_LOGO = { claude: "logo-claude", codex: "logo-codex", opencode: "logo-opencode", gemini: "logo-antigravity" };
 function linProv(p) {
   p = p || "";
@@ -2915,8 +2959,8 @@ function linKidOrder(a, b, view) {
   if (view === "inactive") return (b.last_activity || 0) - (a.last_activity || 0) || b.subtree - a.subtree;
   return Number(linActive(b)) - Number(linActive(a)) || b.subtree - a.subtree;
 }
-function linChildren(node) {
-  const kids = node.kids.filter((k) => LIN.visible.has(k.id))
+function linChildren(node, members = node.kids) {
+  const kids = members.filter((k) => LIN.visible.has(k.id))
     .sort((a, b) => linKidOrder(a, b, LIN.view));
   const inactiveLeaves = kids.filter((k) => !k.kids.length && !linActive(k));
   const extra = inactiveLeaves.length > 4 ? inactiveLeaves.slice(3) : [];
@@ -2970,9 +3014,10 @@ function linBreadcrumb(node) {
   const label = esc(path.reverse().join(" › "));
   return `<div class="lin-crumb" title="${label}">${label}</div>`;
 }
-function linBulkAvailability(root) {
-  let canFold = false;
-  let canOpen = false;
+function linBulkAvailability(root, crews = []) {
+  let canFold = crews.some((crew) => crew.rows.length);
+  let canOpen = crews.some((crew) => crew.folded ||
+    (crew.rowCount > LIN_MAP_LIMIT && !LIN.openRows.has(crew.key)));
   const visit = (node) => {
     const { kids, extra } = linChildren(node);
     if (!kids.length) return;
@@ -3030,7 +3075,7 @@ function linLeafBox(node) {
   const d = LIN.data;
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
   const sub = [esc(node.model ? modelName(node.model) : ""), node.turns === 0 && node.rel ? "tokens recorded on the calling thread" : ""].filter(Boolean).join(" - ");
-  const meta = esc(linRole(node) + " · " + linActivity(node));
+  const meta = `${esc(linRole(node))} · <span class="lin-activity">${esc(linActivity(node))}</span>`;
   return `<div class="leafbox ${node.status === "live" ? "live" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">` +
     linBreadcrumb(node) +
     `<span class="top">${node.status === "live" ? linCookie() : linLamp(node.status)}${linTile(node)}<span style="min-width:0"><span class="t"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="lin-meta">${meta}</span>${sub ? `<span class="s" title="${sub}">${sub}</span>` : ""}</span>` +
@@ -3046,14 +3091,14 @@ function linBranch(node, isRoot) {
   const desc = linDescendants(node);
   const plabel = linProv(node.provider)[1];
   const helpers = desc.length ? desc.length + (desc.length === 1 ? " helper" : " helpers") : "";
-  const subParts = [linRole(node), linActivity(node), helpers, plabel].filter(Boolean);
+  const subParts = [esc(linRole(node)), `<span class="lin-activity">${esc(linActivity(node))}</span>`, helpers, esc(plabel)].filter(Boolean);
   const titleAttr = node.thread ? ` data-thread="${esc(node.thread)}" tabindex="0" title="Open the drill-down for ${esc(node.title)}"` : "";
   let h = `<div class="lbox${folded ? " folded" : ""}${path ? " path" : ""}" data-lin-id="${esc(node.id)}" tabindex="-1">`;
   h += linBreadcrumb(node) + `<div class="lbox-head">` +
     (kids.length ? `<button type="button" class="fold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}"><span class="chev" aria-hidden="true">▾</span></button>` : "") +
     linTile(node) +
     (node.status === "live" ? linCookie() : linLamp(node.status)) +
-    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub lin-meta">${esc(subParts.join(" · "))}</span></span>` +
+    `<span style="min-width:0"><span class="tname"${titleAttr}>${esc(node.title)}</span><span class="lin-status ${node.status}">${esc(linStatus(node))}</span><span class="tsub lin-meta">${subParts.join(" · ")}</span></span>` +
     (node.model ? `<span class="chip c${family(node.model)}">${esc(modelName(node.model))}</span>` : "") +
     `<span class="right"><b class="num">${compact(node.subtree)}</b><span>${desc.length ? "Tokens with helpers" : "Tokens on this thread"}</span>${desc.length ? `<span>${compact(node.own)} on this thread</span>` : ""}</span>` +
     `</div>`;
@@ -3103,38 +3148,138 @@ function linBranch(node, isRoot) {
   h += `</div></div>`;
   return h;
 }
-function linMapGroup(node, extra, depth) {
-  const open = LIN.openGroups.has(node.id);
-  const label = linGroupLabel(extra, open);
-  const tokens = linGroupTokens(extra);
-  let h = `<li class="mpitem${depth >= 6 ? " capped" : ""}" role="treeitem" tabindex="-1" data-map-key="group:${esc(node.id)}" aria-expanded="${open}" aria-label="${label}, ${tokens} tokens">` +
-    `<button type="button" tabindex="-1" class="mprow mpgroup" data-lingroup="${esc(node.id)}" aria-expanded="${open}"><span class="mpspacer mpgroup-icon" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="mptitle">${label}</span><span class="mptokens">${open ? "" : tokens + " tokens"}</span></button>`;
-  if (open) h += `<ul role="group" class="mpkids">${extra.map((k) => linMapHtml(k, depth + 1)).join("")}</ul>`;
-  return h + "</li>";
+function linMapEntries(owner, members) {
+  const { kids, extra } = linChildren(owner, members);
+  const grouped = new Set(extra);
+  const agent = (node) => ({ node, kids: LIN.folded.has(node.id) ? [] : linMapEntries(node) });
+  const rows = [];
+  for (const k of kids) {
+    if (k === extra[0]) rows.push({
+      group: owner.id, extra, kids: LIN.openGroups.has(owner.id) ? extra.map(agent) : []
+    });
+    if (!grouped.has(k)) rows.push(agent(k));
+  }
+  return rows;
 }
-function linMapHtml(node, depth = 0) {
-  const { kids, extra } = linChildren(node);
-  const folded = kids.length > 0 && LIN.folded.has(node.id);
-  const descCount = folded ? linDescendants(node).filter((n) => LIN.visible.has(n.id)).length : 0;
-  const path = !linMatches(node);
-  const tokens = compact(node.subtree);
-  const name = esc([node.title, linRole(node), linStatus(node), linActivity(node),
-    tokens + (node.kids.length ? " tokens with helpers" : " tokens"), path ? "path to matching agents" : ""].filter(Boolean).join(", "));
-  let h = `<li class="mpitem${depth >= 6 ? " capped" : ""}${node.edge === "launched" ? " launched" : ""}" role="treeitem" tabindex="-1" data-map-key="agent:${esc(node.id)}" aria-label="${name}" aria-selected="${LIN.selected === node.id}"${kids.length ? ` aria-expanded="${!folded}"` : ""}>` +
-    `<div class="mprow${path ? " path" : ""}" data-jump="${esc(node.id)}" title="${name}">` +
-    (kids.length ? `<button type="button" tabindex="-1" class="mpfold" data-linfold="${esc(node.id)}" aria-expanded="${!folded}" aria-label="${folded ? "Expand" : "Fold"} ${esc(node.title)}">${folded ? "▸" : "▾"}</button>` : `<span class="mpspacer"></span>`) +
-    `<span class="mpstatus" aria-hidden="true">${node.status === "live" ? linCookie() : linLamp(node.status)}</span>` +
-    linTile(node, true) + `<span class="mptitle">${esc(node.title)}</span><span class="mptokens">${tokens}</span>` +
-    (descCount ? `<span class="mpbadge">+${descCount}</span>` : "") + "</div>";
-  if (kids.length && !folded) {
-    h += '<ul role="group" class="mpkids">';
-    for (const k of kids) {
-      if (k === extra[0]) h += linMapGroup(node, extra, depth + 1);
-      if (!extra.includes(k)) h += linMapHtml(k, depth + 1);
+function linMapRowCount(rows) {
+  return rows.reduce((sum, row) => sum + 1 + linMapRowCount(row.kids), 0);
+}
+function linOwnHelper(node) {
+  return !node.kids.length && node.edge !== "launched";
+}
+function linMapCrews(root) {
+  const crews = [];
+  const helpers = [];
+  const add = (node, members, agents) => {
+    const status = ["waiting", "live", "failed", "done"].find((s) => agents.some((n) => n.status === s)) || "done";
+    const rank = status === "waiting" ? 2 : status === "live" ? 1 : 0;
+    const last_activity = agents.reduce((last, n) => Math.max(last, n.last_activity || 0), 0);
+    const tokens = node ? node.subtree : members.reduce((sum, n) => sum + n.subtree, 0);
+    const hasRows = members.some((n) => LIN.visible.has(n.id));
+    const folded = hasRows && (node ? LIN.folded.has(node.id) : LIN.helpersFolded);
+    const rows = hasRows && !folded ? linMapEntries(node || root, members) : [];
+    crews.push({
+      node, key: node ? "agent:" + node.id : "crew:helpers", rank, status, last_activity, tokens,
+      visible: node ? LIN.visible.has(node.id) : hasRows, hasRows, folded, rows,
+      rowCount: linMapRowCount(rows)
+    });
+  };
+  for (const node of root.kids) {
+    if (linOwnHelper(node)) helpers.push(node);
+    else add(node, node.kids, [node, ...linDescendants(node)]);
+  }
+  if (helpers.length) add(null, helpers, helpers);
+  return crews.sort((a, b) => b.rank - a.rank || b.last_activity - a.last_activity || b.tokens - a.tokens);
+}
+const LIN_MAP_STATUS = { live: "Working", waiting: "Waiting", failed: "Failed", done: "Finished" };
+function linMapAttrs(key, label, expanded) {
+  return `role="treeitem" tabindex="-1" data-map-key="${esc(key)}" aria-label="${esc(label)}"${expanded === undefined ? "" : ` aria-expanded="${expanded}"`}`;
+}
+function linMapFold(node, open) {
+  return open === undefined ? '<span class="mpspacer"></span>' :
+    `<button type="button" tabindex="-1" class="mpfold" data-linfold="${esc(node.id)}" aria-expanded="${open}" aria-label="${open ? "Fold" : "Expand"} ${esc(node.title)}">${open ? "▾" : "▸"}</button>`;
+}
+function linMapIndicator(node) {
+  return `<span class="mpstatus" aria-hidden="true">${node.status === "live" ? linCookie() : linLamp(node.status)}</span>`;
+}
+function linMapButton(label, tokens, attrs, open) {
+  return `<button type="button" tabindex="-1" class="mprow mpgroup" ${attrs} aria-expanded="${open}"><span class="mpspacer mpgroup-icon" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="mptitle">${label}</span>${tokens ? `<span class="mptokens">${tokens}</span>` : ""}</button>`;
+}
+function linMapRows(rows, depth, budget) {
+  let h = "";
+  for (const row of rows) {
+    if (!budget.left) break;
+    budget.left--;
+    const capped = depth >= 2 ? " capped" : "";
+    if (row.node) {
+      const n = row.node;
+      const tokens = compact(n.subtree);
+      const name = [n.title, linRole(n), linStatus(n), linActivity(n),
+        tokens + (n.kids.length ? " tokens with helpers" : " tokens")].join(", ");
+      const expanded = n.kids.some((k) => LIN.visible.has(k.id)) ? !LIN.folded.has(n.id) : undefined;
+      const path = linMatches(n) ? "" : " path";
+      h += `<li class="mpitem${capped}${n.edge === "launched" ? " launched" : ""}" ${linMapAttrs("agent:" + n.id, name, expanded)} aria-selected="${LIN.selected === n.id}">` +
+        `<div class="mprow${path}" data-jump="${esc(n.id)}" title="${esc(name)}">${linMapFold(n, expanded)}${linMapIndicator(n)}${linTile(n, true)}` +
+        `<span class="mptitle">${esc(n.title)}</span><span class="mpword ${n.status}">${LIN_MAP_STATUS[n.status] || "Working"}</span><span class="mptokens num">${tokens}</span></div>`;
+    } else {
+      const open = LIN.openGroups.has(row.group);
+      const label = linGroupLabel(row.extra, open);
+      const tokens = linGroupTokens(row.extra) + " tokens";
+      h += `<li class="mpitem${capped}" ${linMapAttrs("group:" + row.group, label + ", " + tokens, open)}>` +
+        linMapButton(label, open ? "" : tokens, `data-lingroup="${esc(row.group)}"`, open);
+    }
+    const kids = linMapRows(row.kids, depth + 1, budget);
+    if (kids) h += `<ul role="group" class="mpkids mpdesc">${kids}</ul>`;
+    h += "</li>";
+  }
+  return h;
+}
+function linMapHeader(node, tokens, open, root) {
+  const role = linRole(node);
+  const status = linStatus(node);
+  const activity = linActivity(node);
+  const name = [node.title, role, status, activity, compact(tokens) + " tokens",
+    root ? compact(node.own) + " tokens itself" : ""].filter(Boolean).join(", ");
+  const amount = root
+    ? `<span><b class="num">${compact(node.own)}</b> itself</span><span><b class="mptokens num">${compact(tokens)}</b> with helpers</span>`
+    : `<b class="mptokens num">${compact(tokens)}</b><span>${node.kids.length ? "with helpers" : "tokens"}</span>`;
+  return `<div class="mprow mphead${linMatches(node) ? "" : " path"}" data-jump="${esc(node.id)}" title="${esc(name)}">` +
+    linMapFold(node, open) + linTile(node) + linMapIndicator(node) +
+    `<span class="mpcopy"><span class="mptitle">${esc(node.title)}</span><span class="mpmeta"><span class="mprole">${esc(role)}</span> · <span class="lin-activity">${esc(activity)}</span></span><span class="lin-status ${node.status}">${esc(status)}</span></span><span class="mpamount">${amount}</span></div>`;
+}
+function linMapCrewHtml(crew) {
+  const n = crew.node;
+  const expanded = crew.hasRows ? !crew.folded : undefined;
+  const title = n ? n.title : LIN.data.tree.title + "'s own helpers";
+  const name = [title, n ? linRole(n) : "Direct helpers", linStatus(n || crew), linActivity(n || crew),
+    compact(crew.tokens) + " tokens"].join(", ");
+  let h = `<li class="mpitem mpcrew${n?.edge === "launched" ? " launched" : ""}" ${linMapAttrs(crew.key, name, expanded)}${n ? ` aria-selected="${LIN.selected === n.id}"` : ""}>`;
+  if (n) h += linMapHeader(n, crew.tokens, expanded, false);
+  else h += `<button type="button" tabindex="-1" class="mprow mphead" data-linhelpers aria-expanded="${expanded}"><span class="mpspacer" aria-hidden="true">${expanded ? "▾" : "▸"}</span>` +
+    linMapIndicator(crew) + `<span class="mpcopy"><span class="mptitle">${esc(title)}</span><span class="mpmeta">Direct helpers · ${esc(linActivity(crew))}</span><span class="lin-status ${crew.status}">${esc(linStatus(crew))}</span></span><span class="mpamount"><b class="num">${compact(crew.tokens)}</b><span>tokens</span></span></button>`;
+  if (expanded) {
+    const openRows = LIN.openRows.has(crew.key);
+    h += `<ul role="group" class="mpkids">${linMapRows(crew.rows, 0, { left: openRows ? Infinity : LIN_MAP_LIMIT })}`;
+    if (crew.rowCount > LIN_MAP_LIMIT) {
+      const label = openRows ? "Show fewer rows" : "+" + (crew.rowCount - LIN_MAP_LIMIT) + " more";
+      h += `<li class="mpitem mpmore" ${linMapAttrs("more:" + crew.key, label, openRows)}>` +
+        linMapButton(label, "", `data-linmore="${esc(crew.key)}"`, openRows) + "</li>";
     }
     h += "</ul>";
   }
   return h + "</li>";
+}
+function linMapHtml(root, crews, hiddenCrews) {
+  const open = crews.length ? !LIN.folded.has(root.id) : undefined;
+  const label = [root.title, linRole(root), linStatus(root), linActivity(root),
+    compact(root.own) + " tokens itself", compact(root.subtree) + " tokens with helpers"].join(", ");
+  const idle = hiddenCrews ? hiddenCrews + (hiddenCrews === 1 ? " crew " : " crews ") +
+    (LIN.view === "inactive" ? "active" : "idle") : "";
+  return `<div class="lin-map"><h4 id="linMapTitle">Family overview</h4><p class="mpnote">Select a row to jump to its card. Dashed links are launches.</p>` +
+    `<ul role="tree" class="mptree" aria-labelledby="linMapTitle"><li class="mpitem mproot" ${linMapAttrs("agent:" + root.id, label, open)} aria-selected="${LIN.selected === root.id}">` +
+    linMapHeader(root, root.subtree, open, true) +
+    (open ? `<ul role="group" class="mpkids mpcrews" style="--crew-count:${crews.length}">${crews.map(linMapCrewHtml).join("")}</ul>` : "") +
+    "</li></ul>" + (idle ? `<button type="button" class="mpidle" id="linShowAll" aria-label="${idle}, show all crews">${idle}</button>` : "") + "</div>";
 }
 function linAxisRow() {
   const labels = [0, 16.7, 33.3, 50, 66.7, 83.3, 100].map((p, i) => `<span style="left:${p}%">${String(i * 4).padStart(2, "0")}</span>`).join("");
@@ -3151,10 +3296,20 @@ function linMapFocus(item, preventScroll = false) {
   item.focus({ preventScroll: true });
   if (!preventScroll) item.firstElementChild.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
-function renderLineage() {
+function linMapReveal(crews, id) {
+  for (const crew of crews) {
+    if (crew.rowCount <= LIN_MAP_LIMIT || LIN.openRows.has(crew.key)) continue;
+    let index = 0;
+    const find = (rows) => rows.some((row) => {
+      index++;
+      return row.node?.id === id || find(row.kids);
+    });
+    if (find(crew.rows) && index > LIN_MAP_LIMIT) LIN.openRows.add(crew.key);
+  }
+}
+function renderLineage(revealId) {
   const body = $("lineageBody");
-  // A refresh must not steal keyboard focus or reset the map rail scroll.
-  const mapScroll = body.querySelector(".mptree")?.scrollTop || 0;
+  // Restore the focused row, or its nearest visible ancestor, after a refresh.
   const active = document.activeElement;
   const focusedMap = body.contains(active) && active.closest(".mpitem");
   const mapKeys = [];
@@ -3181,7 +3336,10 @@ function renderLineage() {
   }
   LIN.visible.clear();
   linFilterTree(d.tree);
-  linBulkAvailability(d.tree);
+  const crews = linMapCrews(d.tree);
+  const shown = crews.filter((crew) => crew.visible);
+  if (revealId) linMapReveal(shown, revealId);
+  linBulkAvailability(d.tree, shown);
   const headline = `<p class="lin-headline"><b>${esc(d.tree.title)} · ${esc(linStatus(d.tree))}</b><br><span class="din num">${t.agents}</span> agents used <span class="din num">${compact(t.tokens)}</span> recorded tokens.${t.live ? ` ${t.live} eating now (working).` : ""}${t.waiting ? ` <span class="need">${t.waiting} waiting for you.</span>` : ""}${t.failed ? ` ${t.failed} stopped with an error.` : ""}</p>`;
   const provRows = (d.providers || []).map((p) => {
     const label = linProv(p.provider)[1];
@@ -3190,32 +3348,29 @@ function renderLineage() {
   }).join("");
   const legend = `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:2px solid var(--rule);font-size:11px;font-weight:800;color:var(--ink-soft)"><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--ink-soft)"></i>ran</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--ink-soft) 0 3px,transparent 3px 6px)"></i>eating now (working)</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:repeating-linear-gradient(45deg,var(--need) 0 3px,transparent 3px 6px)"></i>waiting for you</span><span style="display:inline-flex;gap:5px;align-items:center"><i style="width:14px;height:9px;display:inline-block;border:1.5px solid var(--border);border-radius:2px;background:var(--need)"></i>failed</span></div>`;
   const provPanel = d.providers && d.providers.length
-    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div>${provRows}${legend}</div>`
+    ? `<div class="provpanel"><h4>Who ate it, by provider</h4><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">${compact(t.tokens)} across ${d.providers.length} seats in this family</div><div class="provstrip">${provRows}</div>${legend}</div>`
     : "";
+  const hiddenCrews = crews.length - shown.length;
+  let cards;
   if (!LIN.visible.size) {
     const message = LIN.view === "active" ? "Nothing is eating right now." : "There are no inactive agents in this family.";
-    body.innerHTML = headline + `<div class="lin-empty"><p class="empty">${message}</p><button type="button" class="iconbtn" id="linShowAll">Show all</button><p class="stubnote">${compact(t.tokens)} tokens counted above</p></div>` + provPanel;
-    if (focusedMap || focusedCard || active?.id === "linShowAll") $("linShowAll").focus({ preventScroll: true });
-    return;
+    cards = `<div class="lin-empty"><p class="empty">${message}</p>${hiddenCrews ? "" : '<button type="button" class="iconbtn" id="linShowAll">Show all</button>'}<p class="stubnote">${compact(t.tokens)} tokens counted above</p></div>`;
+  } else {
+    cards = `<div class="lin-main">${linBranch(d.tree, true)}` +
+      `<p class="fine">T3 records tokens for this thread and each of its helpers, including threads launched across projects. Timelines show today's work, waits and errors.</p></div>`;
   }
-  body.innerHTML = headline +
-    `<div class="lin-layout"><aside class="lin-side"><div class="lin-map"><h4 id="linMapTitle">Family map</h4><p class="mpnote">Select a row to jump to its card. Dashed links are launches.</p><ul role="tree" class="mptree" aria-labelledby="linMapTitle">${linMapHtml(d.tree)}</ul></div>` +
-    provPanel +
-    `</aside><div class="lin-main">${linBranch(d.tree, true)}` +
-    `<p class="fine">T3 records tokens for this thread and each of its helpers, including threads launched across projects. Timelines show today's work, waits and errors.</p>` +
-    `</div></div>`;
+  body.innerHTML = headline + `<div class="lin-layout">${linMapHtml(d.tree, shown, hiddenCrews)}${provPanel}${cards}</div>`;
   const map = body.querySelector(".mptree");
   const tabStop = mapKeys.map(linMapItem).find(Boolean) || map.firstElementChild;
   LIN.mapFocus = tabStop.dataset.mapKey;
   tabStop.tabIndex = 0;
-  map.scrollTop = mapScroll;
   if (focusedMap) tabStop.focus({ preventScroll: true });
   if (focusedCard) {
     const card = body.querySelector(`[data-lin-id="${CSS.escape(focusedCard.dataset.linId)}"]`);
     const restored = card && control && card.querySelector(`[${control}="${CSS.escape(active.getAttribute(control))}"]`);
     (restored || card || tabStop).focus({ preventScroll: true });
   }
-  if (active?.id === "linShowAll") $("linAll").focus({ preventScroll: true });
+  if (active?.id === "linShowAll") ($("linShowAll") || $("linAll")).focus({ preventScroll: true });
 }
 function linJump(id) {
   const agent = LIN.flat.get(id);
@@ -3224,13 +3379,17 @@ function linJump(id) {
   LIN.selected = id;
   LIN.mapFocus = "agent:" + id;
   const parent = LIN.flat.get(LIN.parent.get(id));
+  const direct = parent === LIN.data.tree;
+  if (direct && linOwnHelper(agent)) LIN.helpersFolded = false;
   if (parent && !agent.kids.length && !linActive(agent)) {
     const view = LIN.visible.has(id) ? LIN.view : "all";
     const inactiveLeaves = parent.kids.filter((k) => !k.kids.length && !linActive(k)).sort((a, b) => linKidOrder(a, b, view));
-    if (inactiveLeaves.length > 4 && inactiveLeaves.indexOf(agent) >= 3) LIN.openGroups.add(parent.id);
+    const ownLeaves = direct ? inactiveLeaves.filter(linOwnHelper) : [];
+    if ((inactiveLeaves.length > 4 && inactiveLeaves.indexOf(agent) >= 3) ||
+        (ownLeaves.length > 4 && ownLeaves.indexOf(agent) >= 3)) LIN.openGroups.add(parent.id);
   }
   for (let p = LIN.parent.get(id); p; p = LIN.parent.get(p)) LIN.folded.delete(p);
-  renderLineage();
+  renderLineage(id);
   const el = document.querySelector(`#lineageBody [data-lin-id="${CSS.escape(id)}"]`);
   if (el) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
@@ -3282,12 +3441,17 @@ async function loadLineage() {
     if (request === LIN.request && !LIN.loaded) $("lineageBody").innerHTML = `<p class="empty">The family tree could not be read. Press Refresh to try again.</p>`;
   }
 }
-$("linRoot").addEventListener("change", () => {
-  LIN.rootId = $("linRoot").value || null;
+function linSetRoot(root) {
+  LIN.rootId = root;
   LIN.folded.clear();
   LIN.openGroups.clear();
+  LIN.openRows.clear();
+  LIN.helpersFolded = false;
   LIN.selected = null;
   LIN.mapFocus = null;
+}
+$("linRoot").addEventListener("change", () => {
+  linSetRoot($("linRoot").value || null);
   loadLineage();
 });
 $("linRefresh").addEventListener("click", () => loadLineage());
@@ -3295,6 +3459,8 @@ function linFoldBranches() {
   LIN.folded.clear();
   for (const n of LIN.flat.values()) if (n.kids.length && LIN.parent.has(n.id)) LIN.folded.add(n.id);
   LIN.openGroups.clear();
+  LIN.openRows.clear();
+  LIN.helpersFolded = true;
 }
 $("linFold").addEventListener("click", () => {
   if ($("linFold").getAttribute("aria-disabled") === "true") return;
@@ -3304,6 +3470,8 @@ $("linFold").addEventListener("click", () => {
 $("linOpen").addEventListener("click", () => {
   if ($("linOpen").getAttribute("aria-disabled") === "true") return;
   LIN.folded.clear();
+  LIN.helpersFolded = false;
+  for (const crew of linMapCrews(LIN.data.tree)) LIN.openRows.add(crew.key);
   for (const n of LIN.flat.values()) {
     if (n.kids.filter((k) => !k.kids.length && !linActive(k)).length > 4) LIN.openGroups.add(n.id);
   }
@@ -3325,13 +3493,21 @@ $("lineageSection").addEventListener("click", (e) => {
   if (e.target.closest("#linShowAll")) { linSetView("all"); return; }
   const fold = e.target.closest("[data-linfold]");
   const group = e.target.closest("[data-lingroup]");
+  const helpers = e.target.closest("[data-linhelpers]");
+  const more = e.target.closest("[data-linmore]");
   const item = e.target.closest(".mpitem");
-  if (item && (fold || group)) linMapFocus(item, true);
+  if (item && (fold || group || helpers || more)) linMapFocus(item, true);
   if (fold) {
     linToggle(LIN.folded, fold.dataset.linfold);
     return;
   }
   if (group) { linToggle(LIN.openGroups, group.dataset.lingroup); return; }
+  if (helpers) {
+    LIN.helpersFolded = !LIN.helpersFolded;
+    renderLineage();
+    return;
+  }
+  if (more) { linToggle(LIN.openRows, more.dataset.linmore); return; }
   const jump = e.target.closest("[data-jump]");
   if (jump) { linJump(jump.dataset.jump); return; }
   const thr = e.target.closest("[data-thread]");
@@ -3344,7 +3520,7 @@ $("lineageBody").addEventListener("keydown", (e) => {
   const rows = Array.from(item.closest(".mptree").querySelectorAll(".mpitem"));
   const expanded = item.getAttribute("aria-expanded");
   const row = item.firstElementChild;
-  const toggle = row.matches(".mpgroup") ? row : row.querySelector(".mpfold");
+  const toggle = row.matches("button") ? row : row.querySelector(".mpfold");
   const parent = item.parentElement.closest(".mpitem");
   let next;
   switch (key) {
@@ -3353,8 +3529,15 @@ $("lineageBody").addEventListener("keydown", (e) => {
     case "Home": next = rows[0]; break;
     case "End": next = rows[rows.length - 1]; break;
     case "ArrowRight":
-      if (expanded === "false") toggle.click();
-      else if (expanded === "true") next = item.querySelector(".mpkids > .mpitem");
+      if (item.classList.contains("mpmore")) {
+        if (expanded === "false") toggle.click();
+        const revealed = linMapItem(parent.dataset.mapKey).querySelectorAll(".mpkids .mpitem")[LIN_MAP_LIMIT];
+        next = revealed;
+      } else if (expanded === "false") toggle.click();
+      else if (expanded === "true") {
+        next = item.querySelector(":scope > .mpkids > .mpitem");
+        if (!next) next = item.closest(".mpcrew")?.querySelector(".mpmore");
+      }
       break;
     case "ArrowLeft":
       if (expanded === "true") toggle.click();

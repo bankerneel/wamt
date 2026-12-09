@@ -516,7 +516,7 @@ def make_lineage_fixture():
                   [seg(8.5, 10.5, "run")], [])
     notes = node("thread:docs-site:launch-notes", "thread:docs-site:launch-notes", "Write launch notes",
                  "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "done", "done",
-                 [seg(12, 13.5, "run")], [], edge="launched")
+                 [seg(12, 13.5, "run")], [])
     schema = node("thread:acme-api:schema-check", None, "Check webhook signatures",
                   "codex", "codex", CODEX_MODEL, 2_400_000, "failed", "failed",
                   [seg(14, 14.8, "fail")], [])
