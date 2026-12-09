@@ -16,13 +16,13 @@
 
 *Your agents, caught snacking live.*
 
-A local, read-only token observation layer for T3 Code, Claude Code and Codex. It shows live threads and subagents with the model behind each one, the 5-hour and weekly limits, a 30-day history and API-equivalent cost by project. One Rust binary, one page, and nothing leaves your machine.
+A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves three dashboard views and the data stays on your machine.
 
 Open it at <http://127.0.0.1:7317> once it is running.
 
 ## Screenshots
 
-All images below come from the built-in [demo mode](#demo-mode), so they contain no real data.
+These demo screenshots show the token panels available in Spend.
 
 | | |
 |---|---|
@@ -33,15 +33,16 @@ All images below come from the built-in [demo mode](#demo-mode), so they contain
 
 ## Features
 
-### Live view
+### Now and Agents
 
-- Every active T3 Code thread with its subagents, model, current step, context fill and tokens so far. Click a row, or press Enter on it, for that thread's runs, tool counts, subagents and a 10-minute token timeline.
-- "Who spawned whom": a family overview and detailed cards with roles, last activity, today's run timelines, and token totals for each thread and its helpers. Dashed links show resolved launches, including launches across projects. Active, Inactive and All keep each matching agent's path in view.
-- The dashboard's attention tickets show who is waiting for you, who stopped with an error, and who is working across all families. Select a ticket to jump to that agent's card.
-- Claude Code and Codex sessions outside T3 appear as their own lanes.
-- Press `/` to filter by title, project, branch or model. The tab title and favicon show the plate and anything waiting on you.
+- **Now** opens at `#/now`. See what needs you, running threads and subagents grouped by T3 project, recent activity and today's recorded T3 tokens by provider.
+- **Agents** opens at `#/agents`. Pick a family, search titles or switch between Running and History. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and helpers. On a phone, details open as a bottom sheet.
+- Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
+- The tab title shows how many agents need attention. The project rail collapses in narrow windows, and the main tabs move to the bottom on a phone.
 
-### Limits
+### Spend
+
+Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Press `/` there to filter the live usage table by title, project, branch or model. The footer reports WAMT CPU as a percentage of the whole machine, with a one-minute average and recent peak.
 
 - A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.
 - A weekly meter. When Claude Code's status line reports `rate_limits`, those numbers become the hero percentage and reset time; the local estimate is shown alongside.
@@ -128,7 +129,7 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 ## How the numbers are made
 
-- Tokens are counted from transcripts, once per API response (Claude Code writes one response over several lines), and checked with the independent counter in `tools/crosscheck.py`. The lineage plate instead sums the per-turn usage T3 itself records for every provider turn, which also covers OpenCode and Antigravity agents that have no transcript the tailer reads; those figures will not always match the transcript totals above.
+- Spend counts tokens from transcripts once per API response. Claude Code writes one response over several lines. The independent counter in `tools/crosscheck.py` checks those totals. Now and Agents use the provider turns recorded by T3, which cover providers such as OpenCode and Antigravity. Now groups today's records by the thread's provider. Agents shows recorded lifetime tokens for the agent and its helpers.
 - Threads, runs, subagents, PRs and the live step come from T3's database. T3 sessions are joined to transcripts by session id. When T3 does not record which thread launched another, the launch is found inside the `t3_thread_launch` or `create_threads` call that created it.
 - The 5-hour estimate opens a window at the first request after the previous one closed (rounded down to 10 minutes) and lasts five hours; T3-recorded resets override the guess. The meter compares weighted usage against the usage at the last limit hit. Chat on claude.ai and other devices count toward the real limit but cannot be seen here.
 - The forecast projects weighted usage over the last 30 minutes (idle minutes included, never less than 5) to the cap.
@@ -143,7 +144,7 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 ## Demo mode
 
-Open <http://127.0.0.1:7317/?demo>. The page shows a small "demo data" tag in the header and never calls `/api/state`, `/events`, `/api/thread`, `/api/timeline` or `/api/brief`. It loads four synthetic JSON files compiled into the binary and served under `/assets/demo/` instead. The fixture workspace is entirely fictional: `acme-api`, `acme-web`, `docs-site` and `infra`, with threads such as "Refactor auth middleware", "Add billing webhooks" and "Fix flaky e2e tests". It includes an orchestrator with children and subagents, Opus, Sonnet, Haiku and GPT models, a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
+Open <http://127.0.0.1:7317/?demo>. All three views use four bundled synthetic JSON files under `/assets/demo/`. The fictional workspace includes `acme-api`, `acme-web`, `docs-site` and `infra`, with working agents, approvals, failures and a two-agent family. Spend has a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
 
 Regenerate the fixtures after changing the page:
 
@@ -153,7 +154,7 @@ python3 tools/make-demo.py
 
 The script is seeded, so output is identical on every run. Add `&theme=dark` for the dark theme and `&thread=thread:acme-api:refactor-auth-middleware` to open the drill-down.
 
-Use `?active`, `?inactive` or `?all` to open a specific lineage view. The page remembers your last selection, and otherwise opens on Active when the family has active agents.
+Use `/?demo#/agents` to try the family picker, or `/?demo#/spend` to explore the usage plates.
 
 ## FAQ
 
