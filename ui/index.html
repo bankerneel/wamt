@@ -536,6 +536,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-page h1 { font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
 .now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
 .now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
 #status { color: var(--ink-soft); font-size: 11px; }
 .now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
 .now-stack { display: grid; gap: 14px; min-width: 0; }
@@ -674,8 +675,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   body { --rail: 56px; }
   .room-rail { padding-inline: 5px; gap: 12px; }
   .room-brand, .room-link, .room-project { justify-content: center; }
-  .room-brand span, .room-link span, .room-link small, .room-project-name, .room-projects h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .room-project .lamp { width: 10px; height: 10px; }
+  .room-brand span, .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-projects { display: none; }
+  .now-project-picker { display: block; margin-left: auto; }
+  #clearProject { display: none; }
 }
 @media (max-width: 850px) {
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
@@ -785,7 +788,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </header>
 
     <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle">
-      <div class="now-head"><h1 id="nowTitle">Now</h1><span id="status" role="status">Connecting</span></div>
+      <div class="now-head">
+        <h1 id="nowTitle">Now</h1>
+        <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
+        <span id="status" role="status">Connecting</span>
+      </div>
       <div class="banner" id="banner" hidden></div>
       <div class="now-grid">
         <div class="now-stack">
@@ -1363,7 +1370,7 @@ function renderBoard() {
 
 // ------------------------------------------------------------------ window
 // ------------------------------------------------------------------ calibration
-// The meter only sees this Mac. Claude's own /usage number corrects it: the
+// The meter only sees this device. Claude's own /usage number corrects it: the
 // ratio (real / meter) scales the cap, so the meter, bar and forecast agree.
 // Kept in this browser only; the server is never written to.
 const CAL = { v: null, open: false };
@@ -1390,7 +1397,7 @@ function plateOf(L) {
   const w = L && L.window;
   const cc = ccPlate();
   if (cc) {
-    // Keep this Mac's meter for the shape of the bar and the forecast, but
+    // Keep this device's meter for the shape of the bar and the forecast, but
     // scale its cap by real / meter so Claude's percentage is the hero.
     const meterPct = w && w.pct > 0 ? w.pct * 100 : 0;
     const k = meterPct > 0 ? cc.pct / meterPct : null;
@@ -1429,7 +1436,7 @@ function renderCalib() {
   }
   if (!w || !w.active || !w.cap || w.pct == null) { el.innerHTML = ""; return; }
   const c = CAL.v;
-  const state = c ? `Calibrated at ${hhmm(c.at)}${c.start !== w.start_ms ? " (an earlier window)" : ""}: Claude said ${c.real}% when this meter said ${c.meter}%, so the meter is scaled by ${c.k.toFixed(2)}.` : "The meter only sees this Mac.";
+  const state = c ? `Calibrated at ${hhmm(c.at)}${c.start !== w.start_ms ? " (an earlier window)" : ""}: Claude said ${c.real}% when this meter said ${c.meter}%, so the meter is scaled by ${c.k.toFixed(2)}.` : "The meter only sees this device.";
   el.innerHTML = CAL.open
     ? `<div>${esc(state)}</div><div class="row"><label for="calIn">Claude's <b>/usage</b> says</label><input id="calIn" type="number" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent used according to Claude's /usage">% used<button class="iconbtn" type="button" id="calSet">Set</button>${c ? '<button class="iconbtn" type="button" id="calClear">Clear</button>' : ""}<button class="linkish" type="button" id="calClose">cancel</button></div>`
     : `<span>${esc(state)}</span> <button class="linkish" type="button" id="calOpen">${c ? "recalibrate" : "Calibrate from /usage"}</button>`;
@@ -1471,7 +1478,7 @@ function renderWindow() {
       if (w.cc) {
         h += `<div class="hero"><span class="big din num">${esc(pctText(w.cc.pct))}</span><span class="pct din">%</span><span class="note">${esc(note(w.pct))}</span>
           <span class="of">from Claude Code, ${esc(hhmm(w.cc.at))} (${esc(dur(now() - w.cc.at))} old)</span></div>`;
-        if (w.estimate_pct != null) h += `<p class="fine muted">this Mac's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
+        if (w.estimate_pct != null) h += `<p class="fine muted">this device's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
       } else {
         h += `<div class="hero"><span class="big din num">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}</span><span class="pct din">%</span><span class="note">${note(w.pct)}</span>
           <span class="of">${w.calibrated ? "eaten, calibrated to Claude's /usage. Based on" : "eaten, measured against"} the usage that hit the limit at ${hhmm(cap.hit_ms)}${now() - cap.hit_ms > 20 * 3600e3 ? " on an earlier day" : ""}</span></div>`;
@@ -1502,7 +1509,7 @@ function renderWindow() {
         <span class="of">from Claude Code, ${esc(hhmm(w.cc.at))} (${esc(dur(now() - w.cc.at))} old)</span></div>
         <div class="wbar"><i class="m0" style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i></div>
         <div class="wscale"><span>0</span><span>100%</span></div>`;
-      if (w.estimate_pct != null) h += `<p class="fine muted">this Mac's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
+      if (w.estimate_pct != null) h += `<p class="fine muted">this device's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
     } else {
       h += `<div class="hero"><span class="big din num">${compact(w.calls)}</span><span class="of">requests in this window. No limit hit has been recorded yet, so there is nothing to compare against.</span></div>`;
       h += `<div class="legend">${famRow(w.by_family, used)}</div>`;
@@ -1515,7 +1522,7 @@ function renderWindow() {
       ${w.observer > 0 ? `<dt>Note-taker</dt><dd>${((w.observer / used) * 100).toFixed(1)}% of this window</dd>` : ""}
     </dl>`;
   }
-  h += `<p class="fine">Estimated from Claude Code and T3 activity on this Mac, weighting each model by its list price. Chat on claude.ai and other devices also count toward the limit but are not visible here.</p>`;
+  h += `<p class="fine">Estimated from Claude Code and T3 activity on this device, weighting each model by its list price. Chat on claude.ai and other devices also count toward the limit but are not visible here.</p>`;
   // Codex keeps its own meter, read from its session files. Not part of this plate.
   const cl = L.codex_limit;
   if (cl && cl.resets_ms > now()) {
@@ -1727,7 +1734,7 @@ function dedupePrs(days) {
 
 // ------------------------------------------------------------- weekly meter
 // Claude's weekly limit resets at a fixed time, not a rolling 7 days. The
-// dashboard only sees this Mac, so the % from /usage anchors the cap. Browser
+// dashboard only sees this device, so the % from /usage anchors the cap. Browser
 // only: nothing is sent to the server.
 const WEEK_MS = 7 * 24 * 3600e3;
 const WEEKCAL = { v: null, open: false, q: null };
@@ -1862,8 +1869,8 @@ function weekCalibHtml(st) {
     return `<span>${esc(`Claude Code reported ${pctText(c.pct)}% at ${hhmm(c.at)} (${dur(now() - c.at)} old). Calibration is automatic.`)}</span>`;
   }
   const state = c
-    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this Mac had ${esc(compact(c.used_at_cal))} weighted units in the window.`
-    : "The meter only sees this Mac.";
+    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this device had ${esc(compact(c.used_at_cal))} weighted units in the window.`
+    : "The meter only sees this device.";
   return WEEKCAL.open
     ? `<div>${state}</div><div class="row"><label for="wkIn">Claude's <b>/usage</b> says</label><input id="wkIn" type="number" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent used this week according to Claude's /usage">% used this week<label for="wkReset">resets at</label><input id="wkReset" type="datetime-local" aria-label="Weekly reset time"><button class="iconbtn" type="button" id="wkSet">Set</button>${c ? '<button class="iconbtn" type="button" id="wkClear">Clear</button>' : ""}<button class="linkish" type="button" id="wkCancel">cancel</button></div>`
     : `<span>${state}</span> <button class="linkish" type="button" id="wkOpen">${c ? "recalibrate" : "Set from /usage"}</button>`;
@@ -1934,13 +1941,13 @@ function weekInner(D) {
       ? `${segs}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The weekly cap"></span>`
       : `<i style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i>`;
     const detail = st.auto && !(st.cap > 0)
-      ? `${note} No usage in this window on this Mac yet.`
-      : `${note} ${esc(compact(st.used))} weighted units this week on this Mac, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
+      ? `${note} No usage in this window on this device yet.`
+      : `${note} ${esc(compact(st.used))} weighted units this week on this device, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
     meterHtml = `<div class="wkmeter"><div class="hero"><span class="big din num">${esc(pctText(pct))}</span><span class="pct din">%</span><span class="of">of the weekly limit; resets ${esc(weekWdTime(st.reset))}</span></div>
       <div class="wbar">${bar}</div>
       <div class="wscale"><span>0</span><span>weekly cap</span></div>
       ${st.forecast ? `<p class="forecast">${st.forecast}<span class="tag">estimate</span></p>` : ""}
-      ${st.auto && st.estimate != null ? `<p class="fine muted">this Mac's estimate: ${esc(pctText(st.estimate))}%</p>` : ""}
+      ${st.auto && st.estimate != null ? `<p class="fine muted">this device's estimate: ${esc(pctText(st.estimate))}%</p>` : ""}
       <p class="fine">${detail}</p></div>`;
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
@@ -2507,9 +2514,9 @@ function alerts(L) {
     const since = (t.waiting && t.waiting.since) || (t.run && t.run.step && t.run.step.since) || "";
     events.push([`wait:${t.id}:${since}`, "A thread needs you", t.title || "A T3 thread is waiting on you"]);
   }
-  if (pct != null && pct >= 0.8) events.push([`p80:${w.start_ms}`, `The plate is ${Math.round(pct * 100)}% eaten`, `Resets at ${hhmm(w.end_ms)}. Estimated from this Mac's usage.`]);
+  if (pct != null && pct >= 0.8) events.push([`p80:${w.start_ms}`, `The plate is ${Math.round(pct * 100)}% eaten`, `Resets at ${hhmm(w.end_ms)}. Estimated from this device's usage.`]);
   const wk = weekState();
-  if (wk && wk.cal && wk.cap > 0 && wk.pct >= 0.8) events.push([`w80:${wk.start}`, `The weekly meter is ${Math.round(wk.pct * 100)}% used`, `Resets ${weekWdTime(wk.reset)}. Estimated from this Mac's usage.`]);
+  if (wk && wk.cal && wk.cap > 0 && wk.pct >= 0.8) events.push([`w80:${wk.start}`, `The weekly meter is ${Math.round(wk.pct * 100)}% used`, `Resets ${weekWdTime(wk.reset)}. Estimated from this device's usage.`]);
   if (S.days && S.days.week && S.days.week.length) {
     const ps = paceStats(S.days.week, paceHourFrac(now(), off()));
     if (ps && ps.ratio >= 2 && ps.today > ps.normalFull * 0.1) {
@@ -2580,7 +2587,7 @@ function loadDrill(id, first, day) {
 
 function drillTimeline(d) {
   const tl = d.timeline, B = tl.bucket_ms, bs = tl.buckets;
-  if (!bs.length) return '<p class="none">No token usage recorded for this thread today.</p>';
+  if (!bs.length) return '<p class="none">Transcript token data unavailable for this thread today.</p>';
   const first = Math.floor((bs[0].t - d.day_start) / B), nowSlot = Math.floor((d.now - d.day_start) / B);
   const last = Math.max(nowSlot, Math.floor((bs[bs.length - 1].t - d.day_start) / B));
   const from = Math.max(0, Math.min(first, last - 5)), n = last - from + 1;
@@ -2621,7 +2628,8 @@ function drillHtml(d) {
     <div class="dmeta">${d.model ? chip(d.model) : ""}${d.project ? `<span>${esc(d.project)}</span>` : ""}<span class="muted">${d.is_today ? "today, until " + hhmm(d.now) : esc(d.day)}</span></div>
     <span class="hand aside">what it ate ${when}</span>`;
   // Buckets are kept for the current day only; other days get one quiet line.
-  h += `<h4>Token timeline <span class="sub2">per 10 minutes</span></h4>` +
+  h += `<h4>Daily transcript tokens <span class="sub2">per 10 minutes</span></h4>
+    <p class="none">Source: Claude Code and Codex transcripts.</p>` +
     (d.is_today ? drillTimeline(d) : '<p class="none">The 10-minute token timeline is available for today only.</p>');
 
   h += `<h4>Runs ${when} <span class="sub2">${d.runs.length}</span></h4>`;
@@ -2909,6 +2917,7 @@ function changeRoute() {
   ROOM.route = route;
   document.body.dataset.route = route.name;
   for (const name of ["now", "agents", "spend"]) $(name + "Page").hidden = name !== route.name;
+  if (previous && !drillEl.hidden) closeDrill();
   for (const link of routeLinks) {
     if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -3052,6 +3061,13 @@ function drawShell() {
       const current = ROOM.route?.name === "now" && ROOM.route.project === name;
       return `<a class="room-project" href="${esc(projectHref(name))}" title="${esc(name)}: ${status}"${current ? ' aria-current="true"' : ""}>${roomLamp(value.waiting ? "need" : value.working ? "on" : "")}<span class="room-project-name">${esc(name)}</span></a>`;
     }).join(""));
+    const picker = $("nowProject");
+    setRoomHtml(picker, '<option value="">All projects</option>' + projects.map(([name, state]) => {
+      const status = state.waiting ? " (waiting)" : state.working ? " (working)" : "";
+      return `<option value="${esc(name)}">${esc(name + status)}</option>`;
+    }).join(""));
+    picker.value = ROOM.route?.project || "";
+    picker.disabled = !projects.length;
   }
   if (ROOM.route?.name === "now") drawNow(attention, providers);
 }
@@ -3091,9 +3107,7 @@ function drawNow(attention = null, providers = providerToday()) {
 function drawRunning(summary, scope) {
   const grouped = new Map();
   const running = summary.attention.filter((node) => node.status === "live" && (!scope || node.project === scope));
-  const ancestors = new Set(running.flatMap((node) => node.path.map((ancestor) => ancestor.id)));
   for (const node of running) {
-    if (ancestors.has(node.id)) continue;
     const project = node.project || "Other threads";
     if (!grouped.has(project)) grouped.set(project, []);
     grouped.get(project).push(node);
@@ -3331,7 +3345,7 @@ function drawAgentDetail(node, ready) {
     <p>${esc(role)}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
     <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step || attentionReason(node) ? " · " + esc(step || attentionReason(node)) : ""}</strong>
       <span>Last activity ${timeLabel(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
-    <section class="agent-detail-section"><h3>Recorded tokens</h3><div class="agent-token-numbers">
+    <section class="agent-detail-section"><h3>Lifetime tokens <span class="ink2">· T3 provider records</span></h3><div class="agent-token-numbers">
       <span><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself</span>
       <span><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers</span></div>${split}
       ${node.unavailable ? `<p class="room-empty">Usage was unavailable for ${node.unavailable} ${node.unavailable === 1 ? "turn" : "turns"}.</p>` : ""}</section>
@@ -3420,6 +3434,9 @@ async function loadLineage({ update = false } = {}) {
 }
 
 window.addEventListener("hashchange", changeRoute);
+$("nowProject").addEventListener("change", (event) => {
+  location.hash = event.target.value ? projectHref(event.target.value) : "#/now";
+});
 $("attentionMore").addEventListener("click", () => { ROOM.queueOpen = !ROOM.queueOpen; drawNow(); });
 $("agentFamily").addEventListener("change", (event) => { location.hash = agentHref(event.target.value); });
 $("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM.cursor = -1; syncAgents(); });
