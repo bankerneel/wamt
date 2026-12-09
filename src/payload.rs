@@ -348,6 +348,7 @@ pub fn build_week(claude: &[WeekDay], codex: &HashMap<i32, u64>, hits: &[i64], o
 pub struct Shared {
     pub off: i32,
     pub t3: Option<T3Part>,
+    pub t3_environment: Option<String>,
     pub t3_error: Option<String>,
     pub t3_problems: Vec<String>,
     /// Payload keys T3 seems to have renamed (numbers may be off).
@@ -366,6 +367,7 @@ impl Shared {
         Shared {
             off,
             t3: None,
+            t3_environment: None,
             t3_error: None,
             t3_problems: Vec::new(),
             t3_warnings: Vec::new(),
@@ -564,6 +566,7 @@ struct TodayOut {
 #[derive(Serialize)]
 struct Health<'a> {
     t3: &'a str,
+    t3_environment: Option<&'a str>,
     t3_error: Option<&'a str>,
     problems: &'a [String],
     warnings: &'a [String],
@@ -859,6 +862,7 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
         off,
         families: FAMILIES,
         health: Health {
+            t3_environment: sh.t3_environment.as_deref(),
             // "ok" only when T3 data is current; the page shows
             // "unavailable" for anything else rather than zeros.
             t3: if !sh.t3_problems.is_empty() {

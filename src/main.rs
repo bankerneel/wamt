@@ -291,6 +291,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     let mut last_ctx_full = 0i64;
     let mut lineage_source = None;
     let mut lineage_retry_at = None;
+    let mut lineage_history = lineage::History::default();
     log(format!("T3 ready in {} ms: {} threads, {} sessions mapped", t0.elapsed().as_millis(), t3.threads.len(), t3.session_thread.len()));
 
     loop {
@@ -309,6 +310,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             let mut refresh: HashSet<String> = HashSet::new();
             let mut sessions_dirty = false;
             for ev in &evs {
+                lineage_history.note(ev);
                 match ev.kind.as_str() {
                     k if k.starts_with("thread.") => {
                         refresh.insert(ev.thread.clone());
@@ -429,7 +431,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         let retry_due = lineage_retry_at.is_some_and(|at| now >= at);
         let lineage_due = hub.lineage_due(lineage_changed || retry_due);
         let lineage = if lineage_due && t3.last_seq >= seq && (lineage_retry_at.is_none() || retry_due) {
-            Some(lineage::load(t3, off, now))
+            Some(lineage::load(t3, off, now, &mut lineage_history))
         } else {
             None
         };
@@ -929,7 +931,9 @@ fn main() {
         cfg.claude_root.display(),
         cfg.state_dir.display()
     ));
-    let shared = Arc::new(Mutex::new(Shared::new(cfg.off)));
+    let mut state = Shared::new(cfg.off);
+    state.t3_environment = t3::environment_id(&cfg.t3_db);
+    let shared = Arc::new(Mutex::new(state));
     let hub = Hub::new();
     publish_live(&shared, &hub);
     publish_days(&shared, &hub, true);

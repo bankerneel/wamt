@@ -512,11 +512,11 @@ def make_lineage_fixture():
                  "claudeAgent", "claudeAgent", "claude-haiku-5-5", 3_900_000, "waiting", "needs you",
                  [seg(10, 11, "run"), seg(11, 16.3, "wait")], [])
     cacheh = node("thread:acme-web:cache-headers", "thread:acme-web:cache-headers", "Tune cache headers",
-                  "claudeAgent", "claudeAgent", "claude-opus-5-5", 6_700_000, "done", "done",
-                  [seg(8.5, 10.5, "run")], [])
+                  "claudeAgent", "claudeAgent", "claude-opus-5-5", 6_700_000, "waiting", "needs you",
+                  [seg(8.5, 10.5, "run"), seg(15, 16.3, "wait")], [])
     notes = node("thread:docs-site:launch-notes", "thread:docs-site:launch-notes", "Write launch notes",
-                 "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "done", "done",
-                 [seg(12, 13.5, "run")], [])
+                 "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "failed", "failed",
+                 [seg(12, 13.5, "fail")], [])
     schema = node("thread:acme-api:schema-check", None, "Check webhook signatures",
                   "codex", "codex", CODEX_MODEL, 2_400_000, "failed", "failed",
                   [seg(14, 14.8, "fail")], [])
@@ -539,37 +539,58 @@ def make_lineage_fixture():
                  "opencode", "opencode", "gpt-5.4", 2_700_000, "waiting", "needs you",
                  [seg(15.9, 16.3, "wait")], [rollout_check], edge="root")
 
+    for project, members in {
+        "acme-api": (auth, billing, migration, repo_map, schema),
+        "acme-web": (flaky, cacheh, routes),
+        "docs-site": (notes, links),
+        "infra": (root, infra, rollout_check),
+    }.items():
+        for agent in members:
+            agent["project"] = project
+
     def rollup(n):
         n["subtree"] = n["own"] + sum(rollup(k) for k in n["kids"])
         return n["subtree"]
 
-    def collect(n):
-        return [n] + [agent for child in n["kids"] for agent in collect(child)]
+    def collect(n, path=()):
+        yield n, list(path)
+        ancestor = {k: n[k] for k in ("id", "title", "status", "doing")}
+        for child in n["kids"]:
+            yield from collect(child, (*path, ancestor))
 
     families, roots, attention = [], [], []
+    projects, today = {}, {}
     for family in (root, infra):
         total = rollup(family)
-        flat = collect(family)
+        indexed = list(collect(family))
+        flat = [agent for agent, _ in indexed]
         prov = {}
-        for n in flat:
+        for n, path in indexed:
             key = (n["provider"], n["instance"])
             tok, cnt = prov.get(key, (0, 0))
             prov[key] = (tok + n["own"], cnt + 1)
+            today[n["provider"]] = today.get(n["provider"], 0) + n["own"]
+            project = projects.setdefault(n["project"], {"last_activity": 0, "working": 0, "waiting": 0})
+            project["last_activity"] = max(project["last_activity"], n["last_activity"])
+            project["working"] += int(n["status"] == "live")
+            project["waiting"] += int(n["status"] == "waiting")
             if n["status"] != "done":
-                attention.append({k: n[k] for k in ("id", "title", "provider", "model", "status", "doing")} |
-                                 {"root_id": family["id"], "waiting_kind": "approval" if n is infra else "question" if n is flaky else None,
+                attention.append({k: n[k] for k in ("id", "thread", "title", "project", "provider", "model", "status", "doing")} |
+                                 {"root_id": family["id"], "path": path,
+                                  "waiting_kind": "approval" if n is infra else "question" if n in (flaky, cacheh) else None,
                                   "since": n["segs"][-1]["b" if n["status"] == "failed" else "a"]})
         providers = [{"provider": p, "instance": i, "tokens": tok, "agents": cnt}
                      for (p, i), (tok, cnt) in sorted(prov.items(), key=lambda kv: -kv[1][0])]
         totals = {"agents": len(flat), "tokens": total}
         totals.update({status: sum(n["status"] == status for n in flat) for status in ("live", "waiting", "failed")})
-        roots.append({k: family[k] for k in ("id", "title", "provider", "model")} |
+        roots.append({k: family[k] for k in ("id", "title", "project", "provider", "model")} |
                      {"agents": len(flat), "tokens": total})
         families.append({"root_id": family["id"], "totals": totals, "providers": providers, "tree": family})
     order = {"waiting": 0, "failed": 1, "live": 2}
     attention.sort(key=lambda a: (order[a["status"]], a["since"]))
     return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
-            "roots": roots, "attention": attention, "families": families[1:]} | families[0]
+            "roots": roots, "attention": attention, "projects": projects,
+            "today_by_provider": today, "families": families[1:]} | families[0]
 
 
 def main():

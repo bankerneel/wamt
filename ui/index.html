@@ -523,7 +523,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-link[aria-disabled="true"] { color: var(--muted); }
 .room-link svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .room-link small { margin-left: auto; font-size: 10px; }
-.room-projects { overflow: auto; scrollbar-width: thin; min-height: 0; }
+.room-projects { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; scrollbar-width: thin; min-height: 0; }
 .room-projects h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin: 0 8px 5px; color: var(--ink-soft); }
 .room-project { padding-block: 6px; }
 .room-project .lamp { width: 8px; height: 8px; border-width: 1px; }
@@ -553,8 +553,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-empty { margin: 6px 0 1px; color: var(--ink-soft); font-size: 13px; }
 .attention-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 228px; overflow: auto; scrollbar-width: thin; padding: 2px; }
 .attention-list:empty { display: none; }
-.attention-ticket { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); border: 1px solid var(--rule); border-left: 2px solid var(--need); border-radius: 3px; background: var(--panel-2); }
-.attention-ticket:hover { border-color: var(--need); }
+.attention-card { display: flex; align-items: flex-start; min-width: 0; border: 1px solid var(--rule); border-left: 2px solid var(--need); border-radius: 3px; background: var(--panel-2); }
+.attention-card:hover { border-color: var(--need); }
+.attention-ticket { display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); }
+.attention-menu { flex: none; align-self: center; margin-right: 4px; }
+.attention-menu summary { display: grid; place-items: center; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
+.attention-menu summary:hover, .attention-menu[open] { background: var(--panel); }
+.attention-menu a { display: block; padding: 2px 4px; color: var(--ink); font-size: 11px; }
 .attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
 .attention-name { color: var(--ink); font-weight: 800; font-size: 12px; }
 .attention-notice { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
@@ -563,10 +568,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .project-lane:last-child { border-bottom: 0; }
 .project-lane h3 { margin: 2px 0 3px; font: 800 12px/1.2 "Archivo", sans-serif; color: var(--ink-soft); transform: none; }
 .work-path { display: flex; align-items: center; min-width: 0; gap: 5px; margin-block: 2px; min-height: 23px; }
+.work-ancestors { display: flex; align-items: center; min-width: 0; gap: 5px; }
 .work-path a { display: flex; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; }
 .work-path a:hover, .agent-crumb a:hover { text-decoration: underline; }
-.work-path a:last-child { flex: 1 1 38%; font-weight: 750; }
-.work-path a[data-ancestor] { max-width: 26%; color: var(--ink-soft); }
+.work-path .current-work { flex: 1 1 48%; font-weight: 750; }
+.work-ancestors { flex: 0 1 49%; }
+.work-ancestors a { color: var(--ink-soft); }
+.work-ancestors a:last-of-type { flex: 1 0 30%; }
 .work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
 .work-path .crumb { display: none; }
 .work-step { color: var(--ink-soft); font-weight: 500; }
@@ -643,10 +651,25 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-helpers tr:hover td { background: var(--panel-2); }
 .agent-helper-more { padding: 5px 0 0; margin-top: 5px; cursor: pointer; color: var(--accent-ink); }
 .agent-drill { margin-top: 15px; }
+.agent-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
+.agent-actions .iconbtn { margin: 0; }
 .spend-page { max-width: none; margin: 0; padding-top: 20px; }
 .spend-page > h1 { margin-bottom: 4px; }
-.spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(290px, 370px); }
-.spend-page .col { min-width: 0; }
+.spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+.spend-page .col, .spend-page .side { display: contents; }
+.spend-page .window { grid-column: 1; grid-row: 1; }
+.spend-page .spark-plate { grid-column: 2; grid-row: 1; }
+.spend-page .board-plate { grid-column: 1 / -1; }
+.spend-page .chart svg { max-width: 100%; }
+.spend-page footer span { white-space: normal; }
+.spend-page .when-inner { min-width: 0; }
+.spend-page .when-row { grid-template-columns: minmax(78px, min(24%, 168px)) minmax(0, 1fr); }
+.spend-page .projects table { min-width: 0; }
+.spend-page :is(.projects, .bill) table { table-layout: fixed; }
+.spend-page :is(.projects, .bill) th { white-space: normal; }
+.spend-page .tablewrap { max-width: 100%; }
+.spend-page .chart-head, .spend-page .chart-head > * { min-width: 0; }
+.spend-page .readout strong { color: var(--ink); }
 .spend-page :is(.empty, footer, #banner) { overflow-wrap: anywhere; }
 @media (max-width: 1190px) {
   .now-grid { grid-template-columns: minmax(0, 1.46fr) minmax(245px, 1fr); }
@@ -660,8 +683,18 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 }
 @media (max-width: 850px) {
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
+  .spend-page .spark-plate, .spend-page .window { grid-column: 1; grid-row: auto; }
+  .spend-page .window { order: -2; }
+  .spend-page .spark-plate { order: -1; }
   .agent-split { grid-template-columns: minmax(245px, .85fr) minmax(0, 1fr); gap: 8px; }
   .agent-row .agent-time { display: none; }
+  .spend-page :is(.projects, .bill) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .spend-page :is(.projects, .bill) :is(table, tbody, tfoot) { display: block; }
+  .spend-page :is(.projects, .bill) tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .spend-page :is(.projects, .bill) td { display: block; padding: 3px 4px; border: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+  .spend-page :is(.projects, .bill) td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
+  .spend-page :is(.projects, .bill) td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
+  .spend-page .when-axis .a-ticks span:not(:first-child):not(:last-child):nth-child(even) { display: none; }
 }
 @media (max-width: 690px) {
   body { --rail: 0px; --top: 46px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
@@ -690,6 +723,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .now-panel, .room-today { padding: 8px 9px; }
   .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
   .work-path a[data-ancestor] { max-width: 24%; }
+  .work-path { display: grid; gap: 0; margin-block: 4px; }
+  .work-path .current-work { grid-row: 1; align-items: flex-start; }
+  .work-path .current-work .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .work-ancestors { grid-row: 2; padding-left: 18px; }
+  .work-ancestors a[data-ancestor] { max-width: 44%; font-size: 10px; }
+  .work-ancestors > span:last-child { display: none; }
   .spend-page { padding-inline: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
@@ -734,7 +773,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <div class="room-summary" aria-label="Dashboard totals">
         <span id="topAttention"><b>-</b> needs you</span>
         <span id="topWorking"><b>-</b> working</span>
-        <span id="topTokens"><b>-</b> tokens today</span>
+        <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
       </div>
       <div class="room-actions">
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
@@ -813,13 +852,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
       <div class="grid">
     <div class="col">
-      <section class="plate big" aria-labelledby="h-board">
+      <section class="plate big board-plate" aria-labelledby="h-board">
         <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
         <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
         <div class="rows" id="board" role="list"></div>
         <div class="rows" id="outside" role="list"></div>
       </section>
-      <section class="plate" aria-labelledby="h-spark">
+      <section class="plate spark-plate" aria-labelledby="h-spark">
         <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
         <div class="chart" id="spark"></div>
       </section>
@@ -858,7 +897,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </section>
   </main>
 </div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<svg width="0" height="0" style="position:absolute;inset:0 auto auto 0" aria-hidden="true" focusable="false"><defs>
   <!-- https://claude.com/icon.svg -->
   <symbol id="logo-claude" viewBox="0 0 248 248">
     <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
@@ -1084,7 +1123,8 @@ function renderReadout() {
   if (!L.health.tx_ready) { $("readout").textContent = "Reading today's transcripts"; return; }
   const n = (v) => `<span class="din num">${compact(v)}</span>`;
   const parts = [];
-  let first = `Today your agents ate ${n(t.output)} output tokens over ${n(t.calls)} requests (${n(t.tokens)} counting the cache), across <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  const estimate = S.days?.days?.[0]?.total?.w;
+  let first = `Claude Code and Codex transcripts recorded ${n(t.tokens)} tokens today, including ${n(t.output)} output tokens, across ${n(t.calls)} requests and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
   const ps = S.days ? paceStats(S.days.week, paceHourFrac(now(), off())) : null;
   if (ps) {
     const hh = esc(hhmm(now()));
@@ -1097,6 +1137,7 @@ function renderReadout() {
     first += `; <span class="pace" data-tip="${esc(tip)}">${cmp} by ${hh}</span>`;
   }
   parts.push(first + ".");
+  if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices.`);
   if (L.health.t3 === "ok") parts.push(`T3 ran ${n(t.runs)} runs in ${n(t.threads)} threads and ${n(t.subagents)} subagents, and linked ${n(t.prs)} PRs.`);
   else parts.push("T3 thread data is unavailable right now.");
   if (t.hits) parts.push(`You reached the usage limit ${t.hits === 1 ? "once" : t.hits + " times"} today.`);
@@ -2149,6 +2190,16 @@ function renderProjects() {
   }
   h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs.</p>';
   $("projects").innerHTML = h;
+  labelSpendCells($("projects"));
+}
+
+function labelSpendCells(section) {
+  for (const table of section.querySelectorAll("table")) {
+    const labels = [...table.querySelectorAll("thead th")].map((cell) => cell.textContent.trim());
+    for (const row of table.querySelectorAll("tbody tr, tfoot tr")) {
+      for (let i = 1; i < row.cells.length; i++) row.cells[i].dataset.column = labels[i];
+    }
+  }
 }
 
 // ------------------------------------------------------------------ ledger
@@ -2195,6 +2246,7 @@ function renderLedger() {
     (api ? `<p class="fine">API-equivalent, estimated: what these tokens would cost at API list prices. Your plan is not billed this way.</p>` : "") +
     '<p class="norefunds">no refunds.</p>';
   $("ledger").innerHTML = h;
+  labelSpendCells($("ledger"));
 }
 
 // ------------------------------------------------------------------ who ate when
@@ -2514,7 +2566,7 @@ function closeDrill() {
   drillEl.hidden = true; D.id = null; D.day = null; D.seq++;
   document.body.style.overflow = "";
   const o = D.opener; D.opener = null;
-  if (o && o.isConnected) o.focus();
+  if (o && o.isConnected) o.focus({ preventScroll: true });
 }
 function loadDrill(id, first, day) {
   D.fetchedAt = performance.now();
@@ -2800,6 +2852,11 @@ function agentHref(familyId, agentId) {
 function projectHref(project) {
   return "#/now?" + new URLSearchParams({ project });
 }
+function t3Href(thread) {
+  const environment = S.live?.health.t3_environment;
+  if (DEMO || !environment || !thread) return "";
+  return "t3code://threads/" + encodeURIComponent(environment) + "/" + encodeURIComponent(thread);
+}
 function changeRoute() {
   const route = readRoute();
   const previous = ROOM.route;
@@ -2828,6 +2885,7 @@ function changeRoute() {
     if (route.name === "spend") drawSpend();
     else { drawNow(); renderFeed(); }
   }
+  drawShell();
 }
 
 function activityAge(at) {
@@ -2856,6 +2914,12 @@ function roomLamp(state) {
 }
 function stepText(node) {
   return LIN_STEPS.get(node.doing) ?? node.doing ?? "";
+}
+function attentionReason(node) {
+  if (node.status === "failed") {
+    return { usage_limit: "Usage limit reached", provider_error: "Provider error" }[node.failure] || "Error details unavailable";
+  }
+  return node.waiting_kind ? node.waiting_kind.replace(/[_-]/g, " ") : "";
 }
 function populateSummary(data) {
   const lookup = new Map();
@@ -2920,6 +2984,7 @@ function drawShell() {
     setRoomText($(id).firstElementChild, value ?? "-");
   }
   $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
+  setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " tokens today");
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
     const projects = Object.entries(summary.projects).sort(([a, av], [b, bv]) =>
@@ -2950,10 +3015,13 @@ function drawNow(attention = null, providers = providerToday()) {
     more.hidden = attention.length <= 4;
     more.setAttribute("aria-expanded", String(ROOM.queueOpen));
     setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
-    setRoomHtml(list, (ROOM.queueOpen ? attention : attention.slice(0, 4)).map((node) =>
-      `<a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
+    setRoomHtml(list, (ROOM.queueOpen ? attention : attention.slice(0, 4)).map((node) => {
+      const href = t3Href(node.thread);
+      return `<div class="attention-card"><a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
         ${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
-        <span class="room-truncate">${statusText[node.status]}${node.waiting_kind ? " · " + esc(node.waiting_kind.replace(/[_-]/g, " ")) : ""} · ${activityAge(node.since)}</span></span></a>`).join(""));
+        <span class="room-truncate">${statusText[node.status]}${attentionReason(node) ? " · " + esc(attentionReason(node)) : ""} · ${activityAge(node.since)}</span></span></a>
+        ${href ? `<details class="attention-menu"><summary aria-label="More actions for ${esc(node.title)}">⋯</summary><a href="${esc(href)}">Open in T3</a></details>` : ""}</div>`;
+    }).join(""));
     drawRunning(summary, scope);
   } else if (ROOM.lineageError) {
     setRoomText($("attentionEmpty"), "Could not read agent requests");
@@ -2977,12 +3045,17 @@ function drawRunning(summary, scope) {
     const paths = nodes.map((node) => {
       const path = [...node.path, node];
       const visible = path.length > 3 ? [path[0], null, ...path.slice(-2)] : path;
-      return `<div class="work-path" title="${esc(path.map((item) => item.title).join(" › "))}">${visible.map((entry) => {
+      const parentLinks = visible.slice(0, -1).map((entry) => {
         if (!entry) return '<span aria-hidden="true">…</span>';
-        const step = entry.status === "live" ? stepText(entry) : "";
-        return `<a href="${esc(agentHref(node.root_id, entry.id))}"${entry !== node ? " data-ancestor" : ""} title="${esc(entry.title)}">
-          ${entry.status === "live" ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : ""}<span class="room-truncate">${esc(entry.title)}${step ? ` <span class="work-step">· ${esc(step)}</span>` : ""}</span></a>`;
-      }).join('<span aria-hidden="true">›</span>')}</div>`;
+        return `<a data-ancestor href="${esc(agentHref(node.root_id, entry.id))}" title="${esc(entry.title)}"><span class="room-truncate">${esc(entry.title)}</span></a>`;
+      });
+      const sep = '<span aria-hidden="true">›</span>';
+      const step = stepText(node);
+      return `<div class="work-path" title="${esc(path.map((item) => item.title).join(" › "))}">
+        ${parentLinks.length ? `<span class="work-ancestors">${parentLinks.join(sep)}${sep}</span>` : ""}
+        <a class="current-work" href="${esc(agentHref(node.root_id, node.id))}">
+          <span class="work-cookie" aria-hidden="true">🍪</span><span class="room-truncate">${esc(node.title)}${step ? ` <span class="work-step">· ${esc(step)}</span>` : ""}</span>
+        </a></div>`;
     }).join("");
     return `<section class="project-lane"><h3>${esc(project)}</h3>${paths}</section>`;
   }).join("");
@@ -3171,10 +3244,11 @@ function drawAgentDetail(node, ready) {
   const split = node.subtree > 0 ? `<div class="splitbar" aria-hidden="true">
       <i style="width:${node.own / node.subtree * 100}%;background:repeating-linear-gradient(45deg,${linColor(node.provider)} 0 3px,transparent 3px 6px)"></i>
       <i style="width:${(node.subtree - node.own) / node.subtree * 100}%;background:${linColor(node.provider)}"></i></div>` : "";
+  const openInT3 = t3Href(node.thread);
   setRoomHtml(body, `${trail ? `<nav class="agent-crumb" aria-label="Agent ancestry">${trail}${separator}<span aria-current="page">${esc(node.title)}</span></nav>` : ""}
     <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
     <p>${esc(role)}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
-    <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step ? " · " + esc(step) : ""}</strong>
+    <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step || attentionReason(node) ? " · " + esc(step || attentionReason(node)) : ""}</strong>
       <span>Last activity ${activityAge(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
     <section class="agent-detail-section"><h3>Recorded tokens</h3><div class="agent-token-numbers">
       <span><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself</span>
@@ -3185,7 +3259,9 @@ function drawAgentDetail(node, ready) {
       ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
       '<p class="room-empty">No helpers.</p>'}
       ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
-    ${node.thread ? `<button type="button" class="iconbtn agent-drill" data-thread="${esc(node.thread)}">Open drill-down</button>` : ""}`);
+    ${node.thread ? `<div class="agent-actions">
+      <button type="button" class="iconbtn agent-drill" data-thread="${esc(node.thread)}">Open drill-down</button>
+      ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
 }
 
 function syncSheet(open, selected = false) {
@@ -3238,9 +3314,10 @@ async function loadLineage({ update = false } = {}) {
       ROOM.route = readRoute();
     }
     ROOM.lineageError = false;
+    const newFamily = ROOM.family?.root_id !== family.root_id;
     if (wantsFamily || !ROOM.family) indexFamily(family);
     populateSummary(data);
-    syncAgents(Boolean(ROOM.route?.agent));
+    syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update));
   } catch (_) {
     if (request === ROOM.request) {
       ROOM.lineageError = true;
@@ -3292,7 +3369,8 @@ function agentKeys(event) {
   const fromSearch = event.target === $("agentSearch");
   const direction = event.key === "ArrowDown" ? 1 : -1;
   let index = fromSearch ? direction > 0 ? -1 : ROOM.items.length : ROOM.cursor;
-  do { index += direction; } while (ROOM.items[index] && !ROOM.items[index].node);
+  const query = $("agentSearch").value.trim();
+  do { index += direction; } while (ROOM.items[index] && (!ROOM.items[index].node || (query && ROOM.items[index].muted)));
   if (!ROOM.items[index]) return;
   ROOM.cursor = index;
   if (fromSearch) agentList.focus({ preventScroll: true });
@@ -3309,7 +3387,7 @@ $("agentDetail").addEventListener("click", (event) => {
   drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
 });
 document.addEventListener("keydown", (event) => {
-  if (!drillEl.hidden || !$("agentsPage").hasAttribute("data-sheet")) return;
+  if (event.defaultPrevented || !drillEl.hidden || !$("agentsPage").hasAttribute("data-sheet")) return;
   if (event.key === "Escape") { event.preventDefault(); closeAgent(); }
   if (event.key !== "Tab") return;
   const controls = [...$("agentDetail").querySelectorAll("button, a[href]")];

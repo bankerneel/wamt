@@ -247,6 +247,19 @@ fn ts(s: Option<String>) -> Option<i64> {
     s.as_deref().and_then(parse_ts_ms)
 }
 
+/// The desktop app uses this public identifier in its thread links.
+pub fn environment_id(db: &Path) -> Option<String> {
+    let path = db.parent()?.join("environment-id");
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > 128 {
+        return None;
+    }
+    let raw = std::fs::read_to_string(path).ok()?;
+    let id = raw.trim();
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')))
+        .then(|| id.to_string())
+}
+
 fn uri_path(p: &Path) -> String {
     let s = p.to_string_lossy();
     let mut out = String::with_capacity(s.len() + 16);
@@ -519,8 +532,9 @@ impl T3 {
     /// the auxiliary `otherUsage` bucket Claude turns sometimes carry.
     /// Returns thread id -> (tokens, turns with numbers, turns T3 reports
     /// as unavailable). Numbers only; no message text is selected.
-    pub fn lineage_tokens(&self, day_start: i64, day_end: i64) -> rusqlite::Result<HashMap<String, LineageUsage>> {
-        let sql = "WITH turns AS (
+    pub fn lineage_tokens(&self, day_start: i64, day_end: i64, thread: Option<&str>) -> rusqlite::Result<HashMap<String, LineageUsage>> {
+        let filter = if thread.is_some() { "WHERE thread_id = ?3" } else { "" };
+        let sql = format!("WITH turns AS (
             SELECT thread_id,
                 coalesce(json_extract(payload_json,'$.turnTokenUsage.inputTokens'),0)
                 + coalesce(json_extract(payload_json,'$.turnTokenUsage.outputTokens'),0)
@@ -529,26 +543,43 @@ impl T3 {
                 json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL AS recorded,
                 json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable' AS unavailable,
                 unixepoch(coalesce(completed_at,started_at)) AS at
-            FROM orchestration_v2_projection_provider_turns
+            FROM orchestration_v2_projection_provider_turns {filter}
           )
           SELECT thread_id, sum(tokens), sum(recorded), coalesce(sum(unavailable),0),
               sum(CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END)
-          FROM turns GROUP BY thread_id";
-        let mut st = self.conn.prepare_cached(sql)?;
-        let rows = st.query_map(params![day_start / 1000, day_end / 1000], |r| {
+          FROM turns GROUP BY thread_id");
+        let (start, end) = (day_start / 1000, day_end / 1000);
+        let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&start, &end];
+        if thread.is_some() { bindings.push(&thread); }
+        let mut st = self.conn.prepare_cached(&sql)?;
+        let rows = st.query_map(bindings.as_slice(), |r| {
             Ok((r.get(0)?, LineageUsage { total: r.get(1)?, turns: r.get(2)?, unavailable: r.get(3)?, today: r.get(4)? }))
         })?;
-        let mut out = HashMap::new();
-        for row in rows.flatten() {
-            out.insert(row.0, row.1);
-        }
-        Ok(out)
+        rows.collect()
     }
 
     pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
         let mut st = self.conn.prepare_cached("SELECT DISTINCT title FROM projection_projects WHERE title IS NOT NULL ORDER BY title")?;
         let rows = st.query_map([], |r| r.get(0))?;
         rows.collect()
+    }
+
+    /// Returns only a known failure category. Provider messages can contain
+    /// workspace paths or prompts and never leave the database.
+    pub fn failure_class(&self, thread: &str, ordinal: i64) -> rusqlite::Result<Option<&'static str>> {
+        let value: Option<String> = self.conn.prepare_cached(
+            "SELECT json_extract(i.payload_json,'$.failure.class')
+             FROM orchestration_v2_projection_turn_items i
+             JOIN orchestration_v2_projection_runs r ON r.run_id=i.run_id
+             WHERE i.thread_id=?1 AND r.thread_id=?1 AND r.ordinal=?2
+               AND i.type='error' AND i.status='failed'
+             ORDER BY i.updated_at DESC, i.ordinal DESC LIMIT 1",
+        )?.query_row(params![thread, ordinal], |row| row.get(0)).optional()?.flatten();
+        Ok(match value.as_deref() {
+            Some("provider_error") => Some("provider_error"),
+            Some("usage_limit") => Some("usage_limit"),
+            _ => None,
+        })
     }
 
     /// One full pass matching launched thread ids inside launch tool items.
@@ -915,8 +946,20 @@ impl T3 {
     /// time (most active first) and capped at `limit`. Every value is bound;
     /// the query selects metadata only, never message text or tool payloads.
     pub fn timeline_lanes(&self, from_ms: i64, to_ms: i64, now: i64, limit: usize) -> rusqlite::Result<Vec<TimelineLane>> {
+        self.timeline_lanes_for(from_ms, to_ms, now, limit, None)
+    }
+
+    /// The lineage worker refreshes only dirty threads, using the same day rules.
+    pub fn timeline_lanes_for(&self, from_ms: i64, to_ms: i64, now: i64, limit: usize, thread: Option<&str>) -> rusqlite::Result<Vec<TimelineLane>> {
         let (from, to) = (iso_ms(from_ms), iso_ms(to_ms));
-        let run_sql = "SELECT r.thread_id, coalesce(t.title, r.thread_id),
+        let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&from, &to];
+        let (run_filter, wait_filter) = if thread.is_some() {
+            bindings.push(&thread);
+            (" AND r.thread_id = ?3", " AND thread_id = ?3")
+        } else {
+            ("", "")
+        };
+        let run_sql = format!("SELECT r.thread_id, coalesce(t.title, r.thread_id),
                               json_extract(t.payload_json,'$.lineage.parentThreadId'),
                               json_extract(t.payload_json,'$.modelSelection.model'),
                               r.ordinal, r.status, r.requested_at,
@@ -925,13 +968,13 @@ impl T3 {
                        FROM orchestration_v2_projection_runs r
                        LEFT JOIN orchestration_v2_projection_threads t
                          ON t.thread_id = r.thread_id AND t.deleted_at IS NULL
-                       WHERE (r.requested_at >= ?1 AND r.requested_at < ?2)
-                          OR (r.requested_at < ?1 AND r.completed_at >= ?1 AND r.completed_at < ?2)
-                       ORDER BY r.thread_id, r.ordinal";
+                       WHERE ((r.requested_at >= ?1 AND r.requested_at < ?2)
+                          OR (r.requested_at < ?1 AND r.completed_at >= ?1 AND r.completed_at < ?2)){run_filter}
+                       ORDER BY r.thread_id, r.ordinal");
         let mut lanes: HashMap<String, TimelineLane> = HashMap::new();
         {
-            let mut st = self.conn.prepare_cached(run_sql)?;
-            let rows = st.query_map(params![from, to], |r| {
+            let mut st = self.conn.prepare_cached(&run_sql)?;
+            let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
@@ -968,16 +1011,16 @@ impl T3 {
             }
         }
         // T3 also records a wait as an approval or link request turn item.
-        let wait_sql = "SELECT thread_id,
+        let wait_sql = format!("SELECT thread_id,
                                coalesce(json_extract(payload_json,'$.startedAt'), updated_at),
                                updated_at, type
                         FROM orchestration_v2_projection_turn_items
                         WHERE type IN ('approval_request','link_request')
-                          AND updated_at >= ?1 AND updated_at < ?2
-                        ORDER BY thread_id, updated_at";
+                          AND updated_at >= ?1 AND updated_at < ?2{wait_filter}
+                        ORDER BY thread_id, updated_at");
         {
-            let mut st = self.conn.prepare_cached(wait_sql)?;
-            let rows = st.query_map(params![from, to], |r| {
+            let mut st = self.conn.prepare_cached(&wait_sql)?;
+            let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))
             })?;
             for row in rows.flatten() {

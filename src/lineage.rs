@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
-use crate::t3::{LineageUsage, ActiveRun, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
+use crate::t3::{ActiveRun, Ev, LineageUsage, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
 use crate::timeutil::{day_of, day_start_ms, MS_PER_DAY};
 
 #[derive(Debug)]
@@ -65,6 +65,8 @@ struct NodeOut {
     /// live, waiting, failed or done.
     status: &'static str,
     doing: String,
+    failure: Option<&'static str>,
+    waiting_kind: Option<String>,
     /// The latest known activity in Unix milliseconds, or zero if unavailable.
     last_activity: i64,
     segs: Vec<Seg>,
@@ -102,12 +104,14 @@ struct Totals {
 #[derive(Serialize)]
 struct Attention {
     id: String,
+    thread: Option<String>,
     root_id: String,
     title: String,
     provider: String,
     model: Option<String>,
     status: &'static str,
     doing: String,
+    failure: Option<&'static str>,
     waiting_kind: Option<String>,
     since: i64,
     project: Option<String>,
@@ -163,6 +167,7 @@ struct Ag {
     unavailable: i64,
     status: &'static str,
     doing: String,
+    failure: Option<&'static str>,
     last_activity: i64,
     since: i64,
     waiting_kind: Option<String>,
@@ -195,36 +200,115 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
         }));
     }
     t3.begin().map_err(|_| LineageErr::Db)?;
-    let loaded = t3.load_threads(None).and_then(|()| load(&t3, off, now));
+    let mut history = History::default();
+    let loaded = t3.load_threads(None).and_then(|()| load(&t3, off, now, &mut history));
     t3.end();
     loaded.map_err(|_| LineageErr::Db)?.prepare(&t3.threads).render(root)
 }
 
-pub struct Inputs {
+#[derive(Default)]
+pub struct History {
+    day_start: Option<i64>,
+    tokens: HashMap<String, LineageUsage>,
+    lanes: HashMap<String, TimelineLane>,
+    failures: HashMap<String, &'static str>,
+    dirty_tokens: HashSet<String>,
+    dirty_lanes: HashSet<String>,
+}
+
+impl History {
+    pub fn note(&mut self, event: &Ev) {
+        match event.kind.as_str() {
+            "provider-turn.created" | "provider-turn.updated" | "provider-turn.deleted" => {
+                self.dirty_tokens.insert(event.thread.clone());
+            }
+            "run.created" | "run.updated" | "run.deleted" => {
+                self.dirty_lanes.insert(event.thread.clone());
+            }
+            "turn-item.updated" if matches!(event.item_type.as_deref(), Some("approval_request" | "link_request" | "error")) =>
+            {
+                self.dirty_lanes.insert(event.thread.clone());
+            }
+            "turn-item.deleted" => { self.dirty_lanes.insert(event.thread.clone()); }
+            "thread.deleted" => {
+                self.dirty_tokens.insert(event.thread.clone());
+                self.dirty_lanes.insert(event.thread.clone());
+            }
+            _ => {}
+        }
+    }
+
+    fn refresh(&mut self, t3: &T3, start: i64, end: i64, now: i64) -> rusqlite::Result<()> {
+        if self.day_start == Some(start) {
+            for thread in &self.dirty_tokens {
+                let mut tokens = t3.lineage_tokens(start, end, Some(thread))?;
+                if let Some(usage) = tokens.remove(thread) {
+                    self.tokens.insert(thread.clone(), usage);
+                } else {
+                    self.tokens.remove(thread);
+                }
+            }
+            for thread in &self.dirty_lanes {
+                let mut lanes = t3.timeline_lanes_for(start, end, now, 1, Some(thread))?;
+                self.failures.remove(thread);
+                if let Some(lane) = lanes.pop() {
+                    if let Some(failure) = last_failure(t3, &lane)? {
+                        self.failures.insert(thread.clone(), failure);
+                    }
+                    self.lanes.insert(thread.clone(), lane);
+                } else {
+                    self.lanes.remove(thread);
+                }
+            }
+        } else {
+            self.tokens = t3.lineage_tokens(start, end, None)?;
+            self.lanes = t3.timeline_lanes(start, end, now, usize::MAX)?
+                .into_iter().map(|lane| (lane.thread.clone(), lane)).collect();
+            self.failures.clear();
+            for (thread, lane) in &self.lanes {
+                if let Some(failure) = last_failure(t3, lane)? {
+                    self.failures.insert(thread.clone(), failure);
+                }
+            }
+            self.day_start = Some(start);
+        }
+        self.dirty_tokens.clear();
+        self.dirty_lanes.clear();
+        Ok(())
+    }
+}
+
+fn last_failure(t3: &T3, lane: &TimelineLane) -> rusqlite::Result<Option<&'static str>> {
+    match lane.runs.iter().max_by_key(|r| (r.to, r.at)).filter(|r| r.status == "failed") {
+        Some(run) => t3.failure_class(&lane.thread, run.n),
+        None => Ok(None),
+    }
+}
+
+pub struct Inputs<'a> {
     now: i64,
     day_start: i64,
     day_end: i64,
-    tokens: HashMap<String, LineageUsage>,
+    history: &'a History,
     projects: Vec<String>,
     active: Vec<ActiveRun>,
     waiting: Vec<Waiting>,
-    lanes: Vec<TimelineLane>,
     subs: Vec<Subagent>,
 }
 
 /// Reads projection data inside the caller's read transaction.
-pub fn load(t3: &T3, off: i32, now: i64) -> rusqlite::Result<Inputs> {
+pub fn load<'a>(t3: &T3, off: i32, now: i64, history: &'a mut History) -> rusqlite::Result<Inputs<'a>> {
     let day_start = day_start_ms(day_of(now, off), off);
     let day_end = day_start + MS_PER_DAY;
+    history.refresh(t3, day_start, day_end, now)?;
     Ok(Inputs {
         now,
         day_start,
         day_end,
-        tokens: t3.lineage_tokens(day_start, day_end)?,
+        history,
         projects: t3.project_names()?,
         active: t3.active_runs()?,
         waiting: t3.waiting_since(0)?,
-        lanes: t3.timeline_lanes(day_start, day_end, now, usize::MAX)?,
         subs: t3.subagents(0)?,
     })
 }
@@ -243,19 +327,20 @@ pub struct Prepared {
     today_by_provider: BTreeMap<String, i64>,
 }
 
-impl Inputs {
+impl Inputs<'_> {
     /// Builds the shared graph, family index and attention list without SQLite.
     pub fn prepare(self, threads: &HashMap<String, ThreadMeta>) -> Prepared {
         prepare(self, threads)
     }
 }
 
-fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
-    let Inputs { now, day_start, day_end, tokens, projects, active, waiting, lanes, subs } = inputs;
+fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepared {
+    let Inputs { now, day_start, day_end, history, projects, active, waiting, subs } = inputs;
+    let tokens = &history.tokens;
     // Today segments and failed-today flags per thread.
     let mut segs_by_thread: HashMap<String, Vec<Seg>> = HashMap::new();
     let mut failed_today: HashSet<String> = HashSet::new();
-    for lane in &lanes {
+    for lane in history.lanes.values() {
         let mut segs: Vec<Seg> = Vec::new();
         for r in &lane.runs {
             // Status waiting is already a wait segment below (the lane
@@ -267,7 +352,8 @@ fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
                 "waiting" => continue,
                 _ => "run",
             };
-            segs.push(Seg { a: r.at, b: r.to, k });
+            let end = if k == "live" { now.min(day_end).max(r.at) } else { r.to };
+            segs.push(Seg { a: r.at, b: end, k });
         }
         // Failed means the last run today failed. An agent stopped once
         // and finished later is done, not failed all day.
@@ -277,7 +363,8 @@ fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
             }
         }
         for w in &lane.waits {
-            segs.push(Seg { a: w.at, b: w.to, k: "wait" });
+            let end = if w.kind == "waiting" { now.min(day_end).max(w.at) } else { w.to };
+            segs.push(Seg { a: w.at, b: end, k: "wait" });
         }
         segs.sort_by_key(|s| s.a);
         segs_by_thread.insert(lane.thread.clone(), segs);
@@ -347,6 +434,7 @@ fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
                 unavailable: usage.map_or(0, |u| u.unavailable),
                 status,
                 doing,
+                failure: history.failures.get(id).copied().filter(|_| status == "failed"),
                 last_activity,
                 since,
                 waiting_kind: request.map(|w| w.kind.clone()),
@@ -387,6 +475,7 @@ fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
             unavailable: 0,
             status,
             doing: if s.origin == "provider_native" { "built-in subagent".to_string() } else { "subagent".to_string() },
+            failure: None,
             last_activity: s.updated.max(s.completed.unwrap_or(0)).max(s.started.unwrap_or(0)),
             since: if status == "live" { s.started.unwrap_or(s.updated) } else { s.completed.unwrap_or(s.updated) },
             waiting_kind: None,
@@ -432,12 +521,14 @@ fn prepare(inputs: Inputs, threads: &HashMap<String, ThreadMeta>) -> Prepared {
             path.reverse();
             Some(Attention {
                 id: ag.id.clone(),
+                thread: ag.thread.clone(),
                 root_id: ancestor.id.clone(),
                 title: ag.title.clone(),
                 provider: ag.provider.clone(),
                 model: ag.model.clone(),
                 status: ag.status,
                 doing: ag.doing.clone(),
+                failure: ag.failure,
                 waiting_kind: ag.waiting_kind.clone(),
                 since: ag.since,
                 project: ag.project.clone(),
@@ -576,6 +667,8 @@ impl Prepared {
             unavailable: ag.unavailable,
             status: ag.status,
             doing: ag.doing.clone(),
+            failure: ag.failure,
+            waiting_kind: ag.waiting_kind.clone(),
             last_activity: ag.last_activity,
             segs: ag.segs.clone(),
             kids: child_outs,
@@ -606,6 +699,8 @@ impl Prepared {
                 unavailable: 0,
                 status: "done",
                 doing: String::new(),
+                failure: None,
+                waiting_kind: None,
                 last_activity: 0,
                 segs: Vec::new(),
                 kids: Vec::new(),
@@ -772,6 +867,43 @@ mod tests {
     }
 
     #[test]
+    fn updates_only_the_threads_changed_after_preparing_lineage() {
+        let p = fixture("incremental");
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let mut history = History::default();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let first = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        let disk = Connection::open(&p).unwrap();
+        disk.execute_batch(
+            "UPDATE orchestration_v2_projection_provider_turns SET payload_json = '{\"turnTokenUsage\":{\"inputTokens\":200}}' WHERE provider_turn_id = 't4';
+             UPDATE orchestration_v2_projection_provider_turns SET payload_json = '{\"turnTokenUsage\":{\"inputTokens\":900}}' WHERE provider_turn_id = 't1';
+             UPDATE orchestration_v2_projection_runs SET status = 'failed', completed_at = '2026-11-17T09:01:00Z' WHERE run_id = 'rl';
+             INSERT INTO orchestration_v2_projection_turn_items VALUES
+                 ('err','leaf','rl',1,'error','failed','2026-11-17T09:01:00Z','{\"failure\":{\"class\":\"usage_limit\",\"message\":\"private text\"}}');
+             INSERT INTO orchestration_events VALUES
+                 (1,'provider-turn.updated','leaf','2026-11-17T09:01:00Z','{}'),
+                 (2,'run.updated','leaf','2026-11-17T09:01:00Z','{}');",
+        ).unwrap();
+        for event in t3.events_since(0, 100).unwrap() { history.note(&event); }
+        let updated = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        let render = |cached: &Prepared, id: &str| -> serde_json::Value {
+            let json = cached.render(Some(id)).unwrap();
+            assert!(!json.contains("private text"));
+            serde_json::from_str(&json).unwrap()
+        };
+        assert_eq!(render(&first, "leaf")["tree"]["own"], 5);
+        let leaf = render(&updated, "leaf");
+        assert_eq!(leaf["tree"]["own"], 200);
+        assert_eq!(leaf["tree"]["status"], "failed");
+        assert_eq!(leaf["tree"]["failure"], "usage_limit");
+        assert_eq!(render(&updated, "root")["tree"]["own"], 116);
+        let day_after = load(&t3, 0, now + MS_PER_DAY, &mut history).unwrap().prepare(&t3.threads);
+        assert_eq!(render(&day_after, "root")["tree"]["own"], 900);
+        assert_eq!(render(&day_after, "root")["today_by_provider"], serde_json::json!({}));
+    }
+
+    #[test]
     fn picks_a_named_root_and_rejects_unknown() {
         let p = fixture("named");
         let v = build_at(&p, Some("solo"));
@@ -790,7 +922,8 @@ mod tests {
         let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
         t3.begin().unwrap();
         t3.load_threads(None).unwrap();
-        let inputs = load(&t3, 0, now).unwrap();
+        let mut history = History::default();
+        let inputs = load(&t3, 0, now, &mut history).unwrap();
         t3.end();
         let cache = crate::lineage_cache::LineageCache::new(inputs.prepare(&t3.threads));
         drop(t3);
