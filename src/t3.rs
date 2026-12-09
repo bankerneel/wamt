@@ -1123,6 +1123,19 @@ mod tests {
     }
 
     #[test]
+    fn environment_id_reads_only_a_bounded_public_identifier() {
+        let db = fixture("environment-id", false);
+        let path = db.with_file_name("environment-id");
+        assert_eq!(environment_id(&db), None);
+        std::fs::write(&path, "  fixture-host_12\r\n").unwrap();
+        assert_eq!(environment_id(&db).as_deref(), Some("fixture-host_12"));
+        std::fs::write(&path, "fixture/host?route=other").unwrap();
+        assert_eq!(environment_id(&db), None);
+        std::fs::write(&path, "a".repeat(129)).unwrap();
+        assert_eq!(environment_id(&db), None);
+    }
+
+    #[test]
     fn schema_check_reports_missing() {
         let t = T3::open(&fixture("schema", true)).unwrap();
         let probs = t.schema_problems();

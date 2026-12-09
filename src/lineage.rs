@@ -958,6 +958,11 @@ mod tests {
         assert_eq!(child["totals"]["agents"], 2);
         assert_eq!(child["roots"], family["roots"]);
         assert_eq!(child["attention"], family["attention"]);
+        let summary = cache.summary().unwrap();
+        assert!(Arc::ptr_eq(&summary, &cache.summary().unwrap()));
+        let workspace: serde_json::Value = serde_json::from_str(&summary).unwrap();
+        assert_eq!(workspace["attention"], family["attention"]);
+        assert!(workspace.get("tree").is_none());
         assert!(matches!(cache.render(Some("unknown")), Err(LineageErr::NotFound)));
     }
 
