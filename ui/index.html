@@ -643,6 +643,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-helpers th:nth-child(2) { width: 19%; }
 .agent-helpers td:not(:first-child) { color: var(--ink-soft); font-size: 11px; overflow-wrap: anywhere; }
 .agent-helpers a { display: flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+.agent-helpers tbody tr { cursor: pointer; }
 .agent-helpers tr:hover td { background: var(--panel-2); }
 .agent-helper-more { padding: 5px 0 0; margin-top: 5px; cursor: pointer; color: var(--accent-ink); }
 .agent-drill { margin-top: 15px; }
@@ -660,8 +661,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .spend-page .when-inner { min-width: 0; }
 .spend-page .when-row { grid-template-columns: minmax(78px, min(24%, 168px)) minmax(0, 1fr); }
 .spend-page .projects table { min-width: 0; }
-.spend-page :is(.projects, .bill) table { table-layout: fixed; }
-.spend-page :is(.projects, .bill) th { white-space: normal; }
+.spend-page .tablewrap table { table-layout: fixed; }
+.spend-page .tablewrap :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .spend-page .tablewrap { max-width: 100%; }
 .spend-page .chart-head, .spend-page .chart-head > * { min-width: 0; }
 .spend-page .readout strong { color: var(--ink); }
@@ -683,12 +684,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .spend-page .spark-plate { order: -1; }
   .agent-split { grid-template-columns: minmax(245px, .85fr) minmax(0, 1fr); gap: 8px; }
   .agent-row .agent-time { display: none; }
-  .spend-page :is(.projects, .bill) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .spend-page :is(.projects, .bill) :is(table, tbody, tfoot) { display: block; }
-  .spend-page :is(.projects, .bill) tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
-  .spend-page :is(.projects, .bill) td { display: block; padding: 3px 4px; border: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
-  .spend-page :is(.projects, .bill) td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
-  .spend-page :is(.projects, .bill) td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
+  .spend-page .tablewrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .spend-page .tablewrap :is(table, tbody, tfoot) { display: block; }
+  .spend-page .tablewrap tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .spend-page .tablewrap td { display: block; padding: 3px 4px; border: 0; min-width: 0; text-align: left; }
+  .spend-page .tablewrap td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
+  .spend-page .tablewrap td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
   .spend-page .when-axis .a-ticks span:not(:first-child):not(:last-child):nth-child(even) { display: none; }
   .spend-page :is(.board-head, .board-plate .row) { grid-template-columns: 12px minmax(0, 1fr) 84px 92px; }
   .spend-page .board-head span:nth-child(n+5), .spend-page .board-plate .row :is(.ctx, .tok, .ago) { display: none; }
@@ -2086,10 +2087,11 @@ function renderDays(force) {
         for (const title of pr.threads) { const w = threadW.get(title); if (w != null) { cost += w / (prsPer.get(title) || 1); known = true; } }
         const st = pr.draft ? "draft" : (pr.state || "").toLowerCase();
         const open = pr.thread_id ? ` data-thread="${esc(pr.thread_id)}" data-day="${esc(days[pr.day].day)}" tabindex="0" title="Open this thread's day"` : "";
-        return `<tr${open}><td class="num">#${pr.n}</td><td style="text-align:left;white-space:normal;min-width:240px">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left;max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
+        return `<tr${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
       }).join("") + "</tbody></table></div>" + (prs.length > 12 ? `<p class="fine">and ${prs.length - 12} more</p>` : "");
   }
   $("days").innerHTML = h;
+  labelSpendCells($("days"));
   bindWeekCalib();
   for (const el of document.querySelectorAll(".dstrip")) {
     const i = Number(el.dataset.i);
@@ -3136,7 +3138,7 @@ function ancestorsOf(node) {
 function agentEntry(node, extra = {}) {
   return { key: "agent:" + node.id, node, depth: ROOM.nodes.get(node.id).depth, ...extra };
 }
-function rebuildAgentItems(query, selected) {
+function rebuildAgentItems(query) {
   const data = ROOM.family;
   const rows = [];
   if (!data) return rows;
@@ -3146,22 +3148,35 @@ function rebuildAgentItems(query, selected) {
     const hits = nodes.filter((node) => activeAgent(node) && matches(node));
     const matched = new Set(hits.map((node) => node.id));
     const show = new Set(matched);
-    for (const hit of hits) for (const parent of ancestorsOf(hit)) show.add(parent.id);
+    for (const hit of hits) {
+      for (let parent = ROOM.parents.get(hit.id); parent && !show.has(parent.id); parent = ROOM.parents.get(parent.id)) {
+        show.add(parent.id);
+      }
+    }
     for (const node of nodes) if (show.has(node.id)) rows.push(agentEntry(node, { muted: !matched.has(node.id) }));
   } else {
     const historical = nodes.filter((node) => !activeAgent(node)).sort(byActivity);
-    const isLead = (node) => node.edge === "launched" && node.kids?.length > 0;
-    const selectedPath = new Set(selected ? ancestorsOf(selected).map((node) => node.id) : []);
+    const hasHistoryBelow = new Set();
+    const blocked = new Set();
+    for (const node of nodes.slice().reverse()) {
+      const parent = ROOM.parents.get(node.id);
+      if (parent && (!activeAgent(node) || hasHistoryBelow.has(node.id))) hasHistoryBelow.add(parent.id);
+    }
+    const isLead = (node) => node.edge === "launched" && !activeAgent(node) && hasHistoryBelow.has(node.id);
+    if (!query) {
+      for (const node of nodes) {
+        const parent = ROOM.parents.get(node.id);
+        if (parent && (blocked.has(parent.id) || isLead(parent) && !ROOM.foldedOpen.has(parent.id))) blocked.add(node.id);
+      }
+    }
     const bucket = (node) => node.last_activity >= data.day_start ? "Today" :
       node.last_activity >= data.day_start - (data.day_end - data.day_start) ? "Yesterday" : "Earlier";
     let group = "";
     for (const node of historical) {
-      if (!matches(node)) continue;
-      if (!query && ancestorsOf(node).some((parent) =>
-        !activeAgent(parent) && isLead(parent) && !ROOM.foldedOpen.has(parent.id) && !selectedPath.has(parent.id))) continue;
+      if (!matches(node) || blocked.has(node.id)) continue;
       const heading = bucket(node);
       if (group !== heading) { group = heading; rows.push({ key: "date:" + group, group }); }
-      rows.push(agentEntry(node, { fold: !query && isLead(node), opened: ROOM.foldedOpen.has(node.id) || selectedPath.has(node.id) }));
+      rows.push(agentEntry(node, { fold: !query && isLead(node), opened: ROOM.foldedOpen.has(node.id) }));
     }
   }
   return rows;
@@ -3175,6 +3190,9 @@ function syncAgents(reveal = false) {
     ROOM.view = activeAgent(picked) ? "running" : "history";
   }
   else if (ready && !ROOM.viewChosen && !picked) ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+  if (picked && reveal && ROOM.view === "history") {
+    for (const parent of ancestorsOf(picked)) ROOM.foldedOpen.add(parent.id);
+  }
   for (const button of agentViews) button.setAttribute("aria-pressed", String(button.dataset.agentView === ROOM.view));
   if (data) {
     const options = [...(data.roots || [])];
@@ -3188,7 +3206,7 @@ function syncAgents(reveal = false) {
     select.disabled = !options.length;
   }
   const focused = ROOM.items[ROOM.cursor]?.key;
-  ROOM.items = ready ? rebuildAgentItems($("agentSearch").value.trim().toLowerCase(), picked) : [];
+  ROOM.items = ready ? rebuildAgentItems($("agentSearch").value.trim().toLowerCase()) : [];
   ROOM.cursor = ROOM.items.findIndex((item) => item.key === focused);
   if (reveal) {
     const index = ROOM.items.findIndex((item) => item.node?.id === picked?.id && item.node);
@@ -3213,7 +3231,7 @@ function agentRowHtml(row, index, selected) {
     tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
     ${icon}${linTile(n, true)}<span class="room-truncate agent-name" title="${esc(n.title)}">${esc(n.title)}</span>
     <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span></a>
-    ${row.fold ? `<button class="agent-fold" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
+    ${row.fold ? `<button class="agent-fold" id="agent-fold-${index}" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
       aria-label="${row.opened ? "Fold" : "Show"} helpers of ${esc(n.title)}">${row.opened ? "−" : "+"}</button>` : ""}`;
 }
 function renderAgentRows() {
@@ -3432,9 +3450,15 @@ $("agentSearch").addEventListener("keydown", agentKeys);
 $("closeAgent").addEventListener("click", closeAgent);
 $("agentVeil").addEventListener("click", closeAgent);
 $("agentDetail").addEventListener("click", (event) => {
-  if (event.target.id !== "agentHelperMore") return;
-  ROOM.displayCount += 20;
-  drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+  if (event.target.id === "agentHelperMore") {
+    ROOM.displayCount += 20;
+    drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+    return;
+  }
+  if (!event.target.closest("a")) {
+    const helper = event.target.closest(".agent-helpers tbody tr")?.querySelector("[data-agent-sibling]");
+    if (helper) location.hash = helper.hash;
+  }
 });
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || !drillEl.hidden || !$("agentsPage").hasAttribute("data-sheet")) return;

@@ -526,10 +526,11 @@ def make_lineage_fixture():
     routes = node("thread:acme-web:route-check", None, "Review the rollout routes",
                   "antigravity", "antigravity", "gemini-3-pro", 540_000, "done", "done",
                   [seg(12, 12.4, "run")], [])
+    billing["kids"].append(routes)
     root = node(ORCH, ORCH, "Acme release train 2.4", "claudeAgent", "claudeAgent",
                 "claude-opus-5-5", 48_200_000, "live", "Bash",
                 [seg(8, 10.5, "run"), seg(12, 14, "run"), seg(15, 16.3, "live")],
-                [auth, billing, cacheh, flaky, notes, schema, links, routes], edge="root")
+                [auth, billing, cacheh, flaky, notes, schema, links], edge="root")
     root["kids"].sort(key=lambda k: -(k["own"] + sum(c["own"] for c in k["kids"])))
 
     rollout_check = node("thread:infra:rollout-check", "thread:infra:rollout-check", "Check rollout metrics",
