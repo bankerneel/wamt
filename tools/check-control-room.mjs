@@ -214,6 +214,27 @@ async function run(cdp, outputDir) {
     await frames();
   }
 
+  async function watchAgentRender() {
+    await evaluate(`(() => {
+      const sync = syncAgents, index = indexFamily;
+      window.agentRenderSamples = [];
+      let indexMs = 0;
+      indexFamily = (data) => {
+        const start = performance.now();
+        index(data);
+        indexMs = performance.now() - start;
+      };
+      syncAgents = (...args) => {
+        const start = performance.now();
+        sync(...args);
+        if (ROOM.route.name === 'agents' && ROOM.items.length) {
+          agentRenderSamples.push({ms: indexMs + performance.now() - start, items: ROOM.items.length});
+          indexMs = 0;
+        }
+      };
+    })()`);
+  }
+
   async function scrollState(target) {
     return dom((selector) => {
       const offsets = { window: scrollY };
@@ -331,8 +352,9 @@ async function run(cdp, outputDir) {
   }
 
   async function openAgent() {
-    const first = `${agentRows}:first-of-type`;
-    const target = await visible(first) ? first : agentRows;
+    const unselected = `${agentRows}:not([aria-selected="true"])`;
+    const active = `${unselected}:not([data-ancestor])`;
+    const target = await visible(active) ? active : unselected;
     const previous = await html('#agentDetail');
     await click(target, async () => await visible('#agentSelectedTitle') &&
       (await html('#agentDetail')) !== previous, 'selected agent detail');
@@ -457,6 +479,42 @@ async function run(cdp, outputDir) {
     await closeAgent();
   });
 
+  await check('Project navigation, quiet projects and a running thread', async () => {
+    await size(...sizes[0]);
+    await load('demo');
+    const quiet = '.quiet-projects summary';
+    await click(quiet, () => visible('.quiet-projects[open] li'), 'quiet project disclosure opens');
+    await click(quiet, async () => !(await visible('.quiet-projects[open] li')), 'quiet project disclosure closes');
+    await click('.room-project', () => visible('#clearProject'), 'project filter opens');
+    await click('#clearProject', async () => !(await visible('#clearProject')), 'returns to all projects');
+    await click('.current-work', () => visible('#agentSelectedTitle'), 'running thread opens agent details');
+    await click('.room-brand', () => visible('#nowPage'), 'WAMT mark opens Now');
+  });
+
+  await check('Open in T3 links target the installed thread route', async () => {
+    await size(...sizes[0]);
+    await load('real');
+    const pending = '.attention-menu summary';
+    const selector = '.attention-menu[open] a';
+    await evaluate(`document.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href^="t3code://"]');
+      if (!link) return;
+      event.preventDefault();
+      document.body.dataset.checkedProtocol = link.href;
+    }, true)`);
+    const validate = async () => /^t3code:\/\/threads\/[^/]+\/[^/?#]+$/.test(
+      await attr('body', 'data-checked-protocol'));
+    if (await visible(pending)) {
+      await click(pending, () => visible(selector), 'ticket menu exposes Open in T3');
+      await click(selector, validate, 'ticket targets the installed thread route');
+    }
+    await openRoute('agents', () => agentsReady('real'));
+    await openAgent();
+    const link = '#agentDetail a[href^="t3code://"]';
+    if (!(await visible(link))) await click('#agentDetail [data-agent-sibling]', () => visible(link), 'helper with a T3 thread');
+    await click(link, validate, 'agent targets the installed thread route');
+  });
+
   for (const mode of ['real', 'demo']) {
     await check(`${mode} feed filters and route independence`, async () => {
       await size(...sizes[0]);
@@ -513,6 +571,24 @@ async function run(cdp, outputDir) {
     assert.ok(!(await visible('#closeAgent')), 'Second Escape closes agent detail');
   });
 
+  await check('History lead folding and linked ancestry', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await switchView('history');
+    const before = await count(agentRows);
+    const fold = '[data-agent-fold]';
+    await click(fold, async () => (await attr(fold, 'aria-expanded')) === 'true' &&
+      (await count(agentRows)) > before, 'historical lead expands its helpers');
+    await click(fold, async () => (await attr(fold, 'aria-expanded')) === 'false' &&
+      (await count(agentRows)) === before, 'historical lead folds its helpers');
+    await switchView('running');
+    await search('migration plan', async () => (await count(agentRows)) > 0);
+    await openAgent();
+    const ancestor = '#agentDetail .agent-crumb a';
+    await click(ancestor, async () => /release train/.test(await text('#agentSelectedTitle')), 'breadcrumb selects the main thread');
+  });
+
   await check('Spend ledger, diet and timeline controls', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend');
@@ -529,6 +605,50 @@ async function run(cdp, outputDir) {
       const target = `#${tabs} button[data-i="${day}"]`;
       await click(target, async () => (await attr(target, 'aria-selected')) === 'true' &&
         (await html(`#${panel}`)) !== before, `${panel} day content changes`);
+    }
+  });
+
+  await check('Spend search, exports and calibration', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend');
+    await spendReady();
+    await evaluate(`Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async (text) => { document.body.dataset.testClipboard = text; }
+    }})`);
+    await click('#boardFilter', async () => (await value('#boardFilter')) === 'no-control-room-match' &&
+      await count('#board [data-thread]') === 0, 'live usage filters by title', {
+      afterInput: () => send('Input.insertText', { text: 'no-control-room-match' }),
+    });
+    await key('a', 65, 2);
+    await key('Backspace', 8);
+    await until(async () => await count('#board [data-thread]'), 'live usage filter resets');
+    for (const day of ['0', '1']) {
+      const before = await attr('body', 'data-test-clipboard');
+      await click(`[data-copy="${day}"]`, async () => {
+        const copied = await attr('body', 'data-test-clipboard');
+        return copied && copied !== before;
+      }, 'copy standup text');
+    }
+    await evaluate(`document.addEventListener('click', (event) => {
+      if (!event.target.closest('a[download]')) return;
+      event.preventDefault();
+      document.body.dataset.checkedDownload = event.target.closest('a[download]').download;
+    }, true)`);
+    await click('[data-csv]', async () => /\.csv$/.test(await attr('body', 'data-checked-download')), 'CSV download');
+    if (await visible('#calOpen')) {
+      await click('#calOpen', () => visible('#calIn'), '5-hour calibration opens');
+      await click('#calIn', async () => (await value('#calIn')) === '65', '5-hour calibration accepts percent', {
+        afterInput: () => send('Input.insertText', { text: '65' }),
+      });
+      await click('#calSet', async () => (await text('#calOpen')) === 'recalibrate', '5-hour calibration applies');
+      await click('#calOpen', () => visible('#calClear'), '5-hour calibration reopens');
+      await click('#calClear', async () => (await text('#calOpen')) !== 'recalibrate', '5-hour calibration clears');
+      await click('#calOpen', () => visible('#calClose'), '5-hour calibration opens again');
+      await click('#calClose', async () => !(await visible('#calIn')), '5-hour calibration cancels');
+    }
+    if (await visible('#wkOpen')) {
+      await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens');
+      await click('#wkCancel', async () => !(await visible('#wkIn')), 'weekly calibration cancels');
     }
   });
 
@@ -563,6 +683,7 @@ async function run(cdp, outputDir) {
         const requestsBefore = intercepted;
         await load(mode);
         await metric(mode, viewport, 'now', 'now');
+        await watchAgentRender();
         await openRoute('agents', () => agentsReady(mode));
         const routeClick = report.clicks.at(-1);
         let runningClick = routeClick;
@@ -576,15 +697,19 @@ async function run(cdp, outputDir) {
         }
         const capacity = { demo: demo.totals.agents, tiny: tiny.totals.agents, synthetic: 2000 }[mode];
         const initialRender = runningClick;
+        const runningCpu = await evaluate('agentRenderSamples.at(-1) || null');
         if (await count(agentRows)) runningClick = await openAgent();
         await metric(mode, viewport, 'running', 'agents', runningClick, capacity);
         report.metrics.at(-1).listReadyMs = initialRender?.renderMs ?? null;
+        report.metrics.at(-1).listRenderMs = runningCpu ? round(runningCpu.ms) : null;
         if (await visible('#closeAgent')) await closeAgent();
         await switchView('history');
         const historyRender = report.clicks.at(-1);
-        const historyClick = await count(agentRows) ? await openAgent() : historyRender;
+        const historyCpu = await evaluate('agentRenderSamples.at(-1) || null');
+        const historyClick = await count(`${agentRows}:not([aria-selected="true"])`) ? await openAgent() : historyRender;
         await metric(mode, viewport, 'history', 'agents', historyClick, capacity);
         report.metrics.at(-1).listReadyMs = historyRender?.renderMs ?? null;
+        report.metrics.at(-1).listRenderMs = historyCpu ? round(historyCpu.ms) : null;
         if (await visible('#closeAgent')) await closeAgent();
         if (mode === 'synthetic') {
           await search('Synthetic agent 1999', async () =>
