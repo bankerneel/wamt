@@ -557,6 +557,8 @@ async function run(cdp, outputDir) {
     const thread = '#agentDetail [data-thread]';
     await click(thread, async () => await visible('#drill') && await visible('#drillTitle'),
       'thread drilldown opens and renders');
+    assert.ok(await dom(() => all('#drill .sheet, #drill .tablewrap').every((el) =>
+      el.scrollWidth <= el.clientWidth + 1)), 'Narrow drill-down has no horizontal scroll');
     await click('#drillClose', async () => !(await visible('#drill')), 'thread drilldown closes');
     await closeAgent();
   });
