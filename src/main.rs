@@ -234,6 +234,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         }
     }
     t3.begin()?;
+    let mut reconciled_version = t3.data_version()?;
     t3.load_threads(None)?;
     t3.load_sessions()?;
     t3.end();
@@ -252,6 +253,8 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     // they were freed, the small pages they touched stayed dirty and charged
     // to the process. Small pages reuse the same blocks instead.
     let max = t3.max_seq()?;
+    let mut observed_source = (max, reconciled_version);
+    let mut drift_version = reconciled_version;
     let mut feed = FeedBuilder::default();
     let mut last_event_ms = 0;
     let mut from = (max - 6000).max(0);
@@ -285,7 +288,9 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     let mut ctx: HashMap<String, t3::Ctx> = HashMap::new();
     let mut ctx_arc: Arc<HashMap<String, t3::Ctx>> = Arc::new(HashMap::new());
     let mut last_drift = now_ms();
-    let (mut last_full, mut last_subs, mut last_runs, mut last_live, mut last_launch) = (0i64, 0i64, 0i64, 0i64, 0i64);
+    let (mut last_full, mut last_runs, mut last_live, mut last_launch) = (last_drift, 0i64, 0i64, 0i64);
+    let mut runs_day = None;
+    let mut subs_day = None;
     let mut force = true;
     let mut runs_pending = true;
     let mut ctx_dirty: HashSet<String> = HashSet::new();
@@ -301,6 +306,9 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         let window_start = day_start_ms(day - 2, off);
         t3.begin()?;
         let seq = t3.max_seq()?;
+        let version = t3.data_version()?;
+        let projection_change = seq == observed_source.0 && version != observed_source.1;
+        observed_source = (seq, version);
         let mut live_dirty = force;
         let mut days_dirty = force;
         let mut threads_dirty = false;
@@ -356,7 +364,9 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             threads_dirty |= launch_changed;
             cache_dirty |= launch_changed || before != t3.launch_checked.len();
         }
-        if projects_dirty || now - last_full > 60_000 {
+        // Skip date-based reconciliation when SQLite has had no new commits.
+        // A projection-only commit still needs reconciliation without an event.
+        if projects_dirty || projection_change || (version != reconciled_version && now - last_full > 60_000) {
             last_full = now;
             t3.load_threads(None)?;
             t3.load_sessions()?;
@@ -364,17 +374,24 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             threads_dirty = true;
             // Forget launch checks for threads that no longer exist.
             let before = t3.launch_checked.len();
-            let known: HashSet<String> = t3.threads.keys().cloned().collect();
-            t3.launch_checked.retain(|id| known.contains(id));
+            t3.launch_checked.retain(|id| t3.threads.contains_key(id));
             cache_dirty |= before != t3.launch_checked.len();
+            reconciled_version = version;
         }
-        if now - last_drift > 10 * 60_000 {
+        if projection_change {
+            lineage_history.invalidate();
+            live_dirty = true;
+            subs_dirty = true;
+            days_dirty = true;
+        }
+        if version != drift_version && now - last_drift > 10 * 60_000 {
             last_drift = now;
+            drift_version = version;
             let drift = t3.json_drift();
             shared.lock().unwrap().t3_warnings = drift;
         }
-        if subs_dirty || now - last_subs > 15_000 {
-            last_subs = now;
+        if subs_dirty || subs_day != Some(day) {
+            subs_day = Some(day);
             subs = Arc::new(t3.subagents(window_start)?);
             live_dirty = true;
             days_dirty = true;
@@ -417,10 +434,11 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
                 ctx_arc = Arc::new(ctx.clone());
             }
         }
-        runs_pending |= days_dirty;
-        days_dirty = subs_dirty || force;
-        if (runs_pending && now - last_runs > 3000) || now - last_runs > 60_000 {
+        runs_pending |= days_dirty || runs_day != Some(day);
+        days_dirty = subs_dirty || force || runs_day != Some(day);
+        if runs_pending && now - last_runs > 3000 {
             last_runs = now;
+            runs_day = Some(day);
             runs = Arc::new(t3.runs_since(window_start)?);
             runs_pending = false;
             days_dirty = true;
@@ -428,7 +446,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         // The indexed event watermark already read by the worker covers T3
         // changes. Launch resolution and the calendar day can move on their own.
         let source = (seq, day);
-        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed;
+        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed || projection_change;
         let retry_due = lineage_retry_at.is_some_and(|at| now >= at);
         let lineage_due = hub.lineage_due(lineage_changed || retry_due);
         let lineage = if lineage_due && t3.last_seq >= seq && (lineage_retry_at.is_none() || retry_due) {

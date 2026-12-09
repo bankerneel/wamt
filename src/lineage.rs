@@ -223,6 +223,10 @@ pub struct History {
 }
 
 impl History {
+    pub fn invalidate(&mut self) {
+        self.day_start = None;
+    }
+
     pub fn note(&mut self, event: &Ev) {
         match event.kind.as_str() {
             "provider-turn.created" | "provider-turn.updated" | "provider-turn.deleted" => {

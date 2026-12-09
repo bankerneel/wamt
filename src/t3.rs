@@ -420,6 +420,11 @@ impl T3 {
             .query_row([], |r| r.get(0))
     }
 
+    /// Changes when another connection commits, including projection-only writes.
+    pub fn data_version(&self) -> rusqlite::Result<i64> {
+        self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))
+    }
+
     /// Loads all threads, or one thread when `only` is set.
     pub fn load_threads(&mut self, only: Option<&str>) -> rusqlite::Result<()> {
         let sql = "SELECT t.thread_id, t.title, p.title, t.created_at, t.updated_at, t.archived_at, t.default_provider,
@@ -1133,6 +1138,19 @@ mod tests {
         assert_eq!(environment_id(&db), None);
         std::fs::write(&path, "a".repeat(129)).unwrap();
         assert_eq!(environment_id(&db), None);
+    }
+
+    #[test]
+    fn data_version_detects_projection_writes_without_events() {
+        let db = fixture("projection-version", false);
+        let reader = T3::open(&db).unwrap();
+        let before = reader.data_version().unwrap();
+        let events = reader.max_seq().unwrap();
+        assert_eq!(reader.data_version().unwrap(), before);
+        let writer = Connection::open(&db).unwrap();
+        writer.execute("UPDATE projection_projects SET title='Changed'", []).unwrap();
+        assert_eq!(reader.max_seq().unwrap(), events);
+        assert_ne!(reader.data_version().unwrap(), before);
     }
 
     #[test]
