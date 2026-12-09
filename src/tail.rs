@@ -145,11 +145,11 @@ pub(crate) fn ino(path: &Path) -> u64 {
         access: [u32; 2],
         write: [u32; 2],
         volume: u32,
-        idx_high: u32,
-        idx_low: u32,
-        links: u32,
         size_high: u32,
         size_low: u32,
+        links: u32,
+        idx_high: u32,
+        idx_low: u32,
     }
     extern "system" {
         fn CreateFileW(
@@ -467,7 +467,11 @@ impl Tailer {
             // double counting of lines we saw before.
             t.rec.off = 0;
         }
-        t.rec.ino = file_ino;
+        // Zero means the identity lookup failed; keep the previous one so
+        // replacement detection stays armed.
+        if file_ino != 0 {
+            t.rec.ino = file_ino;
+        }
         t.rec.mtime = mt;
         if size == t.rec.off {
             t.rec.size = size;
@@ -646,6 +650,29 @@ mod tests {
     fn append(p: &Path, s: &str) {
         let mut f = fs::OpenOptions::new().create(true).append(true).open(p).unwrap();
         f.write_all(s.as_bytes()).unwrap();
+    }
+
+    /// File identity must survive growth (a size-derived identity would
+    /// reset the read offset on every append) and differ between files.
+    #[test]
+    fn ino_is_stable_across_growth_and_distinct_per_file() {
+        let root = tmp("ino");
+        let a = root.join("a.jsonl");
+        let b = root.join("b.jsonl");
+        append(&a, "x");
+        append(&b, "y");
+        #[cfg(windows)]
+        let (ia, ib) = (ino(&a), ino(&b));
+        #[cfg(not(windows))]
+        let (ia, ib) = (ino(&fs::metadata(&a).unwrap()), ino(&fs::metadata(&b).unwrap()));
+        assert!(ia != 0 && ib != 0, "identity lookup failed: {ia} {ib}");
+        assert_ne!(ia, ib);
+        append(&a, "more data here");
+        #[cfg(windows)]
+        let ia2 = ino(&a);
+        #[cfg(not(windows))]
+        let ia2 = ino(&fs::metadata(&a).unwrap());
+        assert_eq!(ia, ia2, "identity changed when the file grew");
     }
 
     fn out_today(t: &Tailer) -> u64 {

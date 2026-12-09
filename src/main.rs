@@ -66,11 +66,15 @@ fn env_or(key: &str, default: impl Into<String>) -> String {
 
 fn config() -> Config {
     // Windows shells have no HOME; USERPROFILE is the same directory.
-    let home = std::env::var("HOME")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| std::env::var("USERPROFILE").ok().filter(|v| !v.is_empty()))
-        .unwrap_or_else(|| ".".into());
+    // Prefer it there: a Git Bash HOME like /c/Users/x is an MSYS path that
+    // Windows APIs would resolve against the wrong drive root.
+    let home_var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let home = if cfg!(windows) {
+        home_var("USERPROFILE").or_else(|| home_var("HOME"))
+    } else {
+        home_var("HOME").or_else(|| home_var("USERPROFILE"))
+    }
+    .unwrap_or_else(|| ".".into());
     Config {
         bind: env_or("WAMT_BIND", "127.0.0.1:7317"),
         t3_db: env_or("WAMT_T3_DB", format!("{home}/.t3/userdata/statev2.sqlite")).into(),

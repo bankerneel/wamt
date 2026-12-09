@@ -181,11 +181,17 @@ pub fn local_offset_min() -> i32 {
     }
 }
 
-/// Last component of a path from any platform (both separators), so a
-/// Windows cwd like `D:\Projects\wamt` labels the same as a POSIX one.
+/// Last component of a path from any platform, so a Windows cwd like
+/// `D:\Projects\wamt` labels the same as a POSIX one. On non-Windows a
+/// backslash is a valid filename character, not a separator.
 pub fn path_base(p: &str) -> &str {
-    let p = p.trim_end_matches(['/', '\\']);
-    p.rsplit(['/', '\\']).next().unwrap_or(p)
+    if cfg!(windows) {
+        let p = p.trim_end_matches(['/', '\\']);
+        p.rsplit(['/', '\\']).next().unwrap_or(p)
+    } else {
+        let p = p.trim_end_matches('/');
+        p.rsplit('/').next().unwrap_or(p)
+    }
 }
 
 #[cfg(test)]

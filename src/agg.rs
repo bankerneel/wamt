@@ -678,7 +678,7 @@ mod tests {
     /// Fixed reference "now" for the 17 Nov 2026 fixtures, so the detail
     /// window does not depend on the date the tests happen to run.
     fn fixed_now() -> i64 {
-        parse_ts_ms("2026-11-17T18:30:00Z").unwrap()
+        parse_ts_ms("2026-11-17T12:00:00Z").unwrap()
     }
 
     fn usage(a: &mut Agg, ts: &str, model: &str, out: u64, id: &str) -> bool {

@@ -421,7 +421,11 @@ impl CodexTail {
             // double counting.
             t.off = 0;
         }
-        t.ino = file_ino;
+        // Zero means the identity lookup failed; keep the previous one so
+        // replacement detection stays armed.
+        if file_ino != 0 {
+            t.ino = file_ino;
+        }
         t.mtime = mt;
         if size == t.off {
             t.size = size;
@@ -662,12 +666,15 @@ mod tests {
         scan(&mut t);
         let u = t.agg.days.values().next().unwrap().total();
         assert_eq!((u.n, u.t.output), (2, 70));
-        // The cache keeps archived paths too (either path separator).
+        // The cache keeps archived paths too, with this platform's separator
+        // (backslash, JSON-escaped, on Windows).
         let js = serde_json::to_string(&t.to_cache()).unwrap();
-        assert!(
-            js.contains("archived_sessions/rollout-") || js.contains(r"archived_sessions\\rollout-"),
-            "{js}"
-        );
+        let sep = if cfg!(windows) {
+            r"archived_sessions\\rollout-"
+        } else {
+            "archived_sessions/rollout-"
+        };
+        assert!(js.contains(sep), "{js}");
     }
 
     #[test]
