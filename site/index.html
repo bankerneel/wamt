@@ -85,7 +85,7 @@
         <ul class="badges" aria-label="At a glance">
           <li class="ticket t-butter">MIT</li>
           <li class="ticket t-sky">Rust</li>
-          <li class="ticket t-lilac">macOS first</li>
+          <li class="ticket t-lilac">macOS, Linux and Windows</li>
           <li class="ticket t-sage">Local only</li>
         </ul>
         </div>
@@ -211,7 +211,7 @@
           <h3 class="sharing-title" id="h-sharing">Sharing and privacy</h3>
           <p>A tiny <code>/api/brief</code> JSON summary for a menu-bar plugin or status line.</p>
           <p>Screenshots can be taken safely with demo mode: open <code>/?demo</code> and the page loads synthetic fixtures instead of any live data. Read-only on <code>~/.t3</code>, <code>~/.claude</code> and <code>~/.codex</code>. Metadata only. Binds to 127.0.0.1. No outside requests.</p>
-          <p class="aside">macOS first. Linux works for the server. Windows coming.</p>
+          <p class="aside">Runs on macOS, Linux and Windows. One Rust binary everywhere.</p>
           <p class="disclaimer">Not affiliated with Anthropic, OpenAI or the T3 Code project.</p>
           <figure class="shot shot-phone">
             <a class="shot-link" href="/img/screenshots/phone.webp" data-exhibit data-exhibit-title="Exhibit G: the page on a phone" aria-label="Open Exhibit G: the page on a phone at full size">
@@ -368,7 +368,7 @@
       </div>
       <div class="install-copy">
         <h2 class="caught-title" id="h-install">caught in the act</h2>
-        <p class="install-note">Open it at http://127.0.0.1:7317 once it is running.</p>
+        <p class="install-note">Open it at http://127.0.0.1:7317 once it is running. On macOS: <code>brew install bankerneel/tap/wamt</code>. On Windows (PowerShell): <code>irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex</code> then run <code>wamt</code>. Or build from source:</p>
         <div class="quickstart">
           <div class="quickstart-bar"><span class="quickstart-label" id="quickstart-label">Quick start</span><button type="button" class="ticket copy-btn" data-copy hidden>Copy</button></div>
           <pre aria-labelledby="quickstart-label"><code data-command>cargo build --release

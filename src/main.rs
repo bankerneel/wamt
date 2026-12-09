@@ -851,6 +851,22 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
 }
 
 fn main() {
+    // Bare `--version` / `--help`: print and stop before touching anything.
+    // The Homebrew formula test and `brew install` users rely on this.
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("wamt {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "--help" | "-h" => {
+                println!("wamt {} - token observation layer for T3 Code, Claude Code and Codex", env!("CARGO_PKG_VERSION"));
+                println!("Runs the dashboard on WAMT_BIND (default 127.0.0.1:7317). All settings are env vars; see the README configuration table.");
+                return;
+            }
+            _ => {}
+        }
+    }
     let cfg = config();
     let listener = match TcpListener::bind(&cfg.bind) {
         Ok(l) => l,

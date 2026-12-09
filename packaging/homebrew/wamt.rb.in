@@ -1,0 +1,18 @@
+class Wamt < Formula
+  desc "Local, read-only token observation layer for T3 Code, Claude Code and Codex"
+  homepage "https://github.com/bankerneel/wamt"
+  url "https://github.com/bankerneel/wamt/archive/refs/tags/v@VERSION@.tar.gz"
+  sha256 "@TARBALL_SHA256@"
+  license "MIT"
+
+  depends_on "rust" => :build
+
+  def install
+    system "cargo", "build", "--release"
+    bin.install "target/release/wamt"
+  end
+
+  test do
+    assert_match "wamt @VERSION@", shell_output("#{bin}/wamt --version")
+  end
+end
