@@ -210,7 +210,10 @@ impl Server {
                         return;
                     }
                 };
-                let lineage = self.hub.lineage(Duration::from_secs(8)).and_then(|data| data.render(root.as_deref()));
+                let summary = root.is_none() && req.query.split('&').any(|field| field == "summary=1");
+                let lineage = self.hub.lineage(Duration::from_secs(8)).and_then(|data| {
+                    if summary { data.summary() } else { data.render(root.as_deref()) }
+                });
                 let _ = match lineage {
                     Ok(body) => respond(&mut s, "200 OK", "application/json", body.as_bytes(), head),
                     Err(crate::lineage::LineageErr::NotFound) => {

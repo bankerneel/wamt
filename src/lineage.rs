@@ -135,7 +135,6 @@ struct ProjectActivity {
 
 #[derive(Serialize)]
 struct Body<'a> {
-    now: i64,
     day_start: i64,
     day_end: i64,
     roots: &'a [RootOut],
@@ -143,6 +142,13 @@ struct Body<'a> {
     totals: Totals,
     providers: Vec<ProviderOut>,
     tree: NodeOut,
+    #[serde(flatten)]
+    workspace: Workspace<'a>,
+}
+
+#[derive(Serialize)]
+struct Workspace<'a> {
+    now: i64,
     attention: &'a [Attention],
     projects: &'a BTreeMap<String, ProjectActivity>,
     today_by_provider: &'a BTreeMap<String, i64>,
@@ -622,6 +628,19 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
 }
 
 impl Prepared {
+    fn workspace(&self) -> Workspace<'_> {
+        Workspace {
+            now: self.now,
+            attention: &self.attention,
+            projects: &self.projects,
+            today_by_provider: &self.today_by_provider,
+        }
+    }
+
+    pub fn render_summary(&self) -> Result<String, LineageErr> {
+        serde_json::to_string(&self.workspace()).map_err(|_| LineageErr::Db)
+    }
+
     /// Resolves the default family and accepts any known node as an explicit root.
     pub fn root_id<'a>(&'a self, root: Option<&'a str>) -> Result<&'a str, LineageErr> {
         match root {
@@ -735,7 +754,6 @@ impl Prepared {
             failed: flat.iter().filter(|n| n.status == "failed").count(),
         };
         let body = Body {
-            now: self.now,
             day_start: self.day_start,
             day_end: self.day_end,
             roots: &self.roots,
@@ -743,9 +761,7 @@ impl Prepared {
             totals,
             providers,
             tree,
-            attention: &self.attention,
-            projects: &self.projects,
-            today_by_provider: &self.today_by_provider,
+            workspace: self.workspace(),
         };
         serde_json::to_string(&body).map_err(|_| LineageErr::Db)
     }
@@ -897,6 +913,11 @@ mod tests {
         assert_eq!(leaf["tree"]["own"], 200);
         assert_eq!(leaf["tree"]["status"], "failed");
         assert_eq!(leaf["tree"]["failure"], "usage_limit");
+        let summary: serde_json::Value = serde_json::from_str(&updated.render_summary().unwrap()).unwrap();
+        for key in ["now", "attention", "projects", "today_by_provider"] {
+            assert_eq!(summary[key], leaf[key]);
+        }
+        assert!(summary.get("tree").is_none());
         assert_eq!(render(&updated, "root")["tree"]["own"], 116);
         let day_after = load(&t3, 0, now + MS_PER_DAY, &mut history).unwrap().prepare(&t3.threads);
         assert_eq!(render(&day_after, "root")["tree"]["own"], 900);

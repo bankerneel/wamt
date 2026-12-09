@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::lineage::{LineageErr, Prepared};
 
@@ -11,11 +11,20 @@ const RECENT_BYTES: usize = 8 * 1024 * 1024;
 pub struct LineageCache {
     prepared: Prepared,
     bodies: Mutex<VecDeque<(String, Arc<String>)>>,
+    summary: OnceLock<Arc<String>>,
 }
 
 impl LineageCache {
     pub fn new(prepared: Prepared) -> Self {
-        Self { prepared, bodies: Mutex::new(VecDeque::new()) }
+        Self { prepared, bodies: Mutex::new(VecDeque::new()), summary: OnceLock::new() }
+    }
+
+    pub fn summary(&self) -> Result<Arc<String>, LineageErr> {
+        if let Some(body) = self.summary.get() {
+            return Ok(body.clone());
+        }
+        let body = Arc::new(self.prepared.render_summary()?);
+        Ok(self.summary.get_or_init(|| body).clone())
     }
 
     pub fn render(&self, root: Option<&str>) -> Result<Arc<String>, LineageErr> {

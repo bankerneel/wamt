@@ -47,7 +47,7 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 
 The T3 worker prepares `/api/lineage` once when viewers need a changed revision. The worker uses the indexed event sequence, local day and resolved launch links as change signals. On the first build of a local day it reads lifetime provider-turn usage and today's run and wait lanes. Later revisions refresh those records for affected thread IDs. The prepared graph includes lineage parents, resolved launches, native subagents, project activity and a needs-you queue across families. Agent tokens come from T3 provider turns. The workspace Today strip groups the local day's recorded turns by the thread's provider.
 
-Each lineage revision is shared by every client. The HTTP handler serializes the requested family from memory and reuses recent family responses. SSE delivers a `lineage` revision after the worker publishes it. Clients fetch the current family or default family on that signal, and defer work while hidden.
+Each lineage revision is shared by every client. The HTTP handler serializes from memory and keeps recent responses. SSE delivers a `lineage` revision after the worker publishes it. Agents fetches the current family on that signal. Now and Spend fetch the workspace summary without the family tree. Hidden pages defer rendering until they become visible.
 
 ## Frontend
 
@@ -66,6 +66,7 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 | `/api/brief` | A tiny summary for a status line or menu-bar plugin |
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
 | `/api/lineage?root=...` | Selected family, recorded tokens and today segments, plus workspace projects and attention. Defaults to the family with the most live or waiting agents. |
+| `/api/lineage?summary=1` | Workspace project activity, cross-family attention and today's T3 provider totals |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed`, `lineage` |
 | `/healthz` | `ok` |
