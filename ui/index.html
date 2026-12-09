@@ -2735,7 +2735,10 @@ function onLive(L) {
   alerts(L);
 }
 function onDays(raw) {
-  S.rawDays = raw;
+  // The timestamp moves on every publish, even when the plates are unchanged.
+  const content = raw.replace(/^\{"now":-?\d+,/, "{");
+  if (S.rawDays === content) return;
+  S.rawDays = content;
   S.days = JSON.parse(raw);
   if (document.hidden) return;
   if (ROOM.route?.name === "spend") drawSpend();
