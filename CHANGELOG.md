@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Release automation: the Homebrew bottle is uploaded under the file name Homebrew downloads (`wamt-<version>...`, from the bottle JSON), not the local `wamt--<version>...` name.
+
 ## 0.1.1 (10 Dec 2026)
 
 - The sidebar wordmark sits directly on the rail, without a panel box.

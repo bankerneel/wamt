@@ -299,10 +299,24 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # brew writes the bottle as name--version... but downloads it as
+          # name-version... (its JSON "filename"), so stage it under that name.
+          command -v jq >/dev/null
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage"
+          staged=()
+          while IFS=$'\t' read -r local_name remote_name; do
+            test -f "$local_name"
+            test -n "$remote_name"
+            cp "$local_name" "$stage/$remote_name"
+            staged+=("$stage/$remote_name")
+          done < <(jq -r '.[].bottle.tags[] | [.local_filename, .filename] | @tsv' wamt--*.bottle.json)
+          test "${#staged[@]}" -gt 0
+          ls -l "${staged[@]}"
           if [[ "$DRY_RUN" == true ]]; then
-            cp wamt--*.bottle*.tar.gz "$RUNNER_TEMP/bottles/"
+            cp "${staged[@]}" "$RUNNER_TEMP/bottles/"
           else
-            gh release upload "$TAG" --clobber wamt--*.bottle*.tar.gz
+            gh release upload "$TAG" --clobber "${staged[@]}"
           fi
           brew bottle --merge --write wamt--*.bottle.json
       - name: Verify the bottle pours and runs
