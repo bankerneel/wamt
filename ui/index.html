@@ -3802,9 +3802,16 @@ async function loadLineage({ update = false } = {}) {
   const root = wantsFamily ? ROOM.route.family : null;
   const isView = route === "prs" || route === "board";
   const slot = wantsFamily ? "family" : isView ? route : "summary";
-  const cached = ROOM[slot] && (!wantsFamily || !root || root === ROOM.family.root_id);
-  if (cached && !ROOM.stale.has(slot)) return;
   const key = wantsFamily ? "family:" + (root ?? "") : slot;
+  const cached = ROOM[slot] && (!wantsFamily || !root || root === ROOM.family.root_id);
+  if (cached && !ROOM.stale.has(slot)) {
+    if (ROOM.requested && ROOM.requested !== key) {
+      ROOM.request++;
+      ROOM.requested = null;
+      ROOM.refresh = false;
+    }
+    return;
+  }
   if (ROOM.requested === key) { ROOM.refresh ||= update; return; }
   ROOM.requested = key;
   const request = ++ROOM.request;
