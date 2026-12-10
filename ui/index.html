@@ -504,13 +504,16 @@ footer b { font-weight: 800; }
 @media (forced-colors: active) { .lamp.on, .lamp.need { forced-color-adjust: none; } }
 /* Control room shell */
 [hidden] { display: none !important; }
-body { --rail: 205px; --top: 54px; --tabs: 0px; }
+body { --rail: 268px; --top: 54px; --tabs: 0px; }
 body[data-route="agents"], body[data-route="spend"] { overflow: hidden; }
 html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
 .room-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
 .room-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 13px 10px; border-right: 1px solid var(--rule); background: var(--ground); }
-.room-brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px; color: var(--ink); text-decoration: none; white-space: nowrap; font-size: 17px; font-weight: 900; }
-.room-brand img { width: 33px; height: 33px; flex: none; }
+.room-brand { display: flex; align-items: center; gap: 10px; padding: 5px 6px; color: var(--ink); text-decoration: none; }
+.room-brand img { width: 43px; height: 43px; flex: none; }
+.room-brand-copy { display: grid; gap: 6px; min-width: 0; }
+.room-wordmark { display: block; width: 168px; max-width: 100%; height: auto; }
+.room-brand-tagline { white-space: nowrap; font: 700 17px/1 "Caveat", cursive; color: var(--accent-ink); }
 .room-nav, .room-projects { display: grid; align-content: start; gap: 3px; min-width: 0; }
 .room-link, .room-project { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 8px; color: var(--ink-soft); background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; text-decoration: none; font-size: 13px; font-weight: 700; }
 a.room-link, .room-project { cursor: pointer; }
@@ -534,7 +537,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-summary [data-urgent] b { color: var(--need); }
 .room-actions .iconbtn { box-shadow: none; border-width: 1px; font-size: 11px; line-height: 1; padding: 5px 7px; }
 .room-actions .demo-tag { padding: 2px 5px; font-size: 9px; border-width: 1px; box-shadow: none; white-space: nowrap; }
-.room-top .mobile-mark.mobile-mark { display: none; }
+.room-mobile-brand { display: none; }
 .room-page { min-width: 0; }
 .room-page h1 { font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
 .now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
@@ -719,7 +722,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   body { --rail: 56px; }
   .room-rail { padding-inline: 5px; gap: 12px; }
   .room-brand, .room-link, .room-project { justify-content: center; }
-  .room-brand span, .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-brand { padding-inline: 0; }
+  .room-brand img { width: 33px; height: 33px; }
+  .room-brand-copy { display: none; }
+  .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .room-projects { display: none; }
   .now-project-picker { display: block; margin-left: auto; }
   #clearProject { display: none; }
@@ -753,13 +759,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-link[aria-disabled="true"] span { font-size: 9px; }
   .room-link small { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-size: 8px; line-height: 1; }
   .room-top { padding-inline: 9px; gap: 7px; }
-  .room-top .mobile-mark { width: 24px; height: 24px; flex: none; }
-  :root:not([data-theme="dark"]) .room-top .mobile-mark.light-only,
-  :root[data-theme="dark"] .room-top .mobile-mark.dark-only { display: block; }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) .room-top .mobile-mark.light-only { display: none; }
-    :root:not([data-theme]) .room-top .mobile-mark.dark-only { display: block; }
-  }
+  .room-mobile-brand { display: flex; flex: none; }
+  .room-mobile-brand img { width: 24px; height: 24px; }
   .room-summary, .room-actions { gap: 6px; }
   .room-summary span { font-size: 10px; }
   .room-summary b { font-size: 12px; }
@@ -798,7 +799,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .agents-page[data-sheet] #agentVeil { position: fixed; inset: 0; z-index: 10; border: 0; background: #120c1bc0; display: block; }
 }
 @media (max-width: 360px) {
-  .room-top .mobile-mark, .room-actions .demo-tag { display: none; }
+  .room-actions .demo-tag { display: none; }
+  .room-top { padding-inline: 6px; gap: 5px; }
+  .room-summary, .room-actions { gap: 5px; }
   .agent-row .agent-time { display: none; }
 }
 
@@ -868,10 +871,27 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 <body>
 <div class="room-shell">
   <aside class="room-rail" id="roomRail">
-    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens home">
-      <img class="light-only" src="/assets/logo.png" alt="" width="33" height="33">
-      <img class="dark-only" src="/assets/logo-dark.png" alt="" width="33" height="33">
-      <span>WAMT</span>
+    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens?" title="Who Ate My Tokens?">
+      <img class="light-only" src="/assets/logo.png" alt="" width="43" height="43">
+      <img class="dark-only" src="/assets/logo-dark.png" alt="" width="43" height="43">
+      <span class="room-brand-copy" aria-hidden="true">
+        <svg class="room-wordmark" viewBox="0 0 114 33" width="168" height="49" aria-hidden="true">
+          <defs>
+            <image id="room-mark-light" href="/assets/wordmark.svg" width="108" height="33"/>
+            <image id="room-mark-dark" href="/assets/wordmark-dark.svg" width="108" height="33"/>
+          </defs>
+          <svg x="0" y="0" width="78" height="15" viewBox="0 0 78 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+          <svg x="0" y="18" width="24" height="15" viewBox="84 0 24 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+          <svg x="30" y="18" width="84" height="15" viewBox="0 18 84 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+        </svg>
+        <span class="room-brand-tagline">your agents, caught snacking live</span>
+      </span>
     </a>
     <nav class="room-nav" aria-label="Dashboard">
       <a class="room-link" href="#/now" data-route="now" title="Now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg><span>Now</span></a>
@@ -888,8 +908,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 
   <main class="room-main">
     <header class="room-top" id="roomTop">
-      <img class="mobile-mark light-only" src="/assets/logo.png" alt="WAMT" width="24" height="24">
-      <img class="mobile-mark dark-only" src="/assets/logo-dark.png" alt="WAMT" width="24" height="24">
+      <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
+        <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
+        <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
+      </a>
       <div class="room-summary" aria-label="Totals across all projects" title="Totals across all projects">
         <span id="topAttention"><b>-</b> needs you</span>
         <span id="topWorking"><b>-</b> working</span>
@@ -1178,8 +1200,6 @@ const sw = (fam) => `<i class="sw m${fam}" aria-hidden="true"></i>`;
 const COLD_TIP = "A request that rebuilt more than 50K tokens of cache because the cache had expired (over 5 min idle, or 60 min for 1-hour caching).";
 const chip = (model) => `<span class="chip c${family(model)}" title="${esc(model)}">${esc(modelName(model))}</span>`;
 
-// The wordmark, drawn in chunky pixels like the `clean` banner: a 5x7 grid
-// per letter, filled with a vertical gradient, with a hard ink shadow.
 const APPS = { t3: "T3", t3code: "T3 Code", desktop: "Claude Desktop", cli: "Claude CLI", sdk: "SDK", notetaker: "Note-taker", codex: "Codex", other: "Other" };
 const EP = { "t3-code": "T3 Code", "claude-desktop": "Claude Desktop", cli: "Claude CLI", "sdk-ts": "SDK" };
 const tokTotal = (t) => (t ? t.reduce((a, b) => a + b, 0) : 0);
