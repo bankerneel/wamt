@@ -452,12 +452,15 @@ async function run(cdp, outputDir) {
         board: cardSelector,
       }[routeName];
       const rows = all(rowSelector);
+      const spendBody = routeName === 'spend' ? q('#spendBody') : null;
       return {
         viewportWidth: innerWidth, viewportHeight: innerHeight, documentHeight: root.scrollHeight,
         documentOverflowPx: Math.max(0, root.scrollWidth - root.clientWidth),
         pageWidthPx: page.getBoundingClientRect().width,
         contentWidthPx: sections.length ? right - left : page.getBoundingClientRect().width,
         renderedCount: rows.filter(visible).length, mountedCount: rows.length,
+        spendBodyHeight: spendBody?.scrollHeight ?? null,
+        spendBodyViewport: spendBody?.clientHeight ?? null,
         runningAgents: Number(q('#topWorking b')?.textContent),
         familyAgents: routeName === 'agents' ? ROOM.family?.totals.agents : null, overflow, scrollY,
       };
@@ -476,7 +479,8 @@ async function run(cdp, outputDir) {
     assert.equal(data.viewportWidth, width, 'CSS viewport width');
     assert.equal(data.viewportHeight, height, 'CSS viewport height');
     assert.ok(data.documentOverflowPx <= 1, `document overflows by ${data.documentOverflowPx}px`);
-    if (route === 'agents' || (route === 'now' && width === 1440 && data.runningAgents <= 10)) {
+    if (['agents', 'board', 'spend'].includes(route) ||
+        (route === 'now' && width === 1440 && data.runningAgents <= 10)) {
       assert.equal(data.documentHeight, height, `${view} fits the viewport`);
     }
     for (const [selector, pixels] of Object.entries(overflow)) {
