@@ -3212,7 +3212,7 @@ function changeRoute() {
     else { drawNow(); renderFeed(); }
   }
   drawShell();
-  loadLineage();
+  if (S.live) loadLineage();
 }
 
 function activityAge(at) {

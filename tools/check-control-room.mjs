@@ -618,7 +618,7 @@ async function run(cdp, outputDir) {
 
   await check('Dismissed attention persists until the request state changes', async () => {
     const sample = demo.attention.find((node) => node.status === 'waiting');
-    const waiting = { ...sample, id: 'fixture-dismiss', title: 'Dismiss this request', waiting_kind: 'approval' };
+    const waiting = { ...sample, id: 'fixture-dismiss', title: 'Dismiss this request', waiting_kind: 'approval', since: demo.now - 10_000 };
     const ticket = '#attentionTickets .attention-ticket[title="Dismiss this request"]';
     const showRequest = (node) => { fixture = encode({ ...demo, attention: [node] }); };
     showRequest(waiting);
