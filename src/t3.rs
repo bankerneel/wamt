@@ -538,7 +538,9 @@ impl T3 {
     /// Returns thread id -> (tokens, turns with numbers, turns T3 reports
     /// as unavailable). Numbers only; no message text is selected.
     pub fn lineage_tokens(&self, day_start: i64, day_end: i64, thread: Option<&str>) -> rusqlite::Result<HashMap<String, LineageUsage>> {
-        let filter = if thread.is_some() { "WHERE thread_id = ?3" } else { "" };
+        // The full refresh reads every turn. A sequential pass avoids touching
+        // the same pages repeatedly in index order with the small SQLite cache.
+        let source = if thread.is_some() { "WHERE thread_id = ?3" } else { "NOT INDEXED" };
         let sql = format!("WITH turns AS (
             SELECT thread_id,
                 coalesce(json_extract(payload_json,'$.turnTokenUsage.inputTokens'),0)
@@ -548,19 +550,33 @@ impl T3 {
                 json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL AS recorded,
                 json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable' AS unavailable,
                 unixepoch(coalesce(completed_at,started_at)) AS at
-            FROM orchestration_v2_projection_provider_turns {filter}
+            FROM orchestration_v2_projection_provider_turns {source}
           )
-          SELECT thread_id, sum(tokens), sum(recorded), coalesce(sum(unavailable),0),
-              sum(CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END)
-          FROM turns GROUP BY thread_id");
+          SELECT thread_id, tokens, recorded, coalesce(unavailable,0),
+              CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END
+          FROM turns");
         let (start, end) = (day_start / 1000, day_end / 1000);
         let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&start, &end];
         if thread.is_some() { bindings.push(&thread); }
         let mut st = self.conn.prepare_cached(&sql)?;
-        let rows = st.query_map(bindings.as_slice(), |r| {
-            Ok((r.get(0)?, LineageUsage { total: r.get(1)?, turns: r.get(2)?, unavailable: r.get(3)?, today: r.get(4)? }))
-        })?;
-        rows.collect()
+        // Keep only per-thread counters. SQLite does not need a temporary
+        // GROUP BY table containing a row for every provider turn.
+        let mut totals: HashMap<String, LineageUsage> = HashMap::new();
+        let mut rows = st.query(bindings.as_slice())?;
+        while let Some(row) = rows.next()? {
+            let thread_id = row.get_ref(0)?.as_str().map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+            })?;
+            let usage = match totals.get_mut(thread_id) {
+                Some(usage) => usage,
+                None => totals.entry(thread_id.to_owned()).or_default(),
+            };
+            usage.total = usage.total.saturating_add(row.get(1)?);
+            usage.turns += row.get::<_, i64>(2)?;
+            usage.unavailable += row.get::<_, i64>(3)?;
+            usage.today = usage.today.saturating_add(row.get(4)?);
+        }
+        Ok(totals)
     }
 
     pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
@@ -1125,6 +1141,32 @@ mod tests {
             .unwrap();
         }
         p
+    }
+
+    #[test]
+    fn lineage_usage_rolls_up_full_and_thread_reads_consistently() {
+        let path = fixture("lineage-usage", false);
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO orchestration_v2_projection_provider_turns VALUES
+               ('kid','2026-11-16T23:59:00.000Z',NULL,'completed',
+                '{"turnTokenUsage":{"inputTokens":18,"outputTokens":3}}'),
+               ('kid','2026-11-16T23:59:00.000Z','2026-11-17T00:01:00.000Z','completed',
+                '{"turnTokenUsage":{"inputTokens":10,"outputTokens":2,"otherUsage":{"inputTokens":4,"outputTokens":1}}}'),
+               ('kid','2026-11-17T08:00:00.000Z',NULL,'failed',
+                '{"turnTokenUsage":{"usageStatus":"unavailable"}}'),
+               ('orch','2026-11-17T08:01:00.000Z',NULL,'completed','{}');"#,
+        ).unwrap();
+        let t = T3::open(&path).unwrap();
+        let from = ts(Some("2026-11-17T00:00:00.000Z".into())).unwrap();
+        let to = ts(Some("2026-11-18T00:00:00.000Z".into())).unwrap();
+        let all = t.lineage_tokens(from, to, None).unwrap();
+        let one = t.lineage_tokens(from, to, Some("kid")).unwrap();
+        for usage in [&all["kid"], &one["kid"]] {
+            assert_eq!((usage.total, usage.today, usage.turns, usage.unavailable), (38, 17, 2, 1));
+        }
+        assert_eq!(all["orch"].total, 0);
+        assert_eq!(one.len(), 1);
     }
 
     #[test]
