@@ -629,6 +629,17 @@ async function run(cdp, outputDir) {
       assert.equal(await text('#topAttention b'), '1');
       const dismiss = '#attentionTickets [data-dismiss-attention="fixture-dismiss"]';
       await click('#attentionTickets .attention-menu summary', () => visible(dismiss), 'attention menu exposes Dismiss');
+      assert.equal(await dom(() => {
+        const menu = q('.attention-menu');
+        const control = menu.querySelector('summary');
+        const previous = menu.parentElement.querySelector('time').textContent;
+        control.focus();
+        S.skew += 600_000;
+        try { drawNow(); }
+        finally { S.skew -= 600_000; }
+        return menu.open && menu.isConnected && document.activeElement === control &&
+          menu.parentElement.querySelector('time').textContent !== previous;
+      }), true, 'Updating the ticket time preserves its open menu and focus');
       await click(dismiss, async () => !(await visible(ticket)) && await text('#topAttention b') === '0',
         'the dismissed request and summary count update');
       await load('demo');
@@ -738,9 +749,12 @@ async function run(cdp, outputDir) {
     await size(...sizes[0]);
     await load('demo');
     const quiet = '.quiet-projects summary';
+    const countBeforeFilter = await text('#topAttention b');
     await click(quiet, () => visible('.quiet-projects[open] li'), 'quiet project disclosure opens');
     await click(quiet, async () => !(await visible('.quiet-projects[open] li')), 'quiet project disclosure closes');
     await click('.room-project', () => visible('#clearProject'), 'project filter opens');
+    assert.equal(await text('#topAttention b'), countBeforeFilter, 'Attention stays global with a project filter');
+    assert.ok(await visible('#nowScope'), 'The scoped page explains which panels use the filter');
     await click('#clearProject', async () => !(await visible('#clearProject')), 'returns to all projects');
     await click('.current-work', () => visible('#agentSelectedTitle'), 'running thread opens agent details');
     await click('.room-brand', () => visible('#nowPage'), 'WAMT mark opens Now');
@@ -749,6 +763,54 @@ async function run(cdp, outputDir) {
       /^#\/now\?project=/.test(await evaluate('location.hash')), 'phone project filter selects a named project', {
         afterInput: async () => { await key('Escape', 27); await key('End', 35); },
       });
+  });
+
+  await check('A delayed Now update leaves the current Board populated', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'board');
+    await until(() => count(boardCards), 'The Board has cards');
+    await click(nav('now'), () => visible('#nowPage'), 'open Now with the Board cached');
+    await evaluate(`(() => {
+      const originalFetch = window.fetch;
+      window.fetch = (...args) => {
+        if (ROOM.route.name === 'now' && String(args[0]).includes('lineage')) {
+          return new Promise((resolve) => {
+            window.finishNowUpdate = () => resolve(originalFetch(...args));
+          });
+        }
+        return originalFetch(...args);
+      };
+      loadLineage({ update: true });
+    })()`);
+    assert.equal(await evaluate('typeof window.finishNowUpdate'), 'function');
+    await click(nav('board'), () => visible(boardCards), 'return to Board with the Now update pending');
+    await evaluate('window.finishNowUpdate()');
+    await until(() => evaluate('!ROOM.requested'), 'The current route refresh finishes');
+    assert.ok(await visible(boardCards));
+    assert.ok(!(await visible('.board-loading')));
+  });
+
+  await check('Opted-in alerts see short waits while the page is hidden', async () => {
+    await load('demo');
+    assert.equal(await dom(() => {
+      const NotificationBefore = window.Notification;
+      const live = S.live;
+      const captured = [];
+      window.Notification = function (title) { captured.push(title); };
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      A.on = true;
+      A.primed = true;
+      const thread = { id: 'short-wait', title: 'Short wait', waiting: { since: live.now } };
+      try {
+        onLive({ ...live, threads: [...live.threads, thread] });
+        onLive(live);
+        return captured.includes('A thread needs you');
+      } finally {
+        A.on = false;
+        delete document.hidden;
+        window.Notification = NotificationBefore;
+      }
+    }), true);
   });
 
   await check('Open in T3 links target the installed thread route', async () => {

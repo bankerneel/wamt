@@ -828,6 +828,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-card-top .lin-tile svg { width: 12px; height: 12px; }
 .board-state { flex: none; display: inline-flex; align-items: center; }
 .board-state .eat-ck, .board-state .eat-ck svg { width: 18px; height: 18px; }
+.board-state .eat-ck .bite { animation: none; }
 .board-state .crumb { display: none; }
 .board-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 750; line-height: 1.25; }
 .board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 10.5px; color: var(--ink-soft); }
@@ -2691,12 +2692,13 @@ const A = { icon: null, key: "", seen: new Set(), primed: false, on: false };
   });
 })();
 function alerts(L) {
+  if (document.hidden && !A.on) return;
   const w = plateOf(L);
   const pct = w && w.active && w.cap && w.pct != null ? w.pct : null;
   const waiting = L.threads.filter((t) => t.waiting || (t.run && t.run.status === "waiting"));
   // Favicon: a ring that fills with the plate, a red dot when a thread waits.
   const key = `${pct == null ? "-" : Math.round(pct * 50)}|${waiting.length > 0}`;
-  if (A.icon && key !== A.key) {
+  if (!document.hidden && A.icon && key !== A.key) {
     A.key = key;
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d");
@@ -2942,7 +2944,7 @@ function onLive(L) {
   const environmentChanged = S.live?.health.t3_environment !== L.health.t3_environment;
   S.live = L;
   S.skew = L.now - Date.now();
-  if (document.hidden) return;
+  if (document.hidden) { alerts(L); return; }
   renderHeader();
   renderStatus();
   if (ROOM.route?.name === "spend") drawSpend();
@@ -3015,6 +3017,9 @@ function connect() {
   const receive = (type, callback) => {
     es.addEventListener(type, (event) => {
       if (document.hidden) {
+        // An opted-in notification must see short waits between visible frames.
+        if (A.on && type === "live") onLive(JSON.parse(event.data));
+        if (A.on && type === "hello") onLive(JSON.parse(event.data).live);
         if (type === "hello") {
           delete queue.live;
           delete queue.days;
@@ -3075,8 +3080,7 @@ function linTile(node, sm) {
   if (k === "unknown") return `<span class="${cls}" title="${esc(label)}">?</span>`;
   return `<span class="${cls}" title="${esc(label)}"><svg aria-hidden="true"><use href="#${LIN_LOGO[k]}"/></svg></span>`;
 }
-function linCookie() {
-  const id = "ck" + (++cookieSequence);
+function linCookie(id = "ck" + (++cookieSequence)) {
   return `<span class="eat-ck" aria-hidden="true"><svg viewBox="0 0 30 30"><defs><mask id="${id}"><rect width="30" height="30" fill="#fff"/><circle class="bite b1" cx="26.5" cy="7" r="5.5" fill="#000"/><circle class="bite b2" cx="28" cy="15" r="4.5" fill="#000"/><circle class="bite b3" cx="25" cy="22.5" r="4" fill="#000"/></mask></defs><g mask="url(#${id})"><circle cx="15" cy="15" r="11" fill="#d9a05b" stroke="var(--border)" stroke-width="1.6"/><circle cx="10" cy="11" r="1.8" fill="#6b4423"/><circle cx="17" cy="19" r="1.8" fill="#6b4423"/><circle cx="12" cy="20" r="1.5" fill="#6b4423"/><circle cx="19" cy="10" r="1.5" fill="#6b4423"/></g></svg><i class="crumb c1"></i><i class="crumb c2"></i><i class="crumb c3"></i></span>`;
 }
 function linLamp(status) {
@@ -3103,7 +3107,7 @@ const LIN_STEPS = new Map([
 // One shell and one active route. Agent links also work when copied or opened in a new tab.
 const ROOM = {
   route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
-  familyStale: false, waitingIds: null, prs: null, board: null,
+  stale: new Set(), waitingIds: null, prs: null, board: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
   nextExpiry: Infinity
@@ -3122,10 +3126,9 @@ try {
 const attentionState = (node) => JSON.stringify([node.status, node.since, node.waiting_kind, node.failure]);
 function visibleAttention(summary) {
   const at = now();
-  const scope = ROOM.route?.name === "now" ? ROOM.route.project : null;
   return summary.attention.filter((node) =>
     (node.status === "waiting" || node.status === "failed" && node.since > 0 && at - node.since <= ERROR_AGE)
-    && (!scope || scope === node.project) && dismissedAttention.get(node.id) !== attentionState(node));
+    && dismissedAttention.get(node.id) !== attentionState(node));
 }
 const SHEET = matchMedia("(max-width: 690px)");
 const ROW_HEIGHT = 43;
@@ -3201,15 +3204,15 @@ function changeRoute() {
       $("agentDetail").scrollTop = 0;
     }
     syncAgents(previous?.name !== "agents" || previous?.agent !== route.agent);
-    loadLineage();
   } else {
     syncSheet(false);
     if (route.name === "spend") { syncSpendTabs(); drawSpend(); }
-    else if (route.name === "prs") { drawPullRequests(); loadLineage(); }
-    else if (route.name === "board") { drawControlBoard(ROOM.board); loadLineage(); }
+    else if (route.name === "prs") drawPullRequests();
+    else if (route.name === "board") drawControlBoard(ROOM.board);
     else { drawNow(); renderFeed(); }
   }
   drawShell();
+  loadLineage();
 }
 
 function activityAge(at) {
@@ -3377,14 +3380,7 @@ function drawNow(attention = null, providers = providerToday()) {
     more.hidden = attention.length <= 4;
     more.setAttribute("aria-expanded", String(ROOM.queueOpen));
     setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
-    setRoomHtml(list, (ROOM.queueOpen ? attention : attention.slice(0, 4)).map((node) => {
-      const href = t3Href(node.thread);
-      return `<div class="attention-card"><a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
-        ${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
-        <span class="room-truncate">${statusText[node.status]}${attentionReason(node) ? " · " + esc(attentionReason(node)) : ""} · ${timeLabel(node.since)}</span></span></a>
-        <details class="attention-menu"><summary aria-label="More actions for ${esc(node.title)}">⋯</summary>
-        ${href ? `<a href="${esc(href)}">Open in T3</a>` : ""}<button type="button" data-dismiss-attention="${esc(node.id)}">Dismiss</button></details></div>`;
-    }).join(""));
+    syncAttentionCards(list, ROOM.queueOpen ? attention : attention.slice(0, 4));
     drawRunning(summary, scope);
   } else if (ROOM.lineageError) {
     setRoomText($("attentionEmpty"), "Could not read agent requests");
@@ -3393,6 +3389,38 @@ function drawNow(attention = null, providers = providerToday()) {
   setRoomHtml($("todayProviders"), providers.map((entry) =>
     `<span class="today-provider" title="${full(entry.tokens)} tokens">${linTile(entry, true)} ${esc(entry.label)} <b class="num">${compact(entry.tokens)}</b></span>`
   ).join("") || '<span class="room-empty">No tokens recorded today</span>');
+}
+function syncAttentionCards(list, attention) {
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const old = new Map([...list.children].map((card) => [card.dataset.attentionId, card]));
+  let before = list.firstElementChild;
+  for (const node of attention) {
+    let card = old.get(node.id);
+    old.delete(node.id);
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "attention-card";
+      card.dataset.attentionId = node.id;
+      card.innerHTML = `<a class="attention-ticket"></a><details class="attention-menu"><summary>⋯</summary>
+        <a hidden>Open in T3</a><button type="button" data-dismiss-attention="${esc(node.id)}">Dismiss</button></details>`;
+    }
+    const ticket = card.firstElementChild;
+    ticket.href = agentHref(node.root_id, node.id);
+    ticket.title = node.title;
+    const reason = attentionReason(node);
+    setRoomHtml(ticket, `${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
+      <span class="room-truncate">${statusText[node.status]}${reason ? " · " + esc(reason) : ""} · ${timeLabel(node.since)}</span></span>`);
+    card.querySelector("summary").setAttribute("aria-label", "More actions for " + node.title);
+    const openInT3 = card.querySelector("details a");
+    const href = t3Href(node.thread);
+    openInT3.hidden = !href;
+    if (href) openInT3.href = href;
+    else openInT3.removeAttribute("href");
+    if (card !== before) list.insertBefore(card, before);
+    before = card.nextElementSibling;
+  }
+  for (const card of old.values()) card.remove();
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
 function workingLead(node) {
   if (node.edge === "launched") return node;
@@ -3767,15 +3795,16 @@ function closeAgent() {
 }
 
 async function loadLineage({ update = false } = {}) {
+  if (update) for (const slot of ["summary", "family", "prs", "board"]) ROOM.stale.add(slot);
   if (document.hidden) { ROOM.refresh = true; return; }
   const route = ROOM.route?.name;
   const wantsFamily = route === "agents";
   const root = wantsFamily ? ROOM.route.family : null;
   const isView = route === "prs" || route === "board";
-  const cached = isView ? ROOM[route] : wantsFamily
-    ? !ROOM.familyStale && ROOM.family && (!root || root === ROOM.family.root_id) : ROOM.summary;
-  if (!update && cached) return;
-  const key = wantsFamily ? root ?? "default-family" : isView ? route : "summary";
+  const slot = wantsFamily ? "family" : isView ? route : "summary";
+  const cached = ROOM[slot] && (!wantsFamily || !root || root === ROOM.family.root_id);
+  if (cached && !ROOM.stale.has(slot)) return;
+  const key = wantsFamily ? "family:" + (root ?? "") : slot;
   if (ROOM.requested === key) { ROOM.refresh ||= update; return; }
   ROOM.requested = key;
   const request = ++ROOM.request;
@@ -3792,15 +3821,15 @@ async function loadLineage({ update = false } = {}) {
     if (DEMO && root && !fixture && root !== data.root_id) throw Error("Could not find the family");
     ROOM.lineageError = false;
     if (route === "prs") ROOM.prs = data.prs || [];
-    else if (update) ROOM.prs = null;
     if (route === "board") ROOM.board = data;
-    else if (update) ROOM.board = null;
     const newFamily = ROOM.family?.root_id !== family.root_id;
     const previousSelection = ROOM.nodes.has(ROOM.route?.agent);
     if (wantsFamily || DEMO && !ROOM.family) {
       indexFamily(family);
-      ROOM.familyStale = false;
-    } else ROOM.familyStale ||= update;
+      ROOM.stale.delete("family");
+    }
+    ROOM.stale.delete(slot);
+    ROOM.stale.delete("summary");
     populateSummary(data);
     if (ROOM.route?.name === "prs") drawPullRequests();
     if (ROOM.route?.name === "board") drawControlBoard(ROOM.board);
@@ -3856,11 +3885,11 @@ function boardLaneOrder(data) {
 function boardSignature(data) {
   return JSON.stringify([boardDayStart(data), BOARD.window, [...BOARD.open], [...BOARD.more], data && [data.projects, data.cards]]);
 }
-function boardStateIcon(status) {
-  return status === "working" ? linCookie()
+function boardStateIcon(status, cookieId) {
+  return status === "working" ? linCookie(cookieId)
     : linLamp({ waiting: "waiting", review: "live", done: "done", error: "failed" }[status] || "waiting");
 }
-function boardCard(card) {
+function boardCard(card, cookieId) {
   const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
   const title = card.title || "Untitled";
   const rawLead = card.lead || "";
@@ -3869,7 +3898,7 @@ function boardCard(card) {
   const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
   const label = [title, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", ");
   return { status, title, label, html:
-    `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${esc(title)}</span></span>`
+    `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status, cookieId)}</span><span class="board-card-title">${esc(title)}</span></span>`
     + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
     + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "") };
 }
@@ -3880,7 +3909,8 @@ function syncBoardCell(cell, cards) {
   for (const card of cards.slice(0, shown)) {
     const link = old.get(card.id) || document.createElement("a");
     old.delete(card.id);
-    const { status, title, label, html } = boardCard(card);
+    if (card.status === "working") link.cookieId ||= "ck" + (++cookieSequence);
+    const { status, title, label, html } = boardCard(card, link.cookieId);
     link.className = "board-card";
     link.dataset.boardCard = card.id;
     link.dataset.status = status;
