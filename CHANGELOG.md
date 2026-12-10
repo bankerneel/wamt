@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (10 Dec 2026)
+
+First public release.
 
 - Now shows T3 projects, waiting agents and errors, running paths, recent activity and the local day's recorded tokens by provider.
 - Agents adds a searchable, keyboard-navigable family list, Running and History views and a single details pane. Agent URLs work with browser Back and open a bottom sheet on phones.
@@ -17,10 +19,6 @@
 - Release automation: pushing a version tag builds Windows, macOS and Linux assets, verifies their checksums on a draft release before publishing, updates the Homebrew formula in bankerneel/homebrew-tap, and builds a prebuilt Homebrew bottle (arm64) that pours without a compiler.
 - Windows installer (`scripts/install.ps1`, attached to each release): checksum-verified, no-admin install to the user folder with a user-PATH entry and a recorded uninstall.
 - `wamt --version` and `wamt --help` flags.
-
-## 0.1.0
-
-First public release.
 
 - Live view of T3 Code threads, runs, subagents, current step, context fill and tokens, plus Claude Code and Codex sessions outside T3.
 - 5-hour plate with run-out forecast and Codex limit line; weekly meter; Claude Code `rate_limits` integration and a manual calibration fallback.
