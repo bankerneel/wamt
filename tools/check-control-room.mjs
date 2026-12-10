@@ -736,7 +736,7 @@ async function run(cdp, outputDir) {
       await load('real', route);
       await until(async () => /Could not load agent details/.test(await text('#agentDetailBody')), 'transient family miss');
       assert.equal(await evaluate('location.hash'), '#/' + route);
-      lineageMiss.body = JSON.stringify(tiny);
+      lineageMiss.body = JSON.stringify({ ...demo, ...tiny });
       await evaluate('loadLineage({ update: true }).then(() => true)');
       await until(async () => (await text('#agentSelectedTitle')) === helper.title, 'original agent after refresh');
       assert.equal(await evaluate('location.hash'), '#/' + route);
