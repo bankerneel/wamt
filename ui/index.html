@@ -3108,6 +3108,7 @@ const LIN_STEPS = new Map([
 const ROOM = {
   route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
   stale: new Set(), waitingIds: null, prs: null, board: null,
+  agentOrigin: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
   nextExpiry: Infinity
@@ -3212,6 +3213,15 @@ function changeRoute() {
     else { drawNow(); renderFeed(); }
   }
   drawShell();
+  if (previous?.name === "agents" && route.name !== "agents" && ROOM.agentOrigin) {
+    const { page, hash, link, href } = ROOM.agentOrigin;
+    if (!page.hidden && hash === location.hash) {
+      const target = link.isConnected && link.getClientRects().length ? link :
+        [...page.querySelectorAll("a[href]")].find((item) => item.getAttribute("href") === href && item.getClientRects().length);
+      target?.focus({ preventScroll: true });
+    }
+    ROOM.agentOrigin = null;
+  }
   if (S.live) loadLineage();
 }
 
@@ -3229,11 +3239,11 @@ function timeLabel(at) {
 }
 function setRoomHtml(el, html) {
   if (el._roomHtml === html) return;
-  const focused = document.activeElement?.closest("a, button");
+  const focused = document.activeElement?.closest("a, button, [tabindex='-1']");
   const key = focused && el.contains(focused) && (focused.id || focused.getAttribute("href"));
   el.innerHTML = html;
   el._roomHtml = html;
-  if (key) [...el.querySelectorAll("a, button")].find((item) =>
+  if (key) [...el.querySelectorAll("a, button, [tabindex='-1']")].find((item) =>
     (item.id || item.getAttribute("href")) === key)?.focus({ preventScroll: true });
 }
 function setRoomText(el, value) {
@@ -3575,6 +3585,9 @@ function syncAgents(reveal = false) {
   renderAgentRows();
   drawAgentDetail(ready ? picked : null, ready);
   syncSheet(Boolean(ROOM.route.agent), Boolean(picked));
+  if (picked && reveal && !SHEET.matches && ROOM.agentOrigin?.href === location.hash && document.activeElement === document.body) {
+    $("agentSelectedTitle")?.focus({ preventScroll: true });
+  }
 }
 function agentRowHtml(row, index, selected) {
   const n = row.node;
@@ -4062,6 +4075,12 @@ $("boardLanes").addEventListener("click", (event) => {
 });
 
 window.addEventListener("hashchange", changeRoute);
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const link = event.target.closest('a[href^="#/agents?"]');
+  const page = link?.closest(".room-page");
+  if (page && page.id !== "agentsPage") ROOM.agentOrigin = { page, link, hash: location.hash, href: link.getAttribute("href") };
+});
 $("spendTabs").addEventListener("keydown", (event) => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   const i = spendTabLinks.indexOf(document.activeElement);

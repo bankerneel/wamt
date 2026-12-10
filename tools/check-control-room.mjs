@@ -1192,6 +1192,13 @@ async function run(cdp, outputDir) {
       await routeIs('agents');
       await backTo('#/board');
       await waitVisible(lane);
+      await size(...sizes[0]);
+      await dom((selector) => q(selector).focus({ preventScroll: true }), card);
+      await key('Enter', 13);
+      await routeIs('agents');
+      await until(() => evaluate('document.activeElement.id === "agentSelectedTitle"'), 'Agent heading receives desktop keyboard focus');
+      await backTo('#/board');
+      assert.equal(await dom((selector) => document.activeElement === q(selector), card), true, 'Back restores focus to the Board card');
     } finally {
       fixture = undefined;
     }
