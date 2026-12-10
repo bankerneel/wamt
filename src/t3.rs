@@ -3,7 +3,8 @@
 //! T3's schema is internal and undocumented, so every query lives here and
 //! `schema_problems` checks the tables and columns we depend on. Queries only
 //! return ids, titles, statuses, timestamps, model ids, tool names and
-//! numbers. Message text, tool inputs and outputs never leave SQLite.
+//! numbers, as well as recorded pull request metadata. Message text, tool
+//! inputs and outputs never leave SQLite.
 //! Each poll runs inside one short read transaction so T3's WAL checkpoints
 //! are never held back for long.
 
@@ -48,6 +49,53 @@ pub struct Pr {
     pub draft: bool,
     pub checks: Option<String>,
     pub review: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip)]
+    pub(crate) first_linked: Option<i64>,
+    #[serde(skip)]
+    pub(crate) snapshot_at: Option<i64>,
+    #[serde(skip)]
+    pub(crate) has_snapshot: bool,
+}
+
+impl Pr {
+    pub(crate) fn snapshot_rank(&self) -> (bool, bool, Option<i64>) {
+        (self.state.is_some(), self.has_snapshot, self.snapshot_at)
+    }
+}
+
+fn recorded_pr_url(url: String) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || url.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>' | '`'))
+    {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let port = if let Some(bracketed) = authority.strip_prefix('[') {
+        let (host, suffix) = bracketed.split_once(']')?;
+        host.parse::<std::net::Ipv6Addr>().ok()?;
+        suffix
+    } else {
+        let host = authority.split(':').next()?;
+        let mut labels = host.strip_suffix('.').unwrap_or(host).split('.');
+        if !labels.all(|label| {
+            !label.is_empty() && !label.starts_with('-') && !label.ends_with('-')
+                && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        }) {
+            return None;
+        }
+        &authority[host.len()..]
+    };
+    if !port.is_empty() {
+        let port = port.strip_prefix(':')?;
+        if !port.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        port.parse::<u16>().ok()?;
+    }
+    Some(url)
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -484,40 +532,70 @@ impl T3 {
         let prs_sql = "SELECT t.thread_id, json_extract(p.value,'$.number'), json_extract(p.value,'$.repository'),
               json_extract(p.value,'$.linkedAt'), json_extract(p.value,'$.snapshot.state'),
               json_extract(p.value,'$.snapshot.title'), json_extract(p.value,'$.snapshot.isDraft'),
-              json_extract(p.value,'$.snapshot.checksState'), json_extract(p.value,'$.snapshot.reviewDecision')
+              json_extract(p.value,'$.snapshot.checksState'), json_extract(p.value,'$.snapshot.reviewDecision'),
+              CASE json_type(p.value,'$.url') WHEN 'text' THEN json_extract(p.value,'$.url') END,
+              CASE json_type(p.value,'$.snapshot.url') WHEN 'text' THEN json_extract(p.value,'$.snapshot.url') END,
+              CASE json_type(p.value,'$.snapshot.updatedAt') WHEN 'text' THEN json_extract(p.value,'$.snapshot.updatedAt') END,
+              coalesce(json_type(p.value,'$.snapshot') = 'object', 0)
             FROM orchestration_v2_projection_threads t, json_each(t.payload_json,'$.pullRequests') p
-            WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1)";
+            WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1) AND p.type = 'object'";
         let mut prs: HashMap<String, Vec<Pr>> = HashMap::new();
         {
             let mut st = self.conn.prepare_cached(prs_sql)?;
             let it = st.query_map(params![only], |r| {
+                let linked = ts(r.get(3)?);
                 Ok((
                     r.get::<_, String>(0)?,
                     Pr {
                         n: r.get::<_, Option<i64>>(1)?.unwrap_or(0),
                         repo: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-                        linked: ts(r.get(3)?).unwrap_or(0),
+                        linked: linked.unwrap_or(0),
                         state: r.get(4)?,
                         title: r.get(5)?,
                         draft: r.get::<_, Option<i64>>(6)?.unwrap_or(0) != 0,
                         checks: r.get(7)?,
                         review: r.get(8)?,
+                        url: r.get::<_, Option<String>>(9)?.and_then(recorded_pr_url)
+                            .or(r.get::<_, Option<String>>(10)?.and_then(recorded_pr_url)),
+                        first_linked: linked,
+                        snapshot_at: ts(r.get(11)?),
+                        has_snapshot: r.get(12)?,
                     },
                 ))
             })?;
             for row in it.flatten() {
-                prs.entry(row.0).or_default().push(row.1);
+                if row.1.n > 0 && !row.1.repo.trim().is_empty() {
+                    prs.entry(row.0).or_default().push(row.1);
+                }
             }
         }
         if only.is_none() {
             self.threads.clear();
         }
         for mut t in rows {
-            t.prs = prs.remove(&t.id).unwrap_or_default();
-            t.prs.sort_by_key(|p| std::cmp::Reverse(p.linked));
-            // Same PR linked twice (relinks) shows once.
-            let mut seen = HashSet::new();
-            t.prs.retain(|p| seen.insert((p.repo.clone(), p.n)));
+            let mut links = prs.remove(&t.id).unwrap_or_default();
+            links.sort_by_key(|p| std::cmp::Reverse(p.linked));
+            let mut seen = HashMap::new();
+            for mut link in links {
+                let next = t.prs.len();
+                let index = *seen.entry((link.repo.clone(), link.n)).or_insert(next);
+                if index == next {
+                    t.prs.push(link);
+                    continue;
+                }
+                let current = &mut t.prs[index];
+                // Keep the latest link for existing activity counts and the
+                // earliest recorded link for workspace attribution.
+                let first = current.first_linked.into_iter().chain(link.first_linked).min();
+                if link.snapshot_rank() > current.snapshot_rank() {
+                    link.linked = current.linked;
+                    link.url = link.url.or_else(|| current.url.take());
+                    *current = link;
+                } else if current.url.is_none() {
+                    current.url = link.url;
+                }
+                current.first_linked = first;
+            }
             t.launcher = self.launch.get(&t.id).cloned();
             self.threads.insert(t.id.clone(), t);
         }
@@ -1262,6 +1340,55 @@ mod tests {
         assert_eq!(root.effort.as_deref(), Some("xhigh"));
         assert_eq!(root.prs.len(), 1);
         assert_eq!(root.prs[0].title.as_deref(), Some("Fix"));
+    }
+
+    #[test]
+    fn pr_metadata_refreshes_only_the_requested_thread() {
+        let path = fixture("pr-metadata", false);
+        let mut t = T3::open(&path).unwrap();
+        t.load_threads(None).unwrap();
+        let disk = Connection::open(&path).unwrap();
+        disk.execute(
+            "UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id='kid'",
+            [r#"{"pullRequests":[
+                {"number":8,"repository":"o/r","linkedAt":"2026-11-17T09:30:00Z",
+                 "url":"javascript:alert(1)","snapshot":{"url":"https://forge.example/o/r/pull/8","state":"open"}},
+                {"number":9,"repository":"o/r","url":{"value":"https://forge.example/o/r/pull/9"}},
+                {"number":10,"repository":"o/r","url":"HTTP://forge.example:8080/o/r/pull/10",
+                 "snapshot":{"url":"https://forge.example/o/r/different"}},
+                {"number":11},null,"malformed"
+            ]}"#],
+        ).unwrap();
+        t.load_threads(Some("kid")).unwrap();
+
+        let kid = &t.threads["kid"].prs;
+        assert_eq!(kid.iter().map(|pr| pr.n).collect::<Vec<_>>(), [8, 9, 10]);
+        assert_eq!(kid[0].url.as_deref(), Some("https://forge.example/o/r/pull/8"));
+        assert!(serde_json::to_value(&kid[1]).unwrap().get("url").is_none());
+        assert_eq!(kid[2].url.as_deref(), Some("HTTP://forge.example:8080/o/r/pull/10"));
+        assert_eq!(t.threads["orch"].prs[0].n, 7);
+
+        disk.execute("UPDATE orchestration_v2_projection_threads SET payload_json='{}' WHERE thread_id='kid'", []).unwrap();
+        t.load_threads(Some("kid")).unwrap();
+        assert!(t.threads["kid"].prs.is_empty());
+    }
+
+    #[test]
+    fn pr_metadata_accepts_only_safe_http_urls() {
+        for url in [
+            "https://example.test/o/r/pull/1?tab=checks#log",
+            "http://[2001:db8::1]:8080/r/1",
+        ] {
+            assert_eq!(recorded_pr_url(url.into()).as_deref(), Some(url));
+        }
+        for url in [
+            "javascript:alert(1)", "data:text/html,foo", "//example.test/pull/1", "https:///pull/1",
+            "https://user:pass@example.test/pull/1", "https://user%40example.test/pull/1",
+            "https://example.test\\evil/pull/1", "https://example.test/pull\n/1",
+            "https://example.test/pull/\"", "https://example.test:bad/pull/1", "https://./pull/1",
+        ] {
+            assert_eq!(recorded_pr_url(url.into()), None, "{url:?}");
+        }
     }
 
     #[test]

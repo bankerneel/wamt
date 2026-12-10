@@ -3,17 +3,18 @@
 //! subagents without threads) with recorded tokens per agent and today's
 //! run segments. Tokens come from T3's own provider-turn records, which
 //! cover every provider (Claude, Codex, OpenCode, Antigravity), unlike the
-//! transcript aggregates behind the plate. Only ids, titles, providers,
-//! models, statuses, times and token numbers ever reach the response.
+//! transcript aggregates behind the plate. The response contains metadata,
+//! including recorded pull request links, and token numbers.
 
 use serde::Serialize;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
-use crate::t3::{ActiveRun, Ev, LineageUsage, RunOutcome, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
+use crate::t3::{ActiveRun, Ev, LineageUsage, Pr, RunOutcome, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
 use crate::timeutil::{day_of, day_start_ms, MS_PER_DAY, MS_PER_HOUR};
 
 #[derive(Debug)]
@@ -43,7 +44,7 @@ struct Seg {
 }
 
 #[derive(Clone, Debug, Serialize)]
-struct NodeOut {
+struct NodeOut<'a> {
     id: String,
     /// The T3 thread behind this node, when it has one (built-in subagent
     /// leaves have none and cannot open a drill-down).
@@ -72,7 +73,8 @@ struct NodeOut {
     started: Option<i64>,
     finished: Option<i64>,
     segs: Vec<Seg>,
-    kids: Vec<NodeOut>,
+    prs: &'a [Pr],
+    kids: Vec<NodeOut<'a>>,
 }
 
 #[derive(Serialize)]
@@ -139,6 +141,17 @@ struct ProjectActivity {
 }
 
 #[derive(Serialize)]
+struct WorkspacePr {
+    #[serde(flatten)]
+    pr: Pr,
+    thread: Option<String>,
+    root_id: Option<String>,
+    thread_title: Option<String>,
+    project: Option<String>,
+    provider: Option<String>,
+}
+
+#[derive(Serialize)]
 struct Body<'a> {
     day_start: i64,
     day_end: i64,
@@ -146,7 +159,7 @@ struct Body<'a> {
     root_id: &'a str,
     totals: Totals,
     providers: Vec<ProviderOut>,
-    tree: NodeOut,
+    tree: NodeOut<'a>,
     #[serde(flatten)]
     workspace: Workspace<'a>,
 }
@@ -157,6 +170,7 @@ struct Workspace<'a> {
     attention: &'a [Attention],
     projects: &'a BTreeMap<String, ProjectActivity>,
     today_by_provider: &'a BTreeMap<String, i64>,
+    prs: &'a [WorkspacePr],
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -185,6 +199,7 @@ struct Ag {
     finished: Option<i64>,
     waiting_kind: Option<String>,
     segs: Vec<Seg>,
+    prs: Vec<Pr>,
 }
 
 fn status_of(live: bool, waiting: bool, failed: bool) -> &'static str {
@@ -346,6 +361,7 @@ pub struct Prepared {
     attention: Vec<Attention>,
     projects: BTreeMap<String, ProjectActivity>,
     today_by_provider: BTreeMap<String, i64>,
+    prs: Vec<WorkspacePr>,
 }
 
 impl Inputs<'_> {
@@ -458,6 +474,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
                 finished: outcome.filter(|r| !r.failed).map(|r| r.ended).or(m.settled),
                 waiting_kind: request.map(|w| w.kind.clone()),
                 segs,
+                prs: m.prs.clone(),
             },
         );
     }
@@ -501,6 +518,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             finished: (status == "done").then(|| s.completed.unwrap_or(s.updated)),
             waiting_kind: None,
             segs: Vec::new(),
+            prs: Vec::new(),
         });
     }
 
@@ -647,7 +665,64 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             id,
         }
     }).collect();
-    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider }
+    let prs = workspace_prs(threads, &agents);
+    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs }
+}
+
+fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String, Ag>) -> Vec<WorkspacePr> {
+    const MAX_WORKSPACE_PRS: usize = 40;
+
+    let mut grouped: HashMap<_, Vec<_>> = HashMap::new();
+    for thread in threads.values() {
+        for pr in &thread.prs {
+            grouped.entry((pr.repo.as_str(), pr.n)).or_default().push((thread, pr));
+        }
+    }
+    let mut rows: Vec<_> = grouped.into_iter().map(|(key, links)| {
+        let first = links.iter()
+            .filter_map(|&(thread, pr)| Some((pr.first_linked?, thread.id.as_str(), thread)))
+            .min_by_key(|&(at, id, _)| (at, id));
+        let linked = first.map(|(at, _, _)| at);
+        // An undated link can identify its own thread if there is only one.
+        let owner = first.map(|(_, _, thread)| thread)
+            .or_else(|| (links.len() == 1).then_some(links[0].0));
+        (key, linked, owner, links)
+    }).collect();
+    rows.sort_unstable_by_key(|&(key, linked, _, _)| (Reverse(linked), key));
+
+    rows.into_iter().take(MAX_WORKSPACE_PRS).map(|(_, linked, owner, links)| {
+        // Prefer a dated snapshot. With no snapshot time, the thread's
+        // projection time is the available freshness signal.
+        let freshest = |url_only: bool| links.iter().copied()
+            .filter(|(_, pr)| !url_only || pr.url.is_some())
+            .max_by_key(|&(thread, pr)| (pr.snapshot_rank(), thread.updated, pr.linked, Reverse(thread.id.as_str())))
+            .map(|(_, pr)| pr);
+        let mut pr = freshest(false).unwrap().clone();
+        pr.linked = linked.unwrap_or(0);
+        if pr.url.is_none() {
+            pr.url = freshest(true).and_then(|pr| pr.url.clone());
+        }
+
+        let root_id = owner.and_then(|thread| {
+            let mut agent = agents.get(&thread.id)?;
+            let mut seen = HashSet::new();
+            while let Some(parent) = agent.parent.as_deref().and_then(|id| agents.get(id)) {
+                if !seen.insert(parent.id.as_str()) {
+                    return None;
+                }
+                agent = parent;
+            }
+            Some(agent.id.clone())
+        });
+        WorkspacePr {
+            pr,
+            thread: owner.map(|t| t.id.clone()),
+            root_id,
+            thread_title: owner.map(|t| t.title.clone()),
+            project: owner.and_then(|t| t.project.clone()),
+            provider: owner.map(|t| t.provider.clone()),
+        }
+    }).collect()
 }
 
 impl Prepared {
@@ -657,6 +732,7 @@ impl Prepared {
             attention: &self.attention,
             projects: &self.projects,
             today_by_provider: &self.today_by_provider,
+            prs: &self.prs,
         }
     }
 
@@ -677,7 +753,7 @@ impl Prepared {
         &self,
         id: &str,
         stack: &mut HashSet<String>,
-    ) -> Option<NodeOut> {
+    ) -> Option<NodeOut<'_>> {
         let ag = self.agents.get(id)?;
         if !stack.insert(id.to_string()) {
             return None;
@@ -715,6 +791,7 @@ impl Prepared {
             started: ag.started,
             finished: ag.finished,
             segs: ag.segs.clone(),
+            prs: &ag.prs,
             kids: child_outs,
         })
     }
@@ -749,10 +826,11 @@ impl Prepared {
                 started: None,
                 finished: None,
                 segs: Vec::new(),
+                prs: &[],
                 kids: Vec::new(),
             }
         };
-        fn flatten<'a>(n: &'a NodeOut, out: &mut Vec<&'a NodeOut>) {
+        fn flatten<'a>(n: &'a NodeOut<'a>, out: &mut Vec<&'a NodeOut<'a>>) {
             out.push(n);
             for k in &n.kids {
                 flatten(k, out);
@@ -883,6 +961,86 @@ mod tests {
         let codex = v["providers"].as_array().unwrap().iter().find(|p| p["provider"] == "codex").unwrap();
         assert_eq!(codex["tokens"], 60);
         assert_eq!(codex["agents"], 1);
+    }
+
+    #[test]
+    fn workspace_pr_metadata_keeps_earliest_link_and_freshest_state() {
+        let p = fixture("workspace-prs");
+        let disk = Connection::open(&p).unwrap();
+        for (id, payload) in [
+            ("kid", r#"{"lineage":{"parentThreadId":"root"},"pullRequests":[
+                {"number":7,"repository":"o/r","linkedAt":"2026-11-17T08:35:00Z",
+                 "url":"https://forge.example/o/r/pull/7","snapshot":{"state":"open","updatedAt":"2026-11-17T08:50:00Z"}},
+                {"number":7,"repository":"o/r","linkedAt":"2026-11-17T11:00:00Z"},
+                {"number":8,"repository":"o/r","snapshot":{"state":"open"}},
+                {"number":9,"repository":"o/r","linkedAt":"2026-11-17T08:35:00Z"}
+            ]}"#),
+            ("solo", r#"{"pullRequests":[
+                {"number":7,"repository":"o/r","linkedAt":"2026-11-17T08:45:00Z",
+                 "snapshot":{"state":"merged","title":"Recorded title","isDraft":false,"checksState":"success",
+                 "reviewDecision":"approved","updatedAt":"2026-11-17T10:30:00Z","description":"private text"}},
+                {"number":8,"repository":"o/r","snapshot":{"state":"closed"}},
+                {"number":9,"repository":"o/r","linkedAt":"2026-11-17T08:35:00Z"},
+                {"number":10,"repository":"o/r","snapshot":{"isDraft":true}}
+            ]}"#),
+        ] {
+            disk.execute("UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id=?2", [payload, id]).unwrap();
+        }
+        disk.execute("UPDATE orchestration_v2_projection_threads SET updated_at='2026-11-17T11:30:00Z' WHERE thread_id='kid'", []).unwrap();
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let mut history = History::default();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let prepared = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        let cache = crate::lineage_cache::LineageCache::new(prepared);
+        let summary = cache.summary().unwrap();
+        let family = cache.render(Some("root")).unwrap();
+        assert!(!summary.contains("private text") && !family.contains("private text"));
+        let summary: serde_json::Value = serde_json::from_str(&summary).unwrap();
+        let family: serde_json::Value = serde_json::from_str(&family).unwrap();
+        assert_eq!(summary["prs"], family["prs"]);
+        let rows = summary["prs"].as_array().unwrap();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0], serde_json::json!({
+            "n": 7, "repo": "o/r", "linked": parse_ts_ms("2026-11-17T08:35:00Z").unwrap(),
+            "state": "merged", "title": "Recorded title", "draft": false, "checks": "success", "review": "approved",
+            "url": "https://forge.example/o/r/pull/7", "thread": "kid", "root_id": "root",
+            "thread_title": "Kid", "project": "demo", "provider": "codex"
+        }));
+        let kid_prs = family["tree"]["kids"][0]["prs"].as_array().unwrap();
+        assert_eq!(kid_prs.len(), 3);
+        assert_eq!(kid_prs[0]["linked"], parse_ts_ms("2026-11-17T11:00:00Z").unwrap());
+        assert_eq!(kid_prs[0]["state"], "open");
+        assert!(kid_prs[0].get("thread").is_none());
+        assert_eq!(rows[1]["n"], 9);
+        assert_eq!(rows[1]["thread"], "kid");
+        assert_eq!(rows[2]["n"], 8);
+        assert_eq!(rows[2]["state"], "open");
+        for field in ["thread", "root_id", "thread_title", "project", "provider"] {
+            assert!(rows[2][field].is_null());
+        }
+        assert_eq!(rows[3]["n"], 10);
+        assert_eq!(rows[3]["thread"], "solo");
+        assert_eq!(rows[3]["draft"], true);
+    }
+
+    #[test]
+    fn workspace_pr_metadata_caps_rows_without_trimming_node_links() {
+        let p = fixture("workspace-pr-cap");
+        let disk = Connection::open(&p).unwrap();
+        let prs: Vec<_> = (1..=45).map(|n| serde_json::json!({
+            "number": n, "repository": "o/r", "linkedAt": format!("2026-11-17T08:{n:02}:00Z")
+        })).collect();
+        disk.execute(
+            "UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id='root'",
+            [serde_json::json!({"pullRequests": prs}).to_string()],
+        ).unwrap();
+        let family = build_at(&p, Some("root"));
+        let rows = family["prs"].as_array().unwrap();
+        assert_eq!(rows.len(), 40);
+        assert_eq!(rows.first().unwrap()["n"], 45);
+        assert_eq!(rows.last().unwrap()["n"], 6);
+        assert_eq!(family["tree"]["prs"].as_array().unwrap().len(), 45);
     }
 
     #[test]
