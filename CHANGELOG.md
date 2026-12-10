@@ -10,6 +10,7 @@
 - Add a PRs view from T3's recorded links and a read-only Board with project lanes, seven-day Done history and lazy cards.
 - Shared lineage revisions refresh affected threads and wake browsers over SSE. The footer reports CPU as a share of the whole machine with a recent average and peak.
 - Streaming changes share a refresh window, and transient lineage read errors preserve the last agent view while updates retry.
+- Reconcile projection-only commits in short batches to spread out heavier lineage history reads.
 - Open in T3 links to the desktop thread when the local environment ID is available.
 - Windows support: the server builds and runs natively on Windows (file identity, process CPU/memory and timezone offset via hand-declared Win32 calls; USERPROFILE paths; both path separators in labels), and CI gains a windows-latest leg.
 - Release automation: pushing a version tag builds Windows, macOS and Linux assets, verifies their checksums on a draft release before publishing, updates the Homebrew formula in bankerneel/homebrew-tap, and builds a prebuilt Homebrew bottle (arm64) that pours without a compiler.
