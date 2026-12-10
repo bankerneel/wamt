@@ -60,6 +60,10 @@ pub struct Pr {
 }
 
 impl Pr {
+    pub fn is_open(&self) -> bool {
+        self.state.as_deref().is_some_and(|state| state.eq_ignore_ascii_case("open"))
+    }
+
     pub(crate) fn snapshot_rank(&self) -> (bool, bool, Option<i64>) {
         (self.state.is_some(), self.has_snapshot, self.snapshot_at)
     }

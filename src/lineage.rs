@@ -170,7 +170,7 @@ struct Workspace<'a> {
     attention: &'a [Attention],
     projects: &'a BTreeMap<String, ProjectActivity>,
     today_by_provider: &'a BTreeMap<String, i64>,
-    prs: &'a [WorkspacePr],
+    open_prs: &'a BTreeMap<String, usize>,
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -362,6 +362,7 @@ pub struct Prepared {
     projects: BTreeMap<String, ProjectActivity>,
     today_by_provider: BTreeMap<String, i64>,
     prs: Vec<WorkspacePr>,
+    open_prs: BTreeMap<String, usize>,
 }
 
 impl Inputs<'_> {
@@ -666,12 +667,28 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
         }
     }).collect();
     let prs = workspace_prs(threads, &agents);
-    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs }
+    let mut open_prs = BTreeMap::new();
+    for row in prs.iter().filter(|row| row.pr.is_open()) {
+        if let Some((_, lead)) = row.thread.as_ref().and_then(|id| ancestry(&agents, id)) {
+            *open_prs.entry(lead.id.clone()).or_insert(0) += 1;
+        }
+    }
+    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs, open_prs }
+}
+
+fn ancestry<'a>(agents: &'a HashMap<String, Ag>, id: &str) -> Option<(&'a Ag, &'a Ag)> {
+    let mut root = agents.get(id)?;
+    let mut lead = (root.edge == "launched").then_some(root);
+    let mut seen = HashSet::new();
+    while let Some(parent) = root.parent.as_ref().and_then(|id| agents.get(id)) {
+        if !seen.insert(parent.id.as_str()) { return None; }
+        root = parent;
+        if lead.is_none() && root.edge == "launched" { lead = Some(root); }
+    }
+    Some((root, lead.unwrap_or(root)))
 }
 
 fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String, Ag>) -> Vec<WorkspacePr> {
-    const MAX_WORKSPACE_PRS: usize = 40;
-
     let mut grouped: HashMap<_, Vec<_>> = HashMap::new();
     for thread in threads.values() {
         for pr in &thread.prs {
@@ -690,7 +707,7 @@ fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String,
     }).collect();
     rows.sort_unstable_by_key(|&(key, linked, _, _)| (Reverse(linked), key));
 
-    rows.into_iter().take(MAX_WORKSPACE_PRS).map(|(_, linked, owner, links)| {
+    rows.into_iter().map(|(_, linked, owner, links)| {
         // Prefer a dated snapshot. With no snapshot time, the thread's
         // projection time is the available freshness signal.
         let freshest = |url_only: bool| links.iter().copied()
@@ -703,17 +720,7 @@ fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String,
             pr.url = freshest(true).and_then(|pr| pr.url.clone());
         }
 
-        let root_id = owner.and_then(|thread| {
-            let mut agent = agents.get(&thread.id)?;
-            let mut seen = HashSet::new();
-            while let Some(parent) = agent.parent.as_deref().and_then(|id| agents.get(id)) {
-                if !seen.insert(parent.id.as_str()) {
-                    return None;
-                }
-                agent = parent;
-            }
-            Some(agent.id.clone())
-        });
+        let root_id = owner.and_then(|thread| ancestry(agents, &thread.id)).map(|(root, _)| root.id.clone());
         WorkspacePr {
             pr,
             thread: owner.map(|t| t.id.clone()),
@@ -732,12 +739,22 @@ impl Prepared {
             attention: &self.attention,
             projects: &self.projects,
             today_by_provider: &self.today_by_provider,
-            prs: &self.prs,
+            open_prs: &self.open_prs,
         }
     }
 
     pub fn render_summary(&self) -> Result<String, LineageErr> {
         serde_json::to_string(&self.workspace()).map_err(|_| LineageErr::Db)
+    }
+
+    pub fn render_prs(&self) -> Result<String, LineageErr> {
+        #[derive(Serialize)]
+        struct PullRequests<'a> {
+            prs: &'a [WorkspacePr],
+            #[serde(flatten)]
+            workspace: Workspace<'a>,
+        }
+        serde_json::to_string(&PullRequests { prs: &self.prs, workspace: self.workspace() }).map_err(|_| LineageErr::Db)
     }
 
     /// Resolves the default family and accepts any known node as an explicit root.
@@ -995,11 +1012,13 @@ mod tests {
         let cache = crate::lineage_cache::LineageCache::new(prepared);
         let summary = cache.summary().unwrap();
         let family = cache.render(Some("root")).unwrap();
-        assert!(!summary.contains("private text") && !family.contains("private text"));
+        let pull_requests = cache.prs().unwrap();
+        assert!(!pull_requests.contains("private text") && !family.contains("private text"));
         let summary: serde_json::Value = serde_json::from_str(&summary).unwrap();
         let family: serde_json::Value = serde_json::from_str(&family).unwrap();
-        assert_eq!(summary["prs"], family["prs"]);
-        let rows = summary["prs"].as_array().unwrap();
+        let pull_requests: serde_json::Value = serde_json::from_str(&pull_requests).unwrap();
+        assert!(summary.get("prs").is_none() && family.get("prs").is_none());
+        let rows = pull_requests["prs"].as_array().unwrap();
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0], serde_json::json!({
             "n": 7, "repo": "o/r", "linked": parse_ts_ms("2026-11-17T08:35:00Z").unwrap(),
@@ -1025,7 +1044,7 @@ mod tests {
     }
 
     #[test]
-    fn workspace_pr_metadata_caps_rows_without_trimming_node_links() {
+    fn all_pull_requests_are_available_on_demand() {
         let p = fixture("workspace-pr-cap");
         let disk = Connection::open(&p).unwrap();
         let prs: Vec<_> = (1..=45).map(|n| serde_json::json!({
@@ -1035,11 +1054,16 @@ mod tests {
             "UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id='root'",
             [serde_json::json!({"pullRequests": prs}).to_string()],
         ).unwrap();
-        let family = build_at(&p, Some("root"));
-        let rows = family["prs"].as_array().unwrap();
-        assert_eq!(rows.len(), 40);
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let prepared = load(&t3, 0, now, &mut History::default()).unwrap().prepare(&t3.threads);
+        let pull_requests: serde_json::Value = serde_json::from_str(&prepared.render_prs().unwrap()).unwrap();
+        let rows = pull_requests["prs"].as_array().unwrap();
+        assert_eq!(rows.len(), 45);
         assert_eq!(rows.first().unwrap()["n"], 45);
-        assert_eq!(rows.last().unwrap()["n"], 6);
+        assert_eq!(rows.last().unwrap()["n"], 1);
+        let family: serde_json::Value = serde_json::from_str(&prepared.render(Some("root")).unwrap()).unwrap();
         assert_eq!(family["tree"]["prs"].as_array().unwrap().len(), 45);
     }
 

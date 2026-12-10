@@ -12,19 +12,20 @@ pub struct LineageCache {
     prepared: Prepared,
     bodies: Mutex<VecDeque<(String, Arc<String>)>>,
     summary: OnceLock<Arc<String>>,
+    prs: OnceLock<Arc<String>>,
 }
 
 impl LineageCache {
     pub fn new(prepared: Prepared) -> Self {
-        Self { prepared, bodies: Mutex::new(VecDeque::new()), summary: OnceLock::new() }
+        Self { prepared, bodies: Mutex::new(VecDeque::new()), summary: OnceLock::new(), prs: OnceLock::new() }
     }
 
     pub fn summary(&self) -> Result<Arc<String>, LineageErr> {
-        if let Some(body) = self.summary.get() {
-            return Ok(body.clone());
-        }
-        let body = Arc::new(self.prepared.render_summary()?);
-        Ok(self.summary.get_or_init(|| body).clone())
+        cached_body(&self.summary, || self.prepared.render_summary())
+    }
+
+    pub fn prs(&self) -> Result<Arc<String>, LineageErr> {
+        cached_body(&self.prs, || self.prepared.render_prs())
     }
 
     pub fn render(&self, root: Option<&str>) -> Result<Arc<String>, LineageErr> {
@@ -45,4 +46,15 @@ impl LineageCache {
         }
         Ok(body)
     }
+}
+
+fn cached_body(
+    cell: &OnceLock<Arc<String>>,
+    render: impl FnOnce() -> Result<String, LineageErr>,
+) -> Result<Arc<String>, LineageErr> {
+    if let Some(body) = cell.get() {
+        return Ok(body.clone());
+    }
+    let body = Arc::new(render()?);
+    Ok(cell.get_or_init(|| body).clone())
 }

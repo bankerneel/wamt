@@ -662,6 +662,24 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-milestones { margin: 7px 0 0; padding-inline-start: 18px; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; }
 .agent-milestones li { padding: 3px 0; }
 .agent-milestones time { color: var(--ink); font-variant-numeric: tabular-nums; }
+.prs-page { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 13px; height: calc(100dvh - var(--top) - var(--tabs)); padding: 20px 22px 18px; }
+.prs-groups { min-height: 0; overflow: auto; scrollbar-width: thin; }
+.prs-group { margin-bottom: 12px; padding: 12px 14px; }
+.prs-group h2 { margin: 0 0 9px; font: 800 15px/1.25 "Archivo", sans-serif; overflow-wrap: anywhere; }
+.prs-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px minmax(88px, auto) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.prs-row strong, .prs-repo { overflow-wrap: anywhere; }
+.prs-repo, .prs-state { display: block; color: var(--ink-soft); font-size: 12px; }
+.prs-state[data-state="open"] { color: var(--accent-ink); font-weight: 750; }
+.prs-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 4px; font-size: 12px; }
+.prs-actions a, .agent-prs a { color: var(--accent-ink); }
+.agent-prs { list-style: none; margin: 5px 0 0; padding: 0; }
+.agent-prs li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rule); padding: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
+.room-pr-badge { color: var(--accent-ink); font-size: 11px; font-weight: 750; white-space: nowrap; }
+@media (max-width: 690px) {
+  .prs-page { padding: 12px 9px; }
+  .prs-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 5px; }
+  .prs-actions { justify-self: start; }
+}
 .spend-page { max-width: none; margin: 0; padding-top: 20px; }
 .spend-page > h1 { margin-bottom: 4px; }
 .spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
@@ -771,7 +789,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <a class="room-link" href="#/now" data-route="now" title="Now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg><span>Now</span></a>
       <a class="room-link" href="#/agents" data-route="agents" title="Agents"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2 16v-2a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2m1-12a2.5 2.5 0 0 1 0 5m1 2a3 3 0 0 1 4 3v2"/></svg><span>Agents</span></a>
       <a class="room-link" href="#/spend" data-route="spend" title="Spend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/></svg><span>Spend</span></a>
-      <span class="room-link" aria-disabled="true" title="Pull requests coming soon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span><small>soon</small></span>
+      <a class="room-link" href="#/prs" data-route="prs" title="Pull requests"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span></a>
       <span class="room-link" aria-disabled="true" title="Board coming soon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span><small>soon</small></span>
     </nav>
     <section class="room-projects" aria-labelledby="roomProjectsTitle">
@@ -860,6 +878,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           <button id="closeAgent" type="button" aria-label="Close agent details">Close</button>
           <div id="agentDetailBody"><p class="room-empty">Select an agent to see its activity.</p></div>
         </section>
+      </div>
+    </section>
+
+    <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
+      <header class="now-head"><h1 id="prsHeading">Pull requests</h1></header>
+      <div class="prs-groups" id="prsGroups" tabindex="0" aria-label="Pull requests by project">
+        <p class="room-empty">Reading recorded pull requests</p>
       </div>
     </section>
 
@@ -2908,7 +2933,7 @@ const LIN_STEPS = new Map([
 // One shell and one active route. Agent links also work when copied or opened in a new tab.
 const ROOM = {
   route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
-  familyStale: false, waitingIds: null,
+  familyStale: false, waitingIds: null, prs: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
   nextExpiry: Infinity
@@ -2946,6 +2971,7 @@ function readRoute() {
   const params = new URLSearchParams(query);
   if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
   if (name === "spend") return { name };
+  if (name === "prs") return { name };
   return { name: "now", project: params.get("project") };
 }
 function agentHref(familyId, agentId) {
@@ -2967,7 +2993,7 @@ function changeRoute() {
   const previous = ROOM.route;
   ROOM.route = route;
   document.body.dataset.route = route.name;
-  for (const name of ["now", "agents", "spend"]) $(name + "Page").hidden = name !== route.name;
+  for (const name of ["now", "agents", "spend", "prs"]) $(name + "Page").hidden = name !== route.name;
   if (previous && !drillEl.hidden) closeDrill();
   for (const link of routeLinks) {
     if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
@@ -2990,6 +3016,7 @@ function changeRoute() {
   } else {
     syncSheet(false);
     if (route.name === "spend") drawSpend();
+    else if (route.name === "prs") { drawPullRequests(); loadLineage(); }
     else { drawNow(); renderFeed(); }
   }
   drawShell();
@@ -3073,7 +3100,8 @@ function populateSummary(data) {
     const names = new Intl.ListFormat("en").format(added.map((node) => node.title));
     setRoomText($("attentionNotice"), names + (added.length === 1 ? " is waiting for you." : " are waiting for you."));
   }
-  ROOM.summary = { attention, projects: data.projects ?? fallbackProjects, today: data.today_by_provider ?? {} };
+  ROOM.summary = { attention, projects: data.projects ?? fallbackProjects,
+    today: data.today_by_provider ?? {}, openPrs: data.open_prs ?? {} };
   if (!document.hidden) drawShell();
 }
 function providerToday() {
@@ -3179,7 +3207,7 @@ function workingLead(node) {
   if (node.edge === "launched") return node;
   return node.path.findLast((entry) => entry.edge === "launched") || node.path[0] || node;
 }
-function workRow(node, root, helper = false) {
+function workRow(node, root, helper = false, open = 0) {
   const live = node.status === "live";
   const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
   const step = live && stepText(node);
@@ -3188,7 +3216,7 @@ function workRow(node, root, helper = false) {
     <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
       ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
       <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-state">${state}</span>
-      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}
+      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}${prBadge(open)}
     </a></div>`;
 }
 function drawRunning(summary, scope) {
@@ -3206,7 +3234,7 @@ function drawRunning(summary, scope) {
   }
   const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, groups]) =>
     `<section class="project-lane"><h3>${esc(projectName(project))}</h3>${[...groups.values()].map(({ lead, root, helpers }) =>
-      workRow(lead, root) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
+      workRow(lead, root, false, summary.openPrs[lead.id]) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
   const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
     .sort(([a], [b]) => a.localeCompare(b));
   const quietText = ([name, state]) => `${esc(projectName(name))}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
@@ -3397,6 +3425,55 @@ function agentMilestones(thread) {
     `<li><time>${hhmm(event.ts)}</time> ${feedText(event).t}</li>`).join("")}</ol>`
     : '<p class="room-empty">No recent milestones recorded.</p>';
 }
+const prState = (pr) => String(pr.state || "").toLowerCase();
+const isOpenPr = (pr) => prState(pr) === "open";
+function prStateLabel(pr) {
+  if (isOpenPr(pr) && pr.draft) return "Draft";
+  const state = prState(pr);
+  return state ? state[0].toUpperCase() + state.slice(1) : "State unavailable";
+}
+function prBadge(count) {
+  return count ? `<span class="room-pr-badge">${count} ${count === 1 ? "PR" : "PRs"} open</span>` : "";
+}
+function prUrl(pr) {
+  try {
+    const url = new URL(pr.url);
+    if (!url.username && !url.password && ["https:", "http:"].includes(url.protocol)) return url.href;
+  } catch (_) { /* No recorded URL. */ }
+  return "";
+}
+function prExternalLink(pr) {
+  const url = prUrl(pr);
+  return url ? `<a data-pr-url href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open PR</a>` : "";
+}
+function drawPullRequests() {
+  const host = $("prsGroups");
+  if (!ROOM.prs) {
+    setRoomText(host, ROOM.lineageError ? "Could not read pull requests." : "Reading recorded pull requests");
+    return;
+  }
+  const byProject = new Map();
+  for (const pr of ROOM.prs) {
+    const project = pr.project || UNFILED;
+    if (!byProject.has(project)) byProject.set(project, []);
+    byProject.get(project).push(pr);
+  }
+  const stateRank = { open: 0, merged: 1, closed: 2 };
+  const groups = [...byProject].sort(([a, aa], [b, bb]) => Number(bb.some(isOpenPr)) - Number(aa.some(isOpenPr)) || a.localeCompare(b));
+  setRoomHtml(host, groups.map(([project, prs]) => `<section class="room-panel prs-group"><h2>${esc(projectName(project))}</h2>
+    ${prs.sort((a, b) => (stateRank[prState(a)] ?? 3) - (stateRank[prState(b)] ?? 3) || b.linked - a.linked).map((pr) => {
+      const t3 = t3Href(pr.thread);
+      return `<article class="prs-row">
+        <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span></div>
+        <span class="prs-state" data-state="${esc(prState(pr))}">${esc(prStateLabel(pr))}</span>
+        ${pr.linked ? `<span class="prs-state" title="${esc(new Date(pr.linked).toLocaleString())}">Linked ${timeLabel(pr.linked)}</span>` : '<span class="prs-state">Link time unavailable</span>'}
+        <div class="prs-actions">${pr.root_id && pr.thread
+          ? `<a data-pr-agent href="${esc(agentHref(pr.root_id, pr.thread))}" title="First thread that linked this PR">${esc(pr.thread_title || "View agent")}</a>`
+          : '<span class="prs-state">Thread unavailable</span>'}
+        ${t3 ? `<a data-pr-t3 href="${esc(t3)}">Open in T3</a>` : ""}${prExternalLink(pr)}</div>
+      </article>`;
+    }).join("")}</section>`).join("") || '<p class="room-empty">No pull requests recorded by T3.</p>');
+}
 function runDurationToday(node, data) {
   let total = 0;
   let end = data.day_start;
@@ -3469,6 +3546,10 @@ function drawAgentDetail(node, ready) {
       ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
       '<p class="room-empty">No helpers.</p>'}
       ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
+    <section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge((node.prs || []).filter(isOpenPr).length)}</h3>
+      ${node.prs?.length ? `<ul class="agent-prs">${node.prs.map((pr) => `<li>
+        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small></span>
+        ${prExternalLink(pr)}</li>`).join("")}</ul>` : '<p class="room-empty">No pull requests linked to this agent.</p>'}</section>
     <section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${agentMilestones(node.thread)}</div></section>
     ${node.thread ? `<div class="agent-actions">
       <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
@@ -3496,15 +3577,18 @@ function closeAgent() {
 
 async function loadLineage({ update = false } = {}) {
   if (document.hidden) { ROOM.refresh = true; return; }
-  const wantsFamily = ROOM.route?.name === "agents";
+  const route = ROOM.route?.name;
+  const wantsFamily = route === "agents";
   const root = wantsFamily ? ROOM.route.family : null;
-  if (!update && ROOM.summary && (!wantsFamily || !ROOM.familyStale && ROOM.family && (!root || root === ROOM.family.root_id))) return;
-  const key = wantsFamily ? root ?? "default-family" : "workspace";
+  const cached = route === "prs" ? ROOM.prs : wantsFamily
+    ? !ROOM.familyStale && ROOM.family && (!root || root === ROOM.family.root_id) : ROOM.summary;
+  if (!update && cached) return;
+  const key = wantsFamily ? root ?? "default-family" : route === "prs" ? "prs" : "workspace";
   if (ROOM.requested === key) { ROOM.refresh ||= update; return; }
   ROOM.requested = key;
   const request = ++ROOM.request;
   ROOM.refresh = false;
-  const source = DEMO ? "/assets/demo/lineage.json" : wantsFamily ? "/api/lineage" : "/api/lineage?summary=1";
+  const source = DEMO ? "/assets/demo/lineage.json" : wantsFamily ? "/api/lineage" : route === "prs" ? "/api/lineage?prs=1" : "/api/lineage?summary=1";
   try {
     const response = await fetch(source + (!DEMO && root ? "?root=" + encodeURIComponent(root) : ""));
     if (request !== ROOM.request) return;
@@ -3515,6 +3599,8 @@ async function loadLineage({ update = false } = {}) {
     const family = fixture ? { ...data, ...fixture } : data;
     if (DEMO && root && !fixture && root !== data.root_id) throw Error("Could not find the family");
     ROOM.lineageError = false;
+    if (route === "prs") ROOM.prs = data.prs || [];
+    else if (update) ROOM.prs = null;
     const newFamily = ROOM.family?.root_id !== family.root_id;
     const previousSelection = ROOM.nodes.has(ROOM.route?.agent);
     if (wantsFamily || DEMO && !ROOM.family) {
@@ -3522,12 +3608,14 @@ async function loadLineage({ update = false } = {}) {
       ROOM.familyStale = false;
     } else ROOM.familyStale ||= update;
     populateSummary(data);
+    if (ROOM.route?.name === "prs") drawPullRequests();
     syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update || !previousSelection));
   } catch (_) {
     if (request === ROOM.request) {
       ROOM.lineageError = true;
       if (!document.hidden) {
         if (ROOM.route?.name === "now") drawNow();
+        if (ROOM.route?.name === "prs") drawPullRequests();
         syncAgents();
       }
     }
