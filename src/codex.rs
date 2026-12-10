@@ -507,7 +507,7 @@ impl CodexTail {
                 false
             }
             CLine::Limit(l) => {
-                if self.limit.as_ref().map_or(true, |o| l.ts >= o.ts) && self.limit.as_ref() != Some(&l) {
+                if self.limit.as_ref().is_none_or(|o| l.ts >= o.ts) && self.limit.as_ref() != Some(&l) {
                     self.limit = Some(l);
                     self.agg.dirty = true;
                     true

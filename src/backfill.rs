@@ -60,6 +60,8 @@ struct Acc {
 }
 
 impl Acc {
+    // One flat call per parsed response; a parameter struct would only restate the line's fields.
+    #[allow(clippy::too_many_arguments)]
     fn add(&mut self, tok: &Tokens, model: &str, fast: bool, ts_ms: i64, day: i32, off: i32, project: &str, codex: bool) {
         self.t[0] += tok.input;
         self.t[1] += tok.output;
@@ -399,6 +401,6 @@ mod tests {
         assert_eq!(m.first().copied(), Some(TODAY - BACKFILL_OLDEST));
         assert_eq!(m.last().copied(), Some(TODAY - BACKFILL_NEWEST));
         assert_eq!(m.len(), (BACKFILL_OLDEST - BACKFILL_NEWEST + 1) as usize);
-        assert_eq!(parse_ts_ms("2026-11-17T00:00:00Z").is_some(), true);
+        assert!(parse_ts_ms("2026-11-17T00:00:00Z").is_some());
     }
 }

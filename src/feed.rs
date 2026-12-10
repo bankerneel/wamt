@@ -209,7 +209,7 @@ impl FeedBuilder {
                     None => g.tools.push((label, 1)),
                 }
                 let mut tools = g.tools.clone();
-                tools.sort_by(|a, b| b.1.cmp(&a.1));
+                tools.sort_by_key(|t| std::cmp::Reverse(t.1));
                 let (gid, first, count) = (g.id.clone(), g.first, g.count);
                 let mut it = self.base(ev, "tools", threads);
                 it.id = gid;

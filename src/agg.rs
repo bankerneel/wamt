@@ -465,7 +465,7 @@ impl Agg {
         }
         for &m in self.mins.range(from_minute..).map(|(k, _)| k) {
             let t = m * MS_PER_MIN;
-            if out.last().map_or(true, |w| t >= w.1) {
+            if out.last().is_none_or(|w| t >= w.1) {
                 let anchored = anchors.iter().copied().filter(|r| r - WINDOW_MS <= t && t < *r).max();
                 let (s, a) = match anchored {
                     Some(r) => (r - WINDOW_MS, true),
@@ -654,12 +654,12 @@ mod seen_codec {
             };
             let bytes = decode(body).ok_or_else(|| serde::de::Error::custom("bad seen encoding"))?;
             if narrow {
-                for c in bytes.chunks_exact(4) {
-                    m.insert(u32::from_le_bytes(c.try_into().unwrap()) as u64, day);
+                for c in bytes.as_chunks::<4>().0 {
+                    m.insert(u32::from_le_bytes(*c) as u64, day);
                 }
             } else {
-                for c in bytes.chunks_exact(8) {
-                    m.insert(u64::from_le_bytes(c.try_into().unwrap()), day);
+                for c in bytes.as_chunks::<8>().0 {
+                    m.insert(u64::from_le_bytes(*c), day);
                 }
             }
         }

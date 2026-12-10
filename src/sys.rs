@@ -167,8 +167,8 @@ pub fn memory_bytes() -> u64 {
     #[cfg(windows)]
     {
         // Resident set (working set), the closest match to VmRSS.
-        let mut counters = win::MemCounters::default();
-        counters.cb = std::mem::size_of::<win::MemCounters>() as u32;
+        let cb = std::mem::size_of::<win::MemCounters>() as u32;
+        let mut counters = win::MemCounters { cb, ..Default::default() };
         // SAFETY: we pass a struct we own, sized via its cb field.
         let rc = unsafe { win::GetProcessMemoryInfo(win::GetCurrentProcess(), &mut counters, counters.cb) };
         if rc != 0 { counters.working_set as u64 } else { 0 }
@@ -229,7 +229,12 @@ impl Sys {
         if wall < 5.0 {
             return;
         }
-        let cpu = cpu_seconds();
+        self.record(now, wall, cpu_seconds());
+    }
+
+    /// Folds one reading of total process CPU time, taken `wall` seconds
+    /// after the previous one, into the current, one-minute and peak figures.
+    fn record(&mut self, now: Instant, wall: f64, cpu: f64) {
         self.cpu_pct = ((cpu - self.last_cpu) / wall * 100.0).max(0.0);
         self.cpu_machine_pct = machine_percent(self.cpu_pct, self.processors);
         self.last_cpu = cpu;
@@ -253,12 +258,73 @@ impl Sys {
 
 #[cfg(test)]
 mod tests {
-    use super::machine_percent;
+    use super::{machine_percent, Sys};
+    use std::time::{Duration, Instant};
 
     #[test]
     fn cpu_percentage_uses_the_whole_machine() {
         assert!((machine_percent(35.1, 22) - 1.59545).abs() < 0.00001);
         assert_eq!(machine_percent(2200.0, 22), 100.0);
         assert_eq!(machine_percent(50.0, 0), 50.0);
+    }
+
+    /// A four-processor sampler with no CPU used yet, fed synthetic readings.
+    fn sampler() -> Sys {
+        let mut sys = Sys::new();
+        sys.processors = 4;
+        sys.last_cpu = 0.0;
+        sys
+    }
+
+    fn close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn minute_average_weights_samples_by_length_and_keeps_the_peak() {
+        let mut sys = sampler();
+        let start = Instant::now();
+        // 2 CPU seconds in 10 s: 20% of a core, 5% of the machine.
+        sys.record(start, 10.0, 2.0);
+        close(sys.cpu_pct, 20.0);
+        close(sys.cpu_machine_pct, 5.0);
+        close(sys.cpu_minute_pct, 5.0);
+        close(sys.cpu_peak_pct, 5.0);
+        // 12 more in 30 s: 10% of the machine, three times the weight.
+        sys.record(start + Duration::from_secs(30), 30.0, 14.0);
+        close(sys.cpu_machine_pct, 10.0);
+        close(sys.cpu_minute_pct, 8.75);
+        close(sys.cpu_peak_pct, 10.0);
+        // An idle reading lowers the average and leaves the peak.
+        sys.record(start + Duration::from_secs(40), 10.0, 14.0);
+        close(sys.cpu_machine_pct, 0.0);
+        close(sys.cpu_minute_pct, 7.0);
+        close(sys.cpu_peak_pct, 10.0);
+    }
+
+    #[test]
+    fn only_the_last_minute_counts_towards_the_average_and_peak() {
+        let mut sys = sampler();
+        let start = Instant::now();
+        sys.record(start, 40.0, 160.0);
+        close(sys.cpu_peak_pct, 100.0);
+        // 30 s later only 30 of the busy sample's 40 s are inside the window.
+        sys.record(start + Duration::from_secs(30), 30.0, 160.0);
+        close(sys.cpu_minute_pct, 50.0);
+        close(sys.cpu_peak_pct, 100.0);
+        // At exactly 60 s the busy sample is gone, from the peak too.
+        sys.record(start + Duration::from_secs(60), 30.0, 160.0);
+        close(sys.cpu_minute_pct, 0.0);
+        close(sys.cpu_peak_pct, 0.0);
+        assert_eq!(sys.samples.len(), 2);
+    }
+
+    #[test]
+    fn a_cpu_clock_that_goes_backwards_reads_as_idle() {
+        let mut sys = sampler();
+        sys.last_cpu = 5.0;
+        sys.record(Instant::now(), 5.0, 0.0);
+        close(sys.cpu_pct, 0.0);
+        close(sys.cpu_minute_pct, 0.0);
     }
 }
