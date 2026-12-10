@@ -1208,8 +1208,8 @@ async function run(cdp, outputDir) {
         const boardClick = await openRoute('board', () => routeReady('board'));
         await measure('board', 'board', boardClick, null, { tiny: 2, synthetic: synthetic.cards.length }[mode]);
         if (mode === 'synthetic') {
-          const lane = '#boardLanes [data-board-lane][data-project="Synthetic board project"]';
-          assert.match(await text(lane), /\b(?:2000|2,000)\b/, 'Board represents all 2,000 synthetic cards');
+          const counts = '#boardLanes [data-board-lane][data-project="Synthetic board project"] .board-lane-counts';
+          assert.match(await text(counts), /\b(?:2000|2,000)\b/, 'Board represents all 2,000 synthetic cards');
         }
         assert.deepEqual(layoutErrors, [], 'Every measured route and tab fits its viewport');
       });
