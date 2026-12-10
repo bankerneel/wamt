@@ -14,12 +14,32 @@ import { parseArgs } from 'node:util';
 const origin = 'http://127.0.0.1:17317';
 const lineagePath = '/assets/demo/lineage.json';
 const sizes = [[1440, 900], [1280, 800], [390, 844]];
-const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage' };
+const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage', prs: '#prsPage', board: '#boardPage' };
 const agentRows = '#agentList [data-agent-row]';
+const boardCards = '#boardLanes [data-board-card]';
+const spendLinks = '#spendPage a[href^="#/spend/"]';
 const viewButton = (view) => `[data-agent-view="${view}"]`;
-const nav = (route) => `.room-nav a[href="#/${route}"]`;
+const nav = (route) => `.room-nav a[data-route="${route}"], .room-nav a[href="#/${route}"]`;
 const report = { checks: [], clicks: [], metrics: [], screenshots: [] };
 const round = (value) => Math.round(value * 10) / 10;
+const encode = (body) => Buffer.from(JSON.stringify(body)).toString('base64');
+const routeName = (route) => route.split(/[/?]/)[0] || 'now';
+const DAY = 24 * 60 * 60 * 1000;
+
+function fixturePr(rootId, agent, at, n = 17) {
+  return {
+    n, repo: 'wamt-check/control-room', linked: at, state: 'open', draft: false,
+    title: 'Exercise the recorded pull request links', url: `https://example.invalid/wamt-check/control-room/pull/${n}`,
+    thread: agent.thread, root_id: rootId, thread_title: agent.title, project: agent.project, provider: agent.provider,
+  };
+}
+
+function fixtureCard(rootId, agent, status, activity) {
+  return {
+    id: agent.id, root_id: rootId, title: agent.title, project: agent.project, provider: agent.provider,
+    model: agent.model, tokens: agent.own, status, activity,
+  };
+}
 
 function edgePath() {
   const standardPaths = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA]
@@ -106,8 +126,12 @@ function syntheticLineage(demo) {
   tree.own = 1000;
   tree.subtree = count * 1000;
   const totals = { agents: count, tokens: tree.subtree, live: count / 2, waiting: 0, failed: 0 };
+  const syntheticProject = 'Synthetic board project';
+  const boardAgents = [tree, ...tree.kids.flatMap((node) => [node, ...node.kids])];
+  const cards = boardAgents.map((node) => fixtureCard(tree.id, { ...node, project: syntheticProject },
+    'working', node.last_activity));
   return {
-    ...demo, root_id: tree.id, tree, totals, families: [], attention: [],
+    ...demo, root_id: tree.id, tree, totals, families: [], attention: [], prs: [], cards,
     roots: [{ ...demo.roots[0], id: tree.id, title: tree.title, agents: count, tokens: totals.tokens }],
     providers: [{ provider: tree.provider, instance: tree.instance, agents: count, tokens: totals.tokens }],
   };
@@ -116,6 +140,7 @@ function syntheticLineage(demo) {
 async function run(cdp, outputDir) {
   const send = cdp.send.bind(cdp);
   let fixture;
+  let snapshotFixture;
   let lineageMiss;
   let intercepted = 0;
   let interceptionError;
@@ -123,19 +148,26 @@ async function run(cdp, outputDir) {
 
   cdp.events.set('Fetch.requestPaused', ({ requestId, request }) => {
     const url = new URL(request.url);
-    if (url.origin === origin && url.pathname === '/api/lineage' && url.searchParams.get('root') === lineageMiss?.root) {
-      const body = lineageMiss.body;
+    let body;
+    let responseCode = 200;
+    if (url.origin === origin) {
+      if (url.pathname === '/api/lineage' && url.searchParams.get('root') === lineageMiss?.root) {
+        body = lineageMiss.body || encode({});
+        if (!lineageMiss.body) responseCode = 404;
+      } else if (url.pathname === lineagePath && fixture) {
+        intercepted++;
+        body = fixture;
+      } else if (snapshotFixture && url.pathname === '/api/state') {
+        body = snapshotFixture.state;
+      } else if (snapshotFixture && url.pathname === '/api/lineage') {
+        body = snapshotFixture.lineage;
+      }
+    }
+    if (body) {
       void send('Fetch.fulfillRequest', {
-        requestId, responseCode: body ? 200 : 404,
+        requestId, responseCode,
         responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-        body: Buffer.from(body || '{}').toString('base64'),
-      }).catch((error) => { interceptionError = error; });
-    } else if (url.origin === origin && url.pathname === lineagePath && fixture) {
-      intercepted++;
-      void send('Fetch.fulfillRequest', {
-        requestId, responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-        body: fixture,
+        body,
       }).catch((error) => { interceptionError = error; });
     } else {
       void send('Fetch.continueRequest', { requestId }).catch((error) => { interceptionError = error; });
@@ -144,7 +176,8 @@ async function run(cdp, outputDir) {
   await send('Page.enable');
   await send('Network.enable');
   await send('Network.setCacheDisabled', { cacheDisabled: true });
-  await send('Fetch.enable', { patterns: [{ urlPattern: `${origin}${lineagePath}*` }, { urlPattern: `${origin}/api/lineage?root=*` }] });
+  await send('Fetch.enable', { patterns: [lineagePath, '/api/lineage', '/api/state'].map((path) =>
+    ({ urlPattern: `${origin}${path}*` })) });
   await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'granted', origin });
 
   async function evaluate(expression) {
@@ -159,8 +192,9 @@ async function run(cdp, outputDir) {
   const dom = (fn, ...args) => evaluate(`(() => {
     const q = (selector) => document.querySelector(selector);
     const all = (selector) => [...document.querySelectorAll(selector)];
-    const visible = (el) => !!el && el.getClientRects().length > 0
-      && getComputedStyle(el).visibility === 'visible';
+    const visible = (el) => !!el && getComputedStyle(el).visibility === 'visible'
+      && !el.closest('details:not([open]) > :not(summary)')
+      && [...el.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
     return (${fn})(...${JSON.stringify(args)});
   })()`);
   const visible = (selector) => dom((sel) => visible(q(sel)), selector);
@@ -171,6 +205,7 @@ async function run(cdp, outputDir) {
   const html = (selector) => dom((sel) => q(sel)?.innerHTML, selector);
   const waitVisible = (selector) => until(() => visible(selector), selector);
   const frames = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+  const hrefSelector = (href) => `a[href=${JSON.stringify(href)}]`;
 
   async function check(name, action) {
     context = name;
@@ -213,7 +248,7 @@ async function run(cdp, outputDir) {
         return false;
       }
     }, `the ${mode} document to load`);
-    await routeIs(route.split('?')[0] || 'now');
+    await routeIs(routeName(route));
     await until(async () => (await text('#topTokens b')) !== '-', 'dashboard totals');
     if (!route || route === 'now') {
       await until(async () => (await text('#attentionEmpty')) !== 'Checking for requests', 'Now data');
@@ -246,7 +281,7 @@ async function run(cdp, outputDir) {
   async function scrollState(target) {
     return dom((selector) => {
       const offsets = { window: scrollY };
-      for (const id of ['agentList', 'agentDetail', 'drillBody']) {
+    for (const id of ['agentList', 'agentDetail', 'drillBody', 'boardLanes']) {
         const el = document.getElementById(id);
         if (el) offsets[id] = el.scrollTop;
       }
@@ -269,7 +304,14 @@ async function run(cdp, outputDir) {
       const { left, top, width, height } = el.getBoundingClientRect();
       const x = left + width / 2;
       const y = top + height * fraction;
-      if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+      let clipped = x < 0 || x >= innerWidth || y < 0 || y >= innerHeight;
+      for (let parent = el.parentElement; parent && !clipped; parent = parent.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(parent);
+        const rect = parent.getBoundingClientRect();
+        clipped = /auto|scroll/.test(overflowX) && (x < rect.left || x >= rect.left + parent.clientWidth) ||
+          /auto|scroll/.test(overflowY) && (y < rect.top || y >= rect.top + parent.clientHeight);
+      }
+      if (clipped) {
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       }
     }, target, yFraction);
@@ -301,15 +343,26 @@ async function run(cdp, outputDir) {
     entry.after = await scrollState(target);
     entry.setupScrollDelta = entry.before.window - entry.initial.window;
     entry.clickScrollDelta = entry.after.window - entry.before.window;
-    entry.panelClickScrollDelta = Object.fromEntries(['agentList', 'agentDetail', 'drillBody']
+    entry.panelClickScrollDelta = Object.fromEntries(['agentList', 'agentDetail', 'drillBody', 'boardLanes']
       .filter((id) => id in entry.before && id in entry.after)
       .map((id) => [id, entry.after[id] - entry.before[id]]));
   }
 
   async function openRoute(route, ready = async () => {}) {
-    await click(nav(route), async () => (await evaluate('location.hash')) === `#/${route}` &&
-      await visible(pages[route]), `${route} route and page`, { afterInput: ready });
+    await click(nav(route), async () => {
+      const hash = await evaluate('location.hash');
+      return hash.startsWith('#/') && routeName(hash.slice(2)) === route && await visible(pages[route]);
+    }, `${route} route and page`, { afterInput: ready });
     await routeIs(route);
+    return report.clicks.at(-1);
+  }
+
+  async function backTo(hash) {
+    const history = await send('Page.getNavigationHistory');
+    assert.ok(history.currentIndex > 0, 'Back entry should exist');
+    await send('Page.navigateToHistoryEntry', { entryId: history.entries[history.currentIndex - 1].id });
+    await until(async () => (await evaluate('location.hash')) === hash, `Back to ${hash || 'the initial URL'}`);
+    await routeIs(routeName(hash.slice(2)));
   }
 
   async function chooseTiny(tinyId) {
@@ -375,9 +428,9 @@ async function run(cdp, outputDir) {
     await click('#closeAgent', async () => !(await visible('#closeAgent')), 'agent detail dismissal');
   }
 
-  async function metric(mode, viewport, view, route, clickEntry, inputAgents = null) {
+  async function metric(mode, viewport, view, route, clickEntry, inputAgents = null, inputCards = null) {
     const [width, height] = viewport;
-    const data = await dom((selector, rowsSelector, routeName) => {
+    const data = await dom((selector, rowsSelector, routeName, cardSelector) => {
       const page = q(selector);
       const root = document.scrollingElement;
       const sections = [...page.children].filter(visible);
@@ -385,25 +438,33 @@ async function run(cdp, outputDir) {
       const right = Math.max(...sections.map((el) => el.getBoundingClientRect().right));
       const candidates = [
         [selector, page], ['#agentList', q('#agentList')], ['#agentDetail', q('#agentDetail')],
-        ...all('#roomRail .room-projects, #spendPage .tablewrap, #spendPage .when-scroll').map((el, index) =>
+        ...all('#roomRail .room-projects, #spendPage .tablewrap, #spendPage .when-scroll, ' +
+          '#prsPage .tablewrap, #boardLanes, #boardLanes [data-board-lane]').map((el, index) =>
           [`scroll region ${index}`, el]),
       ];
       const overflow = Object.fromEntries(candidates.filter(([, el]) => visible(el)).map(([name, el]) =>
         [name, Math.max(0, el.scrollWidth - el.clientWidth)]));
-      const rows = all(routeName === 'agents' ? rowsSelector : routeName === 'now' ?
-        '.work-path, #attentionTickets .attention-ticket, #feed > *' : '#ledger tbody tr').filter(visible);
+      const rowSelector = {
+        agents: rowsSelector,
+        now: '.work-path, #attentionTickets .attention-ticket, #feed > *',
+        spend: '#board [data-thread], #outside [data-thread], #when [data-thread], #spendPage tbody tr',
+        prs: '#prsPage .prs-row',
+        board: cardSelector,
+      }[routeName];
+      const rows = all(rowSelector);
       return {
         viewportWidth: innerWidth, viewportHeight: innerHeight, documentHeight: root.scrollHeight,
         documentOverflowPx: Math.max(0, root.scrollWidth - root.clientWidth),
         pageWidthPx: page.getBoundingClientRect().width,
         contentWidthPx: sections.length ? right - left : page.getBoundingClientRect().width,
-        renderedCount: rows.length, runningAgents: Number(q('#topWorking b')?.textContent),
+        renderedCount: rows.filter(visible).length, mountedCount: rows.length,
+        runningAgents: Number(q('#topWorking b')?.textContent),
         familyAgents: routeName === 'agents' ? ROOM.family?.totals.agents : null, overflow, scrollY,
       };
-    }, pages[route], agentRows, route);
+    }, pages[route], agentRows, route, boardCards);
     const { overflow, ...rest } = data;
     const entry = {
-      mode, viewport: `${width}x${height}`, view, inputAgents,
+      mode, viewport: `${width}x${height}`, route, view, inputAgents, inputCards,
       ...rest, contentWidthPct: round(100 * data.contentWidthPx / width),
       renderMs: clickEntry?.renderMs ?? round(await evaluate('performance.now()')),
       setupScrollDelta: clickEntry?.setupScrollDelta ?? null,
@@ -421,13 +482,17 @@ async function run(cdp, outputDir) {
     for (const [selector, pixels] of Object.entries(overflow)) {
       assert.ok(pixels <= 1, `${selector} overflows by ${pixels}px`);
     }
+    if (inputCards === 2000) {
+      assert.ok(data.renderedCount > 0 && data.mountedCount <= 120,
+        `Expected 1 to 120 mounted cards for 2,000 cards, found ${data.mountedCount}`);
+    }
   }
 
   async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark' } = {}) {
     await size(...viewport);
     await load('real', route, theme);
-    if (route === 'agents') await agentsReady('real');
-    if (route === 'spend') await spendReady();
+    await routeReady(routeName(route));
+    if (route.startsWith('spend/')) await openSpendTab('#/' + route);
     if (view) await switchView(view);
     if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
@@ -450,19 +515,163 @@ async function run(cdp, outputDir) {
     await frames();
   }
 
+  async function spendTabs() {
+    await waitVisible(spendLinks);
+    return dom((selector) => [...new Set(all(selector).filter(visible).map((el) => el.getAttribute('href')))], spendLinks);
+  }
+
   async function spendReady() {
-    await waitVisible('#apiBtn');
-    await until(async () => await count('#ledgerTabs button'), 'Spend ledger day tabs');
+    await spendTabs();
+    await until(() => evaluate('Boolean(S.live && S.days)'), 'Spend usage and day data');
+    await frames();
+  }
+
+  async function openSpendTab(hash) {
+    const target = `#spendPage ${hrefSelector(hash)}`;
+    const selected = async () => ['page', 'true'].includes(await attr(target, 'aria-current')) ||
+      (await attr(target, 'aria-selected')) === 'true';
+    if ((await evaluate('location.hash')) === hash) {
+      await until(selected, `${hash} tab selection`);
+      return null;
+    }
+    await click(target, async () => (await evaluate('location.hash')) === hash && await selected(),
+      `${hash} URL and selected tab`);
+    await routeIs('spend');
+    return report.clicks.at(-1);
+  }
+
+  async function findSpendControl(selector, tabs, optional = false) {
+    if (await visible(selector)) return true;
+    for (const hash of tabs) {
+      await openSpendTab(hash);
+      if (await visible(selector)) return true;
+    }
+    assert.ok(optional, `No Spend tab shows ${selector}`);
+    return false;
+  }
+
+  async function routeReady(route) {
+    if (route === 'agents') await agentsReady('real');
+    if (route === 'spend') await spendReady();
+    if (route === 'prs') await until(async () => {
+      const content = await text('#prsGroups');
+      return content && !/^(Reading|Loading)/i.test(content);
+    }, 'PR rows or empty state');
+    if (route === 'board') await until(async () => {
+      const content = await text('#boardLanes');
+      return content && !/^Loading/i.test(content);
+    }, 'Board lanes or empty state');
     await frames();
   }
 
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
   assert.ok(response.ok, `Could not read demo lineage: HTTP ${response.status}`);
   const demo = await response.json();
+  const state = JSON.parse(await readFile(new URL('../ui/assets/demo/state.json', import.meta.url), 'utf8'));
   const tiny = demo.families.find((family) => family.root_id === demo.roots[1]?.id);
   assert.equal(tiny?.totals.agents, 2, 'Expected the existing two-agent second demo family');
+  const tinyAttention = demo.attention.filter((node) => node.root_id === tiny.root_id);
+  const tinyProjects = new Set(tinyAttention.map((node) => node.project));
+  const tinyBody = encode({
+    ...demo,
+    attention: tinyAttention,
+    projects: Object.fromEntries(Object.entries(demo.projects).filter(([project]) => tinyProjects.has(project))),
+    prs: [fixturePr(tiny.root_id, tiny.tree, demo.now)],
+    cards: [
+      fixtureCard(tiny.root_id, tiny.tree, 'working', tiny.tree.last_activity),
+      fixtureCard(tiny.root_id, tiny.tree.kids[0], 'waiting', tiny.tree.kids[0].last_activity),
+    ],
+  });
   const synthetic = syntheticLineage(demo);
-  const syntheticBody = Buffer.from(JSON.stringify(synthetic)).toString('base64');
+  const syntheticBody = encode(synthetic);
+
+  await check('Errors expire after six hours and waiting stays visible', async () => {
+    const sixHours = 6 * 60 * 60 * 1000;
+    const sample = demo.attention.find((node) => node.status === 'failed');
+    const attention = [
+      { ...sample, id: 'fixture-error-fresh', title: 'Recent error', since: demo.now - sixHours + 30_000 },
+      { ...sample, id: 'fixture-error-old', title: 'Expired error', since: demo.now - sixHours - 30_000 },
+      { ...sample, id: 'fixture-waiting-old', title: 'Long-standing request', since: demo.now - 30 * DAY,
+        status: 'waiting', failure: null, waiting_kind: 'approval' },
+    ];
+    fixture = encode({ ...demo, attention });
+    try {
+      await size(...sizes[0]);
+      await load('demo');
+      const ticket = (title) => `#attentionTickets .attention-ticket[title="${title}"]`;
+      await waitVisible(ticket('Recent error'));
+      assert.ok(!(await visible(ticket('Expired error'))), 'Errors older than six hours are hidden');
+      assert.ok(await visible(ticket('Long-standing request')), 'A thirty-day wait still needs attention');
+      assert.equal(await text('#topAttention b'), '2');
+      await dom((at) => onLive({ ...S.live, now: at }), demo.now + 60_000);
+      await until(async () => !(await visible(ticket('Recent error'))) && await text('#topAttention b') === '1',
+        'the recent error expires and the summary count follows');
+      assert.ok(await visible(ticket('Long-standing request')), 'Waiting survives the same clock update');
+    } finally {
+      fixture = undefined;
+    }
+  });
+
+  await check('Dismissed attention persists until the request state changes', async () => {
+    const sample = demo.attention.find((node) => node.status === 'waiting');
+    const waiting = { ...sample, id: 'fixture-dismiss', title: 'Dismiss this request', waiting_kind: 'approval' };
+    const ticket = '#attentionTickets .attention-ticket[title="Dismiss this request"]';
+    const showRequest = (node) => { fixture = encode({ ...demo, attention: [node] }); };
+    showRequest(waiting);
+    try {
+      await size(...sizes[0]);
+      await load('demo');
+      await waitVisible(ticket);
+      assert.equal(await text('#topAttention b'), '1');
+      const dismiss = '#attentionTickets [data-dismiss-attention="fixture-dismiss"]';
+      await click('#attentionTickets .attention-menu summary', () => visible(dismiss), 'attention menu exposes Dismiss');
+      await click(dismiss, async () => !(await visible(ticket)) && await text('#topAttention b') === '0',
+        'the dismissed request and summary count update');
+      await load('demo');
+      assert.ok(!(await visible(ticket)), 'A fresh document keeps the same request dismissed');
+      assert.equal(await text('#topAttention b'), '0');
+      showRequest({ ...waiting, waiting_kind: 'input', since: waiting.since + 60_000 });
+      await load('demo');
+      await waitVisible(ticket);
+      assert.equal(await text('#topAttention b'), '1', 'The changed request needs attention again');
+      showRequest(waiting);
+      await load('demo');
+      await waitVisible(ticket);
+    } finally {
+      fixture = undefined;
+    }
+  });
+
+  await check('Quiet rail starts collapsed and each working project shows one lead', async () => {
+    const sample = demo.attention.find((node) => node.status === 'live');
+    const attention = ['Active fixture A', 'Active fixture B'].flatMap((project, p) =>
+      [0, 1].map((index) => ({
+        ...sample, id: `fixture-lead-${p}-${index}`, title: `Lead ${p}.${index}`,
+        edge: 'launched', path: [], project,
+      })));
+    const projects = {
+      'Active fixture A': { working: 2, waiting: 0, last_activity: demo.now },
+      'Active fixture B': { working: 2, waiting: 0, last_activity: demo.now },
+      'Quiet fixture': { working: 0, waiting: 0, last_activity: demo.now - 2 * DAY },
+    };
+    fixture = encode({ ...demo, attention, projects });
+    try {
+      await size(...sizes[0]);
+      await load('demo');
+      await waitVisible('#quietRail summary');
+      assert.equal(await attr('#quietRail', 'open'), null, 'Quiet rail starts collapsed');
+      const quietLink = '#quietRail .room-project';
+      assert.ok(!(await visible(quietLink)), 'Quiet project links start hidden');
+      await click('#quietRail summary', () => visible(quietLink), 'quiet rail opens');
+      assert.match(await text(quietLink), /Quiet fixture/);
+      await click('#quietRail summary', async () => !(await visible(quietLink)), 'quiet rail closes');
+      const leads = await dom(() => all('#runningProjects .project-lane').filter(visible)
+        .map((lane) => [...lane.querySelectorAll('.work-lead')].filter(visible).length));
+      assert.deepEqual(leads, [1, 1], 'Each active project renders exactly one of its two leads');
+    } finally {
+      fixture = undefined;
+    }
+  });
 
   await check('Now fits 1440 by 900 with ten active agents', async () => {
     const sample = demo.attention.find((node) => node.status === 'live');
@@ -478,7 +687,7 @@ async function run(cdp, outputDir) {
         const projects = { ...demo.projects };
         for (const node of running) projects[node.project] = { working: 1, waiting: 0 };
         const data = { ...demo, projects, attention: [...running, ...waiting.slice(0, 10 - working)] };
-        fixture = Buffer.from(JSON.stringify(data)).toString('base64');
+        fixture = encode(data);
         await load('demo');
         assert.equal(await count('.project-lane'), working);
         assert.equal(await count('.attention-ticket'), 10 - working);
@@ -537,8 +746,8 @@ async function run(cdp, outputDir) {
   await check('Open in T3 links target the installed thread route', async () => {
     await size(...sizes[0]);
     await load('real');
-    const pending = '.attention-menu summary';
-    const selector = '.attention-menu[open] a';
+    const pending = '.attention-menu:has(a[href^="t3code://"]) summary';
+    const selector = '.attention-menu[open] a[href^="t3code://"]';
     await evaluate(`document.addEventListener('click', (event) => {
       const link = event.target.closest('a[href^="t3code://"]');
       if (!link) return;
@@ -559,22 +768,24 @@ async function run(cdp, outputDir) {
   });
 
   for (const mode of ['real', 'demo']) {
-    await check(`${mode} feed filters and route independence`, async () => {
+    await check(`${mode} Recent defaults to Milestones and remembers All`, async () => {
       await size(...sizes[0]);
       await load(mode);
-      const modes = await dom(() => all('#feedFilters button').map((b) => b.dataset.f));
-      assert.ok(modes.length >= 2 && modes.every(Boolean), 'At least two feed filter buttons are required');
+      const milestones = '#feedFilters button[data-f="key"]';
+      const allEvents = '#feedFilters button[data-f="all"]';
       const selected = () => attr('#feedFilters button[aria-pressed="true"]', 'data-f');
-      const initial = await selected();
-      const different = modes.find((filter) => filter !== initial);
+      assert.equal(await text(milestones), 'Milestones');
+      assert.equal(await selected(), 'key', 'Milestones is the default');
+      if (mode === 'demo') await until(() => count('#feed > [data-key]:not([data-key="none"])'), 'demo events');
       const before = await html('#feed');
-      await click(`#feedFilters button[data-f="${different}"]`, async () =>
-        (await selected()) === different && (mode === 'real' || (await html('#feed')) !== before), 'feed filter changes');
+      await click(allEvents, async () => (await selected()) === 'all' &&
+        (mode === 'real' || (await html('#feed')) !== before), 'Recent shows All events');
       await openRoute('agents');
       await openRoute('now');
-      assert.equal(await selected(), different, 'Agents navigation changed the feed filter');
-      await click(`#feedFilters button[data-f="${initial}"]`, async () => (await selected()) === initial,
-        'initial feed filter restored');
+      assert.equal(await selected(), 'all', 'All survives route changes');
+      await load(mode);
+      assert.equal(await selected(), 'all', 'All survives a fresh document');
+      await click(milestones, async () => (await selected()) === 'key', 'Milestones selected again');
     });
   }
 
@@ -638,6 +849,9 @@ async function run(cdp, outputDir) {
     await size(...sizes[0]);
     await load('demo', 'spend');
     await spendReady();
+    const spend = await spendTabs();
+    assert.ok(spend.length >= 2, 'Spend exposes multiple subroute tabs');
+    await findSpendControl('#spark svg', spend);
     assert.equal(await evaluate(`(() => {
       const live = S.live;
       const spark = live.spark;
@@ -653,13 +867,14 @@ async function run(cdp, outputDir) {
         renderSpark();
       }
     })()`), true, 'Window-open annotation fits near the right edge of the chart');
+    await findSpendControl('#apiBtn', spend);
     const pressed = await attr('#apiBtn', 'aria-pressed');
     const ledger = await html('#ledger');
     await click('#apiBtn', async () => (await attr('#apiBtn', 'aria-pressed')) !== pressed &&
       (await html('#ledger')) !== ledger, 'API pricing and ledger change');
     for (const [tabs, panel] of [['ledgerTabs', 'ledger'], ['dietTabs', 'diet'], ['whenTabs', 'when']]) {
       const next = `#${tabs} button[aria-selected="false"]`;
-      await waitVisible(next);
+      await findSpendControl(next, spend);
       const day = await attr(next, 'data-i');
       const before = await html(`#${panel}`);
       const target = `#${tabs} button[data-i="${day}"]`;
@@ -672,9 +887,11 @@ async function run(cdp, outputDir) {
     await size(...sizes[0]);
     await load('demo', 'spend');
     await spendReady();
+    const spend = await spendTabs();
     await evaluate(`Object.defineProperty(navigator, 'clipboard', {value: {
       writeText: async (text) => { document.body.dataset.testClipboard = text; }
     }})`);
+    await findSpendControl('#boardFilter', spend);
     await click('#boardFilter', async () => (await value('#boardFilter')) === 'no-control-room-match' &&
       await count('#board [data-thread]') === 0, 'live usage filters by title', {
       afterInput: () => send('Input.insertText', { text: 'no-control-room-match' }),
@@ -683,6 +900,7 @@ async function run(cdp, outputDir) {
     await key('Backspace', 8);
     await until(async () => await count('#board [data-thread]'), 'live usage filter resets');
     for (const day of ['0', '1']) {
+      await findSpendControl(`[data-copy="${day}"]`, spend);
       const before = await attr('body', 'data-test-clipboard');
       await click(`[data-copy="${day}"]`, async () => {
         const copied = await attr('body', 'data-test-clipboard');
@@ -694,8 +912,9 @@ async function run(cdp, outputDir) {
       event.preventDefault();
       document.body.dataset.checkedDownload = event.target.closest('a[download]').download;
     }, true)`);
+    await findSpendControl('[data-csv]', spend);
     await click('[data-csv]', async () => /\.csv$/.test(await attr('body', 'data-checked-download')), 'CSV download');
-    if (await visible('#calOpen')) {
+    if (await findSpendControl('#calOpen', spend, true)) {
       await click('#calOpen', () => visible('#calIn'), '5-hour calibration opens');
       await click('#calIn', async () => (await value('#calIn')) === '65', '5-hour calibration accepts percent', {
         afterInput: () => send('Input.insertText', { text: '65' }),
@@ -706,7 +925,7 @@ async function run(cdp, outputDir) {
       await click('#calOpen', () => visible('#calClose'), '5-hour calibration opens again');
       await click('#calClose', async () => !(await visible('#calIn')), '5-hour calibration cancels');
     }
-    if (await visible('#wkOpen')) {
+    if (await findSpendControl('#wkOpen', spend, true)) {
       await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens');
       await click('#wkIn', async () => (await value('#wkIn')) === '45', 'weekly calibration accepts percent', {
         afterInput: () => send('Input.insertText', { text: '45' }),
@@ -722,24 +941,33 @@ async function run(cdp, outputDir) {
       await click('#wkCancel', async () => !(await visible('#wkIn')), 'weekly calibration cancels');
     }
     for (const selector of ['#board [data-thread]', '#when [data-thread]', '#ledger tr[data-thread]', '#days tr[data-thread]']) {
-      if (await visible(selector)) {
+      if (await findSpendControl(selector, spend, true)) {
         await click(selector, () => visible('#drillTitle'), 'Spend thread opens a drill-down');
         await click('#drillClose', async () => !(await visible('#drill')), 'Spend thread closes');
       }
     }
   });
 
-  await check('Browser Back across routes and direct thread link', async () => {
+  await check('Browser Back across Now, Agents, Spend tabs, PRs and Board', async () => {
     await size(...sizes[0]);
     await load('demo');
+    const nowHash = await evaluate('location.hash');
     await openRoute('agents');
-    await openRoute('spend');
-    for (const route of ['agents', 'now']) {
-      const history = await send('Page.getNavigationHistory');
-      assert.ok(history.currentIndex > 0, 'Back entry should exist');
-      await send('Page.navigateToHistoryEntry', { entryId: history.entries[history.currentIndex - 1].id });
-      await routeIs(route);
+    await openRoute('spend', spendReady);
+    const spendHash = await evaluate('location.hash');
+    const spendTab = (await spendTabs()).find((hash) => hash !== spendHash);
+    assert.ok(spendTab, 'Spend has another tab to visit');
+    await openSpendTab(spendTab);
+    await openRoute('prs');
+    await openRoute('board');
+    for (const hash of ['#/prs', spendTab, spendHash, '#/agents', nowHash]) {
+      await backTo(hash);
+      if (hash.startsWith('#/spend/')) await openSpendTab(hash);
     }
+  });
+
+  await check('Direct thread link and drill-down Back', async () => {
+    await size(...sizes[0]);
     await load('demo', 'now', 'dark', { thread: demo.tree.thread });
     await waitVisible('#drillTitle');
     await click('#drillClose', async () => !(await visible('#drill')), 'linked thread detail closes');
@@ -752,12 +980,115 @@ async function run(cdp, outputDir) {
     assert.ok(!(await visible('#drill')), 'Back closes the drill-down while returning to Now');
   });
 
-  for (const route of Object.keys(pages)) {
+  for (const route of Object.keys(pages).filter((name) => name !== 'spend')) {
     await check(`deep link #/${route}`, async () => {
       await load('demo', route);
       assert.equal(await evaluate('location.hash'), `#/${route}`);
     });
   }
+
+  await check('Every Spend tab has a direct URL', async () => {
+    await load('demo', 'spend');
+    await spendReady();
+    const tabs = await spendTabs();
+    assert.ok(tabs.length >= 2, 'Spend has multiple direct tab links');
+    for (const hash of tabs) {
+      await load('demo', hash.slice(2));
+      assert.equal(await evaluate('location.hash'), hash);
+      await openSpendTab(hash);
+    }
+  });
+
+  await check('PR rows link to the agent, the recorded PR and the T3 thread', async () => {
+    const environment = 'check-control-room-environment';
+    const helper = demo.tree.kids.find((node) => node.thread && node.project);
+    const pr = fixturePr(demo.root_id, helper, demo.now);
+    snapshotFixture = {
+      state: encode({ ...state, live: { ...state.live, health: { ...state.live.health, t3_environment: environment } } }),
+      lineage: encode({ ...demo, prs: [pr] }),
+    };
+    try {
+      await size(...sizes[0]);
+      await load('real', 'prs');
+      const agentLink = '#prsPage a[data-pr-agent]';
+      const prLink = '#prsPage a[data-pr-url]';
+      const threadLink = '#prsPage a[data-pr-t3]';
+      await waitVisible(agentLink);
+      assert.ok((await text('#prsPage')).includes(pr.title), 'The recorded PR title is rendered');
+      assert.equal(await attr(prLink, 'href'), pr.url);
+      assert.equal(await attr(prLink, 'target'), '_blank');
+      assert.ok((await attr(prLink, 'rel'))?.split(/\s+/).includes('noopener'));
+      const threadHref = `t3code://threads/${environment}/${encodeURIComponent(helper.thread)}`;
+      await waitVisible(threadLink);
+      assert.equal(await attr(threadLink, 'href'), threadHref);
+      await dom(() => document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-pr-url], a[data-pr-t3]');
+        if (!link) return;
+        event.preventDefault();
+        document.body.dataset.checkedPrHref = link.getAttribute('href');
+      }, true));
+      await click(prLink, async () => (await attr('body', 'data-checked-pr-href')) === pr.url,
+        'PR click targets the recorded URL');
+      await click(threadLink, async () => (await attr('body', 'data-checked-pr-href')) === threadHref,
+        'T3 click targets the recorded thread');
+      await click(agentLink, async () => (await text('#agentSelectedTitle')) === helper.title &&
+        await visible('#agentDetail'), 'PR agent link selects the linked thread');
+      await routeIs('agents');
+      const query = new URLSearchParams((await evaluate('location.hash')).split('?')[1]);
+      assert.equal(query.get('family'), demo.root_id);
+      assert.equal(query.get('agent'), helper.id);
+      await backTo('#/prs');
+      await waitVisible(agentLink);
+    } finally {
+      snapshotFixture = undefined;
+    }
+  });
+
+  await check('Board window, phone stages, project lane and agent link', async () => {
+    const project = 'Board controls fixture';
+    const agents = demo.tree.kids.slice(0, 7).map((node) => ({ ...node, project }));
+    const statuses = ['working', 'waiting', 'done', 'done', 'done', 'review', 'error'];
+    const ages = [0, 0, 0, 2 * DAY, 8 * DAY, 0, 0];
+    const cards = agents.map((agent, index) => fixtureCard(demo.root_id, agent, statuses[index], demo.now - ages[index]));
+    fixture = encode({ ...demo, cards });
+    try {
+      await size(...sizes[2]);
+      await load('demo', 'board');
+      const lane = `#boardLanes [data-board-lane][data-project="${project}"]`;
+      const laneCards = `#boardLanes [data-project="${project}"] [data-board-card]`;
+      const stage = (name) => `#boardPage button[data-board-stage="${name}"]:not([data-board-more])`;
+      const windowButton = (name) => `#boardPage [data-board-window="${name}"]`;
+      const visibleCardTitles = () => dom((selector) => all(selector).filter(visible).map((card) => card.title), laneCards);
+      const titlesMatch = async (expected) => JSON.stringify(await visibleCardTitles()) === JSON.stringify(expected);
+      await waitVisible(lane);
+      await until(() => titlesMatch([agents[0].title]), 'Today starts with the Working stage');
+      assert.equal(await attr(windowButton('today'), 'aria-pressed'), 'true');
+      assert.equal(await attr(stage('working'), 'aria-pressed'), 'true');
+      await click(stage('waiting'), async () => (await attr(stage('waiting'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[1].title]), 'phone Waiting stage shows its card');
+      await click(lane, () => titlesMatch([]), 'project lane collapses its cards');
+      await click(lane, () => titlesMatch([agents[1].title]), 'project lane reopens with its cards');
+      await click(stage('review'), async () => (await attr(stage('review'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[5].title]), 'phone Review stage shows its card');
+      await click(stage('error'), async () => (await attr(stage('error'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[6].title]), 'phone Error stage shows its card');
+      await click(stage('done'), async () => (await attr(stage('done'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[2].title]), 'Today shows only the finished card from today');
+      await click(windowButton('week'), async () => (await attr(windowButton('week'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[2].title, agents[3].title]), 'Seven days includes a two-day-old card');
+      await click(windowButton('today'), async () => (await attr(windowButton('today'), 'aria-pressed')) === 'true' &&
+        await titlesMatch([agents[2].title]), 'Today hides the two-day-old card again');
+      await click(stage('working'), () => titlesMatch([agents[0].title]), 'phone returns to Working');
+      const card = `${laneCards}[title=${JSON.stringify(agents[0].title)}]`;
+      await click(card, async () => await visible('#agentSelectedTitle') &&
+        (await text('#agentSelectedTitle')) === agents[0].title, 'Board card opens the linked agent');
+      await routeIs('agents');
+      await backTo('#/board');
+      await waitVisible(lane);
+    } finally {
+      fixture = undefined;
+    }
+  });
 
   await check('Direct agent URL preserves both family and selection', async () => {
     await size(...sizes[2]);
@@ -781,7 +1112,7 @@ async function run(cdp, outputDir) {
       await load('real', route);
       await until(async () => /Could not load agent details/.test(await text('#agentDetailBody')), 'transient family miss');
       assert.equal(await evaluate('location.hash'), '#/' + route);
-      lineageMiss.body = JSON.stringify({ ...demo, ...tiny });
+      lineageMiss.body = encode({ ...demo, ...tiny });
       await evaluate('loadLineage({ update: true }).then(() => true)');
       await until(async () => (await text('#agentSelectedTitle')) === helper.title, 'original agent after refresh');
       assert.equal(await evaluate('location.hash'), '#/' + route);
@@ -806,14 +1137,24 @@ async function run(cdp, outputDir) {
     }
   });
 
-  for (const mode of ['real', 'demo', 'tiny', 'synthetic']) {
-    fixture = mode === 'synthetic' ? syntheticBody : undefined;
+  for (const mode of ['real', 'tiny', 'demo', 'synthetic']) {
+    fixture = { tiny: tinyBody, synthetic: syntheticBody }[mode];
     for (const viewport of sizes) {
       await check(`${mode} ${viewport.join('x')} measurement`, async () => {
         await size(...viewport);
         const requestsBefore = intercepted;
+        const layoutErrors = [];
+        const measure = async (...args) => {
+          const before = report.metrics.length;
+          try {
+            await metric(mode, viewport, ...args);
+          } catch (error) {
+            layoutErrors.push(`${args[0]}: ${error.message}`);
+          }
+          return report.metrics.length > before ? report.metrics.at(-1) : null;
+        };
         await load(mode);
-        await metric(mode, viewport, 'now', 'now');
+        await measure('now', 'now');
         await watchAgentRender();
         await openRoute('agents', () => agentsReady(mode));
         const routeClick = report.clicks.at(-1);
@@ -830,25 +1171,43 @@ async function run(cdp, outputDir) {
         const initialRender = runningClick;
         const runningCpu = await evaluate('agentRenderSamples.at(-1) || null');
         if (await count(agentRows)) runningClick = await openAgent();
-        await metric(mode, viewport, 'running', 'agents', runningClick, capacity);
-        report.metrics.at(-1).listReadyMs = initialRender?.renderMs ?? null;
-        report.metrics.at(-1).listRenderMs = runningCpu ? round(runningCpu.ms) : null;
+        const running = await measure('running', 'agents', runningClick, capacity);
+        if (running) {
+          running.listReadyMs = initialRender?.renderMs ?? null;
+          running.listRenderMs = runningCpu ? round(runningCpu.ms) : null;
+        }
         if (await visible('#closeAgent')) await closeAgent();
         await switchView('history');
         const historyRender = report.clicks.at(-1);
         const historyCpu = await evaluate('agentRenderSamples.at(-1) || null');
         const historyClick = await count(`${agentRows}:not([aria-selected="true"])`) ? await openAgent() : historyRender;
-        await metric(mode, viewport, 'history', 'agents', historyClick, capacity);
-        report.metrics.at(-1).listReadyMs = historyRender?.renderMs ?? null;
-        report.metrics.at(-1).listRenderMs = historyCpu ? round(historyCpu.ms) : null;
+        const history = await measure('history', 'agents', historyClick, capacity);
+        if (history) {
+          history.listReadyMs = historyRender?.renderMs ?? null;
+          history.listRenderMs = historyCpu ? round(historyCpu.ms) : null;
+        }
         if (await visible('#closeAgent')) await closeAgent();
         if (mode === 'synthetic') {
           await search('Synthetic agent 1999', async () =>
             (await count(agentRows)) === 1 && /Synthetic agent 1999/.test(await text('#agentList')));
           await search('', async () => (await count(agentRows)) > 1);
         }
-        await openRoute('spend', spendReady);
-        await metric(mode, viewport, 'spend', 'spend', report.clicks.at(-1));
+        const spendClick = await openRoute('spend', spendReady);
+        const tabs = await spendTabs();
+        assert.ok(tabs.length >= 2, 'The measurement covers multiple Spend tabs');
+        await measure('spend', 'spend', spendClick);
+        for (const hash of tabs) {
+          await measure(hash.slice(2), 'spend', await openSpendTab(hash) || spendClick);
+        }
+        const prsClick = await openRoute('prs', () => routeReady('prs'));
+        await measure('prs', 'prs', prsClick);
+        const boardClick = await openRoute('board', () => routeReady('board'));
+        await measure('board', 'board', boardClick, null, { tiny: 2, synthetic: synthetic.cards.length }[mode]);
+        if (mode === 'synthetic') {
+          const lane = '#boardLanes [data-board-lane][data-project="Synthetic board project"]';
+          assert.match(await text(lane), /\b(?:2000|2,000)\b/, 'Board represents all 2,000 synthetic cards');
+        }
+        assert.deepEqual(layoutErrors, [], 'Every measured route and tab fits its viewport');
       });
     }
   }
@@ -859,12 +1218,29 @@ async function run(cdp, outputDir) {
     ['1440x900-dark-agents-running', sizes[0], { route: 'agents' }],
     ['1440x900-dark-agents-history', sizes[0], { route: 'agents', view: 'history' }],
     ['1440x900-dark-spend', sizes[0], { route: 'spend' }],
+    ['1440x900-dark-prs', sizes[0], { route: 'prs' }],
+    ['1440x900-dark-board', sizes[0], { route: 'board' }],
     ['420x844-dark-now', [420, 844], {}],
     ['390x844-dark-agents-sheet', sizes[2], { route: 'agents', detail: true }],
+    ['390x844-dark-board', sizes[2], { route: 'board' }],
     ['1280x800-light-now', sizes[1], { theme: 'light' }],
+    ['1280x800-light-prs', sizes[1], { route: 'prs', theme: 'light' }],
   ];
   for (const [name, viewport, options] of shots) {
     await check(`screenshot ${name}`, () => screenshot(name, viewport, options));
+  }
+  let captureTabs = [];
+  await check('Discover Spend tabs for screenshots', async () => {
+    await size(...sizes[0]);
+    await load('real', 'spend');
+    await spendReady();
+    captureTabs = await spendTabs();
+    assert.ok(captureTabs.length >= 2, 'Multiple Spend tabs are available to capture');
+  });
+  for (const hash of captureTabs) {
+    const route = hash.slice(2);
+    const name = `1440x900-dark-${route.replace(/[^a-z0-9-]+/gi, '-')}`;
+    await check(`screenshot ${name}`, () => screenshot(name, sizes[0], { route }));
   }
 }
 
