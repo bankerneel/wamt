@@ -1088,6 +1088,16 @@ async function run(cdp, outputDir) {
         await titlesMatch([agents[5].title]), 'phone Review stage shows its card');
       await click(stage('error'), async () => (await attr(stage('error'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[6].title]), 'phone Error stage shows its card');
+      assert.equal(await dom((selector) => {
+        const card = all(selector).find(visible);
+        card.focus({ preventScroll: true });
+        const original = BOARD.data;
+        const cards = original.cards.map((item) => item.id === card.dataset.boardCard
+          ? { ...item, failure: 'usage_limit' } : item);
+        drawControlBoard({ ...original, cards });
+        return card === all(selector).find(visible) && card === document.activeElement &&
+          card.querySelector('.board-card-reason')?.textContent === 'Usage limit reached';
+      }, laneCards), true, 'Board updates a visible error reason without replacing or blurring its card');
       await click(stage('done'), async () => (await attr(stage('done'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[2].title]), 'Today shows only the finished card from today');
       await click(windowButton('week'), async () => (await attr(windowButton('week'), 'aria-pressed')) === 'true' &&

@@ -3862,50 +3862,80 @@ function boardStateIcon(status) {
 }
 function boardCard(card) {
   const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
-  const href = esc(agentHref(card.root_id, card.id));
-  const rawTitle = card.title || "Untitled";
+  const title = card.title || "Untitled";
   const rawLead = card.lead || "";
-  const title = esc(rawTitle);
   const lead = rawLead ? esc(rawLead) : "";
   const pr = card.pr_badge ? esc(card.pr_badge) : "";
   const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
-  const label = esc([rawTitle, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", "));
-  return `<a class="board-card" data-board-card data-status="${status}" href="${href}" title="${title}" aria-label="${label}">`
-    + `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${title}</span></span>`
+  const label = [title, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", ");
+  return { status, title, label, html:
+    `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${esc(title)}</span></span>`
     + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
-    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "")
-    + `</a>`;
+    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "") };
 }
-function boardCell(index, name, stage, cards) {
-  const key = JSON.stringify([name, stage]);
-  const shown = BOARD.more.get(key) || BOARD_LIMIT;
-  const visible = cards.slice(0, shown);
-  let html = visible.length ? visible.map(boardCard).join("") : `<span class="board-cell-empty">Nothing here</span>`;
-  if (cards.length > shown) html += `<button type="button" class="board-more" data-board-more data-board-index="${index}" data-board-more-stage="${stage}">Show ${compact(cards.length - shown)} more</button>`;
-  return `<div class="board-cell" data-stage="${stage}" data-board-cell="${esc(key)}">${html}</div>`;
-}
-function boardCellsHtml(index, name, byStage) {
-  return BOARD_STAGES.map((stage) => boardCell(index, name, stage, byStage[stage])).join("");
+function syncBoardCell(cell, cards) {
+  const shown = BOARD.more.get(cell.dataset.boardCell) || BOARD_LIMIT;
+  const old = new Map([...cell.querySelectorAll("[data-board-card]")].map((link) => [link.dataset.boardCard, link]));
+  let before = cell.firstElementChild;
+  for (const card of cards.slice(0, shown)) {
+    const link = old.get(card.id) || document.createElement("a");
+    old.delete(card.id);
+    const { status, title, label, html } = boardCard(card);
+    link.className = "board-card";
+    link.dataset.boardCard = card.id;
+    link.dataset.status = status;
+    link.href = agentHref(card.root_id, card.id);
+    link.title = title;
+    link.setAttribute("aria-label", label);
+    setRoomHtml(link, html);
+    if (link !== before) cell.insertBefore(link, before);
+    before = link.nextElementSibling;
+  }
+  for (const link of old.values()) link.remove();
+  const empty = cell.querySelector(".board-cell-empty");
+  if (cards.length) empty?.remove();
+  else if (!empty) cell.insertAdjacentHTML("beforeend", '<span class="board-cell-empty">Nothing here</span>');
+  let more = cell.querySelector("[data-board-more]");
+  if (cards.length <= shown) { more?.remove(); return; }
+  if (!more) {
+    cell.insertAdjacentHTML("beforeend", '<button type="button" class="board-more" data-board-more></button>');
+    more = cell.lastElementChild;
+  }
+  setRoomText(more, `Show ${compact(cards.length - shown)} more`);
 }
 function boardActive(card, at) {
   return ["working", "waiting", "review"].includes(card.status) || card.status === "error" && at - card.activity <= ERROR_AGE;
 }
-function boardLane(index, name, cards, from, at) {
+function boardLane(lane, name, cards, from, open) {
   const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
   for (const card of cards) {
     const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
     if (stage === "done" && Number(card.activity) < from) continue;
     byStage[stage].push(card);
   }
-  BOARD.groups.set(index, { name, byStage });
-  const active = cards.some((card) => boardActive(card, at));
-  const open = BOARD.open.has(name) ? BOARD.open.get(name) : active;
+  BOARD.groups.set(name, byStage);
   const counts = BOARD_STAGES.filter((stage) => byStage[stage].length)
     .map((stage) => byStage[stage].length + " " + BOARD_STAGE_LABEL[stage].toLowerCase()).join(" · ");
-  const cells = open ? boardCellsHtml(index, name, byStage) : "";
-  return `<details class="board-lane" data-board-index="${index}" data-project="${esc(name)}"${open ? " open" : ""}>`
-    + `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts">${esc(counts)}</span></summary>`
-    + `<div class="board-cells">${cells}</div></details>`;
+  if (!lane) {
+    lane = document.createElement("details");
+    lane.className = "board-lane";
+    lane.dataset.project = name;
+    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts"></span></summary>`
+      + '<div class="board-cells"></div>';
+  }
+  lane.open = open;
+  setRoomText(lane.querySelector(".board-lane-counts"), counts);
+  syncBoardLane(lane);
+  return lane;
+}
+function syncBoardLane(lane) {
+  const host = lane.querySelector(".board-cells");
+  if (!lane.open) { host.replaceChildren(); return; }
+  const name = lane.dataset.project;
+  const byStage = BOARD.groups.get(name);
+  if (!host.childElementCount) host.innerHTML = BOARD_STAGES.map((stage) =>
+    `<div class="board-cell" data-stage="${stage}" data-board-cell="${esc(JSON.stringify([name, stage]))}"></div>`).join("");
+  for (const cell of host.children) syncBoardCell(cell, byStage[cell.dataset.stage]);
 }
 function drawControlBoard(data) {
   const page = $("boardPage"), host = $("boardLanes");
@@ -3915,7 +3945,7 @@ function drawControlBoard(data) {
     if (BOARD.sig === "loading") return;
     BOARD.sig = "loading";
     BOARD.groups.clear();
-    setRoomHtml(host, `<p class="room-empty board-loading">Loading board</p>`);
+    host.innerHTML = '<p class="room-empty board-loading">Loading board</p>';
     return;
   }
   const sig = boardSignature(data);
@@ -3936,14 +3966,22 @@ function drawControlBoard(data) {
   const at = data.now || now();
   const active = new Set(order.filter((name) => groups.get(name)?.some((card) => boardActive(card, at))));
   order.sort((a, b) => Number(active.has(b)) - Number(active.has(a)) || projectName(a).localeCompare(projectName(b)));
-  let html = "";
-  order.forEach((name, index) => { html += boardLane(index, name, groups.get(name) || [], from, at); });
-  if (!order.length) html = `<p class="room-empty board-loading">Nothing on the board yet</p>`;
-  const offsets = new Map([...host.querySelectorAll("[data-board-cell]")].map((cell) => [cell.dataset.boardCell, cell.scrollTop]));
-  setRoomHtml(host, html);
-  for (const cell of host.querySelectorAll("[data-board-cell]")) {
-    if (offsets.has(cell.dataset.boardCell)) cell.scrollTop = offsets.get(cell.dataset.boardCell);
+  if (!order.length) {
+    host.innerHTML = '<p class="room-empty board-loading">Nothing on the board yet</p>';
+    return;
   }
+  host.querySelector(".board-loading")?.remove();
+  const focused = host.contains(document.activeElement) ? document.activeElement : null;
+  const old = new Map([...host.children].map((lane) => [lane.dataset.project, lane]));
+  let before = host.firstElementChild;
+  for (const name of order) {
+    const lane = boardLane(old.get(name), name, groups.get(name) || [], from, BOARD.open.get(name) ?? active.has(name));
+    old.delete(name);
+    if (lane !== before) host.insertBefore(lane, before);
+    before = lane.nextElementSibling;
+  }
+  for (const lane of old.values()) lane.remove();
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
 $("boardPage").dataset.boardStage = BOARD.stage;
 for (const button of document.querySelectorAll("[data-board-window]")) button.addEventListener("click", () => {
@@ -3963,12 +4001,7 @@ for (const button of document.querySelectorAll("[data-board-stage]")) button.add
 });
 $("boardLanes").addEventListener("toggle", (event) => {
   const lane = event.target.closest("details.board-lane");
-  if (!lane?.open || !lane.isConnected) return;
-  const group = BOARD.groups.get(Number(lane.dataset.boardIndex));
-  const cells = lane.querySelector(".board-cells");
-  if (group && cells && !cells.children.length) {
-    setRoomHtml(cells, boardCellsHtml(Number(lane.dataset.boardIndex), group.name, group.byStage));
-  }
+  if (lane?.isConnected) syncBoardLane(lane);
 }, true);
 $("boardLanes").addEventListener("click", (event) => {
   const summary = event.target.closest("[data-board-lane]");
@@ -3981,18 +4014,14 @@ $("boardLanes").addEventListener("click", (event) => {
   const button = event.target.closest("[data-board-more]");
   if (!button) return;
   const cell = button.closest("[data-board-cell]");
-  const stage = button.dataset.boardMoreStage;
-  const cards = BOARD.groups.get(Number(button.dataset.boardIndex))?.byStage[stage];
-  if (!cell || !cards) return;
+  const name = cell.closest(".board-lane").dataset.project;
+  const cards = BOARD.groups.get(name)[cell.dataset.stage];
   const key = cell.dataset.boardCell;
   const shown = BOARD.more.get(key) || BOARD_LIMIT;
   const shownNow = Math.min(shown + BOARD_LIMIT, cards.length);
   BOARD.more.set(key, shownNow);
-  button.insertAdjacentHTML("beforebegin", cards.slice(shown, shownNow).map(boardCard).join(""));
-  const first = cell.querySelectorAll("[data-board-card]")[shown];
-  if (shownNow === cards.length) button.remove();
-  else setRoomText(button, `Show ${compact(cards.length - shownNow)} more`);
-  first?.focus();
+  syncBoardCell(cell, cards);
+  cell.querySelectorAll("[data-board-card]")[shown]?.focus();
 });
 
 window.addEventListener("hashchange", changeRoute);
