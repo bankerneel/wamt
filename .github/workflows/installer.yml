@@ -1,0 +1,332 @@
+name: Windows installer
+
+# Proves scripts/install.ps1 works for a user with no administrator rights.
+# Pull requests build and package this commit. workflow_dispatch and a
+# published release install the assets of a published GitHub release.
+
+on:
+  pull_request:
+    paths:
+      - scripts/install.ps1
+      - scripts/test-installer.ps1
+      - .github/workflows/release.yml
+      - .github/workflows/installer.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published release to install, without the v'
+        required: false
+        default: '0.1.1'
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install and uninstall as a standard user
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Installer tests in scratch folders (Windows PowerShell)
+        shell: powershell
+        run: ./scripts/test-installer.ps1
+
+      - name: Installer tests in scratch folders (PowerShell 7)
+        shell: pwsh
+        run: ./scripts/test-installer.ps1
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: github.event_name == 'pull_request'
+      - uses: Swatinem/rust-cache@v2
+        if: github.event_name == 'pull_request'
+
+      - name: Build and package this commit as the release Windows leg does
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+
+          # Same commands as the Windows leg of release.yml.
+          $stage = "dist/wamt-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target/release/wamt.exe "$stage/wamt.exe"
+          Copy-Item LICENSE "$stage/LICENSE"
+          Compress-Archive -Path "$stage/*" -DestinationPath "wamt-$version-windows-x64.zip"
+          (Get-Content scripts/install.ps1 -Raw).Replace('__WAMT_VERSION__', $version) |
+            Set-Content -NoNewline install.ps1
+
+          $work = Join-Path $env:RUNNER_TEMP 'wamt-ci'
+          $release = Join-Path $work 'release'
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "wamt-$version-windows-x64.zip", install.ps1 $release
+          Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content (Join-Path $work 'SHA256SUMS')
+          Move-Item (Join-Path $work 'SHA256SUMS') $release
+          Get-Content (Join-Path $release 'SHA256SUMS')
+
+          # The packaged installer carries its version, so it takes only -Source.
+          $cases = @(@{
+            name      = 'installer packaged from this commit, local files'
+            installer = Join-Path $release 'install.ps1'
+            arguments = @('-Source', $release)
+            version   = $version
+            strict    = $true
+          })
+          ConvertTo-Json -InputObject $cases -Depth 4 | Set-Content (Join-Path $work 'cases.json')
+
+      - name: Fetch the published release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:EVENT_TAG) { $env:EVENT_TAG } elseif ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { '0.1.1' }
+          $version = $version -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "not a version: $version" }
+
+          $work = Join-Path $env:RUNNER_TEMP 'wamt-ci'
+          $attached = Join-Path $work 'attached'
+          New-Item -ItemType Directory -Force -Path $attached | Out-Null
+          gh release download "v$version" --repo $env:GITHUB_REPOSITORY -p install.ps1 -p SHA256SUMS --dir $attached
+          if ($LASTEXITCODE -ne 0) { throw "could not download release v$version" }
+          $line = @(Get-Content (Join-Path $attached 'SHA256SUMS') | Where-Object { $_ -match '\s\*?install\.ps1$' })
+          if ($line.Count -ne 1) { throw 'SHA256SUMS has no single entry for install.ps1' }
+          $expected = ($line[0].Trim() -split '\s+')[0]
+          $actual = (Get-FileHash (Join-Path $attached 'install.ps1') -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'attached install.ps1 does not match SHA256SUMS' }
+          Write-Host "ok: attached install.ps1 matches SHA256SUMS ($($actual.ToLowerInvariant()))"
+          Copy-Item scripts/install.ps1 (Join-Path $work 'install.ps1')
+
+          # Releases up to 0.1.1 ship an installer that rewrites the user PATH
+          # expanded. They cannot change, so for them that one point warns.
+          $legacy = [version]($version -replace '-.*$', '') -le [version]'0.1.1'
+          $cases = @(
+            @{
+              name      = "install.ps1 attached to v$version"
+              installer = Join-Path $attached 'install.ps1'
+              arguments = @()
+              version   = $version
+              strict    = -not $legacy
+            },
+            @{
+              name      = "install.ps1 from this ref against the v$version assets"
+              installer = Join-Path $work 'install.ps1'
+              arguments = @('-Version', $version)
+              version   = $version
+              strict    = $true
+            }
+          )
+          ConvertTo-Json -InputObject $cases -Depth 4 | Set-Content (Join-Path $work 'cases.json')
+
+      - name: Write the checks that run as the standard user
+        shell: pwsh
+        run: |
+          @'
+          param([string]$CasesFile)
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          function Assert([bool]$Cond, [string]$What) {
+              if (-not $Cond) { throw "FAIL: $What" }
+              Write-Host "ok: $What"
+          }
+
+          function Get-RawPath {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+              try {
+                  return [pscustomobject]@{
+                      Value = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                      Kind  = [string]$key.GetValueKind('Path')
+                  }
+              } finally { $key.Close() }
+          }
+
+          function Set-SeedPath([string]$Value) {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+              try { $key.SetValue('Path', $Value, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
+          }
+
+          function Count-Segment([string]$PathValue, [string]$Dir) {
+              $hits = @($PathValue -split ';' | Where-Object {
+                  [Environment]::ExpandEnvironmentVariables($_).Trim().TrimEnd('\') -eq $Dir
+              })
+              return $hits.Count
+          }
+
+          function Invoke-Installer([string]$Engine, [string]$Installer, [object[]]$Arguments) {
+              & $Engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
+              Assert ($LASTEXITCODE -eq 0) "$Engine exit code 0: $Arguments"
+          }
+
+          $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+          Assert (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$($identity.Name) is not an administrator"
+          Assert (@($identity.Groups | Where-Object { $_.Value -eq 'S-1-5-32-544' }).Count -eq 0) 'token has no Administrators group'
+          Assert ($env:LOCALAPPDATA.StartsWith($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase)) "LOCALAPPDATA is inside the profile $env:USERPROFILE"
+          Assert ((Split-Path -Leaf $env:USERPROFILE) -like "$env:USERNAME*") 'the profile belongs to the test user'
+
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\wamt'
+          $exe = Join-Path $installDir 'wamt.exe'
+          $recordPath = Join-Path $installDir 'install-record.json'
+          $seed = '%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;%USERPROFILE%\wamt-ci-keep'
+          $cases = Get-Content -LiteralPath $CasesFile -Raw | ConvertFrom-Json
+
+          foreach ($engine in @('powershell.exe', 'pwsh.exe')) {
+              foreach ($case in @($cases)) {
+                  Write-Host ''
+                  Write-Host "=== $engine : $($case.name) ==="
+                  Assert (-not (Test-Path -LiteralPath $installDir)) 'no earlier install'
+                  Set-SeedPath $seed
+                  $arguments = @($case.arguments)
+
+                  Invoke-Installer $engine $case.installer $arguments
+                  Assert (Test-Path -LiteralPath $exe) "installed $exe"
+                  $printed = [string](& $exe --version)
+                  Assert ($printed -ceq "wamt $($case.version)") "wamt --version prints '$printed'"
+
+                  Assert (Test-Path -LiteralPath $recordPath) 'uninstall record exists'
+                  $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
+                  Assert ($record.version -eq $case.version -and $record.pathSegmentAdded) 'record has the version and the PATH entry'
+                  foreach ($file in @($record.files)) {
+                      $hash = (Get-FileHash -LiteralPath (Join-Path $installDir $file.path) -Algorithm SHA256).Hash
+                      Assert ($hash -eq $file.sha256) "record hash matches $($file.path)"
+                  }
+
+                  $after = Get-RawPath
+                  Assert ((Count-Segment $after.Value $installDir) -eq 1) 'user PATH has the install folder once'
+                  $intact = ($after.Value -ceq "$seed;$installDir") -and ($after.Kind -eq 'ExpandString')
+                  if ($case.strict) {
+                      Assert $intact "user PATH keeps its %VAR% entries and type (got $($after.Kind): $($after.Value))"
+                  } elseif (-not $intact) {
+                      Write-Host "::warning::$($case.name): the user PATH was rewritten as $($after.Kind): $($after.Value)"
+                  }
+
+                  # A new terminal builds PATH from the registry; do the same.
+                  $saved = $env:Path
+                  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::ExpandEnvironmentVariables($after.Value)
+                  try { $byName = [string](& cmd.exe /d /c 'wamt --version') } finally { $env:Path = $saved }
+                  Assert ($byName -ceq "wamt $($case.version)") 'wamt runs by name from the new PATH'
+
+                  # Installing again must not forget the PATH entry it owns.
+                  $again = $arguments
+                  if ($case.strict) { $again = $arguments + '-NoPath' }
+                  Invoke-Installer $engine $case.installer $again
+
+                  Invoke-Installer $engine $case.installer @('-Uninstall')
+                  Assert (-not (Test-Path -LiteralPath $exe)) 'wamt.exe removed'
+                  Assert (-not (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE'))) 'LICENSE removed'
+                  Assert (-not (Test-Path -LiteralPath $recordPath)) 'uninstall record removed'
+                  Assert (-not (Test-Path -LiteralPath $installDir)) 'install folder removed'
+
+                  $end = Get-RawPath
+                  Assert ((Count-Segment $end.Value $installDir) -eq 0) 'PATH entry removed'
+                  Assert ((Count-Segment $end.Value (Join-Path $env:USERPROFILE 'wamt-ci-keep')) -eq 1) 'other PATH entries kept'
+                  if ($case.strict) {
+                      Assert (($end.Value -ceq $seed) -and ($end.Kind -eq 'ExpandString')) "user PATH is back as it was (got $($end.Kind): $($end.Value))"
+                  }
+              }
+          }
+          Write-Host 'PASS: install and uninstall as a standard user'
+          '@ | Set-Content (Join-Path $env:RUNNER_TEMP 'wamt-ci/checks.ps1')
+
+      - name: Install and uninstall as a new standard user
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'wamt-ci'
+          $user = 'wamtci'
+          $plain = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          Write-Host "::add-mask::$plain"
+          $password = ConvertTo-SecureString $plain -AsPlainText -Force
+          New-LocalUser -Name $user -Password $password | Out-Null
+          Add-LocalGroupMember -Group 'Users' -Member $user
+          icacls $work /grant "${user}:(OI)(CI)RX" /T /Q
+          if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
+
+          function Invoke-AsTestUser([string]$File, [string]$Arguments) {
+            $start = New-Object System.Diagnostics.ProcessStartInfo
+            $start.FileName = $File
+            $start.Arguments = $Arguments
+            $start.UserName = $user
+            $start.Domain = $env:COMPUTERNAME
+            $start.Password = $password
+            $start.LoadUserProfile = $true
+            $start.UseShellExecute = $false
+            $start.WorkingDirectory = $work
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $process = [System.Diagnostics.Process]::Start($start)
+            $errors = $process.StandardError.ReadToEndAsync()
+            while ($null -ne ($line = $process.StandardOutput.ReadLine())) { Write-Host $line }
+            $process.WaitForExit()
+            if ($errors.Result) { Write-Host $errors.Result }
+            return $process.ExitCode
+          }
+
+          # Everything a standard user's install could plausibly leave behind
+          # outside its profile.
+          function Get-OutsideSnapshot {
+            $machine = [Microsoft.Win32.Registry]::LocalMachine
+            $key = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment')
+            foreach ($name in $key.GetValueNames()) {
+              'machine env: {0}={1}' -f $name, $key.GetValue($name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            }
+            foreach ($path in @(
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+                'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths',
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\Run')) {
+              $key = $machine.OpenSubKey($path)
+              if ($null -eq $key) { continue }
+              $key.GetSubKeyNames() | ForEach-Object { "HKLM\$path key: $_" }
+              $key.GetValueNames() | ForEach-Object { "HKLM\$path value: $_" }
+            }
+            foreach ($folder in @('C:\', 'C:\Program Files', 'C:\Program Files (x86)', 'C:\ProgramData')) {
+              Get-ChildItem -Force -LiteralPath $folder | ForEach-Object { "entry: $($_.FullName)" }
+            }
+            Get-ChildItem -Force -Recurse -LiteralPath 'C:\Users\Public' -ErrorAction SilentlyContinue |
+              ForEach-Object { "public: $($_.FullName)" }
+            # Any wamt file anywhere on C: outside the test user's profile.
+            cmd.exe /d /c 'dir /s /b /a C:\wamt* C:\install-record* 2>nul' |
+              Where-Object { $_ -notlike "C:\Users\$user*" } | ForEach-Object { "wamt file: $_" }
+          }
+
+          try {
+            # The first logon creates the profile; snapshot after it.
+            if ((Invoke-AsTestUser 'cmd.exe' '/d /c exit 0') -ne 0) { throw 'could not start a process as the test user' }
+            $before = @(Get-OutsideSnapshot)
+
+            $checks = Join-Path $work 'checks.ps1'
+            $cases = Join-Path $work 'cases.json'
+            $code = Invoke-AsTestUser 'powershell.exe' "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$checks`" -CasesFile `"$cases`""
+            if ($code -ne 0) { throw "checks failed with exit code $code" }
+
+            $after = @(Get-OutsideSnapshot)
+            $changed = @(Compare-Object $before $after)
+            if ($changed.Count -gt 0) {
+              $changed | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+              throw 'something outside the test user profile changed'
+            }
+            Write-Host "ok: nothing outside the profile changed ($($after.Count) entries compared)"
+
+            # Control: the comparison has to notice a planted file.
+            Set-Content -LiteralPath 'C:\wamt-ci-control.txt' -Value 'control'
+            try { $control = @(Compare-Object $before @(Get-OutsideSnapshot)) }
+            finally { Remove-Item -LiteralPath 'C:\wamt-ci-control.txt' }
+            if ($control.Count -eq 0) { throw 'control: a planted file went unnoticed' }
+            Write-Host "ok: control: a planted file is noticed ($($control.Count) differences)"
+          } finally {
+            Remove-LocalUser -Name $user
+          }
+          exit 0
