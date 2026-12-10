@@ -5,7 +5,10 @@
 ```sh
 cargo build --release
 cargo test
+cargo clippy --all-targets -- -D warnings
 ```
+
+The Lint workflow runs the same clippy command on every pull request.
 
 Never run the server against real data on the host during development. Use the Docker scripts below. On macOS, `orb start` starts the Docker engine if it is not already running; wait until `docker info` succeeds.
 

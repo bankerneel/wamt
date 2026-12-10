@@ -93,8 +93,8 @@ pub struct WeekPart {
 // it instead makes the allocator see a single stable size. The tail and T3
 // workers (which compose most often) are long-lived, so their buffers persist.
 thread_local! {
-    static LIVE_BUF: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(Vec::new());
-    static DAYS_BUF: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(Vec::new());
+    static LIVE_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+    static DAYS_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Copies a write buffer into an exactly sized String for the hub's Arc.
@@ -754,7 +754,7 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
             last_req: last_req.get(t.id.as_str()).copied().unwrap_or(0),
         })
         .collect();
-    out_threads.sort_by(|a, b| b.updated.cmp(&a.updated));
+    out_threads.sort_by_key(|t| std::cmp::Reverse(t.updated));
 
     let subs: Vec<&Subagent> = t3
         .map(|t| {
@@ -797,7 +797,7 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
             today: today_use,
         });
     }
-    outside.sort_by(|a, b| b.last.cmp(&a.last));
+    outside.sort_by_key(|s| std::cmp::Reverse(s.last));
     // The note-taker as one aggregated row.
     if let Some(d) = tday {
         let mut u = Use::default();
@@ -1213,8 +1213,8 @@ fn compose_tips(
             if hours.len() >= 8 {
                 marathon.push((w, name(sid), format!("in {} hours", hours.len())));
             }
-        } else if s.last > s.first && (s.last - s.first) >= 8 * MS_PER_HOUR as i64 {
-            let h = (s.last - s.first) / MS_PER_HOUR as i64;
+        } else if s.last > s.first && (s.last - s.first) >= 8 * MS_PER_HOUR {
+            let h = (s.last - s.first) / MS_PER_HOUR;
             marathon.push((w, name(sid), format!("spanning {h} hours")));
         }
     }
@@ -1486,7 +1486,7 @@ pub fn compose_days(sh: &Shared, now: i64) -> String {
                     });
                 }
             }
-            td.prs.sort_by(|a, b| b.linked.cmp(&a.linked));
+            td.prs.sort_by_key(|p| std::cmp::Reverse(p.linked));
         }
 
         // Subagent files from sessions T3 does not know.
@@ -2067,5 +2067,35 @@ mod tests {
         }
         let none = compose_tips(&DayAgg::default(), &[], &BTreeMap::new(), &HashMap::new(), 1000.0, true, &|_| false);
         assert!(none.is_empty());
+    }
+
+    #[test]
+    fn brief_counts_each_thread_that_needs_you_once() {
+        let run = |thread: &str, status: &str| crate::t3::ActiveRun {
+            run: format!("r-{thread}"), thread: thread.into(), ordinal: 0, status: status.into(),
+            requested: NOW, started: Some(NOW), model: None, effort: None,
+            delegated: false, step: None, tools: 0,
+        };
+        let wait = |thread: &str| Waiting { thread: thread.into(), kind: "approval".into(), since: NOW };
+        let mut sh = Shared::new(0);
+        sh.t3 = Some(T3Part {
+            // t1 asks twice and its run is waiting; t2 only has a waiting run.
+            waiting: vec![wait("t1"), wait("t1"), wait("t3")],
+            active: vec![run("t1", "waiting"), run("t2", "waiting"), run("t4", "running")],
+            ..Default::default()
+        });
+        let v: serde_json::Value = serde_json::from_str(&brief(&sh, NOW)).unwrap();
+        assert_eq!(v["needs"], 3);
+        assert_eq!(v["eating"], 3);
+    }
+
+    #[test]
+    fn live_health_reports_a_stale_lineage_revision() {
+        let mut sh = Shared::new(0);
+        for stale in [false, true, false] {
+            sh.lineage_stale = stale;
+            let v: serde_json::Value = serde_json::from_str(&compose_live(&mut sh, NOW)).unwrap();
+            assert_eq!(v["health"]["lineage_stale"], stale);
+        }
     }
 }

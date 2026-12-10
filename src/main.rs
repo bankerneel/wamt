@@ -229,7 +229,7 @@ fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
     }
 }
 
-fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>) -> rusqlite::Result<()> {
+fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>) -> rusqlite::Result<()> {
     let off = shared.lock().unwrap().off;
     let profile = std::env::var_os("WAMT_PROFILE_T3").is_some();
     let t0 = std::time::Instant::now();

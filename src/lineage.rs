@@ -1719,4 +1719,268 @@ mod tests {
             assert!(root_from_query(bad).is_err(), "{bad}");
         }
     }
+
+    const NOW: i64 = 100 * MS_PER_DAY + 12 * MS_PER_HOUR;
+
+    fn meta(id: &str, parent: Option<&str>, launcher: Option<&str>) -> (String, ThreadMeta) {
+        let meta = ThreadMeta {
+            id: id.into(),
+            title: id.into(),
+            provider: "codex".into(),
+            parent: parent.map(Into::into),
+            launcher: launcher.map(Into::into),
+            ..Default::default()
+        };
+        (id.into(), meta)
+    }
+
+    /// Prepares a graph from in-memory records, without a database.
+    fn prepared(
+        threads: &HashMap<String, ThreadMeta>,
+        records: &HistoryRecords,
+        active: Vec<ActiveRun>,
+        waiting: Vec<Waiting>,
+    ) -> Prepared {
+        Inputs {
+            now: NOW,
+            day_start: 100 * MS_PER_DAY,
+            day_end: 101 * MS_PER_DAY,
+            history: records,
+            projects: Vec::new(),
+            active,
+            waiting,
+            subs: Vec::new(),
+        }
+        .prepare(threads)
+    }
+
+    fn tokens(totals: &[(&str, i64)]) -> HashMap<String, LineageUsage> {
+        totals.iter().map(|&(id, total)| (id.to_string(), LineageUsage { total, ..Default::default() })).collect()
+    }
+
+    fn running(thread: &str) -> ActiveRun {
+        ActiveRun {
+            run: format!("run-{thread}"), thread: thread.into(), ordinal: 1, status: "running".into(),
+            requested: NOW - 1_000, started: Some(NOW - 1_000), model: None, effort: None,
+            delegated: false, step: None, tools: 0,
+        }
+    }
+
+    fn json(body: Result<String, LineageErr>) -> serde_json::Value {
+        serde_json::from_str(&body.unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_launch_link_joins_two_families_and_an_unknown_launcher_does_not() {
+        let threads = HashMap::from([
+            meta("a", None, None),
+            meta("a-kid", Some("a"), None),
+            meta("b", None, Some("a-kid")),
+            meta("b-kid", Some("b"), None),
+            meta("orphan", None, Some("deleted-thread")),
+        ]);
+        let records = HistoryRecords {
+            tokens: tokens(&[("a", 1), ("a-kid", 2), ("b", 4), ("b-kid", 8), ("orphan", 3)]),
+            ..Default::default()
+        };
+        let graph = prepared(&threads, &records, Vec::new(), Vec::new());
+        let family = json(graph.render(None));
+        assert_eq!(family["root_id"], "a");
+        assert_eq!(family["totals"]["agents"], 4);
+        assert_eq!(family["totals"]["tokens"], 15);
+        let joined = &family["tree"]["kids"][0]["kids"][0];
+        assert_eq!((joined["id"].as_str(), joined["edge"].as_str()), (Some("b"), Some("launched")));
+        assert_eq!(joined["subtree"], 12);
+        assert_eq!(joined["kids"][0]["edge"], "lineage");
+        let roots: Vec<_> = family["roots"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap()).collect();
+        assert_eq!(roots, ["a", "orphan"]);
+        assert_eq!(json(graph.render(Some("orphan")))["tree"]["edge"], "root");
+    }
+
+    #[test]
+    fn a_two_thousand_node_family_prepares_quickly() {
+        const NODES: usize = 2_000;
+        // Four children per node, joined by lineage and launch links in turn.
+        let threads: HashMap<_, _> = (0..NODES).map(|i| {
+            let up = (i > 0).then(|| format!("n{}", (i - 1) / 4));
+            let up = up.as_deref();
+            if i % 2 == 0 { meta(&format!("n{i}"), up, None) } else { meta(&format!("n{i}"), None, up) }
+        }).collect();
+        let records = HistoryRecords {
+            tokens: threads.keys().map(|id| (id.clone(), LineageUsage { total: 1, today: 1, ..Default::default() })).collect(),
+            ..Default::default()
+        };
+        let started = Instant::now();
+        let graph = prepared(&threads, &records, vec![running("n1999")], Vec::new());
+        let elapsed = started.elapsed();
+        // Generous for a debug build on a busy CI machine.
+        assert!(elapsed < Duration::from_secs(10), "preparing took {elapsed:?}");
+        let family = json(graph.render(None));
+        assert_eq!(family["root_id"], "n0");
+        assert_eq!(family["roots"].as_array().unwrap().len(), 1);
+        assert_eq!(family["totals"]["agents"], NODES);
+        assert_eq!(family["totals"]["tokens"], NODES);
+        assert_eq!(family["totals"]["live"], 1);
+        assert_eq!(family["attention"][0]["root_id"], "n0");
+    }
+
+    #[test]
+    fn default_root_counts_waiting_agents_then_breaks_ties_by_tokens() {
+        let threads = HashMap::from([
+            meta("big", None, None),
+            meta("small", None, None),
+            meta("pair", None, None),
+            meta("pair-kid", Some("pair"), None),
+        ]);
+        let records = HistoryRecords {
+            tokens: tokens(&[("big", 1_000), ("small", 10), ("pair", 1), ("pair-kid", 1)]),
+            ..Default::default()
+        };
+        let ask = |thread: &str| Waiting { thread: thread.into(), kind: "approval".into(), since: NOW };
+        let default = |active, waiting| json(prepared(&threads, &records, active, waiting).render(None))["root_id"].clone();
+
+        assert_eq!(default(Vec::new(), Vec::new()), "big", "tokens decide when nothing moves");
+        assert_eq!(default(Vec::new(), vec![ask("small")]), "small", "a waiting agent counts as moving");
+        assert_eq!(default(vec![running("big")], vec![ask("small")]), "big", "one moving agent each");
+        assert_eq!(default(vec![running("pair"), running("big")], vec![ask("pair-kid")]), "pair");
+
+        let empty = json(prepared(&HashMap::new(), &HistoryRecords::default(), Vec::new(), Vec::new()).render(None));
+        assert_eq!(empty["root_id"], "");
+        assert_eq!(empty["totals"]["agents"], 0);
+        assert_eq!(empty["roots"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn attention_orders_by_state_and_age_and_drops_errors_after_six_hours() {
+        let cutoff = NOW - 6 * MS_PER_HOUR;
+        let ids = ["ask-new", "ask-old", "fail-edge", "fail-recent", "fail-stale", "fail-undated", "live-a", "live-b", "idle"];
+        let threads: HashMap<_, _> = ids.iter().map(|id| meta(id, None, None)).collect();
+        let outcomes = [("fail-edge", cutoff), ("fail-recent", NOW - 1), ("fail-stale", cutoff - 1), ("fail-undated", 0)]
+            .into_iter()
+            .map(|(id, ended)| (id.to_string(), RunOutcome { ordinal: 1, ended, failed: true }))
+            .collect();
+        let records = HistoryRecords { outcomes, ..Default::default() };
+        let ask = |thread: &str, kind: &str, since: i64| Waiting { thread: thread.into(), kind: kind.into(), since };
+        let waiting = vec![
+            ask("ask-new", "approval", NOW - 10),
+            ask("ask-old", "approval", NOW - 20),
+            // The oldest open request names the wait, whatever the row order.
+            ask("ask-old", "user_input", NOW - 5 * MS_PER_DAY),
+        ];
+        let graph = prepared(&threads, &records, vec![running("live-b"), running("live-a")], waiting);
+        let summary = json(graph.render_summary());
+        let rows = summary["attention"].as_array().unwrap();
+        let order: Vec<_> = rows.iter().map(|row| row["id"].as_str().unwrap()).collect();
+        assert_eq!(order, ["ask-old", "ask-new", "fail-edge", "fail-recent", "live-a", "live-b"]);
+        assert_eq!(rows[0]["waiting_kind"], "user_input");
+        assert_eq!(rows[0]["since"], NOW - 5 * MS_PER_DAY);
+        assert_eq!(rows[0]["doing"], "needs you");
+    }
+
+    #[test]
+    fn a_cycle_through_a_launcher_edge_terminates_in_every_view() {
+        let mut threads = HashMap::from([
+            meta("a", None, Some("c")),
+            meta("b", Some("a"), None),
+            meta("c", Some("b"), None),
+            meta("itself", None, Some("itself")),
+            meta("solo", None, None),
+        ]);
+        threads.get_mut("b").unwrap().prs =
+            vec![Pr { n: 1, repo: "o/r".into(), state: Some("open".into()), ..Default::default() }];
+        let records = HistoryRecords { tokens: tokens(&[("a", 1), ("b", 2), ("c", 4)]), ..Default::default() };
+        let graph = prepared(&threads, &records, vec![running("c"), running("itself")], Vec::new());
+
+        let family = json(graph.render(Some("b")));
+        assert_eq!(family["totals"]["agents"], 3);
+        assert_eq!(json(graph.render(Some("itself")))["totals"]["agents"], 1);
+        let roots: Vec<_> = family["roots"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap()).collect();
+        assert_eq!(roots, ["solo"]);
+        // A loop has no root, so its members stay off the cross-family lists.
+        assert!(family["attention"].as_array().unwrap().is_empty());
+        let board = json(graph.render_board());
+        assert!(board["cards"].as_array().unwrap().is_empty());
+        let prs = json(graph.render_prs());
+        assert_eq!(prs["prs"][0]["thread"], "b");
+        assert!(prs["prs"][0]["root_id"].is_null());
+        assert_eq!(prs["open_prs"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn a_failed_read_is_retried_without_losing_what_changed() {
+        let p = fixture("read-error");
+        let disk = Connection::open(&p).unwrap();
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let mut history = History::default();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let start = day_start_ms(day_of(now, 0), 0);
+        let hide = |table: &str| disk.execute_batch(&format!("ALTER TABLE {table} RENAME TO hidden")).unwrap();
+        let restore = |table: &str| disk.execute_batch(&format!("ALTER TABLE hidden RENAME TO {table}")).unwrap();
+        let own = |graph: &Prepared| json(graph.render(Some("leaf")))["tree"]["own"].clone();
+        const TURNS: &str = "orchestration_v2_projection_provider_turns";
+        const RUNS: &str = "orchestration_v2_projection_runs";
+
+        // A first build that fails halfway is repeated in full.
+        hide(RUNS);
+        assert!(load(&t3, 0, now, &mut history).is_err());
+        restore(RUNS);
+        let good = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        assert_eq!(own(&good), 5);
+
+        // An event-driven refresh that fails keeps its dirty threads.
+        disk.execute_batch(
+            r#"UPDATE orchestration_v2_projection_provider_turns
+                 SET payload_json='{"turnTokenUsage":{"inputTokens":200}}' WHERE provider_turn_id='t4';
+               INSERT INTO orchestration_events VALUES
+                 (1,'provider-turn.updated','leaf','2026-11-17T09:01:00Z','{}');"#,
+        ).unwrap();
+        for event in t3.events_since(0, 100).unwrap() { history.note(&event); }
+        hide(TURNS);
+        assert!(load(&t3, 0, now, &mut history).is_err());
+        restore(TURNS);
+        assert_eq!(own(&load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads)), 200);
+        assert_eq!(own(&good), 5, "the published revision never changes under its readers");
+
+        // A sweep that fails stays pending and finishes on a later poll.
+        history.request_reconcile();
+        hide(TURNS);
+        assert!(history.reconcile_step(&t3, start, now).is_err());
+        assert!(history.reconciliation_pending());
+        restore(TURNS);
+        while !history.reconcile_step(&t3, start, now).unwrap() {}
+        assert!(!history.reconciliation_pending());
+        assert_eq!(history.records.tokens["leaf"].total, 200);
+    }
+
+    #[test]
+    fn a_cold_request_receives_the_first_published_revision() {
+        let hub = crate::hub::Hub::new();
+        let request_hub = hub.clone();
+        let request = std::thread::spawn(move || request_hub.lineage(Duration::from_secs(10)));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !hub.lineage_due(false) {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        let graph = prepared(&HashMap::from([meta("only", None, None)]), &HistoryRecords::default(), Vec::new(), Vec::new());
+        hub.set_lineage(Some(crate::lineage_cache::LineageCache::new(graph)));
+        let cache = request.join().unwrap().ok().unwrap();
+        assert_eq!(json(Ok(cache.render(None).unwrap().to_string()))["root_id"], "only");
+    }
+
+    #[test]
+    fn the_family_cache_keeps_the_eight_most_recently_used_roots() {
+        let threads: HashMap<_, _> = (0..9).map(|i| meta(&format!("r{i}"), None, None)).collect();
+        let cache = crate::lineage_cache::LineageCache::new(prepared(&threads, &HistoryRecords::default(), Vec::new(), Vec::new()));
+        let render = |i: usize| cache.render(Some(&format!("r{i}"))).unwrap();
+        let first: Vec<_> = (0..8).map(render).collect();
+        assert!(Arc::ptr_eq(&first[0], &render(0)), "a hit moves r0 to the back of the queue");
+        render(8); // Evicts r1, now the least recently used.
+        assert!(Arc::ptr_eq(&first[0], &render(0)));
+        assert!(Arc::ptr_eq(&first[7], &render(7)));
+        let again = render(1);
+        assert!(!Arc::ptr_eq(&first[1], &again), "r1 was rendered again");
+        assert_eq!(*first[1], *again);
+    }
 }

@@ -39,6 +39,9 @@ const REQUIRED: &[(&str, &[&str])] = &[
     ("orchestration_v2_projection_runtime_requests", &["thread_id", "kind", "status", "created_at"]),
 ];
 
+/// One thread's title, project name and model.
+pub type ThreadHeading = (String, Option<String>, Option<String>);
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Pr {
     pub n: i64,
@@ -716,8 +719,8 @@ impl T3 {
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         let mut n = 0;
         for (launcher, child) in rows.flatten() {
-            if !self.launch.contains_key(&child) {
-                self.launch.insert(child, launcher);
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.launch.entry(child) {
+                slot.insert(launcher);
                 n += 1;
             }
         }
@@ -994,7 +997,7 @@ impl T3 {
     /// Title, project and model for one thread, read straight from SQLite.
     /// The drill-down uses this when the thread has gone off the live board:
     /// the id is bound, and no message text, tool input or output is selected.
-    pub fn thread_meta(&self, thread: &str) -> rusqlite::Result<Option<(String, Option<String>, Option<String>)>> {
+    pub fn thread_meta(&self, thread: &str) -> rusqlite::Result<Option<ThreadHeading>> {
         self.conn
             .prepare_cached(
                 "SELECT t.title, p.title, json_extract(t.payload_json,'$.modelSelection.model')
@@ -1621,5 +1624,73 @@ mod tests {
         assert!(t.events_since(2, 100).unwrap().is_empty());
         t.load_sessions().unwrap();
         assert_eq!(t.session_thread.get("sess-1").map(String::as_str), Some("kid"));
+    }
+
+    #[test]
+    fn waiting_lists_pending_requests_and_the_live_board_keeps_a_day() {
+        let path = fixture("waiting", false);
+        Connection::open(&path).unwrap().execute_batch(
+            "INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+               ('orch','approval','pending','2026-11-17T09:00:00.000Z'),
+               ('kid','user_input','pending','2026-11-15T09:00:00.000Z'),
+               ('kid','approval','resolved','2026-11-17T09:00:00.000Z'),
+               ('orch','approval','cancelled','2026-11-17T09:00:00.000Z');",
+        ).unwrap();
+        let t = T3::open(&path).unwrap();
+        let now = ts(Some("2026-11-17T12:00:00.000Z".into())).unwrap();
+        let recent = t.waiting(now).unwrap();
+        assert_eq!(recent.len(), 1);
+        assert_eq!((recent[0].thread.as_str(), recent[0].kind.as_str()), ("orch", "approval"));
+        assert_eq!(recent[0].since, ts(Some("2026-11-17T09:00:00.000Z".into())).unwrap());
+        let mut all: Vec<_> = t.waiting_since(0).unwrap().into_iter().map(|w| (w.thread, w.kind)).collect();
+        all.sort();
+        assert_eq!(all, [("kid".to_string(), "user_input".to_string()), ("orch".to_string(), "approval".to_string())]);
+    }
+
+    #[test]
+    fn pr_extraction_selects_only_metadata_and_merges_repeat_links() {
+        let path = fixture("pr-select", false);
+        let disk = Connection::open(&path).unwrap();
+        disk.execute(
+            "UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id='kid'",
+            [r#"{"messages":[{"text":"secret thread text"}],"pullRequests":[
+                {"number":7,"repository":"o/r","linkedAt":"2026-11-17T08:00:00Z","body":"secret body",
+                 "url":"https://forge.example/o/r/pull/7",
+                 "snapshot":{"state":"open","title":"Old title","updatedAt":"2026-11-17T08:00:00Z",
+                             "body":"secret snapshot body","comments":["secret comment"],"author":"secret author"}},
+                {"number":7,"repository":"o/r","linkedAt":"2026-11-17T10:00:00Z",
+                 "snapshot":{"state":"merged","title":"New title","updatedAt":"2026-11-17T10:00:00Z",
+                             "mergedAt":"2026-11-17T09:55:00Z","diff":"secret diff"}},
+                {"number":8,"repository":"o/r","mergedAt":"2026-11-17T09:00:00Z"},
+                {"number":0,"repository":"o/r"},
+                {"number":-3,"repository":"o/r"},
+                {"number":9,"repository":"   "},
+                {"repository":"o/r"}
+            ]}"#],
+        ).unwrap();
+        let mut t = T3::open(&path).unwrap();
+        t.load_threads(None).unwrap();
+        let prs = &t.threads["kid"].prs;
+        assert_eq!(prs.iter().map(|pr| pr.n).collect::<Vec<_>>(), [7, 8]);
+
+        let first = &prs[0];
+        let at = |text: &str| ts(Some(text.into()));
+        assert_eq!(first.state.as_deref(), Some("merged"));
+        assert_eq!(first.title.as_deref(), Some("New title"));
+        assert_eq!(first.url.as_deref(), Some("https://forge.example/o/r/pull/7"));
+        assert_eq!(Some(first.linked), at("2026-11-17T10:00:00Z"));
+        assert_eq!(first.first_linked, at("2026-11-17T08:00:00Z"));
+        assert_eq!(first.merged_at, at("2026-11-17T09:55:00Z"));
+        assert_eq!(prs[1].merged_at, at("2026-11-17T09:00:00Z"));
+
+        let json = serde_json::to_value(prs).unwrap();
+        assert!(!json.to_string().contains("secret"), "{json}");
+        let mut keys: Vec<_> = json[0].as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["checks", "draft", "linked", "merged_at", "n", "repo", "review", "state", "title", "url"]);
+
+        disk.execute("UPDATE orchestration_v2_projection_threads SET deleted_at='2026-11-17T11:00:00Z' WHERE thread_id='kid'", []).unwrap();
+        t.load_threads(None).unwrap();
+        assert!(!t.threads.contains_key("kid"));
     }
 }

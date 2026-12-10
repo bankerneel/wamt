@@ -67,14 +67,12 @@ struct OutLane {
 
 /// Marks every 10-minute slot a time span touches, once per lane.
 fn mark(occ: &mut [bool; SLOTS], day_start: i64, a: i64, b: i64) {
-    let lo = (a - day_start).max(0).min(MS_PER_DAY - 1);
-    let hi = (b - day_start).max(0).min(MS_PER_DAY - 1);
+    let lo = (a - day_start).clamp(0, MS_PER_DAY - 1);
+    let hi = (b - day_start).clamp(0, MS_PER_DAY - 1);
     if hi < lo {
         return;
     }
-    for i in (lo / BUCKET_MS) as usize..=(hi / BUCKET_MS) as usize {
-        occ[i] = true;
-    }
+    occ[(lo / BUCKET_MS) as usize..=(hi / BUCKET_MS) as usize].fill(true);
 }
 
 /// Builds the compact JSON body for one local day. Shared state is locked

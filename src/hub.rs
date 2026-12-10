@@ -264,7 +264,7 @@ mod tests {
         let h = Hub::new();
         h.set_live_at("new".into(), 200);
         h.set_live_at("old".into(), 100);
-        assert_eq!(h.snapshot().0.contains("new"), true);
+        assert!(h.snapshot().0.contains("new"));
         h.set_days_at("d2".into(), 50);
         h.set_days_at("d1".into(), 40);
         assert!(h.snapshot().0.contains("d2"));

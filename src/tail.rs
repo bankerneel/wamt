@@ -541,7 +541,7 @@ impl Tailer {
 
     fn handle_line(&mut self, line: &[u8], t: &mut Tracked, window_start_ms: i64, now_ms: i64) -> bool {
         self.stats.lines += 1;
-        let want_meta = !t.sub && self.sessions.get(&t.session).map_or(true, |s| s.cwd.is_none());
+        let want_meta = !t.sub && self.sessions.get(&t.session).is_none_or(|s| s.cwd.is_none());
         let Some(l) = parse_line(line, want_meta) else { return false };
         let s = self.sessions.entry(t.session.clone()).or_default();
         s.obs |= t.obs;
