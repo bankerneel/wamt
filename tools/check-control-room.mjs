@@ -1212,10 +1212,15 @@ async function run(cdp, outputDir) {
       await backTo('#/board');
       await waitVisible(lane);
       await size(...sizes[0]);
+      await frames();
       await dom((selector) => q(selector).focus({ preventScroll: true }), card);
       await key('Enter', 13);
       await routeIs('agents');
-      await until(() => evaluate('document.activeElement.id === "agentSelectedTitle"'), 'Agent heading receives desktop keyboard focus');
+      await until(() => evaluate('document.activeElement.id === "agentSelectedTitle"'), 'Agent heading receives desktop keyboard focus')
+        .catch(async (error) => {
+          const detail = await evaluate('JSON.stringify({ focus: document.activeElement.id, hash: location.hash, sheet: SHEET.matches, origin: ROOM.agentOrigin?.href })');
+          throw new Error(`${error.message} ${detail}`);
+        });
       await backTo('#/board');
       assert.equal(await dom((selector) => document.activeElement === q(selector), card), true, 'Back restores focus to the Board card');
     } finally {

@@ -3590,8 +3590,10 @@ function syncAgents(reveal = false) {
   renderAgentRows();
   drawAgentDetail(ready ? picked : null, ready);
   syncSheet(Boolean(ROOM.route.agent), Boolean(picked));
-  if (picked && reveal && !SHEET.matches && ROOM.agentOrigin?.href === location.hash && document.activeElement === document.body) {
-    $("agentSelectedTitle")?.focus({ preventScroll: true });
+  const origin = ROOM.agentOrigin;
+  if (picked && origin?.focusPending && origin.href === location.hash) {
+    origin.focusPending = false;
+    if (!SHEET.matches) $("agentSelectedTitle")?.focus({ preventScroll: true });
   }
 }
 function agentRowHtml(row, index, selected) {
@@ -4084,7 +4086,9 @@ document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const link = event.target.closest('a[href^="#/agents?"]');
   const page = link?.closest(".room-page");
-  if (page && page.id !== "agentsPage") ROOM.agentOrigin = { page, link, hash: location.hash, href: link.getAttribute("href") };
+  if (page && page.id !== "agentsPage") {
+    ROOM.agentOrigin = { page, link, hash: location.hash, href: link.hash, focusPending: true };
+  }
 });
 $("spendTabs").addEventListener("keydown", (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
