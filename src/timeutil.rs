@@ -154,6 +154,7 @@ pub fn local_offset_min() -> i32 {
             return n;
         }
     }
+    #[cfg(not(windows))]
     // SAFETY: localtime_r writes into the tm we own; called once at startup.
     unsafe {
         let t = libc::time(std::ptr::null_mut());
@@ -162,6 +163,34 @@ pub fn local_offset_min() -> i32 {
             return 0;
         }
         (tm.tm_gmtoff / 60) as i32
+    }
+    #[cfg(windows)]
+    // SAFETY: localtime_s writes into the tm we own; called once at startup.
+    // Windows tm has no gmtoff field, so the offset is the gap between the
+    // local wall clock read as UTC and the instant itself; localtime_s has
+    // already applied the DST rules.
+    unsafe {
+        let t = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_s(&mut tm, &t) != 0 {
+            return 0;
+        }
+        let days = days_from_civil(tm.tm_year as i64 + 1900, tm.tm_mon as i64 + 1, tm.tm_mday as i64);
+        let wall = days * 86_400 + tm.tm_hour as i64 * 3600 + tm.tm_min as i64 * 60 + tm.tm_sec as i64;
+        ((wall - t as i64) / 60) as i32
+    }
+}
+
+/// Last component of a path from any platform, so a Windows cwd like
+/// `D:\Projects\wamt` labels the same as a POSIX one. On non-Windows a
+/// backslash is a valid filename character, not a separator.
+pub fn path_base(p: &str) -> &str {
+    if cfg!(windows) {
+        let p = p.trim_end_matches(['/', '\\']);
+        p.rsplit(['/', '\\']).next().unwrap_or(p)
+    } else {
+        let p = p.trim_end_matches('/');
+        p.rsplit('/').next().unwrap_or(p)
     }
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Windows support: the server builds and runs natively on Windows (file identity, process CPU/memory and timezone offset via hand-declared Win32 calls; USERPROFILE paths; both path separators in labels), and CI gains a windows-latest leg.
+- Release automation: pushing a version tag builds Windows, macOS and Linux assets, verifies their checksums on a draft release before publishing, updates the Homebrew formula in bankerneel/homebrew-tap, and builds a prebuilt Homebrew bottle (arm64) that pours without a compiler.
+- Windows installer (`scripts/install.ps1`, attached to each release): checksum-verified, no-admin install to the user folder with a user-PATH entry and a recorded uninstall.
+- `wamt --version` and `wamt --help` flags.
+
 ## 0.1.0
 
 First public release.

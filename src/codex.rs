@@ -119,7 +119,7 @@ fn has(line: &[u8], needle: &[u8]) -> bool {
 }
 
 fn folder_name(c: &str) -> String {
-    c.trim_end_matches('/').rsplit('/').next().unwrap_or(c).to_string()
+    crate::timeutil::path_base(c).to_string()
 }
 
 /// OpenAI counts cached and cache-written tokens inside `input_tokens`, and
@@ -410,6 +410,9 @@ impl CodexTail {
 
     fn read_if_grown(&mut self, path: &Path, meta: &fs::Metadata, window_start_ms: i64, now_ms: i64) -> bool {
         let size = meta.len();
+        #[cfg(windows)]
+        let file_ino = ino(path);
+        #[cfg(not(windows))]
         let file_ino = ino(meta);
         let mt = mtime_ms(meta);
         let Some(t) = self.files.get_mut(path) else { return false };
@@ -418,7 +421,11 @@ impl CodexTail {
             // double counting.
             t.off = 0;
         }
-        t.ino = file_ino;
+        // Zero means the identity lookup failed; keep the previous one so
+        // replacement detection stays armed.
+        if file_ino != 0 {
+            t.ino = file_ino;
+        }
         t.mtime = mt;
         if size == t.off {
             t.size = size;
@@ -659,9 +666,15 @@ mod tests {
         scan(&mut t);
         let u = t.agg.days.values().next().unwrap().total();
         assert_eq!((u.n, u.t.output), (2, 70));
-        // The cache keeps archived paths too.
+        // The cache keeps archived paths too, with this platform's separator
+        // (backslash, JSON-escaped, on Windows).
         let js = serde_json::to_string(&t.to_cache()).unwrap();
-        assert!(js.contains("archived_sessions/rollout-"));
+        let sep = if cfg!(windows) {
+            r"archived_sessions\\rollout-"
+        } else {
+            "archived_sessions/rollout-"
+        };
+        assert!(js.contains(sep), "{js}");
     }
 
     #[test]

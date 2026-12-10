@@ -245,10 +245,20 @@ fn uri_path(p: &Path) -> String {
             '?' => out.push_str("%3f"),
             '#' => out.push_str("%23"),
             ' ' => out.push_str("%20"),
+            // SQLite URI filenames use '/' separators, so convert on
+            // Windows. A UNC path then starts with "//", which SQLite
+            // would read as an authority ("file://server/share" is
+            // rejected); the extra slash below keeps the authority empty
+            // ("file:////server/share").
+            '\\' if cfg!(windows) => out.push('/'),
             _ => out.push(c),
         }
     }
-    out
+    if cfg!(windows) && out.starts_with("//") {
+        format!("/{out}")
+    } else {
+        out
+    }
 }
 
 /// Short, human label for a T3 tool name. `mcp__t3-code__t3_thread_send`

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a2f3d"></a>
   <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-c49012">
-  <img alt="macOS first" src="https://img.shields.io/badge/macOS-first-8d5fc0">
+  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20Linux%20Windows-supported-8d5fc0">
   <img alt="Local only" src="https://img.shields.io/badge/data-stays%20local-3f7fc2">
 </p>
 
@@ -75,6 +75,8 @@ scripts/wamt login on        # optional: start at login, low priority
 scripts/wamt statusline on   # optional: show the plate in Claude Code
 ```
 
+On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Release binaries for all three platforms are on the GitHub releases page.
+
 Other commands:
 
 ```sh
@@ -94,9 +96,8 @@ With the login item on, `start`, `stop` and `restart` go through launchd; `stop`
 
 ## Requirements
 
-- macOS is the first-class target (launchd login item, menu-bar plugin, status line wrapper).
-- Linux works for the server itself; the macOS-only launcher is not needed. The Docker scripts below run the Linux build.
-- Rust stable, for building from source.
+- macOS, Linux and Windows all run the server. The launcher extras differ: launchd login item and menu-bar plugin are macOS-only, the status line wrapper is a shell script, and Windows gets `scripts/install.ps1` from each release (no admin, user PATH only).
+- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle), the Windows installer, a release binary from the GitHub releases page, or build from source with Rust stable.
 - T3 Code and/or Claude Code and/or Codex installed. Any one of them is enough; the dashboard shows what is present and says so when a source is unavailable.
 
 ## Configuration

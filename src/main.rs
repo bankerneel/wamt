@@ -65,7 +65,16 @@ fn env_or(key: &str, default: impl Into<String>) -> String {
 }
 
 fn config() -> Config {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    // Windows shells have no HOME; USERPROFILE is the same directory.
+    // Prefer it there: a Git Bash HOME like /c/Users/x is an MSYS path that
+    // Windows APIs would resolve against the wrong drive root.
+    let home_var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let home = if cfg!(windows) {
+        home_var("USERPROFILE").or_else(|| home_var("HOME"))
+    } else {
+        home_var("HOME").or_else(|| home_var("USERPROFILE"))
+    }
+    .unwrap_or_else(|| ".".into());
     Config {
         bind: env_or("WAMT_BIND", "127.0.0.1:7317"),
         t3_db: env_or("WAMT_T3_DB", format!("{home}/.t3/userdata/statev2.sqlite")).into(),
@@ -531,7 +540,7 @@ fn spawn_backfill(
         ));
         let released = sys::release_free_memory();
         if released > 0 {
-            log(format!("backfill returned {} MB to macOS", released / 1_048_576));
+            log(format!("backfill returned {} MB of freed memory", released / 1_048_576));
         }
         let _ = tx.send(r);
     })
@@ -663,7 +672,7 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
             // Give back pages freed by parsing (most after the first pass).
             let released = sys::release_free_memory();
             if first && released > 0 {
-                log(format!("returned {} MB of freed memory to macOS", released / 1_048_576));
+                log(format!("returned {} MB of freed memory", released / 1_048_576));
             }
             c
         } else if now - last_tracked >= 5000 {
@@ -800,7 +809,7 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
                         }
                         let info = t.sessions.get(&s);
                         let label = info
-                            .and_then(|i| i.title.clone().or_else(|| i.cwd.as_deref().map(|c| c.rsplit('/').next().unwrap_or(c).to_string())))
+                            .and_then(|i| i.title.clone().or_else(|| i.cwd.as_deref().map(|c| crate::timeutil::path_base(c).to_string())))
                             .unwrap_or_else(|| s.chars().take(8).collect());
                         let app = info.and_then(|i| i.ep.clone());
                         let model = info.and_then(|i| i.model.clone());
@@ -846,6 +855,22 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
 }
 
 fn main() {
+    // Bare `--version` / `--help`: print and stop before touching anything.
+    // The Homebrew formula test and `brew install` users rely on this.
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("wamt {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "--help" | "-h" => {
+                println!("wamt {} - token observation layer for T3 Code, Claude Code and Codex", env!("CARGO_PKG_VERSION"));
+                println!("Runs the dashboard on WAMT_BIND (default 127.0.0.1:7317). All settings are env vars; see the README configuration table.");
+                return;
+            }
+            _ => {}
+        }
+    }
     let cfg = config();
     let listener = match TcpListener::bind(&cfg.bind) {
         Ok(l) => l,

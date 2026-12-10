@@ -1,0 +1,325 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build everything and the Homebrew bottle, publish nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+            kind: windows
+          - os: macos-latest
+            label: macos-arm64
+            kind: unix
+          - os: ubuntu-latest
+            label: linux-x64
+            kind: unix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Work out the version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          fi
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build and package (Windows)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cargo build --release
+          cargo test
+          & ./target/release/wamt.exe --version
+          $stage = "dist/wamt-$env:VERSION-windows-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target/release/wamt.exe "$stage/wamt.exe"
+          Copy-Item LICENSE "$stage/LICENSE"
+          Compress-Archive -Path "$stage/*" -DestinationPath "wamt-$env:VERSION-windows-x64.zip"
+          # The released copy of the installer has its version filled in.
+          (Get-Content scripts/install.ps1 -Raw).Replace('__WAMT_VERSION__', $env:VERSION) |
+            Set-Content -NoNewline install.ps1
+          $hash = (Get-FileHash "wamt-$env:VERSION-windows-x64.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  wamt-$env:VERSION-windows-x64.zip" | Set-Content -NoNewline "checksums-windows-x64.txt"
+          $ihash = (Get-FileHash install.ps1 -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$ihash  install.ps1" | Set-Content -NoNewline "checksums-installer.txt"
+      - name: Build and package (Unix)
+        if: matrix.kind == 'unix'
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.label }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cargo build --release
+          cargo test
+          ./target/release/wamt --version
+          stage="wamt-$VERSION-$PLATFORM"
+          mkdir -p "$stage"
+          cp target/release/wamt "$stage/wamt"
+          cp LICENSE "$stage/LICENSE"
+          tar -czf "$stage.tar.gz" "$stage"
+          (cd "$stage" && ../target/release/wamt --version)
+          sha256sum "$stage.tar.gz" | sed "s|  $stage.tar.gz|  $stage.tar.gz|" > "checksums-$PLATFORM.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: |
+            wamt-*-windows-x64.zip
+            wamt-*-macos-arm64.tar.gz
+            wamt-*-linux-x64.tar.gz
+            checksums-*.txt
+            install.ps1
+          if-no-files-found: error
+
+  publish:
+    name: Publish release and verify assets
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+      - name: Assemble SHA256SUMS and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          cat checksums-*.txt | grep -v '^$' > SHA256SUMS
+          sort -k2 SHA256SUMS -o SHA256SUMS
+          cat SHA256SUMS
+          mapfile -t assets < <(ls wamt-*-windows-x64.zip wamt-*-macos-arm64.tar.gz wamt-*-linux-x64.tar.gz install.ps1 SHA256SUMS)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "wamt $version" --generate-notes
+          fi
+          # install.ps1 may sit in a subfolder after download-artifact.
+          if [[ ! -f install.ps1 ]]; then
+            ps1=$(find . -name install.ps1 -type f | head -n 1)
+            test -n "$ps1"
+            cp "$ps1" install.ps1
+          fi
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          if [[ "$draft" == true ]]; then
+            gh release upload "$TAG" --clobber "${assets[@]}"
+          else
+            for a in "${assets[@]}"; do
+              if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$(basename "$a")"; then
+                gh release upload "$TAG" "$a"
+              fi
+            done
+          fi
+          verify=$(mktemp -d)
+          gh release download "$TAG" --dir "$verify" \
+            -p "wamt-$version-windows-x64.zip" -p "wamt-$version-macos-arm64.tar.gz" \
+            -p "wamt-$version-linux-x64.tar.gz" -p install.ps1 -p SHA256SUMS
+          (cd "$verify" && sha256sum -c SHA256SUMS)
+          if [[ "$draft" == true ]]; then
+            gh release edit "$TAG" --draft=false
+          fi
+
+  homebrew:
+    name: Update Homebrew formula (source)
+    needs: publish
+    if: github.repository == 'bankerneel/wamt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: homebrew-tap
+    steps:
+      - name: Check tap credentials
+        id: credentials
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -n "$TAP_TOKEN" ]]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Homebrew formula update skipped because HOMEBREW_TAP_TOKEN is unavailable.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.credentials.outputs.available == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.credentials.outputs.available == 'true'
+        with:
+          repository: bankerneel/homebrew-tap
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Render the formula from the template
+        if: steps.credentials.outputs.available == 'true'
+        run: |
+          template=packaging/homebrew/wamt.rb.in
+          archive="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz"
+          version=${GITHUB_REF_NAME#v}
+          formula=tap/Formula/wamt.rb
+          if [[ -f "$formula" ]]; then
+            current=$(sed -n 's/.*assert_match "wamt \([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' "$formula")
+            if [[ -n "$current" && "$version" != "$current" ]] &&
+              [[ $(printf '%s\n' "$version" "$current" | sort -V | tail -n 1) == "$current" ]]; then
+              printf 'Homebrew tap already has a newer version (%s).\n' "$current" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          grep -Fq "archive/refs/tags/v@VERSION@.tar.gz" "$template"
+          grep -Fq 'assert_match "wamt @VERSION@"' "$template"
+          grep -Fq '@TARBALL_SHA256@' "$template"
+          curl -fsSL --retry 3 "$archive" -o "$RUNNER_TEMP/release.tar.gz"
+          digest=$(sha256sum "$RUNNER_TEMP/release.tar.gz")
+          sed -e "s/@VERSION@/$version/g" -e "s/@TARBALL_SHA256@/${digest%% *}/g" "$template" > "$formula"
+          cd tap
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- Formula/wamt.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update wamt to $GITHUB_REF_NAME"
+          git push
+
+  homebrew-bottle:
+    name: Build and verify the Homebrew bottle
+    needs: homebrew
+    if: ${{ !cancelled() && (needs.homebrew.result == 'success' || needs.homebrew.result == 'skipped') && ((github.event_name == 'push' && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    concurrency:
+      group: homebrew-tap
+    permissions:
+      contents: write
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_FROM_API: '1'
+    steps:
+      - name: Decide whether to build a bottle
+        id: mode
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          dry_run=false
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DRY_RUN_INPUT" == true ]]; then
+            dry_run=true
+          fi
+          run_bottle=true
+          if [[ "$dry_run" != true && -z "$TAP_TOKEN" ]]; then
+            run_bottle=false
+            echo 'Homebrew bottle skipped because HOMEBREW_TAP_TOKEN is unavailable.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          echo "run_bottle=$run_bottle" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.run_bottle == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.run_bottle == 'true'
+        with:
+          repository: bankerneel/homebrew-tap
+          path: tap
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Work out the version and bottle URL
+        id: version
+        if: steps.mode.outputs.run_bottle == 'true'
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+        run: |
+          if [[ "$DRY_RUN" == true ]]; then
+            version=$(sed -n 's|.*archive/refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz.*|\1|p' tap/Formula/wamt.rb | head -n 1)
+            test -n "$version"
+            root_url="file://$RUNNER_TEMP/bottles"
+          else
+            version=${GITHUB_REF_NAME#v}
+            root_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "root_url=$root_url" >> "$GITHUB_OUTPUT"
+      - name: Link the tap checkout into Homebrew
+        if: steps.mode.outputs.run_bottle == 'true'
+        run: |
+          taps="$(brew --repository)/Library/Taps/bankerneel"
+          mkdir -p "$taps" "$RUNNER_TEMP/bottles"
+          if [[ ! -e "$taps/homebrew-tap" ]]; then
+            ln -s "$PWD/tap" "$taps/homebrew-tap"
+          fi
+          git -C tap symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || true
+      - name: Build the bottle with Homebrew
+        if: steps.mode.outputs.run_bottle == 'true'
+        env:
+          ROOT_URL: ${{ steps.version.outputs.root_url }}
+        run: |
+          set -euo pipefail
+          brew install --build-bottle bankerneel/tap/wamt
+          brew bottle --skip-relocation --json --root-url="$ROOT_URL" bankerneel/tap/wamt
+          ls -l wamt--*.bottle.tar.gz wamt--*.bottle.json
+      - name: Stage the bottle and add its block to the local tap formula
+        if: steps.mode.outputs.run_bottle == 'true'
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true ]]; then
+            cp wamt--*.bottle.tar.gz "$RUNNER_TEMP/bottles/"
+          else
+            gh release upload "$TAG" --clobber wamt--*.bottle.tar.gz
+          fi
+          brew bottle --merge --write wamt--*.bottle.json
+      - name: Verify the bottle pours and runs
+        if: steps.mode.outputs.run_bottle == 'true'
+        run: |
+          set -euo pipefail
+          brew uninstall --ignore-dependencies wamt || true
+          brew install bankerneel/tap/wamt
+          "$(brew --prefix)/bin/wamt" --version
+      - name: Push the tap formula with the bottle block
+        if: steps.mode.outputs.run_bottle == 'true' && steps.mode.outputs.dry_run != 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd tap
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- Formula/wamt.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Add wamt $TAG bottle"
+          git push
