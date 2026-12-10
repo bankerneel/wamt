@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
-const origin = 'http://127.0.0.1:17317';
+let origin = 'http://127.0.0.1:17317';
 const lineagePath = '/assets/demo/lineage.json';
 const sizes = [[1440, 900], [1280, 800], [390, 844]];
 const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage', prs: '#prsPage', board: '#boardPage' };
@@ -1250,14 +1250,18 @@ async function run(cdp, outputDir) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    edge: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+    edge: { type: 'string' }, out: { type: 'string' }, port: { type: 'string' }, help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
-    console.log('Usage: node tools/check-control-room.mjs [--out DIRECTORY] [--edge EDGE_EXE]');
+    console.log('Usage: node tools/check-control-room.mjs [--out DIRECTORY] [--edge EDGE_EXE] [--port PORT]');
     console.log(`Requires Node 22+, Edge and a running control room at ${origin}.`);
     console.log('Outputs report.json and real PNG screenshots. A failed check exits nonzero.');
     return;
   }
+  const appPort = values.port ? Number(values.port) : 17317;
+  assert.ok(Number.isInteger(appPort) && (appPort === 17317 || appPort >= 17410 && appPort <= 65535),
+    'Pass the preview port 17317 or an isolated port starting at 17410');
+  origin = `http://127.0.0.1:${appPort}`;
   assert.ok(typeof WebSocket === 'function', 'Node 22+ is required for the built-in WebSocket');
   const output = values.out ? resolve(values.out) : await mkdtemp(join(tmpdir(), 'wamt-control-room-'));
   await mkdir(output, { recursive: true });
@@ -1281,7 +1285,7 @@ async function main() {
         return undefined;
       }
     }, 'Edge DevTools port', 15_000);
-    assert.ok(port >= 1024 && port <= 65535 && port !== 7317 && port !== 17317, 'Unexpected DevTools port');
+    assert.ok(port >= 1024 && port <= 65535 && ![7317, 17317, appPort].includes(port), 'Unexpected DevTools port');
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
     assert.ok(response.ok, `Edge target list returned HTTP ${response.status}`);
     const targets = await response.json();
