@@ -3719,7 +3719,7 @@ async function loadLineage({ update = false } = {}) {
 // Read only: cards move as agents work. The parent feeds this on each render and
 // passes null while a refresh is in flight. Data is never fetched here.
 const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
-const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting", review: "Review", done: "Done", error: "Error" };
+const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting for you", review: "In review", done: "Done", error: "Error" };
 const BOARD_LIMIT = 20;
 const BOARD_LANE_KEY = "wamt.board.lanes";
 const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map() };
@@ -3727,9 +3727,6 @@ try {
   const saved = JSON.parse(readPreference(BOARD_LANE_KEY) || "{}");
   if (saved && typeof saved === "object") for (const [key, value] of Object.entries(saved)) BOARD.open.set(key, Boolean(value));
 } catch (_) { BOARD.open.clear(); }
-function saveBoardLanes() {
-  try { savePreference(BOARD_LANE_KEY, JSON.stringify(Object.fromEntries(BOARD.open))); } catch (_) { /* Session state still works. */ }
-}
 function boardDayStart(data) {
   const raw = data && data.day_start;
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
@@ -3769,16 +3766,16 @@ function boardCard(card) {
     + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num">${compact(card.tokens)}</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
     + `</a>`;
 }
-function boardCell(index, stage, cards) {
-  const key = index + ":" + stage;
+function boardCell(index, name, stage, cards) {
+  const key = JSON.stringify([name, stage]);
   const shown = BOARD.more.get(key) || BOARD_LIMIT;
   const visible = cards.slice(0, shown);
   let html = visible.length ? visible.map(boardCard).join("") : `<span class="board-cell-empty">Nothing here</span>`;
   if (cards.length > shown) html += `<button type="button" class="board-more" data-board-more data-board-index="${index}" data-board-more-stage="${stage}">Show ${compact(cards.length - shown)} more</button>`;
-  return `<div class="board-cell" data-stage="${stage}">${html}</div>`;
+  return `<div class="board-cell" data-stage="${stage}" data-board-cell="${esc(key)}">${html}</div>`;
 }
-function boardCellsHtml(index, byStage) {
-  return BOARD_STAGES.map((stage) => boardCell(index, stage, byStage[stage])).join("");
+function boardCellsHtml(index, name, byStage) {
+  return BOARD_STAGES.map((stage) => boardCell(index, name, stage, byStage[stage])).join("");
 }
 function boardLane(index, name, cards, from) {
   const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
@@ -3791,7 +3788,7 @@ function boardLane(index, name, cards, from) {
   const active = BOARD_STAGES.some((stage) => stage !== "done" && byStage[stage].length > 0);
   const open = BOARD.open.has(name) ? BOARD.open.get(name) : active;
   const counts = BOARD_STAGES.map((stage) => BOARD_STAGE_LABEL[stage] + " " + byStage[stage].length).join(" · ");
-  const cells = open ? boardCellsHtml(index, byStage) : "";
+  const cells = open ? boardCellsHtml(index, name, byStage) : "";
   return `<details class="board-lane" data-board-index="${index}" data-project="${esc(name)}"${open ? " open" : ""}>`
     + `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts">${esc(counts)}</span></summary>`
     + `<div class="board-cells">${cells}</div></details>`;
@@ -3825,7 +3822,11 @@ function drawControlBoard(data) {
   let html = "";
   order.forEach((name, index) => { html += boardLane(index, name, groups.get(name) || [], from); });
   if (!order.length) html = `<p class="room-empty board-loading">Nothing on the board yet</p>`;
+  const offsets = new Map([...host.querySelectorAll("[data-board-cell]")].map((cell) => [cell.dataset.boardCell, cell.scrollTop]));
   setRoomHtml(host, html);
+  for (const cell of host.querySelectorAll("[data-board-cell]")) {
+    if (offsets.has(cell.dataset.boardCell)) cell.scrollTop = offsets.get(cell.dataset.boardCell);
+  }
 }
 $("boardPage").dataset.boardStage = BOARD.stage;
 for (const button of document.querySelectorAll("[data-board-window]")) button.addEventListener("click", () => {
@@ -3845,21 +3846,36 @@ for (const button of document.querySelectorAll("[data-board-stage]")) button.add
 });
 $("boardLanes").addEventListener("toggle", (event) => {
   const lane = event.target.closest("details.board-lane");
-  if (!lane) return;
-  BOARD.open.set(lane.dataset.project || "", lane.open);
-  saveBoardLanes();
-  if (!lane.open) return;
+  if (!lane?.open || !lane.isConnected) return;
   const group = BOARD.groups.get(Number(lane.dataset.boardIndex));
   const cells = lane.querySelector(".board-cells");
-  if (group && cells && !cells.children.length) setRoomHtml(cells, boardCellsHtml(Number(lane.dataset.boardIndex), group.byStage));
+  if (group && cells && !cells.children.length) {
+    setRoomHtml(cells, boardCellsHtml(Number(lane.dataset.boardIndex), group.name, group.byStage));
+  }
 }, true);
 $("boardLanes").addEventListener("click", (event) => {
+  const summary = event.target.closest("[data-board-lane]");
+  if (summary) {
+    const lane = summary.parentElement;
+    BOARD.open.set(lane.dataset.project, !lane.open);
+    savePreference(BOARD_LANE_KEY, JSON.stringify(Object.fromEntries(BOARD.open)));
+    return;
+  }
   const button = event.target.closest("[data-board-more]");
   if (!button) return;
-  const key = button.dataset.boardIndex + ":" + button.dataset.boardMoreStage;
-  BOARD.more.set(key, (BOARD.more.get(key) || BOARD_LIMIT) + BOARD_LIMIT);
-  BOARD.sig = null;
-  drawControlBoard(BOARD.data);
+  const cell = button.closest("[data-board-cell]");
+  const stage = button.dataset.boardMoreStage;
+  const cards = BOARD.groups.get(Number(button.dataset.boardIndex))?.byStage[stage];
+  if (!cell || !cards) return;
+  const key = cell.dataset.boardCell;
+  const shown = BOARD.more.get(key) || BOARD_LIMIT;
+  const shownNow = Math.min(shown + BOARD_LIMIT, cards.length);
+  BOARD.more.set(key, shownNow);
+  button.insertAdjacentHTML("beforebegin", cards.slice(shown, shownNow).map(boardCard).join(""));
+  const first = cell.querySelectorAll("[data-board-card]")[shown];
+  if (shownNow === cards.length) button.remove();
+  else setRoomText(button, `Show ${compact(cards.length - shownNow)} more`);
+  first?.focus();
 });
 
 window.addEventListener("hashchange", changeRoute);
