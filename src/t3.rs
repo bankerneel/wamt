@@ -782,7 +782,7 @@ impl T3 {
                    THEN json_extract(payload_json,'$.status') END,
               CASE WHEN event_type IN ('run.updated','run.created','subagent.updated','turn-item.updated')
                    THEN json_extract(payload_json,'$.id') END,
-              CASE WHEN event_type = 'turn-item.updated' THEN json_extract(payload_json,'$.type')
+              CASE WHEN event_type IN ('turn-item.created','turn-item.updated') THEN json_extract(payload_json,'$.type')
                    WHEN event_type = 'runtime-request.updated' THEN json_extract(payload_json,'$.kind') END,
               CASE WHEN event_type = 'turn-item.updated' THEN json_extract(payload_json,'$.toolName') END,
               CASE WHEN event_type = 'subagent.updated' THEN json_extract(payload_json,'$.model')

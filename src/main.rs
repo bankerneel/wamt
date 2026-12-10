@@ -401,7 +401,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             }
         }
         if projection_reconciled {
-            lineage_history.invalidate();
+            lineage_history.request_reconcile();
             live_dirty = true;
         }
         if version != drift_version && now - last_drift > 10 * 60_000 {
@@ -466,14 +466,30 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         // The indexed event watermark already read by the worker covers T3
         // changes. Launch resolution and the calendar day can move on their own.
         let source = (seq, day);
-        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed || projection_reconciled;
+        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed || lineage_history.reconciliation_pending();
         let lineage_due = hub.lineage_due(lineage_changed);
         let instant = std::time::Instant::now();
         let retry_ready = lineage_retry_at.is_none_or(|at| instant >= at);
         let refresh_ready = lineage_started_at.is_none_or(|at| instant - at >= Duration::from_millis(2500));
+        let mut lineage_sweeping = false;
         let lineage = if lineage_due && t3.last_seq >= seq && retry_ready && refresh_ready {
-            lineage_started_at = Some(instant);
-            Some(lineage::load(t3, off, now, &mut lineage_history))
+            match lineage_history.reconcile_step(t3, day_start_ms(day, off), now) {
+                Ok(false) => {
+                    lineage_sweeping = true;
+                    if profile {
+                        log(format!("T3 profile lineage reconcile batch {} us", instant.elapsed().as_micros()));
+                    }
+                    None
+                }
+                Ok(true) => {
+                    lineage_started_at = Some(instant);
+                    Some(lineage::load(t3, off, now, &mut lineage_history))
+                }
+                Err(e) => {
+                    lineage_started_at = Some(instant);
+                    Some(Err(e))
+                }
+            }
         } else {
             None
         };
@@ -529,9 +545,9 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             }
         }
         force = false;
-        // Poll faster while things are happening.
+        // Yield between reconciliation batches with no open read transaction.
         let busy = now - last_event_ms < 30_000;
-        thread::sleep(Duration::from_millis(if busy { 700 } else { 1500 }));
+        thread::sleep(Duration::from_millis(if lineage_sweeping { 125 } else if busy { 700 } else { 1500 }));
     }
 }
 

@@ -11,6 +11,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
@@ -237,17 +238,62 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, root: Option<&str>, now: i64) ->
 #[derive(Default)]
 pub struct History {
     day_start: Option<i64>,
+    records: HistoryRecords,
+    dirty_tokens: HashSet<String>,
+    dirty_lanes: HashSet<String>,
+    projection_pending: bool,
+    projection_threads: Vec<String>,
+}
+
+#[derive(Default)]
+struct HistoryRecords {
     tokens: HashMap<String, LineageUsage>,
     lanes: HashMap<String, TimelineLane>,
     outcomes: HashMap<String, RunOutcome>,
     failures: HashMap<String, &'static str>,
-    dirty_tokens: HashSet<String>,
-    dirty_lanes: HashSet<String>,
 }
 
+const RECONCILE_THREADS_PER_POLL: usize = 32;
+const RECONCILE_TIME_PER_POLL: Duration = Duration::from_millis(12);
+
 impl History {
-    pub fn invalidate(&mut self) {
-        self.day_start = None;
+    pub fn request_reconcile(&mut self) {
+        self.projection_pending = true;
+    }
+
+    pub fn reconciliation_pending(&self) -> bool {
+        self.projection_pending || !self.projection_threads.is_empty()
+    }
+
+    /// Re-read a few threads per poll when the event log cannot identify what
+    /// changed. Each batch uses the worker's short read transaction. A new
+    /// request during the sweep queues another pass without restarting this one.
+    pub fn reconcile_step(&mut self, t3: &T3, start: i64, now: i64) -> rusqlite::Result<bool> {
+        if self.day_start != Some(start) {
+            return Ok(true); // A cold build or day rollover reads all history.
+        }
+        let started = Instant::now();
+        if self.projection_threads.is_empty() && std::mem::take(&mut self.projection_pending) {
+            let exists = |id: &String| t3.threads.contains_key(id);
+            self.records.tokens.retain(|id, _| exists(id));
+            self.records.lanes.retain(|id, _| exists(id));
+            self.records.outcomes.retain(|id, _| exists(id));
+            self.records.failures.retain(|id, _| exists(id));
+            self.projection_threads.extend(t3.threads.keys().cloned());
+        }
+        let end = start + MS_PER_DAY;
+        for _ in 0..RECONCILE_THREADS_PER_POLL {
+            let Some(thread) = self.projection_threads.last() else { break };
+            self.records.refresh_tokens(t3, start, end, thread)?;
+            self.records.refresh_lane(t3, start, end, now, thread)?;
+            self.dirty_tokens.remove(thread);
+            self.dirty_lanes.remove(thread);
+            self.projection_threads.pop();
+            if started.elapsed() >= RECONCILE_TIME_PER_POLL {
+                break;
+            }
+        }
+        Ok(self.projection_threads.is_empty())
     }
 
     pub fn note(&mut self, event: &Ev) {
@@ -258,12 +304,12 @@ impl History {
             "run.created" | "run.updated" | "run.deleted" => {
                 self.dirty_lanes.insert(event.thread.clone());
             }
-            "turn-item.updated" if matches!(event.item_type.as_deref(), Some("approval_request" | "link_request" | "error")) =>
+            "turn-item.created" | "turn-item.updated" if matches!(event.item_type.as_deref(), Some("approval_request" | "link_request" | "error")) =>
             {
                 self.dirty_lanes.insert(event.thread.clone());
             }
             "turn-item.deleted" => { self.dirty_lanes.insert(event.thread.clone()); }
-            "thread.deleted" => {
+            "thread.created" | "thread.deleted" => {
                 self.dirty_tokens.insert(event.thread.clone());
                 self.dirty_lanes.insert(event.thread.clone());
             }
@@ -274,48 +320,62 @@ impl History {
     fn refresh(&mut self, t3: &T3, start: i64, end: i64, now: i64) -> rusqlite::Result<()> {
         if self.day_start == Some(start) {
             for thread in &self.dirty_tokens {
-                let mut tokens = t3.lineage_tokens(start, end, Some(thread))?;
-                if let Some(usage) = tokens.remove(thread) {
-                    self.tokens.insert(thread.clone(), usage);
-                } else {
-                    self.tokens.remove(thread);
-                }
+                self.records.refresh_tokens(t3, start, end, thread)?;
             }
             for thread in &self.dirty_lanes {
-                let mut lanes = t3.timeline_lanes_for(start, end, now, 1, Some(thread))?;
-                let mut outcomes = t3.run_outcomes(Some(thread))?;
-                self.failures.remove(thread);
-                if let Some(run) = outcomes.remove(thread) {
-                    if run.failed {
-                        if let Some(failure) = t3.failure_class(thread, run.ordinal)? {
-                            self.failures.insert(thread.clone(), failure);
-                        }
-                    }
-                    self.outcomes.insert(thread.clone(), run);
-                } else {
-                    self.outcomes.remove(thread);
-                }
-                if let Some(lane) = lanes.pop() {
-                    self.lanes.insert(thread.clone(), lane);
-                } else {
-                    self.lanes.remove(thread);
-                }
+                self.records.refresh_lane(t3, start, end, now, thread)?;
             }
         } else {
-            self.tokens = t3.lineage_tokens(start, end, None)?;
-            self.lanes = t3.timeline_lanes(start, end, now, usize::MAX)?
+            self.records.tokens = t3.lineage_tokens(start, end, None)?;
+            self.records.lanes = t3.timeline_lanes(start, end, now, usize::MAX)?
                 .into_iter().map(|lane| (lane.thread.clone(), lane)).collect();
-            self.outcomes = t3.run_outcomes(None)?;
-            self.failures.clear();
-            for (thread, run) in self.outcomes.iter().filter(|(_, run)| run.failed) {
+            self.records.outcomes = t3.run_outcomes(None)?;
+            self.records.failures.clear();
+            for (thread, run) in self.records.outcomes.iter().filter(|(_, run)| run.failed) {
                 if let Some(failure) = t3.failure_class(thread, run.ordinal)? {
-                    self.failures.insert(thread.clone(), failure);
+                    self.records.failures.insert(thread.clone(), failure);
                 }
             }
             self.day_start = Some(start);
+            self.projection_pending = false;
+            self.projection_threads.clear();
         }
         self.dirty_tokens.clear();
         self.dirty_lanes.clear();
+        Ok(())
+    }
+}
+
+impl HistoryRecords {
+    fn refresh_tokens(&mut self, t3: &T3, start: i64, end: i64, thread: &str) -> rusqlite::Result<()> {
+        let mut tokens = t3.lineage_tokens(start, end, Some(thread))?;
+        if let Some(usage) = tokens.remove(thread) {
+            self.tokens.insert(thread.to_owned(), usage);
+        } else {
+            self.tokens.remove(thread);
+        }
+        Ok(())
+    }
+
+    fn refresh_lane(&mut self, t3: &T3, start: i64, end: i64, now: i64, thread: &str) -> rusqlite::Result<()> {
+        let mut lanes = t3.timeline_lanes_for(start, end, now, 1, Some(thread))?;
+        let mut outcomes = t3.run_outcomes(Some(thread))?;
+        self.failures.remove(thread);
+        if let Some(run) = outcomes.remove(thread) {
+            if run.failed {
+                if let Some(failure) = t3.failure_class(thread, run.ordinal)? {
+                    self.failures.insert(thread.to_owned(), failure);
+                }
+            }
+            self.outcomes.insert(thread.to_owned(), run);
+        } else {
+            self.outcomes.remove(thread);
+        }
+        if let Some(lane) = lanes.pop() {
+            self.lanes.insert(thread.to_owned(), lane);
+        } else {
+            self.lanes.remove(thread);
+        }
         Ok(())
     }
 }
@@ -324,7 +384,7 @@ pub struct Inputs<'a> {
     now: i64,
     day_start: i64,
     day_end: i64,
-    history: &'a History,
+    history: &'a HistoryRecords,
     projects: Vec<String>,
     active: Vec<ActiveRun>,
     waiting: Vec<Waiting>,
@@ -340,7 +400,7 @@ pub fn load<'a>(t3: &T3, off: i32, now: i64, history: &'a mut History) -> rusqli
         now,
         day_start,
         day_end,
-        history,
+        history: &history.records,
         projects: t3.project_names()?,
         active: t3.active_runs()?,
         waiting: t3.waiting_since(0)?,
@@ -1254,6 +1314,145 @@ mod tests {
         let day_after = load(&t3, 0, now + MS_PER_DAY, &mut history).unwrap().prepare(&t3.threads);
         assert_eq!(render(&day_after, "root")["tree"]["own"], 900);
         assert_eq!(render(&day_after, "root")["today_by_provider"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn projection_history_reconciles_in_batches_and_keeps_the_published_revision() {
+        let p = fixture("projection-batches");
+        let disk = Connection::open(&p).unwrap();
+        disk.execute_batch(
+            "CREATE INDEX threads_by_id ON orchestration_v2_projection_threads (thread_id);
+             CREATE INDEX turns_by_thread ON orchestration_v2_projection_provider_turns (thread_id);
+             CREATE INDEX runs_by_thread ON orchestration_v2_projection_runs (thread_id, ordinal);
+             CREATE INDEX items_by_thread ON orchestration_v2_projection_turn_items (thread_id);
+             WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<128)
+               INSERT INTO orchestration_v2_projection_threads
+               SELECT 'extra-'||i,'p1','Extra '||i,created_at,updated_at,NULL,NULL,'{}',default_provider,provider_instance_id
+               FROM orchestration_v2_projection_threads, n WHERE thread_id='root';
+             WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<512)
+               INSERT INTO orchestration_v2_projection_provider_turns
+               SELECT thread_id||'-'||i, thread_id, NULL, NULL, NULL, i, 'completed', created_at, NULL,
+                      json_object('turnTokenUsage', json_object('inputTokens', 2), 'padding', hex(zeroblob(128)))
+               FROM orchestration_v2_projection_threads, n WHERE thread_id GLOB 'extra-*';",
+        ).unwrap();
+        let mut t3 = T3::open(&p).unwrap();
+        t3.launch.insert("solo".to_owned(), "root".to_owned());
+        t3.launch_checked.insert("solo".to_owned());
+        t3.load_threads(None).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let start = day_start_ms(day_of(now, 0), 0);
+        let mut history = History::default();
+        let hub = crate::hub::Hub::new();
+        let initial = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        hub.set_lineage(Some(crate::lineage_cache::LineageCache::new(initial)));
+        let old = hub.lineage(Duration::ZERO).unwrap();
+        let version = t3.data_version().unwrap();
+
+        disk.execute_batch(
+            r#"UPDATE orchestration_v2_projection_threads SET title='Renamed' WHERE thread_id='root';
+             UPDATE projection_projects SET title='Renamed project' WHERE project_id='p1';
+             UPDATE orchestration_v2_projection_provider_turns
+               SET started_at='2026-10-17T08:10:00.000Z', completed_at=NULL,
+                   payload_json='{"turnTokenUsage":{"inputTokens":900}}' WHERE provider_turn_id='t1';
+             DELETE FROM orchestration_v2_projection_provider_turns WHERE thread_id='kid' OR provider_turn_id='t3';
+             UPDATE orchestration_v2_projection_runs
+               SET status='failed', completed_at='2026-11-17T09:01:00.000Z' WHERE run_id='rl';
+             DELETE FROM orchestration_v2_projection_runs WHERE run_id='rk';
+             INSERT INTO orchestration_v2_projection_turn_items VALUES
+               ('err','leaf','rl',1,'error','failed','2026-11-17T09:01:00.000Z','{"failure":{"class":"usage_limit"}}'),
+               ('wait','kid',NULL,1,'approval_request','completed','2026-11-17T09:05:00.000Z','{"startedAt":"2026-11-17T09:02:00.000Z"}');"#,
+        ).unwrap();
+        assert_eq!(t3.max_seq().unwrap(), 0);
+        assert_ne!(t3.data_version().unwrap(), version);
+        t3.load_threads(None).unwrap();
+        history.request_reconcile();
+        assert!(!hub.lineage_due(true));
+        assert!(Arc::ptr_eq(&old, &hub.lineage(Duration::ZERO).unwrap()));
+        assert!(hub.lineage_due(false));
+
+        let mut polls = 0;
+        let mut longest = Duration::ZERO;
+        loop {
+            let remaining = if polls == 0 { t3.threads.len() } else { history.projection_threads.len() };
+            t3.begin().unwrap();
+            let started = Instant::now();
+            let ready = history.reconcile_step(&t3, start, now).unwrap();
+            t3.end();
+            longest = longest.max(started.elapsed());
+            polls += 1;
+            assert!(remaining - history.projection_threads.len() <= RECONCILE_THREADS_PER_POLL);
+            assert!(Arc::ptr_eq(&old, &hub.lineage(Duration::ZERO).unwrap()));
+            if ready { break; }
+        }
+        assert!(polls >= t3.threads.len().div_ceil(RECONCILE_THREADS_PER_POLL));
+        assert!(!history.reconciliation_pending());
+
+        let updated = load(&t3, 0, now, &mut history).unwrap().prepare(&t3.threads);
+        hub.set_lineage(Some(crate::lineage_cache::LineageCache::new(updated)));
+        let current = hub.lineage(Duration::ZERO).unwrap();
+        let started = Instant::now();
+        let cold = load(&t3, 0, now, &mut History::default()).unwrap().prepare(&t3.threads);
+        eprintln!("Synthetic projection history: {polls} batches, longest {longest:?}, cold history and preparation {:?}", started.elapsed());
+        for id in ["root", "kid", "leaf", "solo"] {
+            let current: serde_json::Value = serde_json::from_str(&current.render(Some(id)).unwrap()).unwrap();
+            let cold: serde_json::Value = serde_json::from_str(&cold.render(Some(id)).unwrap()).unwrap();
+            assert_eq!(current, cold);
+        }
+        let root: serde_json::Value = serde_json::from_str(&current.render(Some("root")).unwrap()).unwrap();
+        assert_eq!(root["tree"]["title"], "Renamed");
+        assert_eq!(root["tree"]["project"], "Renamed project");
+        assert_eq!(root["tree"]["own"], 900);
+        let solo = root["tree"]["kids"].as_array().unwrap().iter().find(|kid| kid["id"] == "solo").unwrap();
+        assert_eq!(solo["edge"], "launched");
+        assert!(t3.launch_checked.contains("solo"));
+    }
+
+    #[test]
+    fn projection_reconciliation_rechecks_events_and_queues_new_requests() {
+        let p = fixture("projection-overlap");
+        let disk = Connection::open(&p).unwrap();
+        for i in 0..RECONCILE_THREADS_PER_POLL {
+            disk.execute(
+                "INSERT INTO orchestration_v2_projection_threads
+                 SELECT ?1,project_id,title,created_at,updated_at,NULL,NULL,'{}',default_provider,provider_instance_id
+                 FROM orchestration_v2_projection_threads WHERE thread_id='root'",
+                [format!("extra-{i}")],
+            ).unwrap();
+        }
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let mut history = History::default();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let start = day_start_ms(day_of(now, 0), 0);
+        load(&t3, 0, now, &mut history).unwrap();
+        history.request_reconcile();
+        assert!(!history.reconcile_step(&t3, start, now).unwrap());
+        let visited = t3.threads.keys().find(|id| !history.projection_threads.contains(id)).unwrap().clone();
+
+        disk.execute(
+            r#"INSERT INTO orchestration_v2_projection_provider_turns VALUES
+                ('new',?1,NULL,NULL,NULL,8,'completed','2026-11-17T09:30:00.000Z',NULL,'{"turnTokenUsage":{"inputTokens":30}}')"#,
+            [&visited],
+        ).unwrap();
+        disk.execute("INSERT INTO orchestration_events VALUES (1,'provider-turn.created',?1,'2026-11-17T09:30:00.000Z','{}')", [&visited]).unwrap();
+        for event in t3.events_since(0, 100).unwrap() { history.note(&event); }
+        let old = history.records.tokens.get(&visited).map_or(0, |tokens| tokens.total);
+
+        disk.execute(
+            "INSERT INTO orchestration_v2_projection_runs VALUES
+              ('new',?1,12,'completed','2026-11-17T09:30:00.000Z','2026-11-17T09:31:00.000Z','{}')",
+            [&visited],
+        ).unwrap();
+        history.request_reconcile();
+        while !history.reconcile_step(&t3, start, now).unwrap() {}
+        assert!(history.reconciliation_pending());
+        load(&t3, 0, now, &mut history).unwrap();
+        assert_eq!(history.records.tokens[&visited].total, old + 30);
+        assert_ne!(history.records.outcomes.get(&visited).map(|run| run.ordinal), Some(12));
+
+        while !history.reconcile_step(&t3, start, now).unwrap() {}
+        assert_eq!(history.records.outcomes[&visited].ordinal, 12);
+        assert!(!history.reconciliation_pending());
     }
 
     #[test]
