@@ -513,7 +513,7 @@ html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { a
 .room-brand img { width: 43px; height: 43px; flex: none; }
 .room-brand-copy { display: grid; gap: 6px; min-width: 0; }
 .room-wordmark { display: block; width: 168px; max-width: 100%; height: auto; }
-.room-brand-tagline { white-space: nowrap; font: 700 17px/1 "Caveat", cursive; color: var(--accent-ink); }
+.room-brand-tagline { font: 700 16px/1 "Caveat", cursive; color: var(--accent-ink); }
 .room-nav, .room-projects { display: grid; align-content: start; gap: 3px; min-width: 0; }
 .room-link, .room-project { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 8px; color: var(--ink-soft); background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; text-decoration: none; font-size: 13px; font-weight: 700; }
 a.room-link, .room-project { cursor: pointer; }
@@ -776,7 +776,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .spend-page .board-plate .row .cords span::before, .spend-page .board-plate .row .cords span::after { left: 0; }
   .spend-page .board-plate .row .cords .elbow::after { width: 7px; }
   .spend-page .board-plate .row .t { white-space: normal; overflow-wrap: anywhere; }
-  .now-page { padding: 12px 9px 14px; gap: 11px; }
+  .now-page { height: calc(100dvh - var(--top) - var(--tabs)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 9px 14px; gap: 11px; }
   .room-page h1 { font-size: 22px; }
   .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .now-stack { gap: 10px; }

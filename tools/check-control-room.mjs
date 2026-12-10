@@ -784,6 +784,8 @@ async function run(cdp, outputDir) {
       assert.ok(await visible('.room-wordmark') && await visible('.room-brand-tagline'));
       assert.equal(await attr('.room-brand', 'aria-label'), 'Who Ate My Tokens?');
       assert.equal(await dom(() => q('#roomRail').scrollWidth - q('#roomRail').clientWidth), 0);
+      assert.ok(await dom(() => q('.room-brand-tagline').getBoundingClientRect().right <= q('.room-brand').getBoundingClientRect().right),
+        `${theme} tagline fits the brand panel`);
       await click('.room-brand', () => visible('#nowPage'), `${theme} wordmark returns to Now`);
     }
     await size(1000, 800);
@@ -798,6 +800,12 @@ async function run(cdp, outputDir) {
     await frames();
     assert.ok(await visible('.room-mobile-brand'));
     assert.equal(await dom(() => q('#roomTop').scrollWidth - q('#roomTop').clientWidth), 0);
+    await size(420, 844);
+    assert.ok(await dom(() => {
+      const now = q('#nowPage'), tabs = q('#roomRail');
+      now.scrollTop = now.scrollHeight;
+      return q('.room-today').getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top;
+    }), 'The Today strip scrolls fully into view above the fixed tabs');
   });
 
   await check('Project navigation, quiet projects and a running thread', async () => {
