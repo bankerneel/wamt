@@ -505,16 +505,15 @@ impl Agg {
         }
         // Reference: the latest window containing a limit hit, measured up
         // to its first hit.
-        for &(s, e, _) in wins.iter().rev() {
+        for &(s, e, anchored) in wins.iter().rev() {
             if let Some(&h) = self.hits.iter().find(|h| **h >= s && **h < e) {
                 let (w, _, _) = self.sum(s, h);
                 let used: f64 = w.iter().sum();
-                if used > 0.0 {
-                    let cand = CapRef { used, hit_ms: h, start_ms: s };
-                    if self.cap_ref.as_ref().map_or(true, |c| c.hit_ms < h) {
-                        self.cap_ref = Some(cand);
-                        self.dirty = true;
-                    }
+                let corrected = anchored && self.cap_ref.as_ref().is_some_and(|c| c.hit_ms == h && c.start_ms != s);
+                let newer = used > 0.0 && self.cap_ref.as_ref().is_none_or(|c| c.hit_ms < h);
+                if corrected || newer {
+                    self.cap_ref = (used > 0.0).then_some(CapRef { used, hit_ms: h, start_ms: s });
+                    self.dirty = true;
                 }
                 break;
             }
@@ -875,6 +874,22 @@ mod tests {
         let per = weight("claude-opus-5-5", &Tokens { output: 1000, ..Default::default() }, false);
         assert!((cap.used - 2.0 * per).abs() < 1e-6);
         assert!((est.used - 3.0 * per).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_late_reset_recalculates_the_cap_for_the_same_hit() {
+        let mut a = Agg::default();
+        usage(&mut a, "2026-11-17T10:10:00Z", "claude-opus-5-5", 1000, "1");
+        usage(&mut a, "2026-11-17T11:00:00Z", "claude-opus-5-5", 1000, "2");
+        let hit = parse_ts_ms("2026-11-17T12:55:00Z").unwrap();
+        let now = hit + MS_PER_MIN;
+        let reset = parse_ts_ms("2026-11-17T15:30:00Z").unwrap();
+        assert!(a.add_limit_hit(hit));
+        let guessed = a.window(now, &[]).cap.unwrap();
+        let corrected = a.window(now, &[reset]).cap.unwrap();
+        assert_eq!(corrected.hit_ms, guessed.hit_ms);
+        assert_eq!(corrected.start_ms, reset - WINDOW_MS);
+        assert!((corrected.used * 2.0 - guessed.used).abs() < 1e-6);
     }
 
     #[test]

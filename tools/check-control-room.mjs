@@ -116,13 +116,21 @@ function syntheticLineage(demo) {
 async function run(cdp, outputDir) {
   const send = cdp.send.bind(cdp);
   let fixture;
+  let lineageMiss;
   let intercepted = 0;
   let interceptionError;
   let context = '';
 
   cdp.events.set('Fetch.requestPaused', ({ requestId, request }) => {
     const url = new URL(request.url);
-    if (url.origin === origin && url.pathname === lineagePath && fixture) {
+    if (url.origin === origin && url.pathname === '/api/lineage' && url.searchParams.get('root') === lineageMiss?.root) {
+      const body = lineageMiss.body;
+      void send('Fetch.fulfillRequest', {
+        requestId, responseCode: body ? 200 : 404,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(body || '{}').toString('base64'),
+      }).catch((error) => { interceptionError = error; });
+    } else if (url.origin === origin && url.pathname === lineagePath && fixture) {
       intercepted++;
       void send('Fetch.fulfillRequest', {
         requestId, responseCode: 200,
@@ -136,7 +144,7 @@ async function run(cdp, outputDir) {
   await send('Page.enable');
   await send('Network.enable');
   await send('Network.setCacheDisabled', { cacheDisabled: true });
-  await send('Fetch.enable', { patterns: [{ urlPattern: `${origin}${lineagePath}*` }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: `${origin}${lineagePath}*` }, { urlPattern: `${origin}/api/lineage?root=*` }] });
   await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'granted', origin });
 
   async function evaluate(expression) {
@@ -717,6 +725,24 @@ async function run(cdp, outputDir) {
     assert.equal(await evaluate("modelName('opencode/muse-ember-1.1-free')"), 'Muse Ember 1.1 (free)');
     await closeAgent();
     assert.equal(await value('#agentFamily'), tiny.root_id, 'Closing preserves the family');
+  });
+
+  await check('A missing family preserves the agent link until it appears', async () => {
+    await size(...sizes[2]);
+    const helper = tiny.tree.kids[0];
+    const route = 'agents?' + new URLSearchParams({ family: tiny.root_id, agent: helper.id });
+    lineageMiss = { root: tiny.root_id };
+    try {
+      await load('real', route);
+      await until(async () => /Could not load agent details/.test(await text('#agentDetailBody')), 'transient family miss');
+      assert.equal(await evaluate('location.hash'), '#/' + route);
+      lineageMiss.body = JSON.stringify(tiny);
+      await evaluate('loadLineage({ update: true }).then(() => true)');
+      await until(async () => (await text('#agentSelectedTitle')) === helper.title, 'original agent after refresh');
+      assert.equal(await evaluate('location.hash'), '#/' + route);
+    } finally {
+      lineageMiss = undefined;
+    }
   });
 
   await check('Large families page helpers and dismiss the phone sheet', async () => {

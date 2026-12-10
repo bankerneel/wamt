@@ -574,7 +574,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .work-ancestors a:last-of-type { flex: 1 0 30%; }
 .work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
 .work-path .crumb { display: none; }
-.work-step { color: var(--ink-soft); font-weight: 500; }
+.work-step { flex: 0 1 auto; color: var(--ink-soft); font-weight: 500; }
+.work-title { flex: 0 1 auto; }
+.current-work:has(.work-step) .work-title { max-width: 70%; }
 .quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
 .quiet-projects summary { cursor: pointer; padding-block: 3px; }
 .quiet-projects ul { list-style: none; padding: 2px 0 0; margin: 0; max-height: 100px; overflow: auto; }
@@ -596,6 +598,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
 .agent-controls label { display: grid; min-width: 0; gap: 3px; color: var(--ink-soft); font-size: 11px; font-weight: 750; }
 .agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
+.agent-controls input::placeholder { color: var(--ink-soft); opacity: 1; }
 .agent-controls select { text-overflow: ellipsis; }
 .agent-tabs { justify-self: start; }
 .agent-list { position: relative; min-height: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; scrollbar-gutter: stable; }
@@ -2375,7 +2378,7 @@ function renderFoot() {
   const h = L.health;
   $("foot").innerHTML = `<span>Reads T3, Claude Code and Codex files read-only.</span>
     <span>T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
-    <span title="${h.cpu}% of one core in the last sample">Dashboard: <b>${(h.mem / 1048576).toFixed(1)} MB</b>, ${h.cpu_machine ?? 0}% of this PC (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}.</span>`;
+    <span title="${h.cpu}% of one core in the last sample">Dashboard: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}.</span>`;
 }
 
 // ------------------------------------------------------------------ ticking
@@ -2930,6 +2933,7 @@ function changeRoute() {
     if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
       ROOM.viewChosen = false;
       ROOM.foldedOpen.clear();
+      ROOM.lineageError = false;
       $("agentSearch").value = "";
     }
     if (route.agent !== previous?.agent) {
@@ -3128,8 +3132,9 @@ function drawRunning(summary, scope) {
       const step = stepText(node);
       return `<div class="work-path" title="${esc(path.map((item) => item.title).join(" › "))}">
         ${parentLinks.length ? `<span class="work-ancestors">${parentLinks.join(sep)}${sep}</span>` : ""}
-        <a class="current-work" href="${esc(agentHref(node.root_id, node.id))}">
-          <span class="work-cookie" aria-hidden="true">🍪</span><span class="room-truncate">${esc(node.title)}${step ? ` <span class="work-step">· ${esc(step)}</span>` : ""}</span>
+        <a class="current-work" href="${esc(agentHref(node.root_id, node.id))}" title="${esc([node.title, step].filter(Boolean).join(" · "))}">
+          <span class="work-cookie" aria-hidden="true">🍪</span><span class="room-truncate work-title">${esc(node.title)}</span>
+          ${step ? `<span class="room-truncate work-step">· ${esc(step)}</span>` : ""}
         </a></div>`;
     }).join("");
     return `<section class="project-lane"><h3>${esc(project)}</h3>${paths}</section>`;
@@ -3396,31 +3401,21 @@ async function loadLineage({ update = false } = {}) {
   try {
     const response = await fetch(source + (!DEMO && root ? "?root=" + encodeURIComponent(root) : ""));
     if (request !== ROOM.request) return;
-    if (root && (response.status === 400 || response.status === 404)) {
-      if (ROOM.route?.family === root) {
-        history.replaceState(null, "", agentHref());
-        ROOM.requested = null;
-        changeRoute();
-      }
-      return;
-    }
     if (!response.ok) throw Error("Could not read lineage");
     const data = await response.json();
     if (request !== ROOM.request) return;
     const fixture = DEMO && data.families?.find((family) => family.root_id === root);
     const family = fixture ? { ...data, ...fixture } : data;
-    if (DEMO && root && !fixture && root !== data.root_id && ROOM.route?.family === root) {
-      history.replaceState(null, "", agentHref());
-      ROOM.route = readRoute();
-    }
+    if (DEMO && root && !fixture && root !== data.root_id) throw Error("Could not find the family");
     ROOM.lineageError = false;
     const newFamily = ROOM.family?.root_id !== family.root_id;
+    const previousSelection = ROOM.nodes.has(ROOM.route?.agent);
     if (wantsFamily || DEMO && !ROOM.family) {
       indexFamily(family);
       ROOM.familyStale = false;
     } else ROOM.familyStale ||= update;
     populateSummary(data);
-    syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update));
+    syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update || !previousSelection));
   } catch (_) {
     if (request === ROOM.request) {
       ROOM.lineageError = true;
