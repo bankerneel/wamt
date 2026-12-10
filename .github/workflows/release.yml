@@ -290,7 +290,7 @@ jobs:
           set -euo pipefail
           brew install --build-bottle bankerneel/tap/wamt
           brew bottle --skip-relocation --json --root-url="$ROOT_URL" bankerneel/tap/wamt
-          ls -l wamt--*.bottle.tar.gz wamt--*.bottle.json
+          ls -l wamt--*.bottle*.tar.gz wamt--*.bottle.json
       - name: Stage the bottle and add its block to the local tap formula
         if: steps.mode.outputs.run_bottle == 'true'
         env:
@@ -300,9 +300,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$DRY_RUN" == true ]]; then
-            cp wamt--*.bottle.tar.gz "$RUNNER_TEMP/bottles/"
+            cp wamt--*.bottle*.tar.gz "$RUNNER_TEMP/bottles/"
           else
-            gh release upload "$TAG" --clobber wamt--*.bottle.tar.gz
+            gh release upload "$TAG" --clobber wamt--*.bottle*.tar.gz
           fi
           brew bottle --merge --write wamt--*.bottle.json
       - name: Verify the bottle pours and runs

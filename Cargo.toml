@@ -1,6 +1,6 @@
 [package]
 name = "wamt"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Who Ate My Tokens: a local, read-only token observation layer for T3 Code, Claude Code and Codex"
 license = "MIT"
