@@ -642,16 +642,18 @@ async function run(cdp, outputDir) {
     }
   });
 
-  await check('Quiet rail starts collapsed and each working project shows one lead', async () => {
+  await check('Quiet rail starts collapsed and each distinct lead appears once per project', async () => {
     const sample = demo.attention.find((node) => node.status === 'live');
     const attention = ['Active fixture A', 'Active fixture B'].flatMap((project, p) =>
-      [0, 1].map((index) => ({
-        ...sample, id: `fixture-lead-${p}-${index}`, title: `Lead ${p}.${index}`,
-        edge: 'launched', path: [], project,
-      })));
+      [0, 1].flatMap((index) => {
+        const lead = { ...sample, id: `fixture-lead-${p}-${index}`, title: `Lead ${p}.${index}`,
+          edge: 'launched', path: [], project };
+        return [lead, { ...sample, id: `${lead.id}-helper`, title: `Helper ${p}.${index}`,
+          edge: 'lineage', path: [lead], project }];
+      }));
     const projects = {
-      'Active fixture A': { working: 2, waiting: 0, last_activity: demo.now },
-      'Active fixture B': { working: 2, waiting: 0, last_activity: demo.now },
+      'Active fixture A': { working: 4, waiting: 0, last_activity: demo.now },
+      'Active fixture B': { working: 4, waiting: 0, last_activity: demo.now },
       'Quiet fixture': { working: 0, waiting: 0, last_activity: demo.now - 2 * DAY },
     };
     fixture = encode({ ...demo, attention, projects });
@@ -666,8 +668,10 @@ async function run(cdp, outputDir) {
       assert.match(await text(quietLink), /Quiet fixture/);
       await click('#quietRail summary', async () => !(await visible(quietLink)), 'quiet rail closes');
       const leads = await dom(() => all('#runningProjects .project-lane').filter(visible)
-        .map((lane) => [...lane.querySelectorAll('.work-lead')].filter(visible).length));
-      assert.deepEqual(leads, [1, 1], 'Each active project renders exactly one of its two leads');
+        .map((lane) => [...lane.querySelectorAll('[data-work-lead]')].filter(visible).map(row => row.dataset.workLead)));
+      assert.deepEqual(leads, [['fixture-lead-0-0', 'fixture-lead-0-1'], ['fixture-lead-1-0', 'fixture-lead-1-1']],
+        'Both leads appear once and keep their own working helper');
+      assert.equal(await count('#runningProjects .work-helper'), 4);
     } finally {
       fixture = undefined;
     }
