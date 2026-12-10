@@ -16,7 +16,7 @@
 
 *Your agents, caught snacking live.*
 
-A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves three dashboard views and the data stays on your machine.
+A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves five dashboard views and the data stays on your machine.
 
 Open it at <http://127.0.0.1:7317> once it is running.
 
@@ -35,14 +35,19 @@ These demo screenshots show the token panels available in Spend.
 
 ### Now and Agents
 
-- **Now** opens at `#/now`. See what needs you, running threads and subagents grouped by T3 project, recent activity and today's recorded T3 tokens by provider.
+- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Dismissals and the Recent filter are saved in this browser.
 - **Agents** opens at `#/agents`. Pick a family, search titles or switch between Running and History. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and helpers. On a phone, details open as a bottom sheet.
 - Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
-- The tab title shows how many agents need attention. The project rail collapses in narrow windows, and the main tabs move to the bottom on a phone.
+- The tab title shows how many agents need attention. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
 
 ### Spend
 
-Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Press `/` there to filter the live usage table by title, project, branch or model. The footer reports WAMT CPU as a percentage of the whole machine, with a one-minute average and recent peak.
+Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Overview, Live, Days, When, Diet, Projects and Ledger have their own `#/spend/<tab>` links. Press `/` to jump to the Live filter. The Overview footer reports WAMT CPU as a percentage of the whole machine, with a one-minute average and recent peak.
+
+### PRs and Board
+
+- **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state and link to the first known thread to link the PR. The browser link appears when T3 recorded a usable URL.
+- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Done can show today or seven calendar days. The board is read only and opens agent details from its cards.
 
 - A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.
 - A weekly meter. When Claude Code's status line reports `rate_limits`, those numbers become the hero percentage and reset time; the local estimate is shown alongside.
@@ -144,7 +149,7 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 ## Demo mode
 
-Open <http://127.0.0.1:7317/?demo>. All three views use four bundled synthetic JSON files under `/assets/demo/`. The fictional workspace includes `acme-api`, `acme-web`, `docs-site` and `infra`, with working agents, approvals, failures and a two-agent family. Spend has a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
+Open <http://127.0.0.1:7317/?demo>. The views use four bundled synthetic JSON files under `/assets/demo/`. The fictional workspace includes `acme-api`, `acme-web`, `docs-site` and `infra`, with working agents, approvals, failures and a two-agent family. Spend has a 62% plate with a forecast, a weekly meter, 7 and 30-day history, PRs with checks and review states, diet tips, spoiled leftovers and a busy timeline.
 
 Regenerate the fixtures after changing the page:
 

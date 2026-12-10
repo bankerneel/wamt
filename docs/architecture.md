@@ -53,7 +53,9 @@ The worker coalesces lineage refreshes over 2.5 seconds and projection-only reco
 
 ## Frontend
 
-The embedded page uses hash routes for Now, the Agents family and selection, and Spend. Now draws the attention queue, running paths, recent activity and today's token strip. Agents indexes the chosen family once per revision. The list mounts the visible rows and a small buffer around them. It keeps the document height fixed while the list and detail panels scroll independently. Spend renders the transcript-based limits, history, ledger and project cost plates.
+The embedded page uses hash routes for Now, Agents, Spend, PRs and Board. Now groups work by project and lead. The latest terminal run outcome is maintained independently of today's timeline. A failed thread stays marked in history after the six-hour attention cutoff, and a newer successful run clears the error. Waiting stays in attention until resolved. The browser stores ticket dismissals keyed by state and the Recent filter preference.
+
+Agents indexes the chosen family once per revision and mounts the visible rows plus a buffer. Spend keeps all plates in seven linked tabs and renders the active tab. PRs and Board use views of the same cached lineage revision. They serialize only when requested, and contain PR metadata, agent states, and activity times. PR attribution uses the earliest available link. Board groups by project and defers mounting cards in folded lanes and beyond the first page of a column.
 
 On Windows, WAMT reads the sibling `environment-id` from T3's database directory as optional public link metadata. A thread link uses the desktop app's `t3code://threads/<environment>/<thread>` format and carries no prompt. The health payload reports the process's whole-machine CPU, rolling average and peak alongside its original per-core sample.
 
@@ -69,6 +71,8 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
 | `/api/lineage?root=...` | Selected family, recorded tokens and today segments, plus workspace projects and attention. Defaults to the family with the most live or waiting agents. |
 | `/api/lineage?summary=1` | Workspace project activity, cross-family attention and today's T3 provider totals |
+| `/api/lineage?prs=1` | Workspace summary and deduplicated pull request metadata recorded by T3 |
+| `/api/lineage?board=1` | Workspace summary and flat Board cards with agent links |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed`, `lineage` |
 | `/healthz` | `ok` |

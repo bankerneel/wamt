@@ -5,6 +5,9 @@
 - Now shows T3 projects, waiting agents and errors, running paths, recent activity and the local day's recorded tokens by provider.
 - Agents adds a searchable, keyboard-navigable family list, Running and History views and a single details pane. Agent URLs work with browser Back and open a bottom sheet on phones.
 - Spend holds the existing limits, ledger, history and project cost plates. Labels distinguish transcript usage from tokens recorded by T3.
+- Group running work by project and lead, age out old errors from Needs you, and keep each viewer's dismissals and Recent filter in the browser.
+- Show model, run time, milestones and linked pull requests in Agent details, and give each Spend plate group a deep link.
+- Add a PRs view from T3's recorded links and a read-only Board with project lanes, seven-day Done history and lazy cards.
 - Shared lineage revisions refresh affected threads and wake browsers over SSE. The footer reports CPU as a share of the whole machine with a recent average and peak.
 - Streaming changes share a refresh window, and transient lineage read errors preserve the last agent view while updates retry.
 - Open in T3 links to the desktop thread when the local environment ID is available.
