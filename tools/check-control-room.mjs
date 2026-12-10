@@ -464,6 +464,29 @@ async function run(cdp, outputDir) {
   const synthetic = syntheticLineage(demo);
   const syntheticBody = Buffer.from(JSON.stringify(synthetic)).toString('base64');
 
+  await check('Now fits 1440 by 900 with ten active agents', async () => {
+    const sample = demo.attention.find((node) => node.status === 'live');
+    const waiting = demo.attention.filter((node) => node.status === 'waiting');
+    await size(...sizes[0]);
+    try {
+      for (const working of [10, 8]) {
+        const running = Array.from({ length: working }, (_, i) => ({
+          ...sample, id: `fixture-worker-${i}`, project: `Project ${i + 1}`,
+        }));
+        const projects = { ...demo.projects };
+        for (const node of running) projects[node.project] = { working: 1, waiting: 0 };
+        const data = { ...demo, projects, attention: [...running, ...waiting.slice(0, 10 - working)] };
+        fixture = Buffer.from(JSON.stringify(data)).toString('base64');
+        await load('demo');
+        assert.equal(await count('.project-lane'), working);
+        assert.equal(await count('.attention-ticket'), 10 - working);
+        assert.equal(await evaluate('document.documentElement.scrollHeight'), 900, `Now with ${working} working`);
+      }
+    } finally {
+      fixture = undefined;
+    }
+  });
+
   await check('Now controls and attention tickets', async () => {
     await size(...sizes[0]);
     await load('demo');
