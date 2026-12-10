@@ -603,11 +603,14 @@ def make_lineage_fixture():
             if not phase:
                 phase = ("review" if opens or n["status"] == "live" and n["rel"] == "reviewer"
                          else "working" if n["status"] == "live" else "done")
+            lead_name = next((a["title"] for a in [lead, *path[-1:]]
+                              if a["id"] != n["id"] and a["title"] != n["project"]), None)
             cards.append({k: n[k] for k in ("id", "title", "project", "provider")} |
-                         {"root_id": family["id"], "lead": None if lead["id"] == n["id"] else lead["title"],
+                         {"root_id": family["id"], "lead": lead_name,
                           "tokens": n["own"], "status": phase,
                           "activity": n["finished"] if phase == "done" else n["last_activity"],
-                          "pr_badge": "1 PR open" if opens else "1 PR merged" if any(p["state"] == "merged" for p in n["prs"]) else None})
+                          "pr_badge": "1 PR open" if opens else "1 PR merged" if any(p["state"] == "merged" for p in n["prs"]) else None} |
+                         ({"error_at": n["segs"][-1]["b"]} if phase == "error" else {}))
             if n["status"] != "done":
                 attention.append({k: n[k] for k in ("id", "thread", "title", "project", "provider", "model", "status", "doing", "edge")} |
                                  {"root_id": family["id"], "path": path,

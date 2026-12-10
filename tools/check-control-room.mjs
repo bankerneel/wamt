@@ -492,7 +492,7 @@ async function run(cdp, outputDir) {
     }
   }
 
-  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark' } = {}) {
+  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop } = {}) {
     await size(...viewport);
     await load('real', route, theme);
     await routeReady(routeName(route));
@@ -502,10 +502,15 @@ async function run(cdp, outputDir) {
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
     await evaluate('document.fonts.ready.then(() => true)');
     await frames();
-    const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+    const clip = crop ? await dom((selector) => {
+      const { left, top, right, bottom } = q(selector).getBoundingClientRect();
+      const x = Math.floor(left), y = Math.floor(top);
+      return { x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y, scale: 1 };
+    }, crop) : undefined;
+    const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true, clip });
     const png = Buffer.from(data, 'base64');
-    assert.equal(png.readUInt32BE(16), viewport[0], 'PNG width');
-    assert.equal(png.readUInt32BE(20), viewport[1], 'PNG height');
+    assert.equal(png.readUInt32BE(16), clip?.width ?? viewport[0], 'PNG width');
+    assert.equal(png.readUInt32BE(20), clip?.height ?? viewport[1], 'PNG height');
     const path = join(outputDir, `real-${name}.png`);
     await writeFile(path, png);
     report.screenshots.push(path);
@@ -765,6 +770,34 @@ async function run(cdp, outputDir) {
     await routeIs('agents');
     await size(...sizes[2]);
     await closeAgent();
+  });
+
+  await check('Dashboard brand uses the bundled wordmark and returns to Now', async () => {
+    for (const name of ['wordmark.svg', 'wordmark-dark.svg']) {
+      const asset = await fetch(`${origin}/assets/${name}`);
+      assert.equal(asset.headers.get('content-type'), 'image/svg+xml');
+      assert.deepEqual(Buffer.from(await asset.arrayBuffer()), await readFile(new URL(`../site/img/${name}`, import.meta.url)));
+    }
+    for (const theme of ['dark', 'light']) {
+      await size(...sizes[0]);
+      await load('demo', 'spend', theme);
+      assert.ok(await visible('.room-wordmark') && await visible('.room-brand-tagline'));
+      assert.equal(await attr('.room-brand', 'aria-label'), 'Who Ate My Tokens?');
+      assert.equal(await dom(() => q('#roomRail').scrollWidth - q('#roomRail').clientWidth), 0);
+      await click('.room-brand', () => visible('#nowPage'), `${theme} wordmark returns to Now`);
+    }
+    await size(1000, 800);
+    await frames();
+    assert.ok(await visible('.room-brand') && !(await visible('.room-wordmark')));
+    assert.equal(await attr('.room-brand', 'title'), 'Who Ate My Tokens?');
+    await size(...sizes[2]);
+    await load('demo', 'spend');
+    assert.ok(await visible('.room-mobile-brand') && !(await visible('.room-wordmark')));
+    await click('.room-mobile-brand', () => visible('#nowPage'), 'phone logo returns to Now');
+    await size(320, 700);
+    await frames();
+    assert.ok(await visible('.room-mobile-brand'));
+    assert.equal(await dom(() => q('#roomTop').scrollWidth - q('#roomTop').clientWidth), 0);
   });
 
   await check('Project navigation, quiet projects and a running thread', async () => {
@@ -1166,6 +1199,10 @@ async function run(cdp, outputDir) {
     const statuses = ['working', 'waiting', 'done', 'done', 'done', 'review', 'error'];
     const ages = [0, 0, 0, 2 * DAY, 8 * DAY, 0, 0];
     const cards = agents.map((agent, index) => fixtureCard(demo.root_id, agent, statuses[index], demo.now - ages[index]));
+    cards[0].lead = 'Recorded lead';
+    cards[1].lead = project;
+    cards.push({ ...cards[6], id: 'earlier-error', title: 'Earlier error', error_at: demo.now - 2 * DAY },
+      { ...cards[6], id: 'older-error', title: 'Older error', error_at: demo.now - 8 * DAY });
     fixture = encode({ ...demo, cards });
     try {
       await size(...sizes[2]);
@@ -1180,14 +1217,19 @@ async function run(cdp, outputDir) {
       await until(() => titlesMatch([agents[0].title]), 'Today starts with the Working stage');
       assert.equal(await attr(windowButton('today'), 'aria-pressed'), 'true');
       assert.equal(await attr(stage('working'), 'aria-pressed'), 'true');
+      assert.equal(await text(`${laneCards} .board-lead`), 'Recorded lead');
+      assert.equal(await text('#boardWindowLabel'), 'Show');
       await click(stage('waiting'), async () => (await attr(stage('waiting'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[1].title]), 'phone Waiting stage shows its card');
+      assert.equal(await count(`${laneCards} .board-lead`), 0, 'The project name stays in the lane heading');
       await click(lane, () => titlesMatch([]), 'project lane collapses its cards');
       await click(lane, () => titlesMatch([agents[1].title]), 'project lane reopens with its cards');
       await click(stage('review'), async () => (await attr(stage('review'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[5].title]), 'phone Review stage shows its card');
       await click(stage('error'), async () => (await attr(stage('error'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[6].title]), 'phone Error stage shows its card');
+      await click(windowButton('week'), () => titlesMatch([agents[6].title, 'Earlier error']), 'Seven days includes only errors in its range');
+      await click(windowButton('today'), () => titlesMatch([agents[6].title]), 'Today filters errors by their failure time');
       assert.equal(await dom((selector) => {
         const card = all(selector).find(visible);
         card.focus({ preventScroll: true });
@@ -1223,6 +1265,47 @@ async function run(cdp, outputDir) {
         });
       await backTo('#/board');
       assert.equal(await dom((selector) => document.activeElement === q(selector), card), true, 'Back restores focus to the Board card');
+    } finally {
+      fixture = undefined;
+    }
+  });
+
+  await check('Board separators and empty cells stay aligned while scrolling', async () => {
+    fixture = syntheticBody;
+    try {
+      for (const viewport of sizes) {
+        await size(...viewport);
+        await load('synthetic', 'board');
+        await waitVisible(boardCards);
+        const layout = await dom(() => {
+          const scroller = q('#boardLanes');
+          const header = q('.board-colheads');
+          const lane = q('.board-lane[open] .board-cells');
+          const cells = [...lane.children].filter(visible);
+          const scrollerTop = scroller.getBoundingClientRect().top;
+          scroller.scrollTop = 75;
+          const rects = [...header.children].map((el) => el.getBoundingClientRect());
+          const near = (a, b) => Math.abs(a - b) <= 0.5;
+          const edges = cells.every((cell, i) => {
+            const rect = cell.getBoundingClientRect(), head = rects[i];
+            const empty = cell.querySelector('.board-cell-empty');
+            const inset = (el) => parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).borderLeftWidth);
+            return near(rect.left, head.left) && near(rect.width, head.width) &&
+              near(rect.bottom, lane.getBoundingClientRect().bottom) &&
+              (!empty || near(empty.getBoundingClientRect().left, head.left + inset(header.children[i])));
+          });
+          const mobile = cells.length === 1 && !visible(header);
+          return mobile ? {
+            mobile, aligned: near(cells[0].getBoundingClientRect().width, lane.clientWidth),
+            separators: getComputedStyle(lane).borderTopWidth === '2px' && getComputedStyle(cells[0]).borderLeftWidth === '0px',
+          } : {
+            mobile, aligned: edges, sticky: scroller.scrollTop > 0 && near(header.getBoundingClientRect().top, scrollerTop),
+            separators: cells.slice(1).every((cell) => getComputedStyle(cell).borderLeftWidth === '2px'),
+          };
+        });
+        assert.ok(layout.aligned && layout.separators && (layout.mobile || layout.sticky),
+          `${viewport.join('x')} Board layout ${JSON.stringify(layout)}`);
+      }
     } finally {
       fixture = undefined;
     }
@@ -1365,6 +1448,11 @@ async function run(cdp, outputDir) {
     ['390x844-dark-board', sizes[2], { route: 'board' }],
     ['1280x800-light-now', sizes[1], { theme: 'light' }],
     ['1280x800-light-prs', sizes[1], { route: 'prs', theme: 'light' }],
+    ['1440x900-light-board', sizes[0], { route: 'board', theme: 'light' }],
+    ['1440-dark-sidebar', sizes[0], { crop: '#roomRail' }],
+    ['1440-light-sidebar', sizes[0], { crop: '#roomRail', theme: 'light' }],
+    ['1000-dark-compact-rail', [1000, 800], { crop: '#roomRail' }],
+    ['390-dark-phone-top-bar', sizes[2], { crop: '#roomTop' }],
   ];
   for (const [name, viewport, options] of shots) {
     await check(`screenshot ${name}`, () => screenshot(name, viewport, options));

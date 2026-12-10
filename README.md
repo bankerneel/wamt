@@ -51,7 +51,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 ### PRs and Board
 
 - **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state and link to the first known thread to link the PR. The browser link appears when T3 recorded a usable URL.
-- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Done can show today or seven calendar days. The board is read only and opens agent details from its cards.
+- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days. The board is read only and opens agent details from its cards.
 
 ### History and cost
 

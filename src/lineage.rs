@@ -445,6 +445,8 @@ struct BoardCard<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     failure: Option<&'static str>,
     activity: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_at: Option<i64>,
     pr_badge: Option<String>,
 }
 
@@ -878,6 +880,10 @@ impl Prepared {
                 _ => continue,
             };
             let Some((root, lead)) = ancestry(&self.agents, &ag.id) else { continue };
+            let project = ag.project.as_deref().unwrap_or("No project");
+            let lead_title = (lead.id != ag.id && lead.title != project).then_some(lead.title.as_str())
+                .or_else(|| ag.parent.as_ref().and_then(|id| self.agents.get(id))
+                    .map(|parent| parent.title.as_str()).filter(|title| *title != project));
             let pr_badge = if open > 0 {
                 Some(format!("{open} {} open", if open == 1 { "PR" } else { "PRs" }))
             } else if merged > 0 {
@@ -887,13 +893,14 @@ impl Prepared {
                 id: &ag.id,
                 root_id: &root.id,
                 title: &ag.title,
-                project: ag.project.as_deref().unwrap_or("No project"),
+                project,
                 provider: &ag.provider,
-                lead: (lead.id != ag.id).then_some(lead.title.as_str()),
+                lead: lead_title,
                 tokens: ag.own,
                 status,
                 failure: ag.failure,
                 activity: if status == "done" { done.unwrap_or(0) } else { ag.last_activity },
+                error_at: (status == "error").then_some(ag.since),
                 pr_badge,
             });
         }
@@ -1245,6 +1252,23 @@ mod tests {
     }
 
     #[test]
+    fn board_uses_the_parent_when_the_root_title_repeats_the_project() {
+        let p = fixture("board-parent");
+        let disk = Connection::open(&p).unwrap();
+        disk.execute("UPDATE orchestration_v2_projection_threads SET title = 'demo' WHERE thread_id = 'root'", []).unwrap();
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let prepared = load(&t3, 0, now, &mut History::default()).unwrap().prepare(&t3.threads);
+        let board: serde_json::Value = serde_json::from_str(&prepared.render_board().unwrap()).unwrap();
+        let cards = board["cards"].as_array().unwrap();
+        let card = |id: &str| cards.iter().find(|card| card["id"] == id).unwrap();
+        assert_eq!(card("leaf")["project"], "demo");
+        assert_eq!(card("leaf")["lead"], t3.threads["kid"].title);
+        assert!(card("kid")["lead"].is_null());
+    }
+
+    #[test]
     fn control_room_summary_covers_projects_paths_and_today_across_families() {
         let p = fixture("control-room");
         let c = Connection::open(&p).unwrap();
@@ -1305,6 +1329,7 @@ mod tests {
         let card = board["cards"].as_array().unwrap().iter().find(|card| card["id"] == "leaf").unwrap();
         assert_eq!(card["status"], "error");
         assert_eq!(card["failure"], "usage_limit");
+        assert_eq!(card["error_at"], parse_ts_ms("2026-11-17T09:01:00Z").unwrap());
         let summary: serde_json::Value = serde_json::from_str(&updated.render_summary().unwrap()).unwrap();
         for key in ["now", "attention", "projects", "today_by_provider"] {
             assert_eq!(summary[key], leaf[key]);

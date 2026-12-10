@@ -802,6 +802,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-actions .demo-tag { display: none; }
   .room-top { padding-inline: 6px; gap: 5px; }
   .room-summary, .room-actions { gap: 5px; }
+  .room-summary { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
   .agent-row .agent-time { display: none; }
 }
 
@@ -812,10 +813,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-window-wrap { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .board-window-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .board-stages { display: none; }
-.board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.board-colheads { position: sticky; top: 0; z-index: 2; padding: 4px 8px 6px; background: var(--ground); }
-.board-colheads span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
-#boardLanes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 8px; padding-inline-end: 3px; }
+.board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.board-colheads { position: sticky; top: 0; z-index: 2; border: 1px solid transparent; border-bottom-color: var(--rule); background: var(--ground); }
+.board-colheads span { min-width: 0; padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
+#boardLanes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: 3px; }
+#boardProjects { display: grid; gap: 8px; margin-top: 8px; }
 .board-lane { min-width: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
 .board-lane > summary[data-board-lane] { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; cursor: pointer; list-style: none; }
 .board-lane > summary[data-board-lane]::-webkit-details-marker { display: none; }
@@ -823,8 +825,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-lane[open] > summary[data-board-lane]::before { transform: rotate(90deg); }
 .board-lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 850; color: var(--ink); }
 .board-lane-counts { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); }
-.board-cells { padding: 0 10px 10px; }
-.board-cell { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.board-cells { border-top: 1px solid var(--rule); }
+.board-cell { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 8px 8px 10px; }
+.board-cell + .board-cell, .board-colheads span + span { border-inline-start: 2px solid var(--rule); }
 .board-cell-empty { font-size: 11px; color: var(--muted); }
 .board-card { display: grid; gap: 4px; min-width: 0; padding: 7px 8px; border: 1px solid var(--rule); border-left: 3px solid var(--board-tint, var(--c0)); border-radius: 3px; background: var(--panel-2); color: var(--ink); text-decoration: none; }
 .board-card[data-status="working"] { --board-tint: var(--c4); }
@@ -855,8 +858,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .board-stages { display: inline-flex; }
   .board-stages button { padding: 4px 7px; font-size: 11px; }
   .board-colheads { display: none; }
-  .board-cells { grid-template-columns: minmax(0, 1fr); padding-inline: 8px; }
+  .board-cells { grid-template-columns: minmax(0, 1fr); border-top-width: 2px; }
   .board-cell { display: none; }
+  .board-cell + .board-cell { border-inline-start: 0; }
   .board-page[data-board-stage="working"] .board-cell[data-stage="working"],
   .board-page[data-board-stage="waiting"] .board-cell[data-stage="waiting"],
   .board-page[data-board-stage="review"] .board-cell[data-stage="review"],
@@ -1004,7 +1008,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <p class="board-notice">Read only. Moves by itself as your agents work.</p>
       <div class="board-controls">
         <div class="board-window-wrap">
-          <span class="board-window-label" id="boardWindowLabel">Done</span>
+          <span class="board-window-label" id="boardWindowLabel">Show</span>
           <div class="seg board-window" role="group" aria-labelledby="boardWindowLabel">
             <button type="button" data-board-window="today" aria-pressed="true">Today</button>
             <button type="button" data-board-window="week" aria-pressed="false">Seven days</button>
@@ -1018,8 +1022,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           <button type="button" data-board-stage="error" aria-pressed="false">Error</button>
         </div>
       </div>
-      <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
-      <div class="board-lanes" id="boardLanes" aria-label="Agent work by project"></div>
+      <div class="board-lanes" id="boardLanes" aria-label="Agent work by project">
+        <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
+        <div id="boardProjects"></div>
+      </div>
     </section>
 
     <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
@@ -3889,7 +3895,7 @@ async function loadLineage({ update = false } = {}) {
       if (!document.hidden) {
         if (ROOM.route?.name === "now") drawNow();
         if (ROOM.route?.name === "prs") drawPullRequests();
-        if (ROOM.route?.name === "board" && !ROOM.board) setRoomText($("boardLanes"), "Could not read board activity.");
+        if (ROOM.route?.name === "board" && !ROOM.board) setRoomText($("boardProjects"), "Could not read board activity.");
         syncAgents();
       }
     }
@@ -3941,7 +3947,7 @@ function boardStateIcon(status, cookieId) {
 function boardCard(card, cookieId) {
   const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
   const title = card.title || "Untitled";
-  const rawLead = card.lead || "";
+  const rawLead = card.lead && card.lead !== projectName(card.project) ? card.lead : "";
   const lead = rawLead ? esc(rawLead) : "";
   const pr = card.pr_badge ? esc(card.pr_badge) : "";
   const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
@@ -3983,13 +3989,13 @@ function syncBoardCell(cell, cards) {
   setRoomText(more, `Show ${compact(cards.length - shown)} more`);
 }
 function boardActive(card, at) {
-  return ["working", "waiting", "review"].includes(card.status) || card.status === "error" && at - card.activity <= ERROR_AGE;
+  return ["working", "waiting", "review"].includes(card.status) || card.status === "error" && at - (card.error_at ?? card.activity) <= ERROR_AGE;
 }
 function boardLane(lane, name, cards, from, open) {
   const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
   for (const card of cards) {
     const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
-    if (stage === "done" && Number(card.activity) < from) continue;
+    if (stage === "done" && card.activity < from || stage === "error" && (card.error_at ?? card.activity) < from) continue;
     byStage[stage].push(card);
   }
   BOARD.groups.set(name, byStage);
@@ -4013,11 +4019,11 @@ function syncBoardLane(lane) {
   const name = lane.dataset.project;
   const byStage = BOARD.groups.get(name);
   if (!host.childElementCount) host.innerHTML = BOARD_STAGES.map((stage) =>
-    `<div class="board-cell" data-stage="${stage}" data-board-cell="${esc(JSON.stringify([name, stage]))}"></div>`).join("");
+    `<div class="board-cell" role="group" aria-label="${BOARD_STAGE_LABEL[stage]}" data-stage="${stage}" data-board-cell="${esc(JSON.stringify([name, stage]))}"></div>`).join("");
   for (const cell of host.children) syncBoardCell(cell, byStage[cell.dataset.stage]);
 }
 function drawControlBoard(data) {
-  const page = $("boardPage"), host = $("boardLanes");
+  const page = $("boardPage"), host = $("boardProjects");
   if (!page || !host) return;
   BOARD.data = data || null;
   if (!data) {
