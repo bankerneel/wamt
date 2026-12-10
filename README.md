@@ -44,14 +44,14 @@ These demo screenshots show the token panels available in Spend.
 
 Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Overview, Live, Days, When, Diet, Projects and Ledger have their own `#/spend/<tab>` links. Press `/` to jump to the Live filter. The Overview footer reports WAMT CPU as a percentage of the whole machine, with a one-minute average and recent peak.
 
+- A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.
+- A weekly meter. When Claude Code's status line reports `rate_limits`, those numbers become the hero percentage and reset time; the local estimate is shown alongside.
+- A manual "Calibrate from /usage" fallback, kept only in this browser, for stale or missing reports.
+
 ### PRs and Board
 
 - **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state and link to the first known thread to link the PR. The browser link appears when T3 recorded a usable URL.
 - **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Done can show today or seven calendar days. The board is read only and opens agent details from its cards.
-
-- A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.
-- A weekly meter. When Claude Code's status line reports `rate_limits`, those numbers become the hero percentage and reset time; the local estimate is shown alongside.
-- A manual "Calibrate from /usage" fallback, kept only in this browser, for stale or missing reports.
 
 ### History and cost
 
