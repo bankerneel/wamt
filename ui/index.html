@@ -2910,13 +2910,19 @@ document.addEventListener("visibilitychange", () => {
   drawAll();
 });
 function onLive(L) {
+  const environmentChanged = S.live?.health.t3_environment !== L.health.t3_environment;
   S.live = L;
   S.skew = L.now - Date.now();
   if (document.hidden) return;
   renderHeader();
   renderStatus();
   if (ROOM.route?.name === "spend") drawSpend();
-  if (!ROOM.summary || L.now >= ROOM.nextExpiry) drawShell();
+  if (!ROOM.summary || L.now >= ROOM.nextExpiry || environmentChanged) drawShell();
+  if (environmentChanged && ROOM.route?.name === "prs" && ROOM.prs) drawPullRequests();
+  if (environmentChanged && ROOM.route?.name === "agents" && ROOM.family) {
+    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    if (node) drawAgentDetail(node, true);
+  }
   const minute = Math.floor(L.now / 60000);
   if (S.ageMinute !== minute) {
     S.ageMinute = minute;
@@ -3367,7 +3373,7 @@ function workRow(node, root, helper = false, open = 0) {
   const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
   const step = live && stepText(node);
   const title = node.path?.length ? node.path.map((entry) => entry.title).concat(node.title).join(" / ") : node.title;
-  return `<div class="work-path${helper ? " work-helper" : " work-lead"}">
+  return `<div class="work-path${helper ? " work-helper" : " work-lead"}"${helper ? "" : ` data-work-lead="${esc(node.id)}"`}>
     <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
       ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
       <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-state">${state}</span>
@@ -3585,7 +3591,7 @@ const isOpenPr = (pr) => prState(pr) === "open";
 function prStateLabel(pr) {
   if (isOpenPr(pr) && pr.draft) return "Draft";
   const state = prState(pr);
-  return state ? state[0].toUpperCase() + state.slice(1) : "State unavailable";
+  return state ? state[0].toUpperCase() + state.slice(1) : pr.draft ? "Draft, state unavailable" : "State unavailable";
 }
 function prBadge(count) {
   return count ? `<span class="room-pr-badge">${count} ${count === 1 ? "PR" : "PRs"} open</span>` : "";
@@ -3835,7 +3841,7 @@ function boardCard(card) {
   const label = esc(rawTitle + ", " + BOARD_STAGE_LABEL[status] + (rawLead ? ", " + rawLead : ""));
   return `<a class="board-card" data-board-card data-status="${status}" href="${href}" title="${title}" aria-label="${label}">`
     + `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${title}</span></span>`
-    + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num">${compact(card.tokens)}</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
+    + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
     + `</a>`;
 }
 function boardCell(index, name, stage, cards) {
@@ -3849,7 +3855,10 @@ function boardCell(index, name, stage, cards) {
 function boardCellsHtml(index, name, byStage) {
   return BOARD_STAGES.map((stage) => boardCell(index, name, stage, byStage[stage])).join("");
 }
-function boardLane(index, name, cards, from) {
+function boardActive(card, at) {
+  return ["working", "waiting", "review"].includes(card.status) || card.status === "error" && at - card.activity <= ERROR_AGE;
+}
+function boardLane(index, name, cards, from, at) {
   const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
   for (const card of cards) {
     const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
@@ -3857,9 +3866,10 @@ function boardLane(index, name, cards, from) {
     byStage[stage].push(card);
   }
   BOARD.groups.set(index, { name, byStage });
-  const active = BOARD_STAGES.some((stage) => stage !== "done" && byStage[stage].length > 0);
+  const active = cards.some((card) => boardActive(card, at));
   const open = BOARD.open.has(name) ? BOARD.open.get(name) : active;
-  const counts = BOARD_STAGES.map((stage) => BOARD_STAGE_LABEL[stage] + " " + byStage[stage].length).join(" · ");
+  const counts = BOARD_STAGES.filter((stage) => byStage[stage].length)
+    .map((stage) => byStage[stage].length + " " + BOARD_STAGE_LABEL[stage].toLowerCase()).join(" · ");
   const cells = open ? boardCellsHtml(index, name, byStage) : "";
   return `<details class="board-lane" data-board-index="${index}" data-project="${esc(name)}"${open ? " open" : ""}>`
     + `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts">${esc(counts)}</span></summary>`
@@ -3891,8 +3901,11 @@ function drawControlBoard(data) {
   }
   const order = boardLaneOrder(data);
   for (const key of groups.keys()) if (!order.includes(key)) order.push(key);
+  const at = data.now || now();
+  const active = new Set(order.filter((name) => groups.get(name)?.some((card) => boardActive(card, at))));
+  order.sort((a, b) => Number(active.has(b)) - Number(active.has(a)) || projectName(a).localeCompare(projectName(b)));
   let html = "";
-  order.forEach((name, index) => { html += boardLane(index, name, groups.get(name) || [], from); });
+  order.forEach((name, index) => { html += boardLane(index, name, groups.get(name) || [], from, at); });
   if (!order.length) html = `<p class="room-empty board-loading">Nothing on the board yet</p>`;
   const offsets = new Map([...host.querySelectorAll("[data-board-cell]")].map((cell) => [cell.dataset.boardCell, cell.scrollTop]));
   setRoomHtml(host, html);
