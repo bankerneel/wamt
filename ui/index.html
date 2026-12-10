@@ -677,8 +677,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-pr-badge { color: var(--accent-ink); font-size: 11px; font-weight: 750; white-space: nowrap; }
 @media (max-width: 690px) {
   .prs-page { padding: 12px 9px; }
-  .prs-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 5px; }
-  .prs-actions { justify-self: start; }
+  .prs-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 5px; }
+  .prs-row > :is(:first-child, .prs-actions) { grid-column: 1 / -1; }
+  .prs-actions { overflow-wrap: anywhere; }
 }
 .spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
 .spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
@@ -759,6 +760,16 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-summary b { font-size: 12px; }
   .room-actions .iconbtn { font-size: 10px; padding: 5px; }
   .room-top #notifyBtn { display: none; }
+  .spend-page .board-head { display: none; }
+  .spend-page .board-plate .row { grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 8px; row-gap: 4px; }
+  .spend-page .board-plate .row .who { grid-column: 2 / -1; }
+  .spend-page .board-plate .row .model { grid-column: 2; }
+  .spend-page .board-plate .row .cords { margin: 0; }
+  .spend-page .board-plate .row .cords span { width: 10px; }
+  .spend-page .board-plate .row .cords span:nth-child(n+2):not(:last-child) { display: none; }
+  .spend-page .board-plate .row .cords span::before, .spend-page .board-plate .row .cords span::after { left: 0; }
+  .spend-page .board-plate .row .cords .elbow::after { width: 7px; }
+  .spend-page .board-plate .row .t { white-space: normal; overflow-wrap: anywhere; }
   .now-page { padding: 12px 9px 14px; gap: 11px; }
   .room-page h1 { font-size: 22px; }
   .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -820,6 +831,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-state .crumb { display: none; }
 .board-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 750; line-height: 1.25; }
 .board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 10.5px; color: var(--ink-soft); }
+.board-card-reason { color: var(--ink-soft); font-size: 11px; }
 .board-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-tokens { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
 .board-pr { border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; background: var(--panel); color: var(--accent-ink); white-space: nowrap; }
@@ -870,7 +882,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     <header class="room-top" id="roomTop">
       <img class="mobile-mark light-only" src="/assets/logo.png" alt="WAMT" width="24" height="24">
       <img class="mobile-mark dark-only" src="/assets/logo-dark.png" alt="WAMT" width="24" height="24">
-      <div class="room-summary" aria-label="Dashboard totals">
+      <div class="room-summary" aria-label="Totals across all projects" title="Totals across all projects">
         <span id="topAttention"><b>-</b> needs you</span>
         <span id="topWorking"><b>-</b> working</span>
         <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
@@ -888,6 +900,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
       </div>
+      <p class="room-empty" id="nowScope" hidden>Project filter applies to Running now. Totals, Needs you and Recent cover all projects.</p>
       <div class="banner" id="banner" hidden></div>
       <div class="now-grid">
         <div class="now-stack">
@@ -1336,7 +1349,7 @@ function buildTree(L) {
     const a = activity(n);
     let live = a.live, ts = a.ts;
     for (const k of n.kids) { const s = score(k); live = Math.max(live, s.live ? 1 : 0, s.live); ts = Math.max(ts, s.ts); }
-    n._score = { live, ts };
+    n._score = { live, ts, ownLive: a.live };
     return n._score;
   };
   roots.forEach(score);
@@ -1344,7 +1357,7 @@ function buildTree(L) {
   sort(roots);
   const out = [];
   const walk = (n, depth, trail, last) => {
-    out.push({ n, depth, trail, last });
+    out.push({ n, depth, trail, last, live: n._score.ownLive });
     n.kids.forEach((k, i) => walk(k, depth + 1, depth ? trail.concat([!last]) : trail, i === n.kids.length - 1));
   };
   roots.forEach((r) => walk(r, 0, [], true));
@@ -1492,6 +1505,8 @@ function filterTree(tree, q) {
 function renderBoard() {
   const L = S.live; if (!L) return;
   const tree = filterTree(buildTree(L), S.boardQ || "");
+  // On a companion screen, put current work above the historical rows.
+  if (SHEET.matches && !S.boardQ) tree.sort((a, b) => b.live - a.live);
   const items = tree.map(({ n, depth, trail, last }) => (n.kind === "sub" ? subRow(n, depth, trail, last) : threadRow(n, depth, trail, last, L)));
   const board = $("board");
   if (!items.length && S.boardQ) board.innerHTML = `<div class="empty">No thread here matches "${esc(S.boardQ)}". Press Esc to clear.</div>`;
@@ -2390,8 +2405,21 @@ function renderLedger() {
   const D = S.days; if (!D || !D.days) return;
   const tabs = $("ledgerTabs");
   const names = ["Today", "Yesterday"];
-  tabs.innerHTML = D.days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === S.ledgerDay}" data-i="${i}">${esc(names[i] || dayParts(d.day).wd)}</button>`).join("");
-  tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.ledgerDay = Number(b.dataset.i); renderLedger(); }));
+  if (S.ledgerDay >= D.days.length) S.ledgerDay = 0;
+  while (tabs.childElementCount > D.days.length) tabs.lastElementChild.remove();
+  D.days.forEach((d, i) => {
+    let button = tabs.children[i];
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.i = i;
+      button.setAttribute("role", "tab");
+      button.addEventListener("click", () => { S.ledgerDay = i; renderLedger(); });
+      tabs.append(button);
+    }
+    setRoomText(button, names[i] || dayParts(d.day).wd);
+    button.setAttribute("aria-selected", String(i === S.ledgerDay));
+  });
   const d = D.days[S.ledgerDay];
   if (!d || !d.total.n) { $("ledger").innerHTML = `<p class="muted">Nothing on the bill for this day.</p>`; return; }
   const totalW = d.total.w || 1;
@@ -2405,11 +2433,12 @@ function renderLedger() {
   const row = (label, u, extra, attrs) => `<tr${attrs || ""}><td>${label}${extra || ""}</td><td>${full(u.n)}</td><td>${compact(u.t[0])}</td><td>${compact(u.t[2])}</td><td>${compact(u.t[3] + u.t[4])}</td><td>${compact(u.t[1])}</td><td>${hit(u.t)}</td><td>${lastCol(u)}</td></tr>`;
   const rates = Object.entries(D.prices || {}).map(([m, p]) => `<b>${esc(modelName(m))}</b>: $${p[0]} in, $${p[1]} out, $${p[2]} cache read`).join("<br>");
   const lastHead = api
-    ? `<th data-tip="${esc("API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">API cost</th>`
-    : `<th data-tip="Share of the day's usage, weighting each model by its list price">Share</th>`;
+    ? `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. Claude API cost</th>`
+    : `<th data-tip="Share of the day's estimated Claude API cost">Claude cost share</th>`;
   const head = `<thead><tr><th></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
-  let h = `<div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Total", d.total)}</tfoot></table></div>`;
+  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
+    <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace("<th></th>", "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
       const open = s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
@@ -3298,7 +3327,7 @@ function drawShell() {
     setRoomText($(id).firstElementChild, value ?? "-");
   }
   $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
-  setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " tokens today");
+  setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " transcript tokens today");
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
     const at = now();
@@ -3335,6 +3364,7 @@ function drawNow(attention = null, providers = providerToday()) {
   const summary = ROOM.summary;
   const scope = ROOM.route.project;
   $("clearProject").hidden = !scope;
+  $("nowScope").hidden = !scope;
   if (summary) {
     attention ||= visibleAttention(summary);
     attention.sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
@@ -3660,7 +3690,7 @@ function drawAgentDetail(node, ready) {
   const role = node.id === data.root_id ? "Main thread" : /^review(?:er)?$/i.test(node.rel || "") ? "Reviewer" :
     node.edge === "launched" ? "Lead, launched by " + (parents.at(-1)?.title || "another thread") : "Subagent";
   const step = node.status === "live" && stepText(node);
-  const started = node.started || node.segs?.find((seg) => seg.k !== "wait")?.a;
+  const started = node.started || node.segs?.findLast((seg) => seg.k !== "wait")?.a;
   const duration = runDurationToday(node, data);
   const reason = attentionReason(node);
   const describing = {
@@ -3694,9 +3724,9 @@ function drawAgentDetail(node, ready) {
     <p>${esc(role)} · ${esc(linProv(node.provider)[1])}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
     <p class="agent-summary">${esc(parts.join(", "))}.</p>
     <div class="agent-meta">
-      <span>Started ${started ? timeLabel(started) : "unknown"}</span>
+      <span>${started ? `${node.status === "live" ? "Current" : "Most recent"} run started ${timeLabel(started)}` : "Run start unavailable"}</span>
       <span>Last activity ${timeLabel(node.last_activity)}</span>
-      <span>${duration ? `Ran for ${dur(duration)} today` : "No run time recorded today"}</span>
+      <span>${duration ? `Total run time today ${dur(duration)}` : "No run time recorded today"}</span>
     </div>
     <section class="agent-detail-section"><h3 title="Reported usage from T3 provider turn records">Lifetime tokens</h3><div class="agent-token-numbers">
       <div><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself<small>Tokens this agent used.</small></div>
@@ -3838,10 +3868,12 @@ function boardCard(card) {
   const title = esc(rawTitle);
   const lead = rawLead ? esc(rawLead) : "";
   const pr = card.pr_badge ? esc(card.pr_badge) : "";
-  const label = esc(rawTitle + ", " + BOARD_STAGE_LABEL[status] + (rawLead ? ", " + rawLead : ""));
+  const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
+  const label = esc([rawTitle, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", "));
   return `<a class="board-card" data-board-card data-status="${status}" href="${href}" title="${title}" aria-label="${label}">`
     + `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${title}</span></span>`
     + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
+    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "")
     + `</a>`;
 }
 function boardCell(index, name, stage, cards) {

@@ -382,6 +382,8 @@ struct BoardCard<'a> {
     lead: Option<&'a str>,
     tokens: i64,
     status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    failure: Option<&'static str>,
     activity: i64,
     pr_badge: Option<String>,
 }
@@ -830,6 +832,7 @@ impl Prepared {
                 lead: (lead.id != ag.id).then_some(lead.title.as_str()),
                 tokens: ag.own,
                 status,
+                failure: ag.failure,
                 activity: if status == "done" { done.unwrap_or(0) } else { ag.last_activity },
                 pr_badge,
             });
@@ -1236,6 +1239,12 @@ mod tests {
         assert_eq!(leaf["tree"]["own"], 200);
         assert_eq!(leaf["tree"]["status"], "failed");
         assert_eq!(leaf["tree"]["failure"], "usage_limit");
+        let board = updated.render_board().unwrap();
+        assert!(!board.contains("private text"));
+        let board: serde_json::Value = serde_json::from_str(&board).unwrap();
+        let card = board["cards"].as_array().unwrap().iter().find(|card| card["id"] == "leaf").unwrap();
+        assert_eq!(card["status"], "error");
+        assert_eq!(card["failure"], "usage_limit");
         let summary: serde_json::Value = serde_json::from_str(&updated.render_summary().unwrap()).unwrap();
         for key in ["now", "attention", "projects", "today_by_provider"] {
             assert_eq!(summary[key], leaf[key]);

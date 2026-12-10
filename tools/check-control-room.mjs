@@ -888,6 +888,14 @@ async function run(cdp, outputDir) {
       const target = `#${tabs} button[data-i="${day}"]`;
       await click(target, async () => (await attr(target, 'aria-selected')) === 'true' &&
         (await html(`#${panel}`)) !== before, `${panel} day content changes`);
+      if (panel === 'ledger') {
+        assert.equal(await dom((selector) => {
+          const tab = q(selector);
+          if (document.activeElement !== tab) return false;
+          renderLedger();
+          return tab === q(selector) && tab === document.activeElement;
+        }, target), true, 'Ledger keeps focus on the selected day when data refreshes');
+      }
     }
   });
 
