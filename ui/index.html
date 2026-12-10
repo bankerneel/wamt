@@ -3372,8 +3372,8 @@ function drawNow(attention = null, providers = providerToday()) {
     attention ||= visibleAttention(summary);
     attention.sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
     const list = $("attentionTickets");
-    const activeHref = list.contains(document.activeElement) && document.activeElement.getAttribute("href");
-    if (activeHref && attention.findIndex((n) => agentHref(n.root_id, n.id) === activeHref) >= 4) ROOM.queueOpen = true;
+    const activeId = document.activeElement?.closest(".attention-card")?.dataset.attentionId;
+    if (activeId && attention.findIndex((node) => node.id === activeId) >= 4) ROOM.queueOpen = true;
     $("attentionEmpty").hidden = attention.length > 0;
     setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : "Nothing needs you");
     const more = $("attentionMore");

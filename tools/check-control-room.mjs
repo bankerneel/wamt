@@ -737,6 +737,25 @@ async function run(cdp, outputDir) {
       'attention tickets expand');
     await click('#attentionMore', async () => (await expanded()) === 'false' && (await tickets()) === collapsed,
       'attention tickets collapse');
+    const fourth = '#attentionTickets .attention-card:nth-child(4)';
+    await click(`${fourth} summary`, () => visible(`${fourth} button`), 'open the last visible ticket menu');
+    assert.equal(await dom((selector) => {
+      const button = q(`${selector} button`);
+      const menu = button.closest('details');
+      const original = ROOM.summary.attention;
+      const waiting = original.find((item) => item.status === 'waiting');
+      button.focus();
+      try {
+        ROOM.summary.attention = [{ ...waiting, id: 'earlier-wait', since: 1 }, ...original];
+        drawShell();
+        return menu.open && menu.isConnected && document.activeElement === button && ROOM.queueOpen;
+      } finally {
+        ROOM.summary.attention = original;
+        ROOM.queueOpen = false;
+        menu.open = false;
+        drawShell();
+      }
+    }, fourth), true, 'A new request expands the queue to preserve the focused ticket action');
     const ticket = '#attentionTickets .attention-ticket';
     await click(ticket, async () => await visible('#agentSelectedTitle'),
       'attention ticket opens agent detail');
