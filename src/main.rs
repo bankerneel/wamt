@@ -223,6 +223,7 @@ fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
 
 fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>) -> rusqlite::Result<()> {
     let off = shared.lock().unwrap().off;
+    let profile = std::env::var_os("WAMT_PROFILE_T3").is_some();
     let t0 = std::time::Instant::now();
     let mut cache_dirty = false;
     let mut scanned = false;
@@ -367,6 +368,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         // Skip date-based reconciliation when SQLite has had no new commits.
         // A projection-only commit still needs reconciliation without an event.
         if projects_dirty || projection_change || (version != reconciled_version && now - last_full > 60_000) {
+            let started = profile.then(std::time::Instant::now);
             last_full = now;
             t3.load_threads(None)?;
             t3.load_sessions()?;
@@ -379,6 +381,10 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             t3.launch_checked.retain(|id| t3.threads.contains_key(id));
             cache_dirty |= before != t3.launch_checked.len();
             reconciled_version = version;
+            if let Some(started) = started {
+                let kind = if projects_dirty { "project-event" } else if projection_change { "projection-only" } else { "periodic" };
+                log(format!("T3 profile reconcile {kind} {} us", started.elapsed().as_micros()));
+            }
         }
         if projection_change {
             lineage_history.invalidate();
@@ -450,7 +456,8 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         let retry_due = lineage_retry_at.is_some_and(|at| now >= at);
         let lineage_due = hub.lineage_due(lineage_changed || retry_due);
         let lineage = if lineage_due && t3.last_seq >= seq && (lineage_retry_at.is_none() || retry_due) {
-            Some(lineage::load(t3, off, now, &mut lineage_history))
+            let started = profile.then(std::time::Instant::now);
+            Some((lineage::load(t3, off, now, &mut lineage_history), started))
         } else {
             None
         };
@@ -483,11 +490,14 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             flush_days(shared, hub);
         }
         match lineage {
-            Some(Ok(inputs)) => {
+            Some((Ok(inputs), started)) => {
                 lineage_retry_at = None;
                 hub.set_lineage(Some(LineageCache::new(inputs.prepare(&t3.threads))));
+                if let Some(started) = started {
+                    log(format!("T3 profile lineage published {} us", started.elapsed().as_micros()));
+                }
             }
-            Some(Err(e)) => {
+            Some((Err(e), _)) => {
                 log(format!("T3 lineage read error: {e}"));
                 lineage_retry_at = Some(now_ms() + 5000);
                 hub.set_lineage(None);
