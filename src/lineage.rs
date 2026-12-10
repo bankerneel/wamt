@@ -323,6 +323,7 @@ pub fn load<'a>(t3: &T3, off: i32, now: i64, history: &'a mut History) -> rusqli
     })
 }
 
+#[cfg_attr(test, derive(Default))]
 pub struct Prepared {
     now: i64,
     day_start: i64,

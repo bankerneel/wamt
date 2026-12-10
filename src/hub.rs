@@ -42,6 +42,7 @@ struct State {
     lineage: Option<Arc<LineageCache>>,
     lineage_v: u64,
     lineage_dirty: bool,
+    lineage_requested: bool,
     lineage_waiters: usize,
 }
 
@@ -116,7 +117,7 @@ impl Hub {
         let mut s = self.st.lock().unwrap();
         s.lineage_dirty |= changed;
         (s.lineage_dirty || s.lineage_v == 0)
-            && (s.lineage_waiters != 0 || self.clients.load(Ordering::Relaxed) != 0)
+            && (s.lineage_requested || s.lineage_waiters != 0 || self.clients.load(Ordering::Relaxed) != 0)
     }
 
     /// Publishes a worker revision and wakes streams only after it is ready.
@@ -127,21 +128,26 @@ impl Hub {
         }
         let previous = std::mem::replace(&mut s.lineage, lineage.map(Arc::new));
         s.lineage_dirty = false;
+        s.lineage_requested = false;
         self.cv.notify_all();
         drop(s);
         drop(previous);
     }
 
-    /// GET can request the first revision even when no event stream is open.
+    /// Serve the last completed revision while the worker prepares its replacement.
+    /// A GET without a stream can also request a build.
     pub fn lineage(&self, timeout: Duration) -> Result<Arc<LineageCache>, LineageErr> {
         let mut s = self.st.lock().unwrap();
+        if let Some(cached) = s.lineage.clone() {
+            s.lineage_requested |= s.lineage_dirty;
+            return Ok(cached);
+        }
         if s.lineage_dirty || s.lineage_v == 0 {
             s.lineage_waiters += 1;
-            (s, _) = self.cv.wait_timeout_while(s, timeout, |s| s.lineage_dirty || s.lineage_v == 0).unwrap();
+            (s, _) = self.cv.wait_timeout_while(s, timeout, |s| {
+                s.lineage.is_none() && (s.lineage_dirty || s.lineage_v == 0)
+            }).unwrap();
             s.lineage_waiters -= 1;
-        }
-        if s.lineage_dirty {
-            return Err(LineageErr::Db);
         }
         s.lineage.clone().ok_or(LineageErr::Db)
     }
@@ -339,5 +345,31 @@ mod tests {
         hub.set_lineage(None);
         assert!(matches!(request.join().unwrap(), Err(LineageErr::Db)));
         assert!(!hub.lineage_due(false));
+    }
+
+    #[test]
+    fn a_dirty_revision_survives_a_failed_refresh_until_replaced_or_cleared() {
+        let hub = Hub::new();
+        hub.set_lineage(Some(LineageCache::new(crate::lineage::Prepared::default())));
+        let (_, published) = hub.snapshot();
+        let original = hub.lineage(Duration::ZERO).ok().unwrap();
+
+        assert!(!hub.lineage_due(true));
+        let during_refresh = hub.lineage(Duration::ZERO).ok().unwrap();
+        assert!(Arc::ptr_eq(&during_refresh, &original));
+        assert!(hub.lineage_due(false), "the GET requests a refresh without an SSE viewer");
+        // A read error leaves the worker's dirty revision pending for retry.
+        assert!(hub.wait(published, Duration::ZERO).lineage.is_none());
+        assert!(Arc::ptr_eq(&hub.lineage(Duration::ZERO).ok().unwrap(), &original));
+
+        hub.set_lineage(Some(LineageCache::new(crate::lineage::Prepared::default())));
+        let recovered = hub.wait(published, Duration::ZERO);
+        assert_eq!(recovered.lineage, Some(published.lineage + 1));
+        assert!(!Arc::ptr_eq(&hub.lineage(Duration::ZERO).ok().unwrap(), &original));
+        assert!(!hub.lineage_due(false));
+
+        hub.set_lineage(None);
+        assert_eq!(hub.wait(recovered.seen, Duration::ZERO).lineage, Some(recovered.seen.lineage + 1));
+        assert!(matches!(hub.lineage(Duration::ZERO), Err(LineageErr::Db)));
     }
 }

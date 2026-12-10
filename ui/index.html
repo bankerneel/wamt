@@ -1124,7 +1124,9 @@ function renderHeader() {
 function renderStatus() {
   const status = $("status");
   if (!S.connected) { setRoomText(status, S.live ? "Reconnecting" : "Connecting"); return; }
-  setRoomText(status, DEMO ? "Demo data" : S.live?.health.t3 === "down" ? "T3 unavailable" : "Live");
+  const health = S.live?.health;
+  setRoomText(status, DEMO ? "Demo data" : health?.t3 === "down" ? "T3 unavailable"
+    : health?.lineage_stale ? "Agent updates delayed" : "Live");
 }
 function renderReadout() {
   const L = S.live; if (!L) return;

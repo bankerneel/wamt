@@ -6,6 +6,7 @@
 - Agents adds a searchable, keyboard-navigable family list, Running and History views and a single details pane. Agent URLs work with browser Back and open a bottom sheet on phones.
 - Spend holds the existing limits, ledger, history and project cost plates. Labels distinguish transcript usage from tokens recorded by T3.
 - Shared lineage revisions refresh affected threads and wake browsers over SSE. The footer reports CPU as a share of the whole machine with a recent average and peak.
+- Streaming changes share a refresh window, and transient lineage read errors preserve the last agent view while updates retry.
 - Open in T3 links to the desktop thread when the local environment ID is available.
 - Windows support: the server builds and runs natively on Windows (file identity, process CPU/memory and timezone offset via hand-declared Win32 calls; USERPROFILE paths; both path separators in labels), and CI gains a windows-latest leg.
 - Release automation: pushing a version tag builds Windows, macOS and Linux assets, verifies their checksums on a draft release before publishing, updates the Homebrew formula in bankerneel/homebrew-tap, and builds a prebuilt Homebrew bottle (arm64) that pours without a compiler.

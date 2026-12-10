@@ -165,7 +165,11 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                     log(format!("T3 database unavailable: {e}"));
                     first_open = false;
                 }
-                shared.lock().unwrap().t3_error = Some(e);
+                {
+                    let mut sh = shared.lock().unwrap();
+                    sh.t3_error = Some(e);
+                    sh.lineage_stale = false;
+                }
                 hub.set_lineage(None);
                 publish_live(&shared, &hub);
                 thread::sleep(Duration::from_secs(10));
@@ -180,6 +184,7 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                 let mut sh = shared.lock().unwrap();
                 sh.t3_problems = problems;
                 sh.t3 = None;
+                sh.lineage_stale = false;
             }
             hub.set_lineage(None);
             publish_live(&shared, &hub);
@@ -202,6 +207,7 @@ fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hu
                 let mut sh = shared.lock().unwrap();
                 sh.t3_error = Some(e.to_string());
                 sh.t3 = None;
+                sh.lineage_stale = false;
             }
             hub.set_lineage(None);
             publish_live(&shared, &hub);
@@ -255,6 +261,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     // to the process. Small pages reuse the same blocks instead.
     let max = t3.max_seq()?;
     let mut observed_source = (max, reconciled_version);
+    let mut projection_pending = false;
     let mut drift_version = reconciled_version;
     let mut feed = FeedBuilder::default();
     let mut last_event_ms = 0;
@@ -289,7 +296,8 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     let mut ctx: HashMap<String, t3::Ctx> = HashMap::new();
     let mut ctx_arc: Arc<HashMap<String, t3::Ctx>> = Arc::new(HashMap::new());
     let mut last_drift = now_ms();
-    let (mut last_full, mut last_runs, mut last_live, mut last_launch) = (last_drift, 0i64, 0i64, 0i64);
+    let mut last_full = std::time::Instant::now();
+    let (mut last_runs, mut last_live, mut last_launch) = (0i64, 0i64, 0i64);
     let mut runs_day = None;
     let mut subs_day = None;
     let mut force = true;
@@ -297,6 +305,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
     let mut ctx_dirty: HashSet<String> = HashSet::new();
     let mut last_ctx_full = 0i64;
     let mut lineage_source = None;
+    let mut lineage_started_at: Option<std::time::Instant> = None;
     let mut lineage_retry_at = None;
     let mut lineage_history = lineage::History::default();
     log(format!("T3 ready in {} ms: {} threads, {} sessions mapped", t0.elapsed().as_millis(), t3.threads.len(), t3.session_thread.len()));
@@ -308,7 +317,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         t3.begin()?;
         let seq = t3.max_seq()?;
         let version = t3.data_version()?;
-        let projection_change = seq == observed_source.0 && version != observed_source.1;
+        projection_pending |= seq == observed_source.0 && version != observed_source.1;
         observed_source = (seq, version);
         let mut live_dirty = force;
         let mut days_dirty = force;
@@ -365,11 +374,15 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             threads_dirty |= launch_changed;
             cache_dirty |= launch_changed || before != t3.launch_checked.len();
         }
-        // Skip date-based reconciliation when SQLite has had no new commits.
-        // A projection-only commit still needs reconciliation without an event.
-        if projects_dirty || projection_change || (version != reconciled_version && now - last_full > 60_000) {
+        // Projection writes can keep coming while a run streams. Keep them
+        // pending until the next full pass instead of reloading on each poll.
+        let since_full = last_full.elapsed();
+        let reconcile = projects_dirty || (projection_pending && since_full >= Duration::from_secs(30))
+            || (version != reconciled_version && since_full >= Duration::from_secs(60));
+        let projection_reconciled = reconcile && projection_pending;
+        if reconcile {
             let started = profile.then(std::time::Instant::now);
-            last_full = now;
+            last_full = std::time::Instant::now();
             t3.load_threads(None)?;
             t3.load_sessions()?;
             sessions_arc = Arc::new(t3.session_thread.clone());
@@ -381,12 +394,13 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
             t3.launch_checked.retain(|id| t3.threads.contains_key(id));
             cache_dirty |= before != t3.launch_checked.len();
             reconciled_version = version;
+            projection_pending = false;
             if let Some(started) = started {
-                let kind = if projects_dirty { "project-event" } else if projection_change { "projection-only" } else { "periodic" };
+                let kind = if projects_dirty { "project-event" } else if projection_reconciled { "projection-only" } else { "periodic" };
                 log(format!("T3 profile reconcile {kind} {} us", started.elapsed().as_micros()));
             }
         }
-        if projection_change {
+        if projection_reconciled {
             lineage_history.invalidate();
             live_dirty = true;
         }
@@ -452,22 +466,41 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
         // The indexed event watermark already read by the worker covers T3
         // changes. Launch resolution and the calendar day can move on their own.
         let source = (seq, day);
-        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed || projection_change;
-        let retry_due = lineage_retry_at.is_some_and(|at| now >= at);
-        let lineage_due = hub.lineage_due(lineage_changed || retry_due);
-        let lineage = if lineage_due && t3.last_seq >= seq && (lineage_retry_at.is_none() || retry_due) {
-            let started = profile.then(std::time::Instant::now);
-            Some((lineage::load(t3, off, now, &mut lineage_history), started))
+        let lineage_changed = lineage_source.replace(source) != Some(source) || launch_changed || projection_reconciled;
+        let lineage_due = hub.lineage_due(lineage_changed);
+        let instant = std::time::Instant::now();
+        let retry_ready = lineage_retry_at.is_none_or(|at| instant >= at);
+        let refresh_ready = lineage_started_at.is_none_or(|at| instant - at >= Duration::from_millis(2500));
+        let lineage = if lineage_due && t3.last_seq >= seq && retry_ready && refresh_ready {
+            lineage_started_at = Some(instant);
+            Some(lineage::load(t3, off, now, &mut lineage_history))
         } else {
             None
         };
         t3.end();
+        let was_stale = lineage_retry_at.is_some();
+        match lineage {
+            Some(Ok(inputs)) => {
+                lineage_retry_at = None;
+                hub.set_lineage(Some(LineageCache::new(inputs.prepare(&t3.threads))));
+                if profile {
+                    log(format!("T3 profile lineage published {} us", instant.elapsed().as_micros()));
+                }
+            }
+            Some(Err(e)) => {
+                log(format!("T3 lineage read error: {e}"));
+                lineage_retry_at = Some(std::time::Instant::now() + Duration::from_secs(5));
+            }
+            None => {}
+        }
+        let lineage_stale = lineage_retry_at.is_some();
         if threads_dirty {
             threads_arc = Arc::new(t3.threads.clone());
         }
         {
             let mut sh = shared.lock().unwrap();
             sh.t3_error = None;
+            sh.lineage_stale = lineage_stale;
             sh.t3 = Some(T3Part {
                 seq,
                 threads: threads_arc.clone(),
@@ -481,28 +514,13 @@ fn run_t3(t3: &mut t3::T3, cache_path: &PathBuf, shared: &Arc<Mutex<Shared>>, hu
                 launch_links: t3.launch.len(),
             });
         }
-        if live_dirty || threads_dirty {
+        if live_dirty || threads_dirty || lineage_stale != was_stale {
             publish_live(shared, hub);
         }
         if days_dirty || threads_dirty || force {
             publish_days(shared, hub, force);
         } else {
             flush_days(shared, hub);
-        }
-        match lineage {
-            Some((Ok(inputs), started)) => {
-                lineage_retry_at = None;
-                hub.set_lineage(Some(LineageCache::new(inputs.prepare(&t3.threads))));
-                if let Some(started) = started {
-                    log(format!("T3 profile lineage published {} us", started.elapsed().as_micros()));
-                }
-            }
-            Some((Err(e), _)) => {
-                log(format!("T3 lineage read error: {e}"));
-                lineage_retry_at = Some(now_ms() + 5000);
-                hub.set_lineage(None);
-            }
-            None => {}
         }
         if cache_dirty {
             let c = LaunchCache { v: 1, launch: t3.launch.clone(), checked: t3.launch_checked.clone(), scanned: true };

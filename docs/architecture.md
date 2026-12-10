@@ -49,6 +49,8 @@ The T3 worker prepares `/api/lineage` once when viewers need a changed revision.
 
 Each lineage revision is shared by every client. The HTTP handler serializes from memory and keeps recent responses. SSE delivers a `lineage` revision after the worker publishes it. Agents fetches the current family on that signal. Now and Spend fetch the workspace summary without the family tree. Hidden pages defer rendering until they become visible.
 
+The worker coalesces lineage refreshes over 2.5 seconds and projection-only reconciliation over 30 seconds. Project events can reconcile immediately. A transient lineage read error leaves the last completed revision available and sets `health.lineage_stale` in the live payload until recovery. A cold request waits for the first revision. An unavailable T3 database or incompatible schema clears the cache.
+
 ## Frontend
 
 The embedded page uses hash routes for Now, the Agents family and selection, and Spend. Now draws the attention queue, running paths, recent activity and today's token strip. Agents indexes the chosen family once per revision. The list mounts the visible rows and a small buffer around them. It keeps the document height fixed while the list and detail panels scroll independently. Spend renders the transcript-based limits, history, ledger and project cost plates.

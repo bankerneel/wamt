@@ -350,6 +350,7 @@ pub struct Shared {
     pub t3: Option<T3Part>,
     pub t3_environment: Option<String>,
     pub t3_error: Option<String>,
+    pub lineage_stale: bool,
     pub t3_problems: Vec<String>,
     /// Payload keys T3 seems to have renamed (numbers may be off).
     pub t3_warnings: Vec<String>,
@@ -369,6 +370,7 @@ impl Shared {
             t3: None,
             t3_environment: None,
             t3_error: None,
+            lineage_stale: false,
             t3_problems: Vec::new(),
             t3_warnings: Vec::new(),
             tx: TxPart::default(),
@@ -568,6 +570,7 @@ struct Health<'a> {
     t3: &'a str,
     t3_environment: Option<&'a str>,
     t3_error: Option<&'a str>,
+    lineage_stale: bool,
     problems: &'a [String],
     warnings: &'a [String],
     seq: i64,
@@ -873,6 +876,7 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
                 "ok"
             },
             t3_error: sh.t3_error.as_deref(),
+            lineage_stale: sh.lineage_stale,
             problems: &sh.t3_problems,
             warnings: &sh.t3_warnings,
             seq: t3.map(|t| t.seq).unwrap_or(0),
