@@ -521,6 +521,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-link small { margin-left: auto; font-size: 10px; }
 .room-projects { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; scrollbar-width: thin; min-height: 0; }
 .room-projects h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin: 0 8px 5px; color: var(--ink-soft); }
+.room-project-list, #quietRail { display: grid; gap: 3px; }
+#quietRail summary { padding: 7px 8px; color: var(--ink-soft); cursor: pointer; font-size: 12px; }
 .room-project { padding-block: 6px; }
 .room-project .lamp { width: 8px; height: 8px; border-width: 1px; }
 .room-project-name, .room-truncate { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -556,27 +558,28 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .attention-menu { flex: none; align-self: center; margin-right: 4px; }
 .attention-menu summary { display: grid; place-items: center; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
 .attention-menu summary:hover, .attention-menu[open] { background: var(--panel); }
-.attention-menu a { display: block; padding: 2px 4px; color: var(--ink); font-size: 11px; }
+.attention-menu a, .attention-menu button { display: block; padding: 4px; color: var(--ink); font: inherit; font-size: 11px; }
+.attention-menu button { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.attention-menu button:hover { text-decoration: underline; }
 .attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
 .attention-name { color: var(--ink); font-weight: 800; font-size: 12px; }
 .attention-notice { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.project-lanes { display: grid; gap: 0; }
+.project-lanes { display: grid; gap: 0; max-height: min(50vh, 520px); overflow: auto; scrollbar-width: thin; padding-inline-end: 4px; }
 .project-lane { min-width: 0; padding-block: 3px; border-bottom: 1px solid var(--rule); }
 .project-lane:last-child { border-bottom: 0; }
 .project-lane h3 { margin: 2px 0 3px; font: 800 12px/1.2 "Archivo", sans-serif; color: var(--ink-soft); transform: none; }
 .work-path { display: flex; align-items: center; min-width: 0; gap: 5px; margin-block: 2px; min-height: 23px; }
-.work-ancestors { display: flex; align-items: center; min-width: 0; gap: 5px; }
-.work-path a { display: flex; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; }
+.work-path a { display: flex; flex: 1; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; font-weight: 750; }
 .work-path a:hover, .agent-crumb a:hover { text-decoration: underline; }
-.work-path .current-work { flex: 1 1 48%; font-weight: 750; }
-.work-ancestors { flex: 0 1 49%; }
-.work-ancestors a { color: var(--ink-soft); }
-.work-ancestors a:last-of-type { flex: 1 0 30%; }
+.work-helper { padding-inline-start: 19px; }
+.work-path .work-idle { color: var(--ink-soft); }
+.work-cookie, .work-state { flex: none; }
+.work-state { color: var(--ink-soft); font-size: 11px; font-weight: 500; }
 .work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
 .work-path .crumb { display: none; }
 .work-step { flex: 0 0 auto; max-width: 66%; color: var(--ink-soft); font-weight: 500; }
 .work-title { flex: 0 1 auto; }
-.current-work:has(.work-step) .work-title { max-width: 70%; }
+.work-path:has(.work-step) .work-title { max-width: 70%; }
 .quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
 .quiet-projects summary { cursor: pointer; padding-block: 3px; }
 .quiet-projects ul { list-style: none; padding: 2px 0 0; margin: 0; max-height: 100px; overflow: auto; }
@@ -654,6 +657,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-drill { margin-top: 15px; }
 .agent-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
 .agent-actions .iconbtn { margin: 0; }
+.agent-summary { color: var(--ink); font-size: 13px; margin: 9px 0 4px; }
+.agent-token-numbers small { display: block; color: var(--ink-soft); }
+.agent-milestones { margin: 7px 0 0; padding-inline-start: 18px; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; }
+.agent-milestones li { padding: 3px 0; }
+.agent-milestones time { color: var(--ink); font-variant-numeric: tabular-nums; }
 .spend-page { max-width: none; margin: 0; padding-top: 20px; }
 .spend-page > h1 { margin-bottom: 4px; }
 .spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
@@ -731,12 +739,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-recent ol { max-height: 155px; padding-inline-end: 9px; scrollbar-gutter: stable; }
   .now-panel, .room-today { padding: 8px 9px; }
   .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
-  .work-path a[data-ancestor] { max-width: 24%; }
-  .work-path { display: grid; gap: 0; margin-block: 4px; }
-  .work-path .current-work { grid-row: 1; align-items: flex-start; }
-  .work-path .current-work .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-  .work-ancestors { grid-row: 2; padding-left: 18px; }
-  .work-ancestors a[data-ancestor] { max-width: 44%; font-size: 10px; }
+  .work-path { margin-block: 4px; }
+  .work-path a { flex-wrap: wrap; }
+  .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   .work-ancestors > span:last-child { display: none; }
   .spend-page { padding-inline: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
@@ -771,7 +776,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </nav>
     <section class="room-projects" aria-labelledby="roomProjectsTitle">
       <h2 id="roomProjectsTitle">Projects</h2>
-      <div id="roomProjectList"></div>
+      <div class="room-project-list" id="roomProjectList"></div>
     </section>
   </aside>
 
@@ -805,7 +810,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
               <h2 id="attentionTitle">Needs you</h2>
               <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
             </div>
-            <p class="room-empty" id="attentionEmpty">Checking for requests</p>
+            <p class="room-empty" id="attentionEmpty" tabindex="-1">Checking for requests</p>
             <div class="attention-list" id="attentionTickets"></div>
           </section>
           <section class="room-panel now-panel" aria-labelledby="runningTitle">
@@ -820,8 +825,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           <div class="room-heading">
             <h2 id="h-feed">Recent</h2>
             <div class="seg" id="feedFilters" role="group" aria-label="Recent activity filter">
-              <button type="button" data-f="all" aria-pressed="true">All</button>
-              <button type="button" data-f="key" aria-pressed="false">Milestones</button>
+              <button type="button" data-f="key" aria-pressed="true">Milestones</button>
+              <button type="button" data-f="all" aria-pressed="false">All</button>
             </div>
           </div>
           <ol id="feed" aria-live="off"></ol>
@@ -943,7 +948,14 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 "use strict";
 // ------------------------------------------------------------------ state
 const S = { live: null, days: null, feed: new Map(), skew: 0, connected: false,
-            feedFilter: "all", ledgerDay: 0, dietDay: 0, whenDay: 0, rawDays: "", sparkKey: "" };
+            feedFilter: readPreference("wamt.recent") === "all" ? "all" : "key",
+            ledgerDay: 0, dietDay: 0, whenDay: 0, rawDays: "", sparkKey: "" };
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch (_) { /* Session state still works. */ }
+}
 const $ = (id) => document.getElementById(id);
 const now = () => Date.now() + S.skew;
 // ?demo loads the synthetic fixtures under /assets/demo/ instead of any live API.
@@ -1600,11 +1612,15 @@ function renderFeed() {
   if (!items.length) list.innerHTML = '<li class="muted" data-key="none"><span></span><span></span><span>No crumbs yet. Events show up here as your agents work.</span></li>';
 }
 const feedFilters = $("feedFilters").querySelectorAll("button");
-feedFilters.forEach((b) => b.addEventListener("click", () => {
-  S.feedFilter = b.dataset.f;
-  feedFilters.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  $("feed").innerHTML = ""; renderFeed();
-}));
+for (const b of feedFilters) {
+  b.setAttribute("aria-pressed", String(b.dataset.f === S.feedFilter));
+  b.addEventListener("click", () => {
+    S.feedFilter = b.dataset.f;
+    savePreference("wamt.recent", S.feedFilter);
+    feedFilters.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderFeed();
+  });
+}
 
 // ------------------------------------------------------------------ six hours
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -2740,7 +2756,7 @@ function onLive(L) {
   renderHeader();
   renderStatus();
   if (ROOM.route?.name === "spend") drawSpend();
-  if (!ROOM.summary) drawShell();
+  if (!ROOM.summary || L.now >= ROOM.nextExpiry) drawShell();
   const minute = Math.floor(L.now / 60000);
   if (S.ageMinute !== minute) {
     S.ageMinute = minute;
@@ -2767,6 +2783,13 @@ function onFeed(items) {
     for (const event of sorted.slice(0, S.feed.size - 600)) S.feed.delete(event.id);
   }
   if (!document.hidden && ROOM.route?.name === "now") renderFeed();
+  if (!document.hidden && ROOM.route?.name === "agents") {
+    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    const log = $("agentMilestones");
+    if (log && node?.thread && items.some((event) => event.th === node.thread)) {
+      setRoomHtml(log, agentMilestones(node.thread));
+    }
+  }
 }
 const PARAMS = new URLSearchParams(location.search);
 function connect() {
@@ -2887,8 +2910,28 @@ const ROOM = {
   route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
   familyStale: false, waitingIds: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
-  rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false
+  rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
+  nextExpiry: Infinity
 };
+const ERROR_AGE = 6 * 60 * 60 * 1000;
+const PROJECT_AGE = 24 * 60 * 60 * 1000;
+const UNFILED = "No project";
+const projectName = (name) => !name || name === UNFILED ? "Unfiled" : name;
+const dismissKey = "wamt.dismissedAttention";
+const dismissedAttention = new Map();
+try {
+  const saved = JSON.parse(readPreference(dismissKey) || "[]");
+  for (const [id, state] of saved) if (typeof id === "string" && typeof state === "string") dismissedAttention.set(id, state);
+} catch (_) { dismissedAttention.clear(); }
+
+const attentionState = (node) => JSON.stringify([node.status, node.since, node.waiting_kind, node.failure]);
+function visibleAttention(summary) {
+  const at = now();
+  const scope = ROOM.route?.name === "now" ? ROOM.route.project : null;
+  return summary.attention.filter((node) =>
+    (node.status === "waiting" || node.status === "failed" && node.since > 0 && at - node.since <= ERROR_AGE)
+    && (!scope || scope === node.project) && dismissedAttention.get(node.id) !== attentionState(node));
+}
 const SHEET = matchMedia("(max-width: 690px)");
 const ROW_HEIGHT = 43;
 const agentViews = [...document.querySelectorAll("[data-agent-view]")];
@@ -3003,8 +3046,7 @@ function populateSummary(data) {
   const fallbackProjects = Object.create(null);
   if (!data.projects) {
     for (const node of lookup.values()) {
-      if (!node.project) continue;
-      const state = fallbackProjects[node.project] ||= { last_activity: 0, working: 0, waiting: 0 };
+      const state = fallbackProjects[node.project || UNFILED] ||= { last_activity: 0, working: 0, waiting: 0 };
       state.last_activity = Math.max(state.last_activity, node.last_activity || 0);
       state.working += Number(node.status === "live");
       state.waiting += Number(node.status === "waiting");
@@ -3012,9 +3054,17 @@ function populateSummary(data) {
   }
   const attention = (data.attention || []).map((node) => ({
     ...node,
-    project: node.project ?? lookup.get(node.id)?.project,
+    project: node.project ?? lookup.get(node.id)?.project ?? UNFILED,
     path: node.path ?? lookup.get(node.id)?.path ?? []
   }));
+  if (dismissedAttention.size) {
+    const current = new Map(attention.map((node) => [node.id, attentionState(node)]));
+    let changed = false;
+    for (const [id, state] of dismissedAttention) {
+      if (current.get(id) !== state) changed = dismissedAttention.delete(id) || changed;
+    }
+    if (changed) savePreference(dismissKey, JSON.stringify([...dismissedAttention]));
+  }
   const previous = ROOM.waitingIds;
   const waiting = attention.filter((node) => node.status === "waiting");
   ROOM.waitingIds = new Set(waiting.map((node) => node.id));
@@ -3048,7 +3098,7 @@ function providerToday() {
 }
 function drawShell() {
   const summary = ROOM.summary;
-  const attention = summary?.attention.filter((node) => node.status === "waiting" || node.status === "failed");
+  const attention = summary && visibleAttention(summary);
   const urgent = attention?.length ?? S.live?.today.waiting;
   const working = summary?.attention.filter((node) => node.status === "live").length ??
     (S.live ? S.live.today.runs_live + S.live.today.subagents_live : null);
@@ -3062,18 +3112,29 @@ function drawShell() {
   setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " tokens today");
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
+    const at = now();
+    const expiring = summary.attention.filter((node) => node.status === "failed").map((node) => node.since + ERROR_AGE + 1);
+    const rank = (value) => value.working || value.waiting ? 0 : at - value.last_activity < PROJECT_AGE ? 1 : 2;
     const projects = Object.entries(summary.projects).sort(([a, av], [b, bv]) =>
-      Number(bv.waiting > 0) - Number(av.waiting > 0) ||
-      Number(bv.working > 0) - Number(av.working > 0) || a.localeCompare(b));
-    setRoomHtml($("roomProjectList"), projects.map(([name, value]) => {
-      const status = value.waiting ? "Waiting for you" : value.working ? "Working" : "Quiet";
+      rank(av) - rank(bv) || bv.last_activity - av.last_activity || a.localeCompare(b));
+    const currentProjects = projects.filter(([, value]) => rank(value) < 2);
+    const quiet = projects.slice(currentProjects.length);
+    const projectLink = ([name, value]) => {
+      const status = value.waiting ? "Waiting for you" : value.working ? "Working" : rank(value) === 1 ? "Recently active" : "Quiet";
       const current = ROOM.route?.name === "now" && ROOM.route.project === name;
-      return `<a class="room-project" href="${esc(projectHref(name))}" title="${esc(name)}: ${status}"${current ? ' aria-current="true"' : ""}>${roomLamp(value.waiting ? "need" : value.working ? "on" : "")}<span class="room-project-name">${esc(name)}</span></a>`;
-    }).join(""));
+      return `<a class="room-project" href="${esc(projectHref(name))}" title="${esc(projectName(name))}: ${status}"${current ? ' aria-current="true"' : ""}>${roomLamp(value.waiting ? "need" : value.working ? "on" : "")}<span class="room-project-name">${esc(projectName(name))}</span></a>`;
+    };
+    const rail = $("roomProjectList");
+    const open = rail.querySelector("#quietRail")?.open || quiet.some(([name]) => ROOM.route?.project === name);
+    setRoomHtml(rail, currentProjects.map(projectLink).join("") + (quiet.length
+      ? `<details id="quietRail"><summary>${quiet.length} quiet projects</summary>${quiet.map(projectLink).join("")}</details>` : ""));
+    if ($("quietRail")) $("quietRail").open = Boolean(open);
+    for (const [, value] of currentProjects) if (rank(value) === 1) expiring.push(value.last_activity + PROJECT_AGE);
+    ROOM.nextExpiry = expiring.reduce((soon, expiry) => expiry > at ? Math.min(expiry, soon) : soon, Infinity);
     const picker = $("nowProject");
     setRoomHtml(picker, '<option value="">All projects</option>' + projects.map(([name, state]) => {
       const status = state.waiting ? " (waiting)" : state.working ? " (working)" : "";
-      return `<option value="${esc(name)}">${esc(name + status)}</option>`;
+      return `<option value="${esc(name)}">${esc(projectName(name) + status)}</option>`;
     }).join(""));
     const selectedProject = ROOM.route?.project || "";
     if (picker.value !== selectedProject) picker.value = selectedProject;
@@ -3086,9 +3147,8 @@ function drawNow(attention = null, providers = providerToday()) {
   const scope = ROOM.route.project;
   $("clearProject").hidden = !scope;
   if (summary) {
-    attention ||= summary.attention.filter((node) => node.status === "waiting" || node.status === "failed");
-    attention = attention.filter((node) => !scope || node.project === scope)
-      .sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
+    attention ||= visibleAttention(summary);
+    attention.sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
     const list = $("attentionTickets");
     const activeHref = list.contains(document.activeElement) && document.activeElement.getAttribute("href");
     if (activeHref && attention.findIndex((n) => agentHref(n.root_id, n.id) === activeHref) >= 4) ROOM.queueOpen = true;
@@ -3103,7 +3163,8 @@ function drawNow(attention = null, providers = providerToday()) {
       return `<div class="attention-card"><a class="attention-ticket" href="${esc(agentHref(node.root_id, node.id))}" title="${esc(node.title)}">
         ${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
         <span class="room-truncate">${statusText[node.status]}${attentionReason(node) ? " · " + esc(attentionReason(node)) : ""} · ${timeLabel(node.since)}</span></span></a>
-        ${href ? `<details class="attention-menu"><summary aria-label="More actions for ${esc(node.title)}">⋯</summary><a href="${esc(href)}">Open in T3</a></details>` : ""}</div>`;
+        <details class="attention-menu"><summary aria-label="More actions for ${esc(node.title)}">⋯</summary>
+        ${href ? `<a href="${esc(href)}">Open in T3</a>` : ""}<button type="button" data-dismiss-attention="${esc(node.id)}">Dismiss</button></details></div>`;
     }).join(""));
     drawRunning(summary, scope);
   } else if (ROOM.lineageError) {
@@ -3114,36 +3175,41 @@ function drawNow(attention = null, providers = providerToday()) {
     `<span class="today-provider" title="${full(entry.tokens)} tokens">${linTile(entry, true)} ${esc(entry.label)} <b class="num">${compact(entry.tokens)}</b></span>`
   ).join("") || '<span class="room-empty">No tokens recorded today</span>');
 }
+function workingLead(node) {
+  if (node.edge === "launched") return node;
+  return node.path.findLast((entry) => entry.edge === "launched") || node.path[0] || node;
+}
+function workRow(node, root, helper = false) {
+  const live = node.status === "live";
+  const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
+  const step = live && stepText(node);
+  const title = node.path?.length ? node.path.map((entry) => entry.title).concat(node.title).join(" / ") : node.title;
+  return `<div class="work-path${helper ? " work-helper" : " work-lead"}">
+    <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
+      ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
+      <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-state">${state}</span>
+      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}
+    </a></div>`;
+}
 function drawRunning(summary, scope) {
   const grouped = new Map();
-  const running = summary.attention.filter((node) => node.status === "live" && (!scope || node.project === scope));
-  for (const node of running) {
-    const project = node.project || "Other threads";
-    if (!grouped.has(project)) grouped.set(project, []);
-    grouped.get(project).push(node);
+  for (const node of summary.attention) {
+    if (node.status !== "live" || scope && node.project !== scope) continue;
+    const project = node.project;
+    if (!grouped.has(project)) grouped.set(project, new Map());
+    const groups = grouped.get(project);
+    const lead = workingLead(node);
+    if (!groups.has(lead.id)) groups.set(lead.id, { lead, root: node.root_id, helpers: [] });
+    const group = groups.get(lead.id);
+    if (lead.id === node.id) group.lead = node;
+    else group.helpers.push(node);
   }
-  const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, nodes]) => {
-    const paths = nodes.map((node) => {
-      const path = [...node.path, node];
-      const visible = path.length > 3 ? [path[0], null, ...path.slice(-2)] : path;
-      const parentLinks = visible.slice(0, -1).map((entry) => {
-        if (!entry) return '<span aria-hidden="true">…</span>';
-        return `<a data-ancestor href="${esc(agentHref(node.root_id, entry.id))}" title="${esc(entry.title)}"><span class="room-truncate">${esc(entry.title)}</span></a>`;
-      });
-      const sep = '<span aria-hidden="true">›</span>';
-      const step = stepText(node);
-      return `<div class="work-path" title="${esc(path.map((item) => item.title).join(" › "))}">
-        ${parentLinks.length ? `<span class="work-ancestors">${parentLinks.join(sep)}${sep}</span>` : ""}
-        <a class="current-work" href="${esc(agentHref(node.root_id, node.id))}" title="${esc([node.title, step].filter(Boolean).join(" · "))}">
-          <span class="work-cookie" aria-hidden="true">🍪</span><span class="room-truncate work-title">${esc(node.title)}</span>
-          ${step ? `<span class="room-truncate work-step">· ${esc(step)}</span>` : ""}
-        </a></div>`;
-    }).join("");
-    return `<section class="project-lane"><h3>${esc(project)}</h3>${paths}</section>`;
-  }).join("");
+  const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, groups]) =>
+    `<section class="project-lane"><h3>${esc(projectName(project))}</h3>${[...groups.values()].map(({ lead, root, helpers }) =>
+      workRow(lead, root) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
   const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
     .sort(([a], [b]) => a.localeCompare(b));
-  const quietText = ([name, state]) => `${esc(name)}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
+  const quietText = ([name, state]) => `${esc(projectName(name))}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
   const quietHtml = scope && quiet.length ? `<p class="room-empty">${quietText(quiet[0])}</p>` : quiet.length ?
     `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
   const box = $("runningProjects");
@@ -3323,6 +3389,25 @@ function scrollToAgentRow(index) {
   }
 }
 
+function agentMilestones(thread) {
+  const milestones = thread ? [...S.feed.values()]
+    .filter((event) => event.th === thread && KEY_KINDS.has(event.k))
+    .sort((a, b) => b.ts - a.ts).slice(0, 5) : [];
+  return milestones.length ? `<ol class="agent-milestones">${milestones.map((event) =>
+    `<li><time>${hhmm(event.ts)}</time> ${feedText(event).t}</li>`).join("")}</ol>`
+    : '<p class="room-empty">No recent milestones recorded.</p>';
+}
+function runDurationToday(node, data) {
+  let total = 0;
+  let end = data.day_start;
+  for (const seg of node.segs || []) {
+    if (seg.k === "wait") continue;
+    const stop = Math.min(data.day_end, seg.k === "live" ? now() : seg.b);
+    total += Math.max(0, stop - Math.max(end, seg.a));
+    end = Math.max(end, stop);
+  }
+  return total;
+}
 function drawAgentDetail(node, ready) {
   const body = $("agentDetailBody");
   if (!node) {
@@ -3337,6 +3422,21 @@ function drawAgentDetail(node, ready) {
   const role = node.id === data.root_id ? "Main thread" : /^review(?:er)?$/i.test(node.rel || "") ? "Reviewer" :
     node.edge === "launched" ? "Lead, launched by " + (parents.at(-1)?.title || "another thread") : "Subagent";
   const step = node.status === "live" && stepText(node);
+  const started = node.started || node.segs?.find((seg) => seg.k !== "wait")?.a;
+  const duration = runDurationToday(node, data);
+  const reason = attentionReason(node);
+  const describing = {
+    live: step ? step[0].toUpperCase() + step.slice(1) : "Working",
+    waiting: reason ? "Waiting for you to respond to " + reason : "Waiting for you",
+    failed: reason ? "Stopped with an error (" + reason.toLowerCase() + ")" : "Stopped with an error",
+    done: "Finished"
+  };
+  const parts = [describing[node.status] || "Status unavailable"];
+  const since = node.status === "live" && started && Math.max(0, now() - started);
+  if (since >= 60000) parts[0] += " for " + activityAge(started).replace(/ ago$/, "");
+  const lead = parents.findLast((parent) => parent.edge === "launched") || parents[0];
+  if (lead) parts.push("under " + lead.title);
+  parts.push("in " + projectName(node.project));
   const kids = [...(node.kids || [])].sort((a, b) => Number(activeAgent(b)) - Number(activeAgent(a)) || byActivity(a, b));
   const helpers = kids.slice(0, ROOM.displayCount).map((child) =>
     `<tr><td><a data-agent-sibling href="${esc(agentHref(data.root_id, child.id))}" title="${esc(child.title)}">
@@ -3353,18 +3453,23 @@ function drawAgentDetail(node, ready) {
   const openInT3 = t3Href(node.thread);
   setRoomHtml(body, `${trail ? `<nav class="agent-crumb" aria-label="Agent ancestry">${trail}${separator}<span aria-current="page">${esc(node.title)}</span></nav>` : ""}
     <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
-    <p>${esc(role)}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
-    <div class="agent-meta"><strong class="${esc(node.status)}">${statusText[node.status] || "Unknown"}${step || attentionReason(node) ? " · " + esc(step || attentionReason(node)) : ""}</strong>
-      <span>Last activity ${timeLabel(node.last_activity)}</span>${node.project ? `<span>${esc(node.project)}</span>` : ""}</div>
-    <section class="agent-detail-section"><h3>Lifetime tokens <span class="ink2">· T3 provider records</span></h3><div class="agent-token-numbers">
-      <span><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself</span>
-      <span><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers</span></div>${split}
+    <p>${esc(role)} · ${esc(linProv(node.provider)[1])}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
+    <p class="agent-summary">${esc(parts.join(", "))}.</p>
+    <div class="agent-meta">
+      <span>Started ${started ? timeLabel(started) : "unknown"}</span>
+      <span>Last activity ${timeLabel(node.last_activity)}</span>
+      <span>${duration ? `Ran for ${dur(duration)} today` : "No run time recorded today"}</span>
+    </div>
+    <section class="agent-detail-section"><h3 title="Reported usage from T3 provider turn records">Lifetime tokens</h3><div class="agent-token-numbers">
+      <div><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself<small>Tokens this agent used.</small></div>
+      <div><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers<small>Tokens this agent and its helpers used together.</small></div></div>${split}
       ${node.unavailable ? `<p class="room-empty">Usage was unavailable for ${node.unavailable} ${node.unavailable === 1 ? "turn" : "turns"}.</p>` : ""}</section>
     <section class="agent-detail-section"><h3>Today's timeline <span class="ink2">· ${date}</span></h3>${timeline}</section>
     <section class="agent-detail-section"><h3>Helpers${kids.length ? " (" + kids.length + ")" : ""}</h3>
       ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
       '<p class="room-empty">No helpers.</p>'}
       ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
+    <section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${agentMilestones(node.thread)}</div></section>
     ${node.thread ? `<div class="agent-actions">
       <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
       ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
@@ -3439,6 +3544,17 @@ $("nowProject").addEventListener("change", (event) => {
   location.hash = event.target.value ? projectHref(event.target.value) : "#/now";
 });
 $("attentionMore").addEventListener("click", () => { ROOM.queueOpen = !ROOM.queueOpen; drawNow(); });
+$("attentionTickets").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dismiss-attention]");
+  if (!button || !ROOM.summary) return;
+  const node = ROOM.summary.attention.find((item) => item.id === button.dataset.dismissAttention);
+  if (!node) return;
+  dismissedAttention.set(node.id, attentionState(node));
+  savePreference(dismissKey, JSON.stringify([...dismissedAttention]));
+  drawShell();
+  const next = $("attentionTickets").querySelector("summary");
+  (next || $("attentionEmpty")).focus({ preventScroll: true });
+});
 $("agentFamily").addEventListener("change", (event) => { location.hash = agentHref(event.target.value); });
 $("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM.cursor = -1; syncAgents(); });
 for (const button of agentViews) button.addEventListener("click", () => {

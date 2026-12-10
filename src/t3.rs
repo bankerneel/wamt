@@ -136,6 +136,12 @@ pub struct RunRow {
     pub delegated: bool,
 }
 
+pub struct RunOutcome {
+    pub ordinal: i64,
+    pub ended: i64,
+    pub failed: bool,
+}
+
 /// One run of a thread, for the drill-down.
 #[derive(Clone, Debug, Serialize)]
 pub struct ThreadRun {
@@ -958,6 +964,30 @@ impl T3 {
             Ok(Waiting { thread: r.get(0)?, kind: r.get(1)?, since: ts(r.get(2)?).unwrap_or(0) })
         })?;
         rows.collect()
+    }
+
+    /// Latest successful or failed run for each thread. The full refresh reads
+    /// only run metadata. Event-driven refreshes use the thread index.
+    pub fn run_outcomes(&self, thread: Option<&str>) -> rusqlite::Result<HashMap<String, RunOutcome>> {
+        let filter = if thread.is_some() { "AND thread_id = ?1" } else { "" };
+        let sql = format!(
+            "SELECT thread_id, ordinal, status, requested_at, completed_at
+             FROM orchestration_v2_projection_runs
+             WHERE status IN ('completed', 'failed') {filter}"
+        );
+        let mut stmt = self.conn.prepare_cached(&sql)?;
+        let mut rows = stmt.query(rusqlite::params_from_iter(thread))?;
+        let mut outcomes: HashMap<String, RunOutcome> = HashMap::new();
+        while let Some(row) = rows.next()? {
+            let id = row.get::<_, String>(0)?;
+            let ordinal = row.get(1)?;
+            let ended = ts(row.get(4)?).or(ts(row.get(3)?)).unwrap_or(0);
+            let failed = row.get_ref(2)?.as_str().is_ok_and(|status| status == "failed");
+            if outcomes.get(&id).is_none_or(|run| (ended, ordinal) > (run.ended, run.ordinal)) {
+                outcomes.insert(id, RunOutcome { ordinal, ended, failed });
+            }
+        }
+        Ok(outcomes)
     }
 
     /// For the "who ate when" day timeline: runs and wait periods of every

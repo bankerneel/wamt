@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::drill::{pct_decode, valid_id};
 use crate::payload::Shared;
-use crate::t3::{ActiveRun, Ev, LineageUsage, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
-use crate::timeutil::{day_of, day_start_ms, MS_PER_DAY};
+use crate::t3::{ActiveRun, Ev, LineageUsage, RunOutcome, Subagent, ThreadMeta, TimelineLane, Waiting, T3};
+use crate::timeutil::{day_of, day_start_ms, MS_PER_DAY, MS_PER_HOUR};
 
 #[derive(Debug)]
 pub enum LineageErr {
@@ -69,6 +69,8 @@ struct NodeOut {
     waiting_kind: Option<String>,
     /// The latest known activity in Unix milliseconds, or zero if unavailable.
     last_activity: i64,
+    started: Option<i64>,
+    finished: Option<i64>,
     segs: Vec<Seg>,
     kids: Vec<NodeOut>,
 }
@@ -114,6 +116,7 @@ struct Attention {
     failure: Option<&'static str>,
     waiting_kind: Option<String>,
     since: i64,
+    edge: &'static str,
     project: Option<String>,
     path: Vec<PathEntry>,
 }
@@ -124,6 +127,8 @@ struct PathEntry {
     title: String,
     status: &'static str,
     doing: String,
+    edge: &'static str,
+    provider: String,
 }
 
 #[derive(Default, Serialize)]
@@ -176,6 +181,8 @@ struct Ag {
     failure: Option<&'static str>,
     last_activity: i64,
     since: i64,
+    started: Option<i64>,
+    finished: Option<i64>,
     waiting_kind: Option<String>,
     segs: Vec<Seg>,
 }
@@ -217,6 +224,7 @@ pub struct History {
     day_start: Option<i64>,
     tokens: HashMap<String, LineageUsage>,
     lanes: HashMap<String, TimelineLane>,
+    outcomes: HashMap<String, RunOutcome>,
     failures: HashMap<String, &'static str>,
     dirty_tokens: HashSet<String>,
     dirty_lanes: HashSet<String>,
@@ -260,11 +268,19 @@ impl History {
             }
             for thread in &self.dirty_lanes {
                 let mut lanes = t3.timeline_lanes_for(start, end, now, 1, Some(thread))?;
+                let mut outcomes = t3.run_outcomes(Some(thread))?;
                 self.failures.remove(thread);
-                if let Some(lane) = lanes.pop() {
-                    if let Some(failure) = last_failure(t3, &lane)? {
-                        self.failures.insert(thread.clone(), failure);
+                if let Some(run) = outcomes.remove(thread) {
+                    if run.failed {
+                        if let Some(failure) = t3.failure_class(thread, run.ordinal)? {
+                            self.failures.insert(thread.clone(), failure);
+                        }
                     }
+                    self.outcomes.insert(thread.clone(), run);
+                } else {
+                    self.outcomes.remove(thread);
+                }
+                if let Some(lane) = lanes.pop() {
                     self.lanes.insert(thread.clone(), lane);
                 } else {
                     self.lanes.remove(thread);
@@ -274,9 +290,10 @@ impl History {
             self.tokens = t3.lineage_tokens(start, end, None)?;
             self.lanes = t3.timeline_lanes(start, end, now, usize::MAX)?
                 .into_iter().map(|lane| (lane.thread.clone(), lane)).collect();
+            self.outcomes = t3.run_outcomes(None)?;
             self.failures.clear();
-            for (thread, lane) in &self.lanes {
-                if let Some(failure) = last_failure(t3, lane)? {
+            for (thread, run) in self.outcomes.iter().filter(|(_, run)| run.failed) {
+                if let Some(failure) = t3.failure_class(thread, run.ordinal)? {
                     self.failures.insert(thread.clone(), failure);
                 }
             }
@@ -285,13 +302,6 @@ impl History {
         self.dirty_tokens.clear();
         self.dirty_lanes.clear();
         Ok(())
-    }
-}
-
-fn last_failure(t3: &T3, lane: &TimelineLane) -> rusqlite::Result<Option<&'static str>> {
-    match lane.runs.iter().max_by_key(|r| (r.to, r.at)).filter(|r| r.status == "failed") {
-        Some(run) => t3.failure_class(&lane.thread, run.n),
-        None => Ok(None),
     }
 }
 
@@ -348,9 +358,8 @@ impl Inputs<'_> {
 fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepared {
     let Inputs { now, day_start, day_end, history, projects, active, waiting, subs } = inputs;
     let tokens = &history.tokens;
-    // Today segments and failed-today flags per thread.
+    // Today's timeline is independent of the latest run outcome.
     let mut segs_by_thread: HashMap<String, Vec<Seg>> = HashMap::new();
-    let mut failed_today: HashSet<String> = HashSet::new();
     for lane in history.lanes.values() {
         let mut segs: Vec<Seg> = Vec::new();
         for r in &lane.runs {
@@ -365,13 +374,6 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             };
             let end = if k == "live" { now.min(day_end).max(r.at) } else { r.to };
             segs.push(Seg { a: r.at, b: end, k });
-        }
-        // Failed means the last run today failed. An agent stopped once
-        // and finished later is done, not failed all day.
-        if let Some(last) = lane.runs.iter().max_by_key(|r| (r.to, r.at)) {
-            if last.status == "failed" {
-                failed_today.insert(lane.thread.clone());
-            }
         }
         for w in &lane.waits {
             let end = if w.kind == "waiting" { now.min(day_end).max(w.at) } else { w.to };
@@ -396,7 +398,8 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
         let live = run.is_some_and(|r| r.status != "waiting");
         let request = waiting_by_thread.get(id.as_str()).copied();
         let is_waiting = request.is_some() || run.is_some_and(|r| r.status == "waiting");
-        let status = status_of(live, is_waiting, failed_today.contains(id));
+        let outcome = history.outcomes.get(id);
+        let status = status_of(live, is_waiting, outcome.is_some_and(|r| r.failed));
         let doing = if is_waiting {
             "needs you".to_string()
         } else if let Some(r) = run {
@@ -411,13 +414,16 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
         let last_segment = segs.iter()
             .map(|s| if matches!(s.k, "live" | "wait") { s.a } else { s.b })
             .max().unwrap_or(0);
-        let last_activity = m.updated.max(m.created).max(last_run).max(last_segment);
+        let last_activity = m.updated.max(m.created).max(last_run).max(last_segment)
+            .max(outcome.map_or(0, |r| r.ended));
+        let started = run.map(|r| r.started.unwrap_or(r.requested))
+            .or_else(|| segs.iter().rev().find(|s| s.k != "wait").map(|s| s.a));
         let since = match status {
             "waiting" => request.map(|w| w.since).filter(|at| *at > 0)
                 .or_else(|| segs.iter().rev().find(|s| s.k == "wait").map(|s| s.a))
                 .unwrap_or(last_activity),
             "live" => run.map_or(last_activity, |r| r.started.unwrap_or(r.requested)),
-            "failed" => segs.iter().rev().find(|s| s.k == "fail").map_or(last_activity, |s| s.b),
+            "failed" => outcome.map_or(0, |r| r.ended),
             _ => last_activity,
         };
         let launcher = m.launcher.as_deref();
@@ -448,6 +454,8 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
                 failure: history.failures.get(id).copied().filter(|_| status == "failed"),
                 last_activity,
                 since,
+                started,
+                finished: outcome.filter(|r| !r.failed).map(|r| r.ended).or(m.settled),
                 waiting_kind: request.map(|w| w.kind.clone()),
                 segs,
             },
@@ -489,6 +497,8 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             failure: None,
             last_activity: s.updated.max(s.completed.unwrap_or(0)).max(s.started.unwrap_or(0)),
             since: if status == "live" { s.started.unwrap_or(s.updated) } else { s.completed.unwrap_or(s.updated) },
+            started: s.started,
+            finished: (status == "done").then(|| s.completed.unwrap_or(s.updated)),
             waiting_kind: None,
             segs: Vec::new(),
         });
@@ -506,8 +516,8 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
     let mut projects: BTreeMap<_, ProjectActivity> = projects.into_iter().map(|name| (name, ProjectActivity::default())).collect();
     let mut today_by_provider = BTreeMap::new();
     for ag in agents.values() {
-        if let Some(project) = &ag.project {
-            let state = projects.entry(project.clone()).or_default();
+        {
+            let state = projects.entry(ag.project.clone().unwrap_or_else(|| "No project".to_string())).or_default();
             state.last_activity = state.last_activity.max(ag.last_activity);
             state.working += usize::from(ag.status == "live");
             state.waiting += usize::from(ag.status == "waiting");
@@ -517,7 +527,11 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
         }
     }
     let mut attention: Vec<_> = agents.values()
-        .filter(|ag| ag.status != "done")
+        .filter(|ag| match ag.status {
+            "waiting" | "live" => true,
+            "failed" => ag.since > 0 && now.saturating_sub(ag.since) <= 6 * MS_PER_HOUR,
+            _ => false,
+        })
         .filter_map(|ag| {
             let mut path = Vec::new();
             let mut seen = HashSet::new();
@@ -526,7 +540,10 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
                 if !seen.insert(parent.id.as_str()) {
                     return None;
                 }
-                path.push(PathEntry { id: parent.id.clone(), title: parent.title.clone(), status: parent.status, doing: parent.doing.clone() });
+                path.push(PathEntry {
+                    id: parent.id.clone(), title: parent.title.clone(), status: parent.status,
+                    doing: parent.doing.clone(), edge: parent.edge, provider: parent.provider.clone(),
+                });
                 ancestor = parent;
             }
             path.reverse();
@@ -542,6 +559,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
                 failure: ag.failure,
                 waiting_kind: ag.waiting_kind.clone(),
                 since: ag.since,
+                edge: ag.edge,
                 project: ag.project.clone(),
                 path,
             })
@@ -694,6 +712,8 @@ impl Prepared {
             failure: ag.failure,
             waiting_kind: ag.waiting_kind.clone(),
             last_activity: ag.last_activity,
+            started: ag.started,
+            finished: ag.finished,
             segs: ag.segs.clone(),
             kids: child_outs,
         })
@@ -726,6 +746,8 @@ impl Prepared {
                 failure: None,
                 waiting_kind: None,
                 last_activity: 0,
+                started: None,
+                finished: None,
                 segs: Vec::new(),
                 kids: Vec::new(),
             }
@@ -1009,6 +1031,32 @@ mod tests {
         assert_eq!(attention[2]["id"], "leaf");
         assert_eq!(attention[2]["root_id"], "root");
         assert_eq!(attention[2]["status"], "live");
+    }
+
+    #[test]
+    fn old_errors_stay_in_history_and_success_clears_the_error() {
+        let p = fixture("aged-error");
+        let disk = Connection::open(&p).unwrap();
+        disk.execute_batch(
+            "INSERT INTO orchestration_v2_projection_runs VALUES
+               ('error-root','root',1,'failed','2026-11-16T23:00:00Z','2026-11-16T23:30:00Z','{}'),
+               ('error-solo','solo',1,'failed','2026-11-17T05:30:00Z','2026-11-17T06:00:00Z','{}');
+             INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+               ('kid','approval','pending','2026-11-15T08:00:00Z');",
+        ).unwrap();
+        let old = build_at(&p, Some("root"));
+        assert_eq!(old["tree"]["status"], "failed");
+        let attention = old["attention"].as_array().unwrap();
+        assert!(!attention.iter().any(|node| node["id"] == "root"));
+        assert!(attention.iter().any(|node| node["id"] == "solo" && node["status"] == "failed"));
+        assert!(attention.iter().any(|node| node["id"] == "kid" && node["status"] == "waiting"));
+        disk.execute_batch(
+            "INSERT INTO orchestration_v2_projection_runs VALUES
+               ('success-root','root',2,'completed','2026-11-17T10:00:00Z','2026-11-17T11:00:00Z','{}');",
+        ).unwrap();
+        let recovered = build_at(&p, Some("root"));
+        assert_eq!(recovered["tree"]["status"], "done");
+        assert_eq!(recovered["tree"]["finished"], parse_ts_ms("2026-11-17T11:00:00Z").unwrap());
     }
 
     #[test]
