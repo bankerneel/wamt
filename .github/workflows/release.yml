@@ -122,7 +122,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           version=${TAG#v}
-          cat checksums-*.txt | grep -v '^$' > SHA256SUMS
+          # The Windows legs write their lines without a trailing newline, so
+          # plain cat would glue two entries together. awk ends every line.
+          awk 1 checksums-*.txt | tr -d '\r' | grep -v '^$' > SHA256SUMS
           sort -k2 SHA256SUMS -o SHA256SUMS
           cat SHA256SUMS
           mapfile -t assets < <(ls wamt-*-windows-x64.zip wamt-*-macos-arm64.tar.gz wamt-*-linux-x64.tar.gz install.ps1 SHA256SUMS)
@@ -215,7 +217,7 @@ jobs:
   homebrew-bottle:
     name: Build and verify the Homebrew bottle
     needs: homebrew
-    if: ${{ !cancelled() && (needs.homebrew.result == 'success' || needs.homebrew.result == 'skipped') && ((github.event_name == 'push' && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) }}
+    if: ${{ !cancelled() && ((github.event_name == 'push' && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run && needs.homebrew.result == 'skipped')) }}
     runs-on: macos-latest
     timeout-minutes: 30
     concurrency:
