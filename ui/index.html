@@ -775,6 +775,65 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .agent-row .agent-time { display: none; }
 }
 
+/* Control Board: a read only view of agent work in one scrollable viewport. */
+.board-page { height: calc(100dvh - var(--top)); min-height: 0; padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 9px; }
+.board-notice { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.board-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.board-window-wrap { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.board-window-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.board-stages { display: none; }
+.board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.board-colheads { position: sticky; top: 0; z-index: 2; padding: 4px 8px 6px; background: var(--ground); }
+.board-colheads span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
+#boardLanes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 8px; padding-inline-end: 3px; }
+.board-lane { min-width: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
+.board-lane > summary[data-board-lane] { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; cursor: pointer; list-style: none; }
+.board-lane > summary[data-board-lane]::-webkit-details-marker { display: none; }
+.board-lane > summary[data-board-lane]::before { content: ""; flex: none; width: 0; height: 0; border-left: 6px solid var(--ink-soft); border-block: 4px solid transparent; transition: transform .15s; }
+.board-lane[open] > summary[data-board-lane]::before { transform: rotate(90deg); }
+.board-lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 850; color: var(--ink); }
+.board-lane-counts { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); }
+.board-cells { padding: 0 10px 10px; }
+.board-cell { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.board-cell-empty { font-size: 11px; color: var(--muted); }
+.board-card { display: grid; gap: 4px; min-width: 0; padding: 7px 8px; border: 1px solid var(--rule); border-left: 3px solid var(--board-tint, var(--c0)); border-radius: 3px; background: var(--panel-2); color: var(--ink); text-decoration: none; }
+.board-card[data-status="working"] { --board-tint: var(--c4); }
+.board-card[data-status="waiting"] { --board-tint: var(--c1); }
+.board-card[data-status="review"] { --board-tint: var(--c0); }
+.board-card[data-status="done"] { --board-tint: var(--c3); }
+.board-card[data-status="error"] { --board-tint: var(--m1); }
+.board-card:hover { border-color: var(--ink-soft); background: var(--panel); }
+.board-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.board-card-top .lin-tile { width: 20px; height: 20px; }
+.board-card-top .lin-tile svg { width: 12px; height: 12px; }
+.board-state { flex: none; display: inline-flex; align-items: center; }
+.board-state .eat-ck, .board-state .eat-ck svg { width: 18px; height: 18px; }
+.board-state .crumb { display: none; }
+.board-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 750; line-height: 1.25; }
+.board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 10.5px; color: var(--ink-soft); }
+.board-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-tokens { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
+.board-pr { border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; background: var(--panel); color: var(--accent-ink); white-space: nowrap; }
+.board-ago { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.board-more { justify-self: start; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); color: var(--ink-soft); font: inherit; font-size: 11px; padding: 3px 7px; cursor: pointer; }
+.board-more:hover { border-color: var(--ink-soft); }
+.board-loading { padding: 16px 4px; }
+@media (max-width: 690px) {
+  .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
+  .board-stages { display: inline-flex; }
+  .board-stages button { padding: 4px 7px; font-size: 11px; }
+  .board-colheads { display: none; }
+  .board-cells { grid-template-columns: minmax(0, 1fr); padding-inline: 8px; }
+  .board-cell { display: none; }
+  .board-page[data-board-stage="working"] .board-cell[data-stage="working"],
+  .board-page[data-board-stage="waiting"] .board-cell[data-stage="waiting"],
+  .board-page[data-board-stage="review"] .board-cell[data-stage="review"],
+  .board-page[data-board-stage="done"] .board-cell[data-stage="done"],
+  .board-page[data-board-stage="error"] .board-cell[data-stage="error"] { display: grid; }
+  .board-lane-counts { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .board-lane > summary[data-board-lane]::before { transition: none; } }
+
 </style>
 </head>
 <body>
@@ -886,6 +945,29 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <div class="prs-groups" id="prsGroups" tabindex="0" aria-label="Pull requests by project">
         <p class="room-empty">Reading recorded pull requests</p>
       </div>
+    </section>
+
+    <section class="room-page board-page" id="boardPage" aria-labelledby="boardTitle" hidden>
+      <h1 id="boardTitle">Board</h1>
+      <p class="board-notice">Read only. Moves by itself as your agents work.</p>
+      <div class="board-controls">
+        <div class="board-window-wrap">
+          <span class="board-window-label" id="boardWindowLabel">Done</span>
+          <div class="seg board-window" role="group" aria-labelledby="boardWindowLabel">
+            <button type="button" data-board-window="today" aria-pressed="true">Today</button>
+            <button type="button" data-board-window="week" aria-pressed="false">Seven days</button>
+          </div>
+        </div>
+        <div class="seg board-stages" role="group" aria-label="Board column">
+          <button type="button" data-board-stage="working" aria-pressed="true">Working</button>
+          <button type="button" data-board-stage="waiting" aria-pressed="false">Waiting</button>
+          <button type="button" data-board-stage="review" aria-pressed="false">Review</button>
+          <button type="button" data-board-stage="done" aria-pressed="false">Done</button>
+          <button type="button" data-board-stage="error" aria-pressed="false">Error</button>
+        </div>
+      </div>
+      <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
+      <div class="board-lanes" id="boardLanes" aria-label="Agent work by project"></div>
     </section>
 
     <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
@@ -3632,6 +3714,153 @@ async function loadLineage({ update = false } = {}) {
     }
   }
 }
+
+// ------------------------------------------------------------------ control board
+// Read only: cards move as agents work. The parent feeds this on each render and
+// passes null while a refresh is in flight. Data is never fetched here.
+const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
+const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting", review: "Review", done: "Done", error: "Error" };
+const BOARD_LIMIT = 20;
+const BOARD_LANE_KEY = "wamt.board.lanes";
+const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map() };
+try {
+  const saved = JSON.parse(readPreference(BOARD_LANE_KEY) || "{}");
+  if (saved && typeof saved === "object") for (const [key, value] of Object.entries(saved)) BOARD.open.set(key, Boolean(value));
+} catch (_) { BOARD.open.clear(); }
+function saveBoardLanes() {
+  try { savePreference(BOARD_LANE_KEY, JSON.stringify(Object.fromEntries(BOARD.open))); } catch (_) { /* Session state still works. */ }
+}
+function boardDayStart(data) {
+  const raw = data && data.day_start;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+function boardLaneOrder(data) {
+  const order = [], seen = new Set();
+  const add = (name) => { if (name && !seen.has(name)) { seen.add(name); order.push(name); } };
+  const projects = data && data.projects;
+  if (Array.isArray(projects)) {
+    for (const item of projects) add(typeof item === "string" ? item : item && (item.name || item.id || item.project));
+  } else if (projects && typeof projects === "object") {
+    for (const [key, value] of Object.entries(projects)) add(typeof value === "string" ? value : value && (value.name || value.title) || key);
+  }
+  for (const card of (Array.isArray(data && data.cards) ? data.cards : [])) if (card && typeof card === "object") add(card.project || "");
+  return order;
+}
+function boardSignature(data) {
+  return JSON.stringify([boardDayStart(data), BOARD.window, [...BOARD.open], [...BOARD.more], data && [data.projects, data.cards]]);
+}
+function boardStateIcon(status) {
+  return status === "working" ? linCookie()
+    : linLamp({ waiting: "waiting", review: "live", done: "done", error: "failed" }[status] || "waiting");
+}
+function boardCard(card) {
+  const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
+  const href = esc(agentHref(card.root_id, card.id));
+  const rawTitle = card.title || "Untitled";
+  const rawLead = card.lead || "";
+  const title = esc(rawTitle);
+  const lead = rawLead ? esc(rawLead) : "";
+  const pr = card.pr_badge ? esc(card.pr_badge) : "";
+  const label = esc(rawTitle + ", " + BOARD_STAGE_LABEL[status] + (rawLead ? ", " + rawLead : ""));
+  return `<a class="board-card" data-board-card data-status="${status}" href="${href}" title="${title}" aria-label="${label}">`
+    + `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status)}</span><span class="board-card-title">${title}</span></span>`
+    + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num">${compact(card.tokens)}</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
+    + `</a>`;
+}
+function boardCell(index, stage, cards) {
+  const key = index + ":" + stage;
+  const shown = BOARD.more.get(key) || BOARD_LIMIT;
+  const visible = cards.slice(0, shown);
+  let html = visible.length ? visible.map(boardCard).join("") : `<span class="board-cell-empty">Nothing here</span>`;
+  if (cards.length > shown) html += `<button type="button" class="board-more" data-board-more data-board-index="${index}" data-board-more-stage="${stage}">Show ${compact(cards.length - shown)} more</button>`;
+  return `<div class="board-cell" data-stage="${stage}">${html}</div>`;
+}
+function boardCellsHtml(index, byStage) {
+  return BOARD_STAGES.map((stage) => boardCell(index, stage, byStage[stage])).join("");
+}
+function boardLane(index, name, cards, from) {
+  const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
+  for (const card of cards) {
+    const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
+    if (stage === "done" && Number(card.activity) < from) continue;
+    byStage[stage].push(card);
+  }
+  BOARD.groups.set(index, { name, byStage });
+  const active = BOARD_STAGES.some((stage) => stage !== "done" && byStage[stage].length > 0);
+  const open = BOARD.open.has(name) ? BOARD.open.get(name) : active;
+  const counts = BOARD_STAGES.map((stage) => BOARD_STAGE_LABEL[stage] + " " + byStage[stage].length).join(" · ");
+  const cells = open ? boardCellsHtml(index, byStage) : "";
+  return `<details class="board-lane" data-board-index="${index}" data-project="${esc(name)}"${open ? " open" : ""}>`
+    + `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts">${esc(counts)}</span></summary>`
+    + `<div class="board-cells">${cells}</div></details>`;
+}
+function drawControlBoard(data) {
+  const page = $("boardPage"), host = $("boardLanes");
+  if (!page || !host) return;
+  BOARD.data = data || null;
+  if (!data) {
+    if (BOARD.sig === "loading") return;
+    BOARD.sig = "loading";
+    BOARD.groups.clear();
+    setRoomHtml(host, `<p class="room-empty board-loading">Loading board</p>`);
+    return;
+  }
+  const sig = boardSignature(data);
+  if (BOARD.sig === sig) return;
+  BOARD.sig = sig;
+  BOARD.groups.clear();
+  const dayStart = boardDayStart(data);
+  const from = BOARD.window === "week" ? dayStart - 6 * 86400000 : dayStart;
+  const groups = new Map();
+  for (const card of (Array.isArray(data.cards) ? data.cards : [])) {
+    if (!card || typeof card !== "object") continue;
+    const key = card.project || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(card);
+  }
+  const order = boardLaneOrder(data);
+  for (const key of groups.keys()) if (!order.includes(key)) order.push(key);
+  let html = "";
+  order.forEach((name, index) => { html += boardLane(index, name, groups.get(name) || [], from); });
+  if (!order.length) html = `<p class="room-empty board-loading">Nothing on the board yet</p>`;
+  setRoomHtml(host, html);
+}
+$("boardPage").dataset.boardStage = BOARD.stage;
+for (const button of document.querySelectorAll("[data-board-window]")) button.addEventListener("click", () => {
+  const value = button.dataset.boardWindow;
+  if (BOARD.window === value) return;
+  BOARD.window = value;
+  for (const item of document.querySelectorAll("[data-board-window]")) item.setAttribute("aria-pressed", String(item === button));
+  BOARD.sig = null;
+  drawControlBoard(BOARD.data);
+});
+for (const button of document.querySelectorAll("[data-board-stage]")) button.addEventListener("click", () => {
+  const value = button.dataset.boardStage;
+  if (BOARD.stage === value) return;
+  BOARD.stage = value;
+  $("boardPage").dataset.boardStage = value;
+  for (const item of document.querySelectorAll("[data-board-stage]")) item.setAttribute("aria-pressed", String(item === button));
+});
+$("boardLanes").addEventListener("toggle", (event) => {
+  const lane = event.target.closest("details.board-lane");
+  if (!lane) return;
+  BOARD.open.set(lane.dataset.project || "", lane.open);
+  saveBoardLanes();
+  if (!lane.open) return;
+  const group = BOARD.groups.get(Number(lane.dataset.boardIndex));
+  const cells = lane.querySelector(".board-cells");
+  if (group && cells && !cells.children.length) setRoomHtml(cells, boardCellsHtml(Number(lane.dataset.boardIndex), group.byStage));
+}, true);
+$("boardLanes").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-board-more]");
+  if (!button) return;
+  const key = button.dataset.boardIndex + ":" + button.dataset.boardMoreStage;
+  BOARD.more.set(key, (BOARD.more.get(key) || BOARD_LIMIT) + BOARD_LIMIT);
+  BOARD.sig = null;
+  drawControlBoard(BOARD.data);
+});
 
 window.addEventListener("hashchange", changeRoute);
 $("nowProject").addEventListener("change", (event) => {
