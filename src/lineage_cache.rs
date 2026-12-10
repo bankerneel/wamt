@@ -13,11 +13,12 @@ pub struct LineageCache {
     bodies: Mutex<VecDeque<(String, Arc<String>)>>,
     summary: OnceLock<Arc<String>>,
     prs: OnceLock<Arc<String>>,
+    board: OnceLock<Arc<String>>,
 }
 
 impl LineageCache {
     pub fn new(prepared: Prepared) -> Self {
-        Self { prepared, bodies: Mutex::new(VecDeque::new()), summary: OnceLock::new(), prs: OnceLock::new() }
+        Self { prepared, bodies: Mutex::new(VecDeque::new()), summary: OnceLock::new(), prs: OnceLock::new(), board: OnceLock::new() }
     }
 
     pub fn summary(&self) -> Result<Arc<String>, LineageErr> {
@@ -26,6 +27,10 @@ impl LineageCache {
 
     pub fn prs(&self) -> Result<Arc<String>, LineageErr> {
         cached_body(&self.prs, || self.prepared.render_prs())
+    }
+
+    pub fn board(&self) -> Result<Arc<String>, LineageErr> {
+        cached_body(&self.board, || self.prepared.render_board())
     }
 
     pub fn render(&self, root: Option<&str>) -> Result<Arc<String>, LineageErr> {

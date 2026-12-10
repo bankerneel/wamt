@@ -365,6 +365,27 @@ pub struct Prepared {
     open_prs: BTreeMap<String, usize>,
 }
 
+#[derive(Default)]
+struct BoardPullRequests {
+    open: usize,
+    merged: usize,
+    merged_at: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct BoardCard<'a> {
+    id: &'a str,
+    root_id: &'a str,
+    title: &'a str,
+    project: &'a str,
+    provider: &'a str,
+    lead: Option<&'a str>,
+    tokens: i64,
+    status: &'static str,
+    activity: i64,
+    pr_badge: Option<String>,
+}
+
 impl Inputs<'_> {
     /// Builds the shared graph, family index and attention list without SQLite.
     pub fn prepare(self, threads: &HashMap<String, ThreadMeta>) -> Prepared {
@@ -757,6 +778,67 @@ impl Prepared {
         serde_json::to_string(&PullRequests { prs: &self.prs, workspace: self.workspace() }).map_err(|_| LineageErr::Db)
     }
 
+    pub fn render_board(&self) -> Result<String, LineageErr> {
+        #[derive(Serialize)]
+        struct Board<'a> {
+            day_start: i64,
+            cards: Vec<BoardCard<'a>>,
+            #[serde(flatten)]
+            workspace: Workspace<'a>,
+        }
+        let mut pr_by_thread: HashMap<&str, BoardPullRequests> = HashMap::new();
+        for row in &self.prs {
+            let Some(thread) = row.thread.as_deref() else { continue };
+            let count = pr_by_thread.entry(thread).or_default();
+            if row.pr.is_open() { count.open += 1; }
+            if row.pr.state.as_deref().is_some_and(|state| state.eq_ignore_ascii_case("merged")) {
+                count.merged += 1;
+                count.merged_at = count.merged_at.max(row.pr.merged_at);
+            }
+        }
+        let week_start = self.day_start - 6 * MS_PER_DAY;
+        let mut cards = Vec::new();
+        for ag in self.agents.values() {
+            let prs = pr_by_thread.get(ag.id.as_str());
+            let open = prs.map_or(0, |pr| pr.open);
+            let merged = prs.map_or(0, |pr| pr.merged);
+            let done = ag.finished.max(prs.and_then(|pr| pr.merged_at));
+            let reviewer = ag.rel.as_deref().is_some_and(|role| {
+                role.eq_ignore_ascii_case("reviewer") || role.eq_ignore_ascii_case("review")
+            });
+            let status = match ag.status {
+                "waiting" => "waiting",
+                "failed" => "error",
+                "live" if reviewer => "review",
+                _ if open > 0 => "review",
+                "live" => "working",
+                _ if done.is_some_and(|at| at >= week_start) => "done",
+                _ => continue,
+            };
+            let Some((root, lead)) = ancestry(&self.agents, &ag.id) else { continue };
+            let pr_badge = if open > 0 {
+                Some(format!("{open} {} open", if open == 1 { "PR" } else { "PRs" }))
+            } else if merged > 0 {
+                Some(format!("{merged} {} merged", if merged == 1 { "PR" } else { "PRs" }))
+            } else { None };
+            cards.push(BoardCard {
+                id: &ag.id,
+                root_id: &root.id,
+                title: &ag.title,
+                project: ag.project.as_deref().unwrap_or("No project"),
+                provider: &ag.provider,
+                lead: (lead.id != ag.id).then_some(lead.title.as_str()),
+                tokens: ag.own,
+                status,
+                activity: if status == "done" { done.unwrap_or(0) } else { ag.last_activity },
+                pr_badge,
+            });
+        }
+        cards.sort_unstable_by(|a, b| b.activity.cmp(&a.activity).then(a.id.cmp(b.id)));
+        serde_json::to_string(&Board { day_start: self.day_start, cards, workspace: self.workspace() })
+            .map_err(|_| LineageErr::Db)
+    }
+
     /// Resolves the default family and accepts any known node as an explicit root.
     pub fn root_id<'a>(&'a self, root: Option<&'a str>) -> Result<&'a str, LineageErr> {
         match root {
@@ -1065,6 +1147,38 @@ mod tests {
         assert_eq!(rows.last().unwrap()["n"], 1);
         let family: serde_json::Value = serde_json::from_str(&prepared.render(Some("root")).unwrap()).unwrap();
         assert_eq!(family["tree"]["prs"].as_array().unwrap().len(), 45);
+    }
+
+    #[test]
+    fn board_uses_recorded_work_and_pull_request_states() {
+        let p = fixture("board");
+        let disk = Connection::open(&p).unwrap();
+        disk.execute_batch(
+            r#"UPDATE orchestration_v2_projection_threads
+               SET payload_json = json_set(payload_json, '$.lineage.relationshipToParent', 'reviewer')
+               WHERE thread_id = 'leaf';
+             UPDATE orchestration_v2_projection_threads
+               SET payload_json = json_set(payload_json, '$.pullRequests',
+                   json('[{"number":7,"repository":"o/r","linkedAt":"2026-11-17T09:00:00Z","snapshot":{"state":"open"}}]'))
+               WHERE thread_id = 'root';
+             UPDATE orchestration_v2_projection_threads
+               SET payload_json = json_set(payload_json, '$.pullRequests',
+                   json('[{"number":8,"repository":"o/r","linkedAt":"2026-11-15T09:00:00Z","snapshot":{"state":"merged","mergedAt":"2026-11-16T09:00:00Z"}}]'))
+               WHERE thread_id = 'solo';"#,
+        ).unwrap();
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let prepared = load(&t3, 0, now, &mut History::default()).unwrap().prepare(&t3.threads);
+        let board: serde_json::Value = serde_json::from_str(&prepared.render_board().unwrap()).unwrap();
+        let cards = board["cards"].as_array().unwrap();
+        let card = |id: &str| cards.iter().find(|card| card["id"] == id).unwrap();
+        assert_eq!(card("root")["status"], "review");
+        assert_eq!(card("leaf")["status"], "review");
+        assert_eq!(card("leaf")["root_id"], "root");
+        assert_eq!(card("kid")["status"], "done");
+        assert_eq!(card("solo")["status"], "done");
+        assert_eq!(card("solo")["activity"], parse_ts_ms("2026-11-16T09:00:00Z").unwrap());
     }
 
     #[test]

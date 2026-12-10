@@ -212,8 +212,12 @@ impl Server {
                 };
                 let summary = root.is_none() && req.query.split('&').any(|field| field == "summary=1");
                 let prs = root.is_none() && req.query.split('&').any(|field| field == "prs=1");
+                let board = root.is_none() && req.query.split('&').any(|field| field == "board=1");
                 let lineage = self.hub.lineage(Duration::from_secs(8)).and_then(|data| {
-                    if prs { data.prs() } else if summary { data.summary() } else { data.render(root.as_deref()) }
+                    if board { data.board() }
+                    else if prs { data.prs() }
+                    else if summary { data.summary() }
+                    else { data.render(root.as_deref()) }
                 });
                 let _ = match lineage {
                     Ok(body) => respond(&mut s, "200 OK", "application/json", body.as_bytes(), head),

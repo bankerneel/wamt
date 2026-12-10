@@ -51,6 +51,8 @@ pub struct Pr {
     pub review: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_at: Option<i64>,
     #[serde(skip)]
     pub(crate) first_linked: Option<i64>,
     #[serde(skip)]
@@ -540,7 +542,9 @@ impl T3 {
               CASE json_type(p.value,'$.url') WHEN 'text' THEN json_extract(p.value,'$.url') END,
               CASE json_type(p.value,'$.snapshot.url') WHEN 'text' THEN json_extract(p.value,'$.snapshot.url') END,
               CASE json_type(p.value,'$.snapshot.updatedAt') WHEN 'text' THEN json_extract(p.value,'$.snapshot.updatedAt') END,
-              coalesce(json_type(p.value,'$.snapshot') = 'object', 0)
+              coalesce(json_type(p.value,'$.snapshot') = 'object', 0),
+              CASE json_type(p.value,'$.snapshot.mergedAt') WHEN 'text' THEN json_extract(p.value,'$.snapshot.mergedAt') END,
+              CASE json_type(p.value,'$.mergedAt') WHEN 'text' THEN json_extract(p.value,'$.mergedAt') END
             FROM orchestration_v2_projection_threads t, json_each(t.payload_json,'$.pullRequests') p
             WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1) AND p.type = 'object'";
         let mut prs: HashMap<String, Vec<Pr>> = HashMap::new();
@@ -561,6 +565,7 @@ impl T3 {
                         review: r.get(8)?,
                         url: r.get::<_, Option<String>>(9)?.and_then(recorded_pr_url)
                             .or(r.get::<_, Option<String>>(10)?.and_then(recorded_pr_url)),
+                        merged_at: ts(r.get(13)?).or(ts(r.get(14)?)),
                         first_linked: linked,
                         snapshot_at: ts(r.get(11)?),
                         has_snapshot: r.get(12)?,
@@ -1061,12 +1066,15 @@ impl T3 {
         let mut rows = stmt.query(rusqlite::params_from_iter(thread))?;
         let mut outcomes: HashMap<String, RunOutcome> = HashMap::new();
         while let Some(row) = rows.next()? {
-            let id = row.get::<_, String>(0)?;
+            let id = row.get_ref(0)?.as_str().map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+            })?;
             let ordinal = row.get(1)?;
-            let ended = ts(row.get(4)?).or(ts(row.get(3)?)).unwrap_or(0);
+            let ended = row.get_ref(4)?.as_str().ok().and_then(parse_ts_ms)
+                .or_else(|| row.get_ref(3).ok()?.as_str().ok().and_then(parse_ts_ms)).unwrap_or(0);
             let failed = row.get_ref(2)?.as_str().is_ok_and(|status| status == "failed");
-            if outcomes.get(&id).is_none_or(|run| (ended, ordinal) > (run.ended, run.ordinal)) {
-                outcomes.insert(id, RunOutcome { ordinal, ended, failed });
+            if outcomes.get(id).is_none_or(|run| (ended, ordinal) > (run.ended, run.ordinal)) {
+                outcomes.insert(id.to_owned(), RunOutcome { ordinal, ended, failed });
             }
         }
         Ok(outcomes)

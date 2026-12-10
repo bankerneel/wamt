@@ -493,6 +493,9 @@ def make_lineage_fixture():
                 "own": own, "subtree": own, "turns": rng.randint(20, 400),
                 "unavailable": 0, "status": status, "doing": doing,
                 "last_activity": min(NOW, max(s["b"] for s in segs)),
+                "started": segs[-1]["a"],
+                "finished": segs[-1]["b"] if status == "done" else None,
+                "prs": [],
                 "segs": segs, "kids": kids}
 
     repo_map = node("thread:sub:repo-map", "thread:sub:repo-map", "Map the service boundaries",
@@ -548,6 +551,19 @@ def make_lineage_fixture():
     }.items():
         for agent in members:
             agent["project"] = project
+    routes["finished"] = TODAY_START - 2 * DAY + 12 * HOUR
+    routes["last_activity"] = routes["finished"]
+    routes["segs"] = []
+
+    def pr(n, repo, title, state, hours_ago, **fields):
+        return {"n": n, "repo": repo, "title": title, "state": state,
+                "linked": NOW - hours_ago * HOUR, "draft": False,
+                "url": f"https://example.invalid/{repo}/pull/{n}", **fields}
+
+    billing["prs"].append(pr(61, "acme/acme-api", "Add billing webhooks", "open", 2))
+    repo_map["prs"].append(pr(58, "acme/acme-api", "Map service boundaries", "merged", 5, merged_at=NOW - HOUR))
+    notes["prs"].append(pr(39, "acme/docs-site", "Refresh launch notes", "closed", 3))
+    cacheh["prs"].append(pr(42, "acme/acme-web", "Set cache headers", None, 1))
 
     def rollup(n):
         n["subtree"] = n["own"] + sum(rollup(k) for k in n["kids"])
@@ -555,12 +571,14 @@ def make_lineage_fixture():
 
     def collect(n, path=()):
         yield n, list(path)
-        ancestor = {k: n[k] for k in ("id", "title", "status", "doing")}
+        ancestor = {k: n[k] for k in ("id", "title", "status", "doing", "edge", "provider")}
         for child in n["kids"]:
             yield from collect(child, (*path, ancestor))
 
-    families, roots, attention = [], [], []
-    projects, today = {}, {}
+    families, roots, attention, prs, cards = [], [], [], [], []
+    projects = {name: {"last_activity": 0, "working": 0, "waiting": 0}
+                for name in ("Archived lab", "No project")}
+    today, open_prs = {}, {}
     for family in (root, infra):
         total = rollup(family)
         indexed = list(collect(family))
@@ -575,8 +593,23 @@ def make_lineage_fixture():
             project["last_activity"] = max(project["last_activity"], n["last_activity"])
             project["working"] += int(n["status"] == "live")
             project["waiting"] += int(n["status"] == "waiting")
+            lead = next((a for a in reversed([*path, n]) if a["edge"] == "launched"), family)
+            prs.extend(p | {"thread": n["thread"], "root_id": family["id"], "thread_title": n["title"],
+                            "project": n["project"], "provider": n["provider"]} for p in n["prs"])
+            opens = sum(p["state"] == "open" for p in n["prs"])
+            if opens:
+                open_prs[lead["id"]] = open_prs.get(lead["id"], 0) + opens
+            phase = {"waiting": "waiting", "failed": "error"}.get(n["status"])
+            if not phase:
+                phase = ("review" if opens or n["status"] == "live" and n["rel"] == "reviewer"
+                         else "working" if n["status"] == "live" else "done")
+            cards.append({k: n[k] for k in ("id", "title", "project", "provider")} |
+                         {"root_id": family["id"], "lead": None if lead["id"] == n["id"] else lead["title"],
+                          "tokens": n["own"], "status": phase,
+                          "activity": n["finished"] if phase == "done" else n["last_activity"],
+                          "pr_badge": "1 PR open" if opens else "1 PR merged" if any(p["state"] == "merged" for p in n["prs"]) else None})
             if n["status"] != "done":
-                attention.append({k: n[k] for k in ("id", "thread", "title", "project", "provider", "model", "status", "doing")} |
+                attention.append({k: n[k] for k in ("id", "thread", "title", "project", "provider", "model", "status", "doing", "edge")} |
                                  {"root_id": family["id"], "path": path,
                                   "waiting_kind": "approval" if n is infra else "question" if n in (flaky, cacheh) else None,
                                   "since": n["segs"][-1]["b" if n["status"] == "failed" else "a"]})
@@ -591,7 +624,8 @@ def make_lineage_fixture():
     attention.sort(key=lambda a: (order[a["status"]], a["since"]))
     return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
             "roots": roots, "attention": attention, "projects": projects,
-            "today_by_provider": today, "families": families[1:]} | families[0]
+            "today_by_provider": today, "families": families[1:], "prs": prs, "open_prs": open_prs,
+            "cards": cards} | families[0]
 
 
 def main():
@@ -604,7 +638,7 @@ def main():
                 "lineage.json": make_lineage_fixture()}
     for name, data in fixtures.items():
         path = os.path.join(out_dir, name)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
             f.write("\n")
         print("%s (%d bytes)" % (path, os.path.getsize(path)))

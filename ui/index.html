@@ -790,7 +790,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <a class="room-link" href="#/agents" data-route="agents" title="Agents"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2 16v-2a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2m1-12a2.5 2.5 0 0 1 0 5m1 2a3 3 0 0 1 4 3v2"/></svg><span>Agents</span></a>
       <a class="room-link" href="#/spend" data-route="spend" title="Spend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/></svg><span>Spend</span></a>
       <a class="room-link" href="#/prs" data-route="prs" title="Pull requests"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span></a>
-      <span class="room-link" aria-disabled="true" title="Board coming soon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span><small>soon</small></span>
+      <a class="room-link" href="#/board" data-route="board" title="Board"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span></a>
     </nav>
     <section class="room-projects" aria-labelledby="roomProjectsTitle">
       <h2 id="roomProjectsTitle">Projects</h2>
@@ -2933,7 +2933,7 @@ const LIN_STEPS = new Map([
 // One shell and one active route. Agent links also work when copied or opened in a new tab.
 const ROOM = {
   route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
-  familyStale: false, waitingIds: null, prs: null,
+  familyStale: false, waitingIds: null, prs: null, board: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
   nextExpiry: Infinity
@@ -2971,7 +2971,7 @@ function readRoute() {
   const params = new URLSearchParams(query);
   if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
   if (name === "spend") return { name };
-  if (name === "prs") return { name };
+  if (name === "prs" || name === "board") return { name };
   return { name: "now", project: params.get("project") };
 }
 function agentHref(familyId, agentId) {
@@ -2993,7 +2993,7 @@ function changeRoute() {
   const previous = ROOM.route;
   ROOM.route = route;
   document.body.dataset.route = route.name;
-  for (const name of ["now", "agents", "spend", "prs"]) $(name + "Page").hidden = name !== route.name;
+  for (const name of ["now", "agents", "spend", "prs", "board"]) $(name + "Page").hidden = name !== route.name;
   if (previous && !drillEl.hidden) closeDrill();
   for (const link of routeLinks) {
     if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
@@ -3017,6 +3017,7 @@ function changeRoute() {
     syncSheet(false);
     if (route.name === "spend") drawSpend();
     else if (route.name === "prs") { drawPullRequests(); loadLineage(); }
+    else if (route.name === "board") { drawControlBoard(ROOM.board); loadLineage(); }
     else { drawNow(); renderFeed(); }
   }
   drawShell();
@@ -3449,7 +3450,7 @@ function prExternalLink(pr) {
 function drawPullRequests() {
   const host = $("prsGroups");
   if (!ROOM.prs) {
-    setRoomText(host, ROOM.lineageError ? "Could not read pull requests." : "Reading recorded pull requests");
+    setRoomHtml(host, `<p class="room-empty">${ROOM.lineageError ? "Could not read pull requests." : "Reading recorded pull requests"}</p>`);
     return;
   }
   const byProject = new Map();
@@ -3580,15 +3581,16 @@ async function loadLineage({ update = false } = {}) {
   const route = ROOM.route?.name;
   const wantsFamily = route === "agents";
   const root = wantsFamily ? ROOM.route.family : null;
-  const cached = route === "prs" ? ROOM.prs : wantsFamily
+  const isView = route === "prs" || route === "board";
+  const cached = isView ? ROOM[route] : wantsFamily
     ? !ROOM.familyStale && ROOM.family && (!root || root === ROOM.family.root_id) : ROOM.summary;
   if (!update && cached) return;
-  const key = wantsFamily ? root ?? "default-family" : route === "prs" ? "prs" : "workspace";
+  const key = wantsFamily ? root ?? "default-family" : isView ? route : "summary";
   if (ROOM.requested === key) { ROOM.refresh ||= update; return; }
   ROOM.requested = key;
   const request = ++ROOM.request;
   ROOM.refresh = false;
-  const source = DEMO ? "/assets/demo/lineage.json" : wantsFamily ? "/api/lineage" : route === "prs" ? "/api/lineage?prs=1" : "/api/lineage?summary=1";
+  const source = DEMO ? "/assets/demo/lineage.json" : wantsFamily ? "/api/lineage" : `/api/lineage?${isView ? route : "summary"}=1`;
   try {
     const response = await fetch(source + (!DEMO && root ? "?root=" + encodeURIComponent(root) : ""));
     if (request !== ROOM.request) return;
@@ -3601,6 +3603,8 @@ async function loadLineage({ update = false } = {}) {
     ROOM.lineageError = false;
     if (route === "prs") ROOM.prs = data.prs || [];
     else if (update) ROOM.prs = null;
+    if (route === "board") ROOM.board = data;
+    else if (update) ROOM.board = null;
     const newFamily = ROOM.family?.root_id !== family.root_id;
     const previousSelection = ROOM.nodes.has(ROOM.route?.agent);
     if (wantsFamily || DEMO && !ROOM.family) {
@@ -3609,6 +3613,7 @@ async function loadLineage({ update = false } = {}) {
     } else ROOM.familyStale ||= update;
     populateSummary(data);
     if (ROOM.route?.name === "prs") drawPullRequests();
+    if (ROOM.route?.name === "board") drawControlBoard(ROOM.board);
     syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update || !previousSelection));
   } catch (_) {
     if (request === ROOM.request) {
@@ -3616,6 +3621,7 @@ async function loadLineage({ update = false } = {}) {
       if (!document.hidden) {
         if (ROOM.route?.name === "now") drawNow();
         if (ROOM.route?.name === "prs") drawPullRequests();
+        if (ROOM.route?.name === "board" && !ROOM.board) setRoomText($("boardLanes"), "Could not read board activity.");
         syncAgents();
       }
     }
