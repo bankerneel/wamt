@@ -319,7 +319,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .mcol { min-width: 0; text-align: center; }
 .mcol .mbars { height: 40px; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-bottom: 2px solid var(--border); }
 .mcol .mbars i { display: block; width: 100%; border-top: 1px solid var(--panel); min-height: 1px; }
-.mcol .mlab { height: 12px; margin-top: 3px; font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.mcol .mlab { height: 14px; margin-top: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .mcol.today .mbars { border-bottom-color: var(--accent-ink); }
 .mcol.today .mlab { color: var(--accent-ink); font-weight: 800; }
 .mcol.zero .mbars { border-bottom-color: var(--rule); }
@@ -577,7 +577,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .work-state { color: var(--ink-soft); font-size: 11px; font-weight: 500; }
 .work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
 .work-path .crumb { display: none; }
-.work-step { flex: 0 0 auto; max-width: 66%; color: var(--ink-soft); font-weight: 500; }
+.work-meta { display: flex; align-items: baseline; gap: 5px; flex: 0 0 auto; min-width: 0; max-width: 66%; }
+.work-step { min-width: 0; color: var(--ink-soft); font-weight: 500; }
 .work-title { flex: 0 1 auto; }
 .work-path:has(.work-step) .work-title { max-width: 70%; }
 .quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
@@ -666,11 +667,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .prs-groups { min-height: 0; overflow: auto; scrollbar-width: thin; }
 .prs-group { margin-bottom: 12px; padding: 12px 14px; }
 .prs-group h2 { margin: 0 0 9px; font: 800 15px/1.25 "Archivo", sans-serif; overflow-wrap: anywhere; }
-.prs-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px minmax(88px, auto) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.prs-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 112px minmax(0, .9fr); gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
 .prs-row strong, .prs-repo { overflow-wrap: anywhere; }
 .prs-repo, .prs-state { display: block; color: var(--ink-soft); font-size: 12px; }
 .prs-state[data-state="open"] { color: var(--accent-ink); font-weight: 750; }
-.prs-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 4px; font-size: 12px; }
+.prs-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .prs-actions a, .agent-prs a { color: var(--accent-ink); }
 .agent-prs { list-style: none; margin: 5px 0 0; padding: 0; }
 .agent-prs li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rule); padding: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
@@ -679,7 +680,6 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .prs-page { padding: 12px 9px; }
   .prs-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 5px; }
   .prs-row > :is(:first-child, .prs-actions) { grid-column: 1 / -1; }
-  .prs-actions { overflow-wrap: anywhere; }
 }
 .spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
 .spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
@@ -695,12 +695,15 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .spend-page .window { grid-column: 1; grid-row: 1; }
 .spend-page .spark-plate { grid-column: 2; grid-row: 1; }
 .spend-page .board-plate { grid-column: 1 / -1; }
+.spend-page .board-plate .filter { margin: 0; }
 .spend-page .ticket { margin-top: -22px; }
 .spend-page .chart svg { max-width: 100%; }
 .spend-page footer span { white-space: normal; }
 .spend-page .when-inner { min-width: 0; }
 .spend-page .when-row { grid-template-columns: minmax(78px, min(24%, 168px)) minmax(0, 1fr); }
 .spend-page .projects table { min-width: 0; }
+.spend-page .projects th:first-child { width: 22%; }
+.spend-page .bill th:first-child { width: 29%; }
 .spend-page .tablewrap table { table-layout: fixed; }
 .spend-page .tablewrap :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .spend-page .tablewrap { max-width: 100%; }
@@ -779,7 +782,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
   .work-path { margin-block: 4px; }
   .work-path a { flex-wrap: wrap; }
+  .work-path .work-meta { flex: 0 1 auto; max-width: 100%; }
   .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .agent-helpers a .room-truncate { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   .spend-page { padding-inline: 11px; }
   .spend-tabs a { padding: 5px 8px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
@@ -830,7 +835,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-state .eat-ck, .board-state .eat-ck svg { width: 18px; height: 18px; }
 .board-state .eat-ck .bite { animation: none; }
 .board-state .crumb { display: none; }
-.board-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 750; line-height: 1.25; }
+.board-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; font-weight: 750; line-height: 1.25; }
 .board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 10.5px; color: var(--ink-soft); }
 .board-card-reason { color: var(--ink-soft); font-size: 11px; }
 .board-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2181,7 +2186,7 @@ function monthHtml(D) {
     return `<div class="mcol${today ? " today" : ""}${m.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}"><div class="mbars">${segs}</div><div class="mlab">${label}</div></div>`;
   }).join("");
   return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num">${esc(compact(totW))}</span><span>weighted units</span><span class="num" data-tip="Weighted usage divided by 1,000,000, an API-equivalent estimate">${esc(usd(totW))}</span>${legend}</div></div>
-    <div class="monthcols">${avgLine}${cols}</div><p class="fine">Daily totals only: no sessions, hours or per-thread detail. API-equivalent dollars are w / 1,000,000, an estimate; your plan is not billed this way.</p></div>`;
+    <div class="monthcols">${avgLine}${cols}</div><p class="fine">The chart shows daily totals. Dividing weighted usage by 1,000,000 estimates the cost at API list prices.</p></div>`;
 }
 
 function renderDays(force) {
@@ -3444,8 +3449,8 @@ function workRow(node, root, helper = false, open = 0) {
   return `<div class="work-path${helper ? " work-helper" : " work-lead"}"${helper ? "" : ` data-work-lead="${esc(node.id)}"`}>
     <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
       ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
-      <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-state">${state}</span>
-      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}${prBadge(open)}
+      <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-meta"><span class="work-state">${state}</span>
+      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}</span>${prBadge(open)}
     </a></div>`;
 }
 function drawRunning(summary, scope) {
@@ -4082,6 +4087,7 @@ document.addEventListener("click", (event) => {
   if (page && page.id !== "agentsPage") ROOM.agentOrigin = { page, link, hash: location.hash, href: link.getAttribute("href") };
 });
 $("spendTabs").addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   const i = spendTabLinks.indexOf(document.activeElement);
   if (i < 0) return;
@@ -4129,7 +4135,8 @@ agentList.addEventListener("click", (event) => {
   syncAgents();
 });
 function agentKeys(event) {
-  if (event.key === "Enter" && event.target === agentList) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === "Enter" && (event.target === agentList || event.target.closest("[data-agent-row]"))) {
     const node = ROOM.items[ROOM.cursor]?.node;
     if (node) { event.preventDefault(); location.hash = agentHref(ROOM.family.root_id, node.id); }
     return;
@@ -4143,7 +4150,7 @@ function agentKeys(event) {
   do { index += direction; } while (ROOM.items[index] && (!ROOM.items[index].node || (query && ROOM.items[index].muted)));
   if (!ROOM.items[index]) return;
   ROOM.cursor = index;
-  if (fromSearch) agentList.focus({ preventScroll: true });
+  if (document.activeElement !== agentList) agentList.focus({ preventScroll: true });
   scrollToAgentRow(index);
   renderAgentRows();
 }
@@ -4153,8 +4160,10 @@ $("closeAgent").addEventListener("click", closeAgent);
 $("agentVeil").addEventListener("click", closeAgent);
 $("agentDetail").addEventListener("click", (event) => {
   if (event.target.id === "agentHelperMore") {
+    const first = ROOM.displayCount;
     ROOM.displayCount += 20;
     drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+    $("agentDetail").querySelectorAll("[data-agent-sibling]")[first]?.focus({ preventScroll: true });
     return;
   }
   if (!event.target.closest("a")) {

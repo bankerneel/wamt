@@ -534,14 +534,17 @@ async function run(cdp, outputDir) {
     const target = `#spendPage ${hrefSelector(hash)}`;
     const selected = async () => ['page', 'true'].includes(await attr(target, 'aria-current')) ||
       (await attr(target, 'aria-selected')) === 'true';
+    let entry = null;
     if ((await evaluate('location.hash')) === hash) {
       await until(selected, `${hash} tab selection`);
-      return null;
+    } else {
+      await click(target, async () => (await evaluate('location.hash')) === hash && await selected(),
+        `${hash} URL and selected tab`);
+      await routeIs('spend');
+      entry = report.clicks.at(-1);
     }
-    await click(target, async () => (await evaluate('location.hash')) === hash && await selected(),
-      `${hash} URL and selected tab`);
-    await routeIs('spend');
-    return report.clicks.at(-1);
+    if (hash === '#/spend/when') await waitVisible('#when .when-peak, #when .when-empty');
+    return entry;
   }
 
   async function findSpendControl(selector, tabs, optional = false) {
@@ -914,6 +917,16 @@ async function run(cdp, outputDir) {
     assert.ok(!(await visible('#drill')) && await visible('#closeAgent'), 'First Escape closes just the drill-down');
     await key('Escape', 27);
     assert.ok(!(await visible('#closeAgent')), 'Second Escape closes agent detail');
+    await size(...sizes[0]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await openAgent();
+    const initial = new URLSearchParams((await evaluate('location.hash')).split('?')[1]).get('agent');
+    await key('ArrowDown', 40);
+    const next = await evaluate('ROOM.items[ROOM.cursor]?.node?.id');
+    assert.ok(next && next !== initial, 'Arrow Down changes the keyboard selection after a mouse click');
+    await key('Enter', 13);
+    await until(() => evaluate(`ROOM.route.agent === ${JSON.stringify(next)}`), 'Enter follows the keyboard selection');
   });
 
   await check('History lead folding and linked ancestry', async () => {
@@ -978,6 +991,12 @@ async function run(cdp, outputDir) {
         }, target), true, 'Ledger keeps focus on the selected day when data refreshes');
       }
     }
+    await openSpendTab('#/spend/ledger');
+    assert.equal(await dom(() => {
+      const tab = q('#spend-tab-ledger');
+      tab.focus();
+      return tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    }), true, 'Spend leaves the browser Alt+Left shortcut available');
   });
 
   await check('Spend search, exports and calibration', async () => {
@@ -1245,6 +1264,8 @@ async function run(cdp, outputDir) {
       const before = await count('#agentDetail [data-agent-sibling]');
       await click('#agentHelperMore', async () => (await count('#agentDetail [data-agent-sibling]')) > before,
         'helper list shows its next page');
+      assert.equal(await dom((index) => document.activeElement === all('#agentDetail [data-agent-sibling]')[index], before),
+        true, 'Show more focuses the first new helper in the sheet');
       await click('#agentVeil', async () => !(await visible('#closeAgent')), 'tapping outside closes agent details', { yFraction: 0.08 });
     } finally {
       fixture = undefined;
