@@ -682,7 +682,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 }
 .spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
 .spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
-.spend-tabs { flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.spend-tabs { flex: none; flex-wrap: wrap; max-width: 100%; }
 .spend-tabs a { flex: none; padding: 5px 11px; color: var(--ink-soft); background: var(--panel); text-decoration: none; white-space: nowrap; font-size: 12px; font-weight: 700; }
 .spend-tabs a + a { border-left: 2px solid var(--border); }
 .spend-tabs a[aria-selected="true"] { background: var(--c4); color: var(--chip-ink); font-weight: 850; }
@@ -769,7 +769,6 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .work-path { margin-block: 4px; }
   .work-path a { flex-wrap: wrap; }
   .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-  .work-ancestors > span:last-child { display: none; }
   .spend-page { padding-inline: 11px; }
   .spend-tabs a { padding: 5px 8px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
@@ -1007,6 +1006,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
               <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
             </aside>
           </div>
+          <section class="weekbox" id="weekBox" aria-label="The week so far"></section>
           <footer id="foot"></footer>
         </div>
         <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
@@ -2122,8 +2122,15 @@ function weekInner(D) {
   return `<div class="weekhead"><h3>the week so far</h3><button class="iconbtn" type="button" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
     <div class="weekcols">${cols}</div>${meterHtml}<div class="wcal" id="weekCalib">${weekCalibHtml(st)}</div>`;
 }
-function weekHtml(D) { const inner = weekInner(D); return inner ? `<div class="weekbox" id="weekBox">${inner}</div>` : ""; }
-function renderWeekBox() { const el = $("weekBox"); if (el && S.days) el.innerHTML = weekInner(S.days); bindWeekCalib(); }
+function renderWeekBox() {
+  if (!S.days) return;
+  const box = $("weekBox");
+  const html = weekInner(S.days);
+  box.hidden = !html;
+  if (box._roomHtml === html) return;
+  setRoomHtml(box, html);
+  bindWeekCalib();
+}
 
 // The month: one thin column per day, stacked by model family. History days
 // hold totals only; the newest seven share their numbers with the week strip.
@@ -2172,7 +2179,7 @@ function renderDays(force) {
   const allFams = [0, 1, 2, 3, 4].filter((f) => days.some((d) => famsOf(d)[f] > 0));
   $("daysLegend").innerHTML = allFams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 
-  let h = weekHtml(D) + monthHtml(D);
+  let h = monthHtml(D);
   days.forEach((d, i) => {
     const p = dayParts(d.day);
     const out = d.total.t[1];
@@ -2270,7 +2277,6 @@ function renderDays(force) {
   }
   $("days").innerHTML = h;
   labelSpendCells($("days"));
-  bindWeekCalib();
   for (const el of document.querySelectorAll(".dstrip")) {
     const i = Number(el.dataset.i);
     el.innerHTML = stripSvg(days[i], i === 0, maxW, Math.max(200, el.clientWidth));
@@ -2872,6 +2878,10 @@ function drawSpend(force = false) {
       renderReadout();
       renderWindow();
       renderFoot();
+      if (S.days && (force || S.rawWeekRendered !== S.rawDays)) {
+        S.rawWeekRendered = S.rawDays;
+        renderWeekBox();
+      }
     } else if (tab === "live") {
       const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker]);
       if (force || boardKey !== S.spendBoardKey) { S.spendBoardKey = boardKey; renderBoard(); }
