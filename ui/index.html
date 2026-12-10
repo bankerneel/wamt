@@ -505,7 +505,7 @@ footer b { font-weight: 800; }
 /* Control room shell */
 [hidden] { display: none !important; }
 body { --rail: 205px; --top: 54px; --tabs: 0px; }
-body[data-route="agents"] { overflow: hidden; }
+body[data-route="agents"], body[data-route="spend"] { overflow: hidden; }
 html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
 .room-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
 .room-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 13px 10px; border-right: 1px solid var(--rule); background: var(--ground); }
@@ -680,13 +680,21 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .prs-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 5px; }
   .prs-actions { justify-self: start; }
 }
-.spend-page { max-width: none; margin: 0; padding-top: 20px; }
-.spend-page > h1 { margin-bottom: 4px; }
+.spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
+.spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
+.spend-tabs { flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.spend-tabs a { flex: none; padding: 5px 11px; color: var(--ink-soft); background: var(--panel); text-decoration: none; white-space: nowrap; font-size: 12px; font-weight: 700; }
+.spend-tabs a + a { border-left: 2px solid var(--border); }
+.spend-tabs a[aria-selected="true"] { background: var(--c4); color: var(--chip-ink); font-weight: 850; }
+.spend-tabs a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.spend-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 12px; }
+.spend-panel { min-width: 0; display: grid; align-content: start; gap: 12px; }
 .spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
 .spend-page .col, .spend-page .side { display: contents; }
 .spend-page .window { grid-column: 1; grid-row: 1; }
 .spend-page .spark-plate { grid-column: 2; grid-row: 1; }
 .spend-page .board-plate { grid-column: 1 / -1; }
+.spend-page .ticket { margin-top: -22px; }
 .spend-page .chart svg { max-width: 100%; }
 .spend-page footer span { white-space: normal; }
 .spend-page .when-inner { min-width: 0; }
@@ -711,6 +719,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   #clearProject { display: none; }
 }
 @media (max-width: 850px) {
+  .spend-head { flex-wrap: wrap; }
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
   .spend-page .spark-plate, .spend-page .window { grid-column: 1; grid-row: auto; }
   .spend-page .window { order: -2; }
@@ -762,6 +771,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   .work-ancestors > span:last-child { display: none; }
   .spend-page { padding-inline: 11px; }
+  .spend-tabs a { padding: 5px 8px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
   .agent-row .agent-time { display: inline; }
@@ -971,54 +981,74 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </section>
 
     <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
-      <h1 id="spendTitle">Spend</h1>
-
-
-      <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
-      <div class="grid">
-    <div class="col">
-      <section class="plate big board-plate" aria-labelledby="h-board">
-        <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
-        <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
-        <div class="rows" id="board" role="list"></div>
-        <div class="rows" id="outside" role="list"></div>
-      </section>
-      <section class="plate spark-plate" aria-labelledby="h-spark">
-        <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
-        <div class="chart" id="spark"></div>
-      </section>
-    </div>
-    <aside class="side">
-      <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
-    </aside>
+      <div class="spend-head">
+        <h1 id="spendTitle">Spend</h1>
+        <nav class="tabs spend-tabs" role="tablist" id="spendTabs" aria-label="Spend sections">
+          <a role="tab" id="spend-tab-overview" href="#/spend/overview" data-spend-tab="overview" aria-selected="true" tabindex="0">Overview</a>
+          <a role="tab" id="spend-tab-live" href="#/spend/live" data-spend-tab="live" aria-selected="false" tabindex="-1">Live</a>
+          <a role="tab" id="spend-tab-days" href="#/spend/days" data-spend-tab="days" aria-selected="false" tabindex="-1">Days</a>
+          <a role="tab" id="spend-tab-when" href="#/spend/when" data-spend-tab="when" aria-selected="false" tabindex="-1">When</a>
+          <a role="tab" id="spend-tab-diet" href="#/spend/diet" data-spend-tab="diet" aria-selected="false" tabindex="-1">Diet</a>
+          <a role="tab" id="spend-tab-projects" href="#/spend/projects" data-spend-tab="projects" aria-selected="false" tabindex="-1">Projects</a>
+          <a role="tab" id="spend-tab-ledger" href="#/spend/ledger" data-spend-tab="ledger" aria-selected="false" tabindex="-1">Ledger</a>
+        </nav>
       </div>
-  <section class="plate big" aria-labelledby="h-days">
-    <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
-      <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
-    <div id="days"></div>
-  </section>
-
-  <section class="plate when" aria-labelledby="h-when">
-    <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs"></div></div>
-    <div class="when-scroll"><div class="when-inner" id="when"></div></div>
-  </section>
-
-  <section class="plate diet" aria-labelledby="h-diet">
-    <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs"></div></div>
-    <div id="diet"></div>
-  </section>
-
-  <section class="plate projects" aria-labelledby="h-projects">
-    <div class="chart-head"><h2 class="ticket t-sky" id="h-projects">Who ate it, by project</h2></div>
-    <div id="projects"></div>
-  </section>
-
-  <section class="plate bill" aria-labelledby="h-ledger">
-    <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs"></div></div></div>
-    <div id="ledger"></div>
-  </section>
-
-  <footer id="foot"></footer>
+      <div class="spend-body" id="spendBody">
+        <div class="spend-panel" id="spendOverview" data-spend-tab="overview" role="tabpanel" aria-labelledby="spend-tab-overview">
+          <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+          <div class="grid">
+            <div class="col">
+              <section class="plate spark-plate" aria-labelledby="h-spark">
+                <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
+                <div class="chart" id="spark"></div>
+              </section>
+            </div>
+            <aside class="side">
+              <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
+            </aside>
+          </div>
+          <footer id="foot"></footer>
+        </div>
+        <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
+          <section class="plate big board-plate" aria-labelledby="h-board">
+            <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
+            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
+            <div class="rows" id="board" role="list"></div>
+            <div class="rows" id="outside" role="list"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendDays" data-spend-tab="days" role="tabpanel" aria-labelledby="spend-tab-days" hidden>
+          <section class="plate big" aria-labelledby="h-days">
+            <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
+              <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
+            <div id="days"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendWhen" data-spend-tab="when" role="tabpanel" aria-labelledby="spend-tab-when" hidden>
+          <section class="plate when" aria-labelledby="h-when">
+            <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs"></div></div>
+            <div class="when-scroll"><div class="when-inner" id="when"></div></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendDiet" data-spend-tab="diet" role="tabpanel" aria-labelledby="spend-tab-diet" hidden>
+          <section class="plate diet" aria-labelledby="h-diet">
+            <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs"></div></div>
+            <div id="diet"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendProjects" data-spend-tab="projects" role="tabpanel" aria-labelledby="spend-tab-projects" hidden>
+          <section class="plate projects" aria-labelledby="h-projects">
+            <div class="chart-head"><h2 class="ticket t-sky" id="h-projects">Who ate it, by project</h2></div>
+            <div id="projects"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendLedger" data-spend-tab="ledger" role="tabpanel" aria-labelledby="spend-tab-ledger" hidden>
+          <section class="plate bill" aria-labelledby="h-ledger">
+            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs"></div></div></div>
+            <div id="ledger"></div>
+          </section>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -1450,7 +1480,13 @@ function filterTree(tree, q) {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    e.preventDefault(); f.focus();
+    if (ROOM.route?.name !== "spend") return;
+    e.preventDefault();
+    if (ROOM.route.tab !== "live") {
+      location.hash = "#/spend/live";
+      changeRoute();
+    }
+    f.focus();
   });
 })();
 function renderBoard() {
@@ -2239,9 +2275,6 @@ function renderDays(force) {
     const i = Number(el.dataset.i);
     el.innerHTML = stripSvg(days[i], i === 0, maxW, Math.max(200, el.clientWidth));
   }
-  renderLedger();
-  renderDiet();
-  renderProjects();
 }
 
 // ------------------------------------------------------------------ diet tips
@@ -2509,13 +2542,16 @@ function renderFoot() {
 // ------------------------------------------------------------------ ticking
 function tick() {
   const t = now();
+  const shown = (el) => !el.closest(".spend-panel[hidden]");
   for (const el of $("spendPage").querySelectorAll("[data-since]")) {
+    if (!shown(el)) continue;
     const age = t - Number(el.dataset.since);
     const v = dur(age);
     if (el.textContent !== v) el.textContent = v;
   }
-  for (const el of $("spendPage").querySelectorAll("[data-until]")) { const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
+  for (const el of $("spendPage").querySelectorAll("[data-until]")) { if (!shown(el)) continue; const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
   for (const el of $("spendPage").querySelectorAll("[data-ago]")) {
+    if (!shown(el)) continue;
     const ms = t - Number(el.dataset.ago);
     const a = ago(ms);
     const v = Number(el.dataset.ago) ? (a === "now" || el.classList.contains("ago") ? a : a + " ago") : "";
@@ -2823,24 +2859,31 @@ document.addEventListener("keydown", (e) => {
 function redrawSpendCharts() {
   if (document.hidden || ROOM.route?.name !== "spend") return;
   S.sparkKey = "";
-  renderSpark();
-  renderDays(true);
+  drawSpend(true);
 }
-function drawSpend() {
+function drawSpend(force = false) {
   if (document.hidden) return;
+  const tab = ROOM.route?.tab || "overview";
   if (S.live) {
     const live = S.live;
-    const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker]);
-    const sparkKey = JSON.stringify([live.spark, live.window?.start_ms, live.window?.cap?.used]);
-    if (sparkKey !== S.spendSparkKey) { S.spendSparkKey = sparkKey; renderSpark(); }
-    if (boardKey !== S.spendBoardKey) { S.spendBoardKey = boardKey; renderBoard(); }
-    renderReadout();
-    renderWindow();
-    renderFoot();
+    if (tab === "overview") {
+      const sparkKey = JSON.stringify([live.spark, live.window?.start_ms, live.window?.cap?.used]);
+      if (force || sparkKey !== S.spendSparkKey) { S.spendSparkKey = sparkKey; renderSpark(); }
+      renderReadout();
+      renderWindow();
+      renderFoot();
+    } else if (tab === "live") {
+      const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker]);
+      if (force || boardKey !== S.spendBoardKey) { S.spendBoardKey = boardKey; renderBoard(); }
+    }
     tick();
   }
-  if (S.days) renderDays(false);
-  if (S.days && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+  if (!S.days) return;
+  if (tab === "days") renderDays(force);
+  else if (tab === "when" && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+  else if (tab === "diet") renderDiet();
+  else if (tab === "projects") renderProjects();
+  else if (tab === "ledger") renderLedger();
 }
 function drawAll() {
   renderHeader();
@@ -3043,6 +3086,9 @@ const SHEET = matchMedia("(max-width: 690px)");
 const ROW_HEIGHT = 43;
 const agentViews = [...document.querySelectorAll("[data-agent-view]")];
 const routeLinks = [...document.querySelectorAll(".room-nav [data-route]")];
+const spendTabLinks = [...document.querySelectorAll("#spendTabs [data-spend-tab]")];
+const spendPanels = [...document.querySelectorAll("#spendPage .spend-panel")];
+const SPEND_TABS = spendTabLinks.map((link) => link.dataset.spendTab);
 const agentList = $("agentList");
 const statusText = { live: "Working", waiting: "Waiting for you", failed: "Error", done: "Finished" };
 const activeAgent = (node) => node.status === "live" || node.status === "waiting";
@@ -3052,8 +3098,11 @@ function readRoute() {
   const [name, query = ""] = location.hash.slice(2).split("?", 2);
   const params = new URLSearchParams(query);
   if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
-  if (name === "spend") return { name };
   if (name === "prs" || name === "board") return { name };
+  if (name === "spend" || name.startsWith("spend/")) {
+    const tab = name.slice(6);
+    return { name: "spend", tab: SPEND_TABS.includes(tab) ? tab : "overview" };
+  }
   return { name: "now", project: params.get("project") };
 }
 function agentHref(familyId, agentId) {
@@ -3070,6 +3119,15 @@ function t3Href(thread) {
   if (DEMO || !environment || !thread) return "";
   return "t3code://threads/" + encodeURIComponent(environment) + "/" + encodeURIComponent(thread);
 }
+function syncSpendTabs() {
+  const tab = ROOM.route.tab;
+  for (const link of spendTabLinks) {
+    const active = link.dataset.spendTab === tab;
+    link.setAttribute("aria-selected", String(active));
+    link.tabIndex = active ? 0 : -1;
+  }
+  for (const panel of spendPanels) panel.hidden = panel.dataset.spendTab !== tab;
+}
 function changeRoute() {
   const route = readRoute();
   const previous = ROOM.route;
@@ -3081,7 +3139,11 @@ function changeRoute() {
     if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (route.name !== previous?.name) window.scrollTo(0, 0);
+  const spendChanged = route.name === "spend" && (previous?.name !== "spend" || previous.tab !== route.tab);
+  if (route.name !== previous?.name || spendChanged) {
+    window.scrollTo(0, 0);
+    if (spendChanged) $("spendBody").scrollTop = 0;
+  }
   if (route.name === "agents") {
     if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
       ROOM.viewChosen = false;
@@ -3097,7 +3159,7 @@ function changeRoute() {
     loadLineage();
   } else {
     syncSheet(false);
-    if (route.name === "spend") drawSpend();
+    if (route.name === "spend") { syncSpendTabs(); drawSpend(); }
     else if (route.name === "prs") { drawPullRequests(); loadLineage(); }
     else if (route.name === "board") { drawControlBoard(ROOM.board); loadLineage(); }
     else { drawNow(); renderFeed(); }
@@ -3879,6 +3941,16 @@ $("boardLanes").addEventListener("click", (event) => {
 });
 
 window.addEventListener("hashchange", changeRoute);
+$("spendTabs").addEventListener("keydown", (event) => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const i = spendTabLinks.indexOf(document.activeElement);
+  if (i < 0) return;
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? spendTabLinks.length - 1
+    : (i + (event.key === "ArrowRight" ? 1 : -1) + spendTabLinks.length) % spendTabLinks.length;
+  location.hash = spendTabLinks[next].getAttribute("href");
+  spendTabLinks[next].focus({ preventScroll: true });
+});
 $("nowProject").addEventListener("change", (event) => {
   location.hash = event.target.value ? projectHref(event.target.value) : "#/now";
 });
