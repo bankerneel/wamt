@@ -472,6 +472,8 @@ async function run(cdp, outputDir) {
       for (const working of [10, 8]) {
         const running = Array.from({ length: working }, (_, i) => ({
           ...sample, id: `fixture-worker-${i}`, project: `Project ${i + 1}`,
+          title: 'An agent with a very long working title '.repeat(3).trim(),
+          doing: 'Bash',
         }));
         const projects = { ...demo.projects };
         for (const node of running) projects[node.project] = { working: 1, waiting: 0 };
@@ -482,6 +484,11 @@ async function run(cdp, outputDir) {
         assert.equal(await count('.attention-ticket'), 10 - working);
         assert.equal(await evaluate('document.documentElement.scrollHeight'), 900, `Now with ${working} working`);
       }
+      await size(...sizes[1]);
+      await frames();
+      const visibleSteps = await evaluate(`[...document.querySelectorAll(".work-step")].filter(step =>
+        step.textContent.includes("running a command") && step.scrollWidth <= step.clientWidth + 1).length`);
+      assert.equal(visibleSteps, 8, 'Current actions remain readable beside long titles at 1280');
     } finally {
       fixture = undefined;
     }
@@ -631,6 +638,21 @@ async function run(cdp, outputDir) {
     await size(...sizes[0]);
     await load('demo', 'spend');
     await spendReady();
+    assert.equal(await evaluate(`(() => {
+      const live = S.live;
+      const spark = live.spark;
+      const start = spark.start + (spark.w.length - 1) * spark.step;
+      try {
+        S.live = { ...live, window: { ...live.window, active: true, start_ms: start } };
+        renderSpark();
+        const marker = document.querySelector('#spark [data-window-opened]');
+        const { x, width } = marker.getBBox();
+        return x >= 0 && x + width <= marker.ownerSVGElement.viewBox.baseVal.width;
+      } finally {
+        S.live = live;
+        renderSpark();
+      }
+    })()`), true, 'Window-open annotation fits near the right edge of the chart');
     const pressed = await attr('#apiBtn', 'aria-pressed');
     const ledger = await html('#ledger');
     await click('#apiBtn', async () => (await attr('#apiBtn', 'aria-pressed')) !== pressed &&

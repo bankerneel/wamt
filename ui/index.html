@@ -574,7 +574,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .work-ancestors a:last-of-type { flex: 1 0 30%; }
 .work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
 .work-path .crumb { display: none; }
-.work-step { flex: 0 1 auto; color: var(--ink-soft); font-weight: 500; }
+.work-step { flex: 0 0 auto; max-width: 66%; color: var(--ink-soft); font-weight: 500; }
 .work-title { flex: 0 1 auto; }
 .current-work:has(.work-step) .work-title { max-width: 70%; }
 .quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
@@ -1639,8 +1639,10 @@ function renderSpark() {
     s += `<text class="axis" x="${x}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n ? "end" : "middle"}">${hhmm(start + i * step)}</text>`;
   }
   if (L.window && L.window.active && L.window.start_ms > start) {
-    const x = padL + ((L.window.start_ms - start) / step) * colW;
-    s += `<line class="mark-line" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + plotH}"/><text class="axis" x="${x + 4}" y="${padT + 10}">window opened ${hhmm(L.window.start_ms)}</text>`;
+    const x = Math.min(width - 4, padL + ((L.window.start_ms - start) / step) * colW);
+    const alignRight = x > (padL + width) / 2;
+    s += `<line class="mark-line" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + plotH}"/>
+      <text class="axis" data-window-opened x="${x + (alignRight ? -4 : 4)}" y="${padT + 10}" text-anchor="${alignRight ? "end" : "start"}">window opened ${hhmm(L.window.start_ms)}</text>`;
   }
   for (let i = 0; i < n; i++) {
     const cell = L.spark.w[i];
