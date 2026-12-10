@@ -552,31 +552,17 @@ impl T3 {
                 unixepoch(coalesce(completed_at,started_at)) AS at
             FROM orchestration_v2_projection_provider_turns {source}
           )
-          SELECT thread_id, tokens, recorded, coalesce(unavailable,0),
-              CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END
-          FROM turns");
+          SELECT thread_id, sum(tokens), sum(recorded), coalesce(sum(unavailable),0),
+              sum(CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END)
+          FROM turns GROUP BY thread_id");
         let (start, end) = (day_start / 1000, day_end / 1000);
         let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&start, &end];
         if thread.is_some() { bindings.push(&thread); }
         let mut st = self.conn.prepare_cached(&sql)?;
-        // Keep only per-thread counters. SQLite does not need a temporary
-        // GROUP BY table containing a row for every provider turn.
-        let mut totals: HashMap<String, LineageUsage> = HashMap::new();
-        let mut rows = st.query(bindings.as_slice())?;
-        while let Some(row) = rows.next()? {
-            let thread_id = row.get_ref(0)?.as_str().map_err(|e| {
-                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
-            })?;
-            let usage = match totals.get_mut(thread_id) {
-                Some(usage) => usage,
-                None => totals.entry(thread_id.to_owned()).or_default(),
-            };
-            usage.total = usage.total.saturating_add(row.get(1)?);
-            usage.turns += row.get::<_, i64>(2)?;
-            usage.unavailable += row.get::<_, i64>(3)?;
-            usage.today = usage.today.saturating_add(row.get(4)?);
-        }
-        Ok(totals)
+        let rows = st.query_map(bindings.as_slice(), |r| {
+            Ok((r.get(0)?, LineageUsage { total: r.get(1)?, turns: r.get(2)?, unavailable: r.get(3)?, today: r.get(4)? }))
+        })?;
+        rows.collect()
     }
 
     pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
