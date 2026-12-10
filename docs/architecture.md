@@ -43,7 +43,21 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 - **`days`**: three detailed days, a seven-day week, week info, a 30-day strip, project rollups and model prices.
 - **`feed`**: the last few hundred activity events (run start and end, tool batches, waiting, PRs, subagents, handoffs).
 
-`/api/state` returns all three together. The drill-down (`src/drill.rs`) and the day timeline (`src/timeline.rs`) build their smaller JSON documents on demand from the shared state and the read-only database. `src/projects.rs` attributes each session to a T3 project title or, outside T3, to a working-folder basename; the month keeps at most twelve projects per day and folds the rest into "Other".
+`/api/state` returns all three together. The drill-down (`src/drill.rs`) and day timeline (`src/timeline.rs`) build smaller documents on demand using shared state and the read-only database. `src/projects.rs` attributes transcript sessions to the T3 project title or the session folder basename.
+
+The T3 worker prepares `/api/lineage` once when viewers need a changed revision. It checks the indexed event sequence, local day and resolved launch links. SQLite's data version detects projection-only commits and lets the worker skip reconciliation while the source stays idle. On the first build of a local day it reads lifetime provider-turn usage and today's run and wait lanes. Later revisions refresh those records for affected thread IDs. The prepared graph includes lineage parents, resolved launches, native subagents, project activity and a needs-you queue across families. Agent tokens come from T3 provider turns. The workspace Today strip groups the local day's recorded turns by the thread's provider.
+
+Each lineage revision is shared by every client. The HTTP handler serializes from memory and keeps recent responses. SSE delivers a `lineage` revision after the worker publishes it. Agents fetches the current family on that signal. Now and Spend fetch the workspace summary without the family tree. Hidden pages defer rendering until they become visible. Opted-in desktop alerts still process live notifications while the page is hidden.
+
+The worker coalesces lineage refreshes over 2.5 seconds and projection-only reconciliation over 30 seconds. Project events can reconcile immediately. A projection-only history sweep uses indexed per-thread reads in short batches and serves the last completed revision until the sweep publishes. A transient lineage read error also preserves that revision and sets `health.lineage_stale` in the live payload until recovery. A cold request waits for the first revision. An unavailable T3 database or incompatible schema clears the cache.
+
+## Frontend
+
+The embedded page uses hash routes for Now, Agents, Spend, PRs and Board. Now groups work by project and lead. The latest terminal run outcome is maintained independently of today's timeline. A failed thread stays marked in history after the six-hour attention cutoff, and a newer successful run clears the error. Waiting stays in attention until resolved. The browser stores ticket dismissals keyed by state and the Recent filter preference.
+
+Agents indexes the chosen family once per revision and mounts the visible rows plus a buffer. Spend keeps all plates in seven linked tabs and renders the active tab. PRs and Board use views of the same cached lineage revision. They serialize only when requested, and contain PR metadata, agent states, and activity times. PR attribution uses the earliest available link. Board groups by project and defers mounting cards in folded lanes and beyond the first page of a column. Done uses the completion time and Error uses the failed run time for the selected date range. The dashboard bundles the landing site's wordmark for both themes.
+
+On Windows, WAMT reads the sibling `environment-id` from T3's database directory as optional public link metadata. A thread link uses the desktop app's `t3code://threads/<environment>/<thread>` format and carries no prompt. The health payload reports the process's whole-machine CPU, rolling average and peak alongside its original per-core sample.
 
 ## HTTP and SSE
 
@@ -55,8 +69,12 @@ A "cold leftover" is a request that rebuilt more than 50K tokens of cache after 
 | `/api/state` | All three payloads as JSON |
 | `/api/brief` | A tiny summary for a status line or menu-bar plugin |
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
+| `/api/lineage?root=...` | Selected family, recorded tokens and today segments, plus workspace projects and attention. Defaults to the family with the most live or waiting agents. |
+| `/api/lineage?summary=1` | Workspace project activity, cross-family attention and today's T3 provider totals |
+| `/api/lineage?prs=1` | Workspace summary and deduplicated pull request metadata recorded by T3 |
+| `/api/lineage?board=1` | Workspace summary and flat Board cards with agent links |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
-| `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed` |
+| `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed`, `lineage` |
 | `/healthz` | `ok` |
 | `/assets/...` | Fonts, logo, favicon and demo fixtures |
 
@@ -64,4 +82,4 @@ Requests whose `Host` is not localhost (or an explicitly allowed extra host) get
 
 ## Memory design
 
-The page is compiled into the binary as a `&'static str`, and fonts, images and demo fixtures as `&'static [u8]`, so they live in read-only pages and cost no heap. The heap holds token aggregates for seven days, a feed capped at 600 entries, a few hundred file offsets and a small T3 thread map. Cached files in `.state/` are JSON, not a database, and are rewritten atomically. Typical physical memory is 11 to 18 MB. When no page is open, workers still track sources but skip composing page data; a hidden tab keeps alerts without redrawing.
+The page is compiled as a `&'static str`, with fonts, images and fixtures as `&'static [u8]`. These assets live in read-only pages. The heap holds recent token aggregates, a bounded feed, file offsets and T3 metadata. The lineage cache retains the prepared graph and up to eight recent family responses. It evicts older bodies above 8 MiB in total, retaining the newest body. Cached files in `.state/` are written atomically. With no viewers, the workers still track source changes and defer lineage preparation until a page or API caller needs it.

@@ -98,25 +98,11 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .t-butter { background: var(--c3); transform: rotate(.9deg); } .t-sage { background: var(--c4); transform: rotate(-1.8deg); }
 .t-rose:hover, .t-lilac:hover, .t-butter:hover, .t-sage:hover { transform: rotate(0deg); }
 
-/* Masthead */
-.masthead { display: flex; align-items: center; gap: 16px 22px; flex-wrap: wrap; padding: 6px 2px 0; }
-.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.logo { width: 68px; height: 68px; flex: none; }
 .dark-only { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dark-only { display: block; } :root:not([data-theme="light"]) .light-only { display: none; } }
 :root[data-theme="dark"] .dark-only { display: block; }
 :root[data-theme="dark"] .light-only { display: none; }
-.wordmark { margin: 0; line-height: 0; font-size: 0; min-width: 0; }
-.wordmark svg { display: block; height: 50px; width: auto; max-width: 100%; }
-.tagline { font-family: "Caveat", cursive; font-weight: 600; font-size: 20px; line-height: 1; color: var(--accent-ink); margin-top: 6px; transform: rotate(-1.5deg); transform-origin: left; }
-.mast-right { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.live-ticket { margin: 0; display: inline-flex; align-items: center; gap: 9px; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 7px 12px; color: var(--ink); background: var(--panel); transform: rotate(1deg); }
-.live-ticket b { font-weight: 800; }
-.demo-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-1deg); }
-.demo-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c3); }
-.demo-tag[hidden] { display: none; }
-.clock { font-size: 13px; color: var(--ink-soft); }
-.clock .din { font-size: 22px; color: var(--ink); margin-right: 6px; }
+.demo-tag { color: var(--ink); border: 1px solid var(--rule); border-radius: 2px; background: var(--panel); font-weight: 800; text-transform: uppercase; }
 .iconbtn { background: var(--panel); border: 2px solid var(--border); border-radius: 2px; padding: 6px 11px; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); }
 .iconbtn[aria-pressed="true"] { background: var(--c3); color: var(--chip-ink, var(--ink)); }
 .iconbtn:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
@@ -126,11 +112,10 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 
 /* Lamps */
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1.5px solid var(--border); flex: none; display: inline-block; }
-.lamp.on { background: var(--lamp-on); box-shadow: 0 0 0 3px var(--lamp-glow); animation: breathe 2.4s ease-in-out infinite; }
-.lamp.need { background: var(--need); box-shadow: 0 0 0 3px var(--need-glow); animation: breathe 1.2s ease-in-out infinite; }
+.lamp.on { background: var(--lamp-on); box-shadow: 0 0 0 3px var(--lamp-glow); }
+.lamp.need { background: var(--need); box-shadow: 0 0 0 3px var(--need-glow); }
 .lamp.done { background: transparent; border-style: dashed; }
-@keyframes breathe { 50% { box-shadow: 0 0 0 7px transparent; } }
-@media (prefers-reduced-motion: reduce) { .lamp.on, .lamp.need { animation: none; } .ticket, .iconbtn { transition: none; } .flash, .fresh { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ticket, .iconbtn { transition: none; } }
 
 /* Readout */
 .readout { font-size: 17px; line-height: 1.8; color: var(--ink-soft); padding: 16px 20px; }
@@ -151,8 +136,6 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .rows { display: grid; }
 .row { padding: 6px; min-height: 50px; border-bottom: 1px dashed var(--rule); }
 .row:hover { background: var(--panel-2); }
-.row.flash { animation: flash 1.4s ease-out; }
-@keyframes flash { from { background: var(--marker); } to { background: transparent; } }
 .who { display: flex; align-items: stretch; min-width: 0; }
 .cords { display: flex; flex: none; align-self: stretch; margin: -6px 0; }
 .cords span { width: 16px; position: relative; flex: none; }
@@ -183,6 +166,36 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .ago { font-size: 12px; color: var(--muted); }
 .group-label { font-family: "Caveat", cursive; font-weight: 700; font-size: 21px; color: var(--accent-ink); padding: 16px 6px 2px; border-top: 2px solid var(--border); margin-top: 8px; }
 .empty { font-family: "Caveat", cursive; font-size: 22px; color: var(--muted); padding: 18px 6px; }
+
+.lin-tl { position: relative; height: 18px; border: 2px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
+.lin-tl .grid0 { position: absolute; inset: 0; background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: calc(100% / 12) 100%; }
+.lseg { position: absolute; top: 3px; bottom: 3px; border: 1.5px solid var(--border); border-radius: 2px; }
+.lseg.run { background: var(--segc, var(--m0)); opacity: .75; }
+.lseg.fail { background: var(--need); }
+.lseg.wait { background: repeating-linear-gradient(45deg, var(--need) 0 4px, transparent 4px 8px); opacity: .85; }
+.lseg.live { background: repeating-linear-gradient(45deg, var(--segc, var(--m0)) 0 7px, color-mix(in srgb, var(--segc, var(--m0)) 55%, white) 7px 14px); }
+.lnow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--need); }
+.lin-tile { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 2px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); box-shadow: 1px 1px 0 var(--shadow); font-weight: 900; font-size: 12px; }
+.lin-tile svg { width: 17px; height: 17px; fill: currentColor; }
+.lin-tile.claude { background: #f6ddd2; color: #a44730; }
+.lin-tile.codex { background: #e3e6e3; color: #111111; }
+.lin-tile.opencode { background: #e8e8e8; color: #1f1f1f; }
+.lin-tile.gemini { background: #e3def2; color: #5d437e; }
+.lin-tile.unknown { background: var(--panel-2); color: var(--muted); }
+.lin-tile.sm { width: 20px; height: 20px; }
+.lin-tile.sm svg { width: 12px; height: 12px; }
+.eat-ck { position: relative; width: 26px; height: 26px; flex: none; display: inline-block; }
+.eat-ck svg { width: 26px; height: 26px; display: block; }
+.eat-ck .bite { transform-box: fill-box; transform-origin: center; transform: scale(.7); animation: ckbite 2.8s ease-in-out infinite; }
+.eat-ck .b2 { animation-delay: .7s; }
+.eat-ck .b3 { animation-delay: 1.4s; }
+@keyframes ckbite { 0% { transform: scale(.55); } 30% { transform: scale(1.05); } 80% { transform: scale(1.12); } 100% { transform: scale(.55); } }
+.eat-ck .crumb { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #b07d4f; opacity: 0; animation: ckcrumb 2.8s ease-in infinite; }
+.eat-ck .c1 { left: 19px; top: 13px; }
+.eat-ck .c2 { left: 22px; top: 18px; animation-delay: .9s; }
+.eat-ck .c3 { left: 16px; top: 20px; animation-delay: 1.7s; }
+@keyframes ckcrumb { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 1; } 70% { opacity: 0; transform: translate(3px, 11px); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eat-ck .bite, .eat-ck .crumb { animation: none; } }
 
 /* The 5-hour plate */
 .window .hero { display: flex; align-items: baseline; gap: 2px 4px; flex-wrap: wrap; }
@@ -227,7 +240,6 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .k.other { background: var(--c2); }
 .feed li .what b { font-weight: 800; }
 .feed li .what .muted { font-size: 12px; }
-.feed li.fresh { animation: flash 1.8s ease-out; }
 
 /* Charts */
 .chart { position: relative; }
@@ -307,7 +319,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .mcol { min-width: 0; text-align: center; }
 .mcol .mbars { height: 40px; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-bottom: 2px solid var(--border); }
 .mcol .mbars i { display: block; width: 100%; border-top: 1px solid var(--panel); min-height: 1px; }
-.mcol .mlab { height: 12px; margin-top: 3px; font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.mcol .mlab { height: 14px; margin-top: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .mcol.today .mbars { border-bottom-color: var(--accent-ink); }
 .mcol.today .mlab { color: var(--accent-ink); font-weight: 800; }
 .mcol.zero .mbars { border-bottom-color: var(--rule); }
@@ -435,7 +447,7 @@ footer b { font-weight: 800; }
 .row[data-thread], .list li[data-thread], #ledger tr[data-thread], #days tr[data-thread] { cursor: pointer; }
 .list li[data-thread]:hover .lbl .nm em { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 #ledger tr[data-thread]:hover td:first-child, #days tr[data-thread]:hover td:nth-child(2) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
-#drill { position: fixed; inset: 0; z-index: 8; display: flex; justify-content: flex-end; background: rgba(34, 28, 44, .42); }
+#drill { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: rgba(34, 28, 44, .42); }
 #drill[hidden] { display: none; }
 #drill .sheet { width: min(620px, 100vw); height: 100%; overflow-y: auto; background: var(--panel); color: var(--ink); border-left: 2px solid var(--border); box-shadow: -8px 0 0 var(--shadow); padding: 26px 20px 28px; position: relative; overscroll-behavior: contain; }
 #drill .x { position: absolute; top: 12px; right: 14px; }
@@ -445,7 +457,8 @@ footer b { font-weight: 800; }
 #drill .aside { margin: 10px 0 0; font-size: 22px; transform: rotate(-1deg); transform-origin: left; display: block; }
 #drill h4 { font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--border); }
 #drill .sub2 { font-weight: 600; letter-spacing: 0; text-transform: none; margin-left: 6px; }
-#drill table { font-size: 13px; }
+#drill table { font-size: 13px; table-layout: fixed; }
+#drill :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 #drill td.l, #drill th.l { text-align: left; }
 #drill .st { font-size: 11px; font-weight: 800; }
 #drill .st.failed, #drill .st.interrupted { color: var(--need); } #drill .st.completed { color: var(--good); } #drill .st.running, #drill .st.waiting { color: var(--accent-ink); }
@@ -484,96 +497,631 @@ footer b { font-weight: 800; }
   .board-head span:nth-child(5), .board-head span:nth-child(6), .board-head span:nth-child(7),
   .row .ctx, .row .tok, .row .ago, .row .model .eff { display: none; }
   .row .now .line2 { display: none; }
-  .logo { width: 48px; height: 48px; }
-  .wordmark svg { height: 34px; }
-  .mast-right { margin-left: 0; }
-  .clock { display: none; }
   .dayrow, .daxis { grid-template-columns: 72px minmax(0, 1fr) 76px; gap: 8px; }
   .dsum .big { font-size: 20px; }
   .window .big { font-size: 54px; }
 }
 @media (forced-colors: active) { .lamp.on, .lamp.need { forced-color-adjust: none; } }
+/* Control room shell */
+[hidden] { display: none !important; }
+body { --rail: 268px; --top: 54px; --tabs: 0px; }
+body[data-route="agents"], body[data-route="spend"] { overflow: hidden; }
+html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
+.room-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
+.room-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 13px 10px; border-right: 1px solid var(--rule); background: var(--ground); }
+.room-brand { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 4px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.room-brand img { width: 43px; height: 43px; flex: none; }
+.room-brand-copy { display: grid; gap: 6px; min-width: 0; }
+.room-wordmark { display: block; width: 168px; max-width: 100%; height: auto; }
+.room-brand-tagline { font: 700 16px/1 "Caveat", cursive; color: var(--accent-ink); }
+.room-nav, .room-projects { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.room-link, .room-project { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 8px; color: var(--ink-soft); background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; text-decoration: none; font-size: 13px; font-weight: 700; }
+a.room-link, .room-project { cursor: pointer; }
+a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--ink); }
+.room-link[aria-current="page"], .room-project[aria-current="true"] { background: var(--panel-2); border-color: var(--rule); color: var(--ink); }
+.room-link[aria-disabled="true"] { color: var(--muted); }
+.room-link svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.room-link small { margin-left: auto; font-size: 10px; }
+.room-projects { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; scrollbar-width: thin; min-height: 0; }
+.room-projects h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin: 0 8px 5px; color: var(--ink-soft); }
+.room-project-list, #quietRail { display: grid; gap: 3px; }
+#quietRail summary { padding: 7px 8px; color: var(--ink-soft); cursor: pointer; font-size: 12px; }
+.room-project { padding-block: 6px; }
+.room-project .lamp { width: 8px; height: 8px; border-width: 1px; }
+.room-project-name, .room-truncate { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.room-main { min-width: 0; }
+.room-top { height: var(--top); padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); background: var(--ground); }
+.room-summary, .room-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.room-summary span { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.room-summary [data-urgent] b { color: var(--need); }
+.room-actions .iconbtn { box-shadow: none; border-width: 1px; font-size: 11px; line-height: 1; padding: 5px 7px; }
+.room-actions .demo-tag { padding: 2px 5px; font-size: 9px; border-width: 1px; box-shadow: none; white-space: nowrap; }
+.room-mobile-brand { display: none; }
+.room-page { min-width: 0; }
+.room-page h1 { font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
+.now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
+.now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
+#status { color: var(--ink-soft); font-size: 11px; }
+.now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
+.now-stack { display: grid; gap: 14px; min-width: 0; }
+.room-panel { min-width: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; }
+.now-panel { padding: 12px 14px; }
+.room-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; min-width: 0; }
+.room-heading h2, .agent-detail h3 { margin: 0; font-family: "Archivo", sans-serif; color: var(--ink); font-size: 14px; font-weight: 850; line-height: 1.2; transform: none; }
+.room-heading .ticket { margin: 0; padding: 5px 7px 4px; font-size: 11px; border-width: 1px; box-shadow: 2px 2px 0 var(--shadow); }
+.room-heading .iconbtn { box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
+.room-empty { margin: 6px 0 1px; color: var(--ink-soft); font-size: 13px; }
+.attention-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 228px; overflow: auto; scrollbar-width: thin; padding: 2px; }
+.attention-list:empty { display: none; }
+.attention-card { display: flex; align-items: flex-start; min-width: 0; border: 1px solid var(--rule); border-left: 2px solid var(--need); border-radius: 3px; background: var(--panel-2); }
+.attention-card:hover { border-color: var(--need); }
+.attention-ticket { display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); }
+.attention-menu { flex: none; align-self: center; margin-right: 4px; }
+.attention-menu summary { display: grid; place-items: center; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
+.attention-menu summary:hover, .attention-menu[open] { background: var(--panel); }
+.attention-menu a, .attention-menu button { display: block; padding: 4px; color: var(--ink); font: inherit; font-size: 11px; }
+.attention-menu button { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.attention-menu button:hover { text-decoration: underline; }
+.attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
+.attention-name { color: var(--ink); font-weight: 800; font-size: 12px; }
+.attention-notice { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.project-lanes { display: grid; gap: 0; max-height: min(50vh, 520px); overflow: auto; scrollbar-width: thin; padding-inline-end: 4px; }
+.project-lane { min-width: 0; padding-block: 3px; border-bottom: 1px solid var(--rule); }
+.project-lane:last-child { border-bottom: 0; }
+.project-lane h3 { margin: 2px 0 3px; font: 800 12px/1.2 "Archivo", sans-serif; color: var(--ink-soft); transform: none; }
+.work-path { display: flex; align-items: center; min-width: 0; gap: 5px; margin-block: 2px; min-height: 23px; }
+.work-path a { display: flex; flex: 1; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; font-weight: 750; }
+.work-path a:hover, .agent-crumb a:hover { text-decoration: underline; }
+.work-helper { padding-inline-start: 19px; }
+.work-path .work-idle { color: var(--ink-soft); }
+.work-cookie, .work-state { flex: none; }
+.work-state { color: var(--ink-soft); font-size: 11px; font-weight: 500; }
+.work-path .eat-ck, .work-path .eat-ck svg { width: 19px; height: 19px; }
+.work-path .crumb { display: none; }
+.work-meta { display: flex; align-items: baseline; gap: 5px; flex: 0 0 auto; min-width: 0; max-width: 66%; }
+.work-step { min-width: 0; color: var(--ink-soft); font-weight: 500; }
+.work-title { flex: 0 1 auto; }
+.work-path:has(.work-step) .work-title { max-width: 70%; }
+.quiet-projects { margin-top: 6px; color: var(--ink-soft); font-size: 12px; }
+.quiet-projects summary { cursor: pointer; padding-block: 3px; }
+.quiet-projects ul { list-style: none; padding: 2px 0 0; margin: 0; max-height: 100px; overflow: auto; }
+.quiet-projects li { padding-block: 2px; overflow-wrap: anywhere; }
+.room-recent ol { max-height: 430px; margin-top: 0; }
+.room-recent li { grid-template-columns: 37px 8px minmax(0, 1fr); gap: 5px; padding: 5px 1px; font-size: 12px; overflow-wrap: anywhere; }
+.room-recent li .time { font-size: 10px; color: var(--ink-soft); }
+.room-recent li .k { width: 7px; height: 7px; }
+.room-recent li .what .muted { font-size: 11px; color: var(--ink-soft); }
+.room-recent .seg button { padding: 3px 6px; font-size: 10px; }
+.room-today { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 44px; margin-top: auto; padding: 9px 14px; }
+.room-today h2 { font-family: "Caveat", cursive; color: var(--accent-ink); line-height: 1; font-size: 23px; margin: 0; }
+.today-providers { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
+.today-provider { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); }
+.today-provider b { color: var(--ink); }
+.agents-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 16px 20px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
+.agent-split { display: grid; grid-template-columns: minmax(270px, .86fr) minmax(0, 1.4fr); gap: 12px; min-height: 0; }
+.agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
+.agent-controls label { display: grid; min-width: 0; gap: 3px; color: var(--ink-soft); font-size: 11px; font-weight: 750; }
+.agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
+.agent-controls input::placeholder { color: var(--ink-soft); opacity: 1; }
+.agent-controls select { text-overflow: ellipsis; }
+.agent-tabs { justify-self: start; }
+.agent-list { position: relative; min-height: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; scrollbar-gutter: stable; }
+.agent-list-content { position: relative; }
+.agent-line { position: absolute; left: 0; right: 0; height: 43px; display: flex; align-items: center; gap: 5px; padding: 0 8px; border-bottom: 1px solid var(--rule); }
+.agent-line.heading { color: var(--ink-soft); font-size: 11px; font-weight: 850; padding-inline: 12px; background: var(--ground); }
+.agent-row { flex: 1; min-width: 0; height: 100%; display: grid; align-items: center; grid-template-columns: 20px 20px minmax(0, 1fr) auto auto; gap: 6px; padding: 0 3px; background: transparent; border: 0; color: var(--ink); text-decoration: none; cursor: pointer; text-align: left; }
+.agent-row .eat-ck, .agent-row .eat-ck svg { width: 20px; height: 20px; }
+.agent-row .eat-ck .bite { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-line:nth-child(-n+6) .eat-ck .bite { animation: ckbite 2.8s ease-in-out 3; }
+}
+.agent-row .crumb { display: none; }
+.agent-line:has(.agent-row:hover), .agent-line:has(.agent-row[aria-selected="true"]) { background: var(--panel-2); }
+.agent-line:has(.agent-row[aria-selected="true"]) { box-shadow: inset 3px 0 var(--accent-ink); }
+.agent-list:focus-visible .agent-line:has(.agent-row[data-cursor]) { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.agent-row .agent-name { font-weight: 750; font-size: 13px; }
+.agent-row[data-ancestor] .agent-name { color: var(--ink-soft); font-weight: 550; }
+.agent-row .agent-status, .agent-row .agent-time { font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
+.agent-row .agent-status.waiting, .agent-row .agent-status.failed { color: var(--need); }
+.agent-list-empty { padding: 8px 12px; }
+.agent-fold, #closeAgent { flex: none; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel-2); cursor: pointer; padding: 2px 6px; }
+.agent-fold:hover, #closeAgent:hover { border-color: var(--ink-soft); }
+.agent-detail { padding: 14px 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#closeAgent, #agentVeil { display: none; }
+.agent-crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 5px; font-size: 11px; color: var(--ink-soft); margin-bottom: 12px; overflow-wrap: anywhere; }
+.agent-crumb a { color: inherit; }
+.agent-detail-head { display: flex; align-items: flex-start; gap: 10px; }
+.agent-detail-head .lin-tile { width: 35px; height: 35px; }
+.agent-detail-head h2 { margin: 0 0 2px; font-size: 21px; line-height: 1.16; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.agent-detail-head p, .agent-meta { margin: 0; font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.agent-meta { margin: 9px 0 0; display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.agent-meta strong { color: var(--ink); }
+.agent-meta strong.waiting, .agent-meta strong.failed { color: var(--need); }
+.agent-detail-section { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.agent-token-numbers { display: flex; flex-wrap: wrap; gap: 5px 21px; margin: 4px 0; color: var(--ink-soft); font-size: 12px; }
+.agent-token-numbers b { color: var(--ink); font-size: 19px; }
+.splitbar { display: flex; height: 8px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: var(--meter-track); }
+.splitbar i { flex: none; }
+.agent-axis { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; color: var(--ink-soft); }
+.agent-detail .lin-tl { margin-top: 7px; height: 13px; border: 1px solid var(--rule); }
+.agent-detail .lseg.live { animation: none; }
+.agent-helpers { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 5px; font-size: 12px; text-align: left; }
+.agent-helpers th, .agent-helpers td { padding: 4px 3px; border-bottom: 1px solid var(--rule); }
+.agent-helpers th { font-size: 10px; color: var(--ink-soft); }
+.agent-helpers th:first-child { width: 49%; }
+.agent-helpers th:nth-child(2) { width: 19%; }
+.agent-helpers td:not(:first-child) { color: var(--ink-soft); font-size: 11px; overflow-wrap: anywhere; }
+.agent-helpers a { display: flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+.agent-helpers tbody tr { cursor: pointer; }
+.agent-helpers tr:hover td { background: var(--panel-2); }
+.agent-helper-more { padding: 5px 0 0; margin-top: 5px; cursor: pointer; color: var(--accent-ink); }
+.agent-drill { margin-top: 15px; }
+.agent-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
+.agent-actions .iconbtn { margin: 0; }
+.agent-summary { color: var(--ink); font-size: 13px; margin: 9px 0 4px; }
+.agent-token-numbers small { display: block; color: var(--ink-soft); }
+.agent-milestones { margin: 7px 0 0; padding-inline-start: 18px; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; }
+.agent-milestones li { padding: 3px 0; }
+.agent-milestones time { color: var(--ink); font-variant-numeric: tabular-nums; }
+.prs-page { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 13px; height: calc(100dvh - var(--top) - var(--tabs)); padding: 20px 22px 18px; }
+.prs-groups { min-height: 0; overflow: auto; scrollbar-width: thin; }
+.prs-group { margin-bottom: 12px; padding: 12px 14px; }
+.prs-group h2 { margin: 0 0 9px; font: 800 15px/1.25 "Archivo", sans-serif; overflow-wrap: anywhere; }
+.prs-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 112px minmax(0, .9fr); gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.prs-row strong, .prs-repo { overflow-wrap: anywhere; }
+.prs-repo, .prs-state { display: block; color: var(--ink-soft); font-size: 12px; }
+.prs-state[data-state="open"] { color: var(--accent-ink); font-weight: 750; }
+.prs-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.prs-actions a, .agent-prs a { color: var(--accent-ink); }
+.agent-prs { list-style: none; margin: 5px 0 0; padding: 0; }
+.agent-prs li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rule); padding: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
+.room-pr-badge { color: var(--accent-ink); font-size: 11px; font-weight: 750; white-space: nowrap; }
+@media (max-width: 690px) {
+  .prs-page { padding: 12px 9px; }
+  .prs-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 5px; }
+  .prs-row > :is(:first-child, .prs-actions) { grid-column: 1 / -1; }
+}
+.spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
+.spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
+.spend-tabs { flex: none; flex-wrap: wrap; max-width: 100%; }
+.spend-tabs a { flex: none; padding: 5px 11px; color: var(--ink-soft); background: var(--panel); text-decoration: none; white-space: nowrap; font-size: 12px; font-weight: 700; }
+.spend-tabs a + a { border-left: 2px solid var(--border); }
+.spend-tabs a[aria-selected="true"] { background: var(--c4); color: var(--chip-ink); font-weight: 850; }
+.spend-tabs a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.spend-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 12px; }
+.spend-panel { min-width: 0; display: grid; align-content: start; gap: 12px; }
+.spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+.spend-page .col, .spend-page .side { display: contents; }
+.spend-page .window { grid-column: 1; grid-row: 1; }
+.spend-page .spark-plate { grid-column: 2; grid-row: 1; }
+.spend-page .board-plate { grid-column: 1 / -1; }
+.spend-page .board-plate .filter { margin: 0; }
+.spend-page .board-plate .filter::placeholder { color: var(--ink-soft); opacity: 1; }
+.spend-page .ticket { margin-top: -22px; }
+.spend-page .chart svg { max-width: 100%; }
+.spend-page footer span { white-space: normal; }
+.spend-page .when-inner { min-width: 0; }
+.spend-page .when-row { grid-template-columns: minmax(78px, min(24%, 168px)) minmax(0, 1fr); }
+.spend-page .projects table { min-width: 0; }
+.spend-page .projects th:first-child { width: 22%; }
+.spend-page .projects .spark { max-width: 100%; }
+.spend-page .bill th:first-child { width: 29%; }
+.spend-page .tablewrap table { table-layout: fixed; }
+.spend-page .tablewrap :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.spend-page .tablewrap { max-width: 100%; }
+.spend-page .chart-head, .spend-page .chart-head > * { min-width: 0; }
+.spend-page .readout strong { color: var(--ink); }
+.spend-page :is(.empty, footer, #banner) { overflow-wrap: anywhere; }
+@media (max-width: 1190px) {
+  .now-grid { grid-template-columns: minmax(0, 1.46fr) minmax(245px, 1fr); }
+}
+@media (max-width: 1100px) {
+  body { --rail: 56px; }
+  .room-rail { padding-inline: 5px; gap: 12px; }
+  .room-brand, .room-link, .room-project { justify-content: center; }
+  .room-brand { padding-inline: 0; }
+  .room-brand img { width: 33px; height: 33px; }
+  .room-brand-copy { display: none; }
+  .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-projects { display: none; }
+  .now-project-picker { display: block; margin-left: auto; }
+  #clearProject { display: none; }
+}
+@media (max-width: 850px) {
+  .spend-head { flex-wrap: wrap; }
+  .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
+  .spend-page .spark-plate, .spend-page .window { grid-column: 1; grid-row: auto; }
+  .spend-page .window { order: -2; }
+  .spend-page .spark-plate { order: -1; }
+  .agent-split { grid-template-columns: minmax(245px, .85fr) minmax(0, 1fr); gap: 8px; }
+  .agent-row .agent-time { display: none; }
+  .spend-page .tablewrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .spend-page .tablewrap :is(table, tbody, tfoot) { display: block; }
+  .spend-page .tablewrap tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .spend-page .tablewrap td { display: block; padding: 3px 4px; border: 0; min-width: 0; text-align: left; }
+  .spend-page .tablewrap td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
+  .spend-page .tablewrap td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
+  .spend-page .when-axis .a-ticks span:not(:first-child):not(:last-child):nth-child(even) { display: none; }
+  .spend-page :is(.board-head, .board-plate .row) { grid-template-columns: 12px minmax(0, 1fr) 84px 92px; }
+  .spend-page .board-head span:nth-child(n+5), .spend-page .board-plate .row :is(.ctx, .tok, .ago) { display: none; }
+}
+@media (max-width: 690px) {
+  body { --rail: 0px; --top: 46px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
+  .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
+  .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border: 0; border-top: 1px solid var(--rule); padding: 0 5px env(safe-area-inset-bottom); }
+  .room-brand, .room-projects { display: none; }
+  .room-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; height: 100%; }
+  .room-link { display: flex; flex-direction: column; gap: 3px; padding: 3px; font-size: 10px; justify-content: center; }
+  .room-link span { position: static; width: auto; height: auto; clip-path: none; }
+  .room-link[aria-disabled="true"] span { font-size: 9px; }
+  .room-link small { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-size: 8px; line-height: 1; }
+  .room-top { padding-inline: 9px; gap: 7px; }
+  .room-mobile-brand { display: flex; flex: none; }
+  .room-mobile-brand img { width: 24px; height: 24px; }
+  .room-summary, .room-actions { gap: 6px; }
+  .room-summary span { font-size: 10px; }
+  .room-summary b { font-size: 12px; }
+  .room-actions .iconbtn { font-size: 10px; padding: 5px; }
+  .room-top #notifyBtn { display: none; }
+  .spend-page .board-head { display: none; }
+  .spend-page .board-plate .row { grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 8px; row-gap: 4px; }
+  .spend-page .board-plate .row .who { grid-column: 2 / -1; }
+  .spend-page .board-plate .row .model { grid-column: 2; }
+  .spend-page .board-plate .row .cords { margin: 0; }
+  .spend-page .board-plate .row .cords span { width: 10px; }
+  .spend-page .board-plate .row .cords span:nth-child(n+2):not(:last-child) { display: none; }
+  .spend-page .board-plate .row .cords span::before, .spend-page .board-plate .row .cords span::after { left: 0; }
+  .spend-page .board-plate .row .cords .elbow::after { width: 7px; }
+  .spend-page .board-plate .row .t { white-space: normal; overflow-wrap: anywhere; }
+  .now-page { height: calc(100dvh - var(--top) - var(--tabs)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 9px 14px; gap: 11px; }
+  .room-page h1 { font-size: 22px; }
+  .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .now-stack { gap: 10px; }
+  .room-recent ol { max-height: 155px; padding-inline-end: 9px; scrollbar-gutter: stable; }
+  .now-panel, .room-today { padding: 8px 9px; }
+  .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
+  .work-path { margin-block: 4px; }
+  .work-path a { flex-wrap: wrap; }
+  .work-path .work-meta { flex: 0 1 auto; max-width: 100%; }
+  .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .agent-helpers a .room-truncate { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .spend-page { padding-inline: 11px; }
+  .spend-tabs a { padding: 5px 8px; font-size: 11px; }
+  .agents-page { padding: 11px 8px 8px; gap: 8px; }
+  .agent-split { grid-template-columns: minmax(0, 1fr); }
+  .agent-row .agent-time { display: inline; }
+  .agent-detail { display: none; position: fixed; z-index: 11; inset: auto 0 0; max-height: 82dvh; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 20px var(--shadow); }
+  .agents-page[data-sheet] .agent-detail { display: block; }
+  .agents-page[data-sheet] #closeAgent { display: block; margin: 0 0 7px auto; }
+  .agents-page[data-sheet] #agentVeil { position: fixed; inset: 0; z-index: 10; border: 0; background: #120c1bc0; display: block; }
+}
+@media (max-width: 360px) {
+  .room-actions .demo-tag { display: none; }
+  .room-top { padding-inline: 6px; gap: 5px; }
+  .room-summary, .room-actions { gap: 5px; }
+  .room-summary { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
+  .agent-row .agent-time { display: none; }
+}
+
+/* Control Board: a read only view of agent work in one scrollable viewport. */
+.board-page { height: calc(100dvh - var(--top)); min-height: 0; padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 9px; }
+.board-notice { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.board-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.board-window-wrap { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.board-window-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.board-stages { display: none; }
+.board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.board-colheads { position: sticky; top: 0; z-index: 2; border: 1px solid transparent; border-bottom-color: var(--rule); background: var(--ground); }
+.board-colheads span { min-width: 0; padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
+#boardLanes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: 3px; }
+#boardProjects { display: grid; gap: 8px; margin-top: 8px; }
+.board-lane { min-width: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
+.board-lane > summary[data-board-lane] { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; cursor: pointer; list-style: none; }
+.board-lane > summary[data-board-lane]::-webkit-details-marker { display: none; }
+.board-lane > summary[data-board-lane]::before { content: ""; flex: none; width: 0; height: 0; border-left: 6px solid var(--ink-soft); border-block: 4px solid transparent; transition: transform .15s; }
+.board-lane[open] > summary[data-board-lane]::before { transform: rotate(90deg); }
+.board-lane-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 850; color: var(--ink); }
+.board-lane-counts { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); }
+.board-cells { border-top: 1px solid var(--rule); }
+.board-cell { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 8px 8px 10px; }
+.board-cell + .board-cell, .board-colheads span + span { border-inline-start: 2px solid var(--rule); }
+.board-cell-empty { font-size: 11px; color: var(--muted); }
+.board-card { display: grid; gap: 4px; min-width: 0; padding: 7px 8px; border: 1px solid var(--rule); border-left: 3px solid var(--board-tint, var(--c0)); border-radius: 3px; background: var(--panel-2); color: var(--ink); text-decoration: none; }
+.board-card[data-status="working"] { --board-tint: var(--c4); }
+.board-card[data-status="waiting"] { --board-tint: var(--c1); }
+.board-card[data-status="review"] { --board-tint: var(--c0); }
+.board-card[data-status="done"] { --board-tint: var(--c3); }
+.board-card[data-status="error"] { --board-tint: var(--m1); }
+.board-card:hover { border-color: var(--ink-soft); background: var(--panel); }
+.board-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.board-card-top .lin-tile { width: 20px; height: 20px; }
+.board-card-top .lin-tile svg { width: 12px; height: 12px; }
+.board-state { flex: none; display: inline-flex; align-items: center; }
+.board-state .eat-ck, .board-state .eat-ck svg { width: 18px; height: 18px; }
+.board-state .eat-ck .bite { animation: none; }
+.board-state .crumb { display: none; }
+.board-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; font-weight: 750; line-height: 1.25; }
+.board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 10.5px; color: var(--ink-soft); }
+.board-card-reason { color: var(--ink-soft); font-size: 11px; }
+.board-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-tokens { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
+.board-pr { border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; background: var(--panel); color: var(--accent-ink); white-space: nowrap; }
+.board-ago { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.board-more { justify-self: start; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); color: var(--ink-soft); font: inherit; font-size: 11px; padding: 3px 7px; cursor: pointer; }
+.board-more:hover { border-color: var(--ink-soft); }
+.board-loading { padding: 16px 4px; }
+@media (max-width: 690px) {
+  .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
+  .board-stages { display: inline-flex; }
+  .board-stages button { padding: 4px 7px; font-size: 11px; }
+  .board-colheads { display: none; }
+  .board-cells { grid-template-columns: minmax(0, 1fr); border-top-width: 2px; }
+  .board-cell { display: none; }
+  .board-cell + .board-cell { border-inline-start: 0; }
+  .board-page[data-board-stage="working"] .board-cell[data-stage="working"],
+  .board-page[data-board-stage="waiting"] .board-cell[data-stage="waiting"],
+  .board-page[data-board-stage="review"] .board-cell[data-stage="review"],
+  .board-page[data-board-stage="done"] .board-cell[data-stage="done"],
+  .board-page[data-board-stage="error"] .board-cell[data-stage="error"] { display: grid; }
+  .board-lane-counts { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .board-lane > summary[data-board-lane]::before { transition: none; } }
+
 </style>
 </head>
 <body>
-<div class="chassis">
-  <div class="banner" id="banner" hidden></div>
-  <header class="masthead">
-    <div class="brand">
-      <img class="logo light-only" src="/assets/logo.png" alt="" width="68" height="68">
-      <img class="logo dark-only" src="/assets/logo-dark.png" alt="" width="68" height="68">
-      <div>
-        <h1 class="wordmark" id="wordmark" aria-label="Who Ate My Tokens?">Who Ate My Tokens?</h1>
-        <div class="tagline">your agents, caught snacking live</div>
+<div class="room-shell">
+  <aside class="room-rail" id="roomRail">
+    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens?" title="Who Ate My Tokens?">
+      <img class="light-only" src="/assets/logo.png" alt="" width="43" height="43">
+      <img class="dark-only" src="/assets/logo-dark.png" alt="" width="43" height="43">
+      <span class="room-brand-copy" aria-hidden="true">
+        <svg class="room-wordmark" viewBox="0 0 114 33" width="168" height="49" aria-hidden="true">
+          <defs>
+            <image id="room-mark-light" href="/assets/wordmark.svg" width="108" height="33"/>
+            <image id="room-mark-dark" href="/assets/wordmark-dark.svg" width="108" height="33"/>
+          </defs>
+          <svg x="0" y="0" width="78" height="15" viewBox="0 0 78 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+          <svg x="0" y="18" width="24" height="15" viewBox="84 0 24 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+          <svg x="30" y="18" width="84" height="15" viewBox="0 18 84 15" overflow="hidden">
+            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
+          </svg>
+        </svg>
+        <span class="room-brand-tagline">your agents, caught snacking live</span>
+      </span>
+    </a>
+    <nav class="room-nav" aria-label="Dashboard">
+      <a class="room-link" href="#/now" data-route="now" title="Now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg><span>Now</span></a>
+      <a class="room-link" href="#/agents" data-route="agents" title="Agents"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2 16v-2a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2m1-12a2.5 2.5 0 0 1 0 5m1 2a3 3 0 0 1 4 3v2"/></svg><span>Agents</span></a>
+      <a class="room-link" href="#/spend" data-route="spend" title="Spend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/></svg><span>Spend</span></a>
+      <a class="room-link" href="#/prs" data-route="prs" title="Pull requests"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span></a>
+      <a class="room-link" href="#/board" data-route="board" title="Board"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span></a>
+    </nav>
+    <section class="room-projects" aria-labelledby="roomProjectsTitle">
+      <h2 id="roomProjectsTitle">Projects</h2>
+      <div class="room-project-list" id="roomProjectList"></div>
+    </section>
+  </aside>
+
+  <main class="room-main">
+    <header class="room-top" id="roomTop">
+      <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
+        <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
+        <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
+      </a>
+      <div class="room-summary" aria-label="Totals across all projects" title="Totals across all projects">
+        <span id="topAttention"><b>-</b> needs you</span>
+        <span id="topWorking"><b>-</b> working</span>
+        <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
       </div>
-    </div>
-    <div class="mast-right">
-      <div class="ticket live-ticket"><span class="lamp" id="hdrLamp" aria-hidden="true"></span><span id="status" aria-live="off">Connecting</span></div>
-      <span class="demo-tag" id="demoTag" hidden>demo data</span>
-      <div class="clock" id="clock"></div>
-      <button class="iconbtn" id="notifyBtn" type="button" hidden>Notify me</button>
-      <button class="iconbtn" id="themeBtn" type="button">Light</button>
-    </div>
-  </header>
+      <div class="room-actions">
+        <span class="demo-tag" id="demoTag" hidden>Demo</span>
+        <button class="iconbtn" id="notifyBtn" type="button" hidden>Notify me</button>
+        <button class="iconbtn" id="themeBtn" type="button">Dark</button>
+      </div>
+    </header>
 
-  <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+    <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle">
+      <div class="now-head">
+        <h1 id="nowTitle">Now</h1>
+        <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
+        <span id="status" role="status">Connecting</span>
+      </div>
+      <p class="room-empty" id="nowScope" hidden>Project filter applies to Running now. Totals, Needs you and Recent cover all projects.</p>
+      <div class="banner" id="banner" hidden></div>
+      <div class="now-grid">
+        <div class="now-stack">
+          <section class="room-panel now-panel" id="attentionBar" aria-labelledby="attentionTitle">
+            <div class="room-heading">
+              <h2 id="attentionTitle">Needs you</h2>
+              <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
+            </div>
+            <p class="room-empty" id="attentionEmpty" tabindex="-1">Checking for requests</p>
+            <div class="attention-list" id="attentionTickets"></div>
+          </section>
+          <section class="room-panel now-panel" aria-labelledby="runningTitle">
+            <div class="room-heading">
+              <h2 id="runningTitle">Running now</h2>
+              <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
+            </div>
+            <div id="runningProjects"><p class="room-empty">Reading T3 projects</p></div>
+          </section>
+        </div>
+        <section class="room-panel now-panel feed room-recent" aria-labelledby="h-feed">
+          <div class="room-heading">
+            <h2 id="h-feed">Recent</h2>
+            <div class="seg" id="feedFilters" role="group" aria-label="Recent activity filter">
+              <button type="button" data-f="key" aria-pressed="true">Milestones</button>
+              <button type="button" data-f="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+          <ol id="feed" aria-live="off"></ol>
+        </section>
+      </div>
+      <section class="room-panel room-today" aria-labelledby="todayTitle">
+        <h2 id="todayTitle">Today</h2>
+        <div class="today-providers" id="todayProviders"></div>
+      </section>
+    </section>
 
-  <main class="grid">
-    <div class="col">
-      <section class="plate big" aria-labelledby="h-board">
-        <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
-        <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
-        <div class="rows" id="board" role="list"></div>
-        <div class="rows" id="outside" role="list"></div>
-      </section>
-      <section class="plate" aria-labelledby="h-spark">
-        <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
-        <div class="chart" id="spark"></div>
-      </section>
-    </div>
-    <aside class="side">
-      <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
-      <section class="plate feed" aria-labelledby="h-feed">
-        <div class="feed-head">
-          <h2 class="ticket t-rose" id="h-feed">Crumbs</h2>
-          <div class="seg" role="group" aria-label="Feed filter">
-            <button type="button" data-f="all" aria-pressed="true">All</button>
-            <button type="button" data-f="key" aria-pressed="false">Milestones</button>
+    <section class="room-page agents-page" id="agentsPage" aria-labelledby="agentsTitle" hidden>
+      <h1 id="agentsTitle">Agents</h1>
+      <div class="agent-split">
+        <section class="room-panel agent-browser" id="agentBrowser" aria-label="Browse agents">
+          <div class="agent-controls">
+            <label for="agentFamily">Family<select id="agentFamily"><option>Loading families</option></select></label>
+            <label for="agentSearch">Search by title<input type="search" id="agentSearch" placeholder="Search agents" autocomplete="off"></label>
+            <div class="seg agent-tabs" role="group" aria-label="Agent activity">
+              <button type="button" data-agent-view="running" aria-pressed="true">Running</button>
+              <button type="button" data-agent-view="history" aria-pressed="false">History</button>
+            </div>
+          </div>
+          <div class="agent-list" id="agentList" role="listbox" aria-label="Agents in this family" tabindex="0">
+            <div class="agent-list-content" id="agentListContent"></div>
+            <p class="room-empty agent-list-empty" id="agentListEmpty">Loading family</p>
+          </div>
+        </section>
+        <div id="agentVeil" aria-hidden="true"></div>
+        <section class="room-panel agent-detail" id="agentDetail" aria-label="Agent details">
+          <button id="closeAgent" type="button" aria-label="Close agent details">Close</button>
+          <div id="agentDetailBody"><p class="room-empty">Select an agent to see its activity.</p></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
+      <header class="now-head"><h1 id="prsHeading">Pull requests</h1></header>
+      <div class="prs-groups" id="prsGroups" tabindex="0" aria-label="Pull requests by project">
+        <p class="room-empty">Reading recorded pull requests</p>
+      </div>
+    </section>
+
+    <section class="room-page board-page" id="boardPage" aria-labelledby="boardTitle" hidden>
+      <h1 id="boardTitle">Board</h1>
+      <p class="board-notice">Read only. Moves by itself as your agents work.</p>
+      <div class="board-controls">
+        <div class="board-window-wrap">
+          <span class="board-window-label" id="boardWindowLabel">Show</span>
+          <div class="seg board-window" role="group" aria-labelledby="boardWindowLabel">
+            <button type="button" data-board-window="today" aria-pressed="true">Today</button>
+            <button type="button" data-board-window="week" aria-pressed="false">Seven days</button>
           </div>
         </div>
-        <ol id="feed" aria-live="off"></ol>
-      </section>
-    </aside>
+        <div class="seg board-stages" role="group" aria-label="Board column">
+          <button type="button" data-board-stage="working" aria-pressed="true">Working</button>
+          <button type="button" data-board-stage="waiting" aria-pressed="false">Waiting</button>
+          <button type="button" data-board-stage="review" aria-pressed="false">Review</button>
+          <button type="button" data-board-stage="done" aria-pressed="false">Done</button>
+          <button type="button" data-board-stage="error" aria-pressed="false">Error</button>
+        </div>
+      </div>
+      <div class="board-lanes" id="boardLanes" aria-label="Agent work by project">
+        <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
+        <div id="boardProjects"></div>
+      </div>
+    </section>
+
+    <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
+      <div class="spend-head">
+        <h1 id="spendTitle">Spend</h1>
+        <nav class="tabs spend-tabs" role="tablist" id="spendTabs" aria-label="Spend sections">
+          <a role="tab" id="spend-tab-overview" href="#/spend/overview" data-spend-tab="overview" aria-selected="true" tabindex="0">Overview</a>
+          <a role="tab" id="spend-tab-live" href="#/spend/live" data-spend-tab="live" aria-selected="false" tabindex="-1">Live</a>
+          <a role="tab" id="spend-tab-days" href="#/spend/days" data-spend-tab="days" aria-selected="false" tabindex="-1">Days</a>
+          <a role="tab" id="spend-tab-when" href="#/spend/when" data-spend-tab="when" aria-selected="false" tabindex="-1">When</a>
+          <a role="tab" id="spend-tab-diet" href="#/spend/diet" data-spend-tab="diet" aria-selected="false" tabindex="-1">Diet</a>
+          <a role="tab" id="spend-tab-projects" href="#/spend/projects" data-spend-tab="projects" aria-selected="false" tabindex="-1">Projects</a>
+          <a role="tab" id="spend-tab-ledger" href="#/spend/ledger" data-spend-tab="ledger" aria-selected="false" tabindex="-1">Ledger</a>
+        </nav>
+      </div>
+      <div class="spend-body" id="spendBody">
+        <div class="spend-panel" id="spendOverview" data-spend-tab="overview" role="tabpanel" aria-labelledby="spend-tab-overview">
+          <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+          <div class="grid">
+            <div class="col">
+              <section class="plate spark-plate" aria-labelledby="h-spark">
+                <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
+                <div class="chart" id="spark"></div>
+              </section>
+            </div>
+            <aside class="side">
+              <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
+            </aside>
+          </div>
+          <section class="weekbox" id="weekBox" aria-label="The week so far"></section>
+          <footer id="foot"></footer>
+        </div>
+        <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
+          <section class="plate big board-plate" aria-labelledby="h-board">
+            <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
+            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
+            <div class="rows" id="board" role="list"></div>
+            <div class="rows" id="outside" role="list"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendDays" data-spend-tab="days" role="tabpanel" aria-labelledby="spend-tab-days" hidden>
+          <section class="plate big" aria-labelledby="h-days">
+            <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
+              <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
+            <div id="days"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendWhen" data-spend-tab="when" role="tabpanel" aria-labelledby="spend-tab-when" hidden>
+          <section class="plate when" aria-labelledby="h-when">
+            <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs"></div></div>
+            <div class="when-scroll"><div class="when-inner" id="when"></div></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendDiet" data-spend-tab="diet" role="tabpanel" aria-labelledby="spend-tab-diet" hidden>
+          <section class="plate diet" aria-labelledby="h-diet">
+            <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs"></div></div>
+            <div id="diet"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendProjects" data-spend-tab="projects" role="tabpanel" aria-labelledby="spend-tab-projects" hidden>
+          <section class="plate projects" aria-labelledby="h-projects">
+            <div class="chart-head"><h2 class="ticket t-sky" id="h-projects">Who ate it, by project</h2></div>
+            <div id="projects"></div>
+          </section>
+        </div>
+        <div class="spend-panel" id="spendLedger" data-spend-tab="ledger" role="tabpanel" aria-labelledby="spend-tab-ledger" hidden>
+          <section class="plate bill" aria-labelledby="h-ledger">
+            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs"></div></div></div>
+            <div id="ledger"></div>
+          </section>
+        </div>
+      </div>
+    </section>
   </main>
-
-  <section class="plate big" aria-labelledby="h-days">
-    <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
-      <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
-    <div id="days"></div>
-  </section>
-
-  <section class="plate when" aria-labelledby="h-when">
-    <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs"></div></div>
-    <div class="when-scroll"><div class="when-inner" id="when"></div></div>
-  </section>
-
-  <section class="plate diet" aria-labelledby="h-diet">
-    <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs"></div></div>
-    <div id="diet"></div>
-  </section>
-
-  <section class="plate projects" aria-labelledby="h-projects">
-    <div class="chart-head"><h2 class="ticket t-sky" id="h-projects">Who ate it, by project</h2></div>
-    <div id="projects"></div>
-  </section>
-
-  <section class="plate bill" aria-labelledby="h-ledger">
-    <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs"></div></div></div>
-    <div id="ledger"></div>
-  </section>
-
-  <footer id="foot"></footer>
 </div>
+<svg width="0" height="0" style="position:absolute;inset:0 auto auto 0" aria-hidden="true" focusable="false"><defs>
+  <!-- https://claude.com/icon.svg -->
+  <symbol id="logo-claude" viewBox="0 0 248 248">
+    <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
+  </symbol>
+  <!-- https://chatgpt.com/cdn/assets/sprites-shell-41232287.svg#sidebar-codex -->
+  <symbol id="logo-codex" viewBox="0 0 20 20">
+    <path d="M6.426 7.122a.665.665 0 0 1 .912.229l1.257 2.093c.205.343.205.771 0 1.114l-1.257 2.094a.665.665 0 0 1-1.14-.684L7.376 10l-1.18-1.967a.665.665 0 0 1 .229-.912M13.694 11.643a.665.665 0 0 1 0 1.33h-2.77a.665.665 0 0 1 0-1.33z"/>
+    <path fill-rule="evenodd" d="M7.578.961C9.262.51 10.753.998 11.9 2.055c1.585-.329 3.486.098 4.716 1.328a4.9 4.9 0 0 1 1.327 4.488 4.9 4.9 0 0 1-2.13 7.944 4.897 4.897 0 0 1-7.943 2.129 4.898 4.898 0 0 1-5.815-5.816 4.902 4.902 0 0 1 2.129-7.945A4.9 4.9 0 0 1 7.578.96m3.639 2.284c-.892-.943-2.005-1.344-3.295-.999a3.58 3.58 0 0 0-2.554 2.63l-.095.397-.398.094a3.575 3.575 0 0 0-1.63 6.081l.298.282-.117.392a3.575 3.575 0 0 0 4.45 4.451l.393-.117.282.297a3.574 3.574 0 0 0 6.08-1.629l.095-.398.397-.095a3.575 3.575 0 0 0 1.63-6.08l-.297-.281.117-.393a3.58 3.58 0 0 0-.897-3.554c-.95-.949-2.548-1.266-3.785-.897l-.393.117z" clip-rule="evenodd"/>
+  </symbol>
+  <!-- https://opencode.ai/brand/files/opencode-logo-transparent-light.svg -->
+  <symbol id="logo-opencode" viewBox="0 0 240 300">
+    <path d="M180 240H60V120H180V240Z" fill-opacity="0.2"/>
+    <path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z"/>
+  </symbol>
+  <!-- https://antigravity.google/assets/image/icons/sprite-icons.svg#antigravity -->
+  <symbol id="logo-antigravity" viewBox="0 -960 960 960">
+    <path d="M482.04-859.61Q557.08-860 597-803.84t70,127.77q25.23,61.92 49.23,137.5t50.93,151.03q26.3,72.47 57.65,137.05T897-139.62q6.46,8.08 6.46,16.96T897-107.69t-16.35,6.38t-17.1-6.11q-76.71-64.2-122.32-140.01T646.48-376.6q-34.64-38.4-74.56-61.21t-89.63-22.42q-49.72-0.38-89.89,22.42T317.82-376.6q-49.36,53.37-94.98,129.18T100.52-107.42q-7.21,6.42-16.91,6.11t-16.54-6.58q-6.46-5.88-6.27-14.77t6.65-16.96q40.46-45.92 71.81-110.69t57.65-137.24Q223.85-463 247.85-538.3t49.23-137.77q29.18-71.36 69.55-127.64t115.41-55.9Zm-87.46,93.88q-31.27,48.5-53.88,102.27q-35.31,81.54-60.92,169.19T222.31-326.61q24.73-33.65 48.21-62.32t48.87-51.52q36.15-31.54 75.31-48.35t87.35-16.81t87.35,16.81t75.69,48.35q25,22.85 48.48,51.52t48.21,62.32q-31.85-80-57.46-167.65T623.77-663.46q-23-53.77-54.27-102.27t-87.46-48.5t-87.46,48.5Z"/>
+  </symbol>
+</defs></svg>
+<p class="attention-notice" id="attentionNotice" aria-live="polite" aria-atomic="true"></p>
 <div id="drill" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="drillTitle" tabindex="-1">
     <button class="iconbtn x" id="drillClose" type="button" aria-label="Close thread details">Close</button>
@@ -585,8 +1133,15 @@ footer b { font-weight: 800; }
 <script>
 "use strict";
 // ------------------------------------------------------------------ state
-const S = { live: null, days: null, feed: new Map(), skew: 0, connected: false, lastMsg: 0,
-            feedFilter: "all", ledgerDay: 0, dietDay: 0, whenDay: 0, rawDays: "", sparkKey: "", fresh: new Set() };
+const S = { live: null, days: null, feed: new Map(), skew: 0, connected: false,
+            feedFilter: readPreference("wamt.recent") === "all" ? "all" : "key",
+            ledgerDay: 0, dietDay: 0, whenDay: 0, rawDays: "", sparkKey: "" };
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch (_) { /* Session state still works. */ }
+}
 const $ = (id) => document.getElementById(id);
 const now = () => Date.now() + S.skew;
 // ?demo loads the synthetic fixtures under /assets/demo/ instead of any live API.
@@ -626,7 +1181,6 @@ function ago(ms) {
 function off() { return (S.live && S.live.off) ?? -new Date().getTimezoneOffset(); }
 function local(ms) { return new Date(ms + off() * 60000); }
 function hhmm(ms) { const d = local(ms); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); }
-function hhmmss(ms) { const d = local(ms); return hhmm(ms) + ":" + String(d.getUTCSeconds()).padStart(2, "0"); }
 const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function dayParts(label) { const [y, m, d] = label.split("-").map(Number); const dt = new Date(Date.UTC(y, m - 1, d)); return { wd: WEEK[dt.getUTCDay()], short: WEEK[dt.getUTCDay()].slice(0, 3) + " " + d + " " + MON[m - 1] }; }
@@ -635,66 +1189,23 @@ function family(model) { model = model || ""; return model.includes("opus") ? 0 
 const FAM = ["Opus", "Sonnet", "Haiku", "Other", "GPT"];
 function modelName(m) {
   if (!m) return "Unknown";
-  const x = m.replace(/^claude-/, "").replace(/\[.*\]$/, "");
-  const p = x.split("-");
-  if (!m.startsWith("claude-")) {
-    // Other providers' models, e.g. a Codex subagent: "gpt-6.1-sol" reads "GPT 6.1 Sol".
-    return p.map((q) => (q === "gpt" ? "GPT" : q.charAt(0).toUpperCase() + q.slice(1))).join(" ");
+  const id = m.split("/").at(-1).replace(/\[.*\]$/, "");
+  const plain = id.replace(/^claude-/, "");
+  if (id.startsWith("claude-")) {
+    const [name, ...parts] = plain.split("-");
+    const version = parts.filter((part) => /^\d{1,2}$/.test(part)).join(".");
+    return name[0].toUpperCase() + name.slice(1) + (version ? " " + version : "");
   }
-  const name = p[0].charAt(0).toUpperCase() + p[0].slice(1);
-  const ver = p.slice(1).filter((q) => /^\d+$/.test(q)).join(".");
-  return ver ? name + " " + ver : name;
+  const free = /-free$/.test(plain);
+  const name = plain.replace(/-free$/, "").split(/[-_]/).filter(Boolean).map((part) =>
+    /^(gpt|glm|hy4|api)$/.test(part) ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1)).join(" ");
+  return (name || id) + (free ? " (free)" : "");
 }
 const sw = (fam) => `<i class="sw m${fam}" aria-hidden="true"></i>`;
 // A model as a sticker chip: the site's pastel fill, ink text.
 const COLD_TIP = "A request that rebuilt more than 50K tokens of cache because the cache had expired (over 5 min idle, or 60 min for 1-hour caching).";
 const chip = (model) => `<span class="chip c${family(model)}" title="${esc(model)}">${esc(modelName(model))}</span>`;
 
-// The wordmark, drawn in chunky pixels like the `clean` banner: a 5x7 grid
-// per letter, filled with a vertical gradient, with a hard ink shadow.
-const GLYPHS = {
-  W: ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
-  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-  O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-  Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-  "?": ["01110", "10001", "00001", "00010", "00100", "00000", "00100"],
-};
-function pixelWordmark(text) {
-  const rects = [];
-  let x = 0;
-  for (const ch of text) {
-    if (ch === " ") { x += 3; continue; }
-    const g = GLYPHS[ch];
-    if (!g) continue;
-    g.forEach((row, y) => {
-      // Merge runs of lit pixels in a row into one rect: no seams.
-      let run = -1;
-      for (let i = 0; i <= 5; i++) {
-        const on = i < 5 && row[i] === "1";
-        if (on && run < 0) run = i;
-        if (!on && run >= 0) { rects.push([x + run, y, i - run]); run = -1; }
-      }
-    });
-    x += 6;
-  }
-  // Two units per pixel keeps every edge, and the half-pixel shadow, on
-  // whole numbers, so crisp edges never round unevenly.
-  const w = x * 2, h = 7 * 2 + 1;
-  const body = (dx, dy, fill) => rects.map(([rx, ry, rw]) => `<rect x="${rx * 2 + dx}" y="${ry * 2 + dy}" width="${rw * 2}" height="2" style="fill:${fill}"/>`).join("");
-  return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="Who Ate My Tokens?">
-    <defs><linearGradient id="wm" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${h}">
-      <stop offset="0" style="stop-color:var(--w-top)"/><stop offset=".55" style="stop-color:var(--w-mid)"/><stop offset="1" style="stop-color:var(--w-bot)"/>
-    </linearGradient></defs>
-    <g>${body(1, 1, "var(--w-shadow)")}</g><g>${body(0, 0, "url(#wm)")}</g></svg>`;
-}
-$("wordmark").innerHTML = pixelWordmark("WHO ATE MY TOKENS?");
 const APPS = { t3: "T3", t3code: "T3 Code", desktop: "Claude Desktop", cli: "Claude CLI", sdk: "SDK", notetaker: "Note-taker", codex: "Codex", other: "Other" };
 const EP = { "t3-code": "T3 Code", "claude-desktop": "Claude Desktop", cli: "Claude CLI", "sdk-ts": "SDK" };
 const tokTotal = (t) => (t ? t.reduce((a, b) => a + b, 0) : 0);
@@ -788,9 +1299,9 @@ document.addEventListener("pointerleave", () => tip.classList.remove("show"));
     const next = isDark() ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("sb-theme", next); } catch (_) {}
-    label(); S.sparkKey = ""; renderSpark(); renderDays(true);
+    label(); redrawSpendCharts();
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); S.sparkKey = ""; renderSpark(); renderDays(true); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); redrawSpendCharts(); });
 })();
 
 // ------------------------------------------------------------------ header + readout
@@ -808,20 +1319,13 @@ function renderHeader() {
     banner.hidden = false;
     banner.textContent = "T3 changed some fields this dashboard reads, so some thread numbers may be wrong: " + h.warnings.join("; ") + ".";
   } else banner.hidden = true;
-  const live = L.threads.some((t) => t.run && t.run.status !== "waiting") || L.subs.some((s) => s.status === "running");
-  const need = L.today.waiting > 0;
-  $("hdrLamp").className = "lamp" + (need ? " need" : live ? " on" : "");
 }
 function renderStatus() {
-  const st = $("status");
-  if (!S.connected) { st.innerHTML = "Reconnecting to the dashboard"; return; }
-  const L = S.live; if (!L) return;
-  const ev = L.health.last_event;
-  const evtxt = ev ? "last T3 event <b>" + ago(now() - ev) + (now() - ev < 45000 ? "" : " ago") + "</b>" : "no T3 events yet";
-  st.innerHTML = "Live, updated <b>" + Math.max(0, Math.round((now() - S.lastMsg) / 1000)) + "s</b> ago, " + evtxt;
-  const c = $("clock");
-  const d = local(now());
-  c.innerHTML = `<span class="din">${hhmm(now())}</span>${WEEK[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
+  const status = $("status");
+  if (!S.connected) { setRoomText(status, S.live ? "Reconnecting" : "Connecting"); return; }
+  const health = S.live?.health;
+  setRoomText(status, DEMO ? "Demo data" : health?.t3 === "down" ? "T3 unavailable"
+    : health?.lineage_stale ? "Agent updates delayed" : "Live");
 }
 function renderReadout() {
   const L = S.live; if (!L) return;
@@ -829,7 +1333,8 @@ function renderReadout() {
   if (!L.health.tx_ready) { $("readout").textContent = "Reading today's transcripts"; return; }
   const n = (v) => `<span class="din num">${compact(v)}</span>`;
   const parts = [];
-  let first = `Today your agents ate ${n(t.output)} output tokens over ${n(t.calls)} requests (${n(t.tokens)} counting the cache), across <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  const estimate = S.days?.days?.[0]?.total?.w;
+  let first = `Claude Code and Codex transcripts recorded ${n(t.tokens)} tokens today, including ${n(t.output)} output tokens, across ${n(t.calls)} requests and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
   const ps = S.days ? paceStats(S.days.week, paceHourFrac(now(), off())) : null;
   if (ps) {
     const hh = esc(hhmm(now()));
@@ -842,6 +1347,7 @@ function renderReadout() {
     first += `; <span class="pace" data-tip="${esc(tip)}">${cmp} by ${hh}</span>`;
   }
   parts.push(first + ".");
+  if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices.`);
   if (L.health.t3 === "ok") parts.push(`T3 ran ${n(t.runs)} runs in ${n(t.threads)} threads and ${n(t.subagents)} subagents, and linked ${n(t.prs)} PRs.`);
   else parts.push("T3 thread data is unavailable right now.");
   if (t.hits) parts.push(`You reached the usage limit ${t.hits === 1 ? "once" : t.hits + " times"} today.`);
@@ -850,7 +1356,7 @@ function renderReadout() {
   if (t.subagents_live) live.push(`<span class="live-n">${t.subagents_live} subagent${t.subagents_live === 1 ? "" : "s"} working</span>`);
   if (t.waiting) live.push(`<span class="live-n" style="color:var(--need)">${t.waiting} waiting on you</span>`);
   parts.push(live.length ? "Right now: " + live.join(", ") + "." : "Nobody is eating right now.");
-  $("readout").innerHTML = parts.join(" ");
+  setRoomHtml($("readout"), parts.join(" "));
 }
 
 // ------------------------------------------------------------------ board
@@ -877,7 +1383,7 @@ function buildTree(L) {
     const a = activity(n);
     let live = a.live, ts = a.ts;
     for (const k of n.kids) { const s = score(k); live = Math.max(live, s.live ? 1 : 0, s.live); ts = Math.max(ts, s.ts); }
-    n._score = { live, ts };
+    n._score = { live, ts, ownLive: a.live };
     return n._score;
   };
   roots.forEach(score);
@@ -885,7 +1391,7 @@ function buildTree(L) {
   sort(roots);
   const out = [];
   const walk = (n, depth, trail, last) => {
-    out.push({ n, depth, trail, last });
+    out.push({ n, depth, trail, last, live: n._score.ownLive });
     n.kids.forEach((k, i) => walk(k, depth + 1, depth ? trail.concat([!last]) : trail, i === n.kids.length - 1));
   };
   roots.forEach((r) => walk(r, 0, [], true));
@@ -990,7 +1496,6 @@ function keyed(container, items) {
       el.dataset.key = it.key;
       el.setAttribute("role", "listitem");
       el.className = "row";
-      if (S.boardReady) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1300); }
     }
     el.classList.toggle("depth0", it.depth === 0);
     if (it.thread) { el.dataset.thread = it.thread; el.tabIndex = 0; } else { delete el.dataset.thread; el.removeAttribute("tabindex"); }
@@ -1022,12 +1527,20 @@ function filterTree(tree, q) {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    e.preventDefault(); f.focus();
+    if (ROOM.route?.name !== "spend") return;
+    e.preventDefault();
+    if (ROOM.route.tab !== "live") {
+      location.hash = "#/spend/live";
+      changeRoute();
+    }
+    f.focus();
   });
 })();
 function renderBoard() {
   const L = S.live; if (!L) return;
   const tree = filterTree(buildTree(L), S.boardQ || "");
+  // On a companion screen, put current work above the historical rows.
+  if (SHEET.matches && !S.boardQ) tree.sort((a, b) => b.live - a.live);
   const items = tree.map(({ n, depth, trail, last }) => (n.kind === "sub" ? subRow(n, depth, trail, last) : threadRow(n, depth, trail, last, L)));
   const board = $("board");
   if (!items.length && S.boardQ) board.innerHTML = `<div class="empty">No thread here matches "${esc(S.boardQ)}". Press Esc to clear.</div>`;
@@ -1063,12 +1576,11 @@ function renderBoard() {
     const box = outside.querySelector(".rowsbox") || (() => { const d = document.createElement("div"); d.className = "rowsbox"; outside.appendChild(d); return d; })();
     keyed(box, out);
   } else outside.innerHTML = "";
-  S.boardReady = true;
 }
 
 // ------------------------------------------------------------------ window
 // ------------------------------------------------------------------ calibration
-// The meter only sees this Mac. Claude's own /usage number corrects it: the
+// The meter only sees this device. Claude's own /usage number corrects it: the
 // ratio (real / meter) scales the cap, so the meter, bar and forecast agree.
 // Kept in this browser only; the server is never written to.
 const CAL = { v: null, open: false };
@@ -1095,7 +1607,7 @@ function plateOf(L) {
   const w = L && L.window;
   const cc = ccPlate();
   if (cc) {
-    // Keep this Mac's meter for the shape of the bar and the forecast, but
+    // Keep this device's meter for the shape of the bar and the forecast, but
     // scale its cap by real / meter so Claude's percentage is the hero.
     const meterPct = w && w.pct > 0 ? w.pct * 100 : 0;
     const k = meterPct > 0 ? cc.pct / meterPct : null;
@@ -1134,7 +1646,7 @@ function renderCalib() {
   }
   if (!w || !w.active || !w.cap || w.pct == null) { el.innerHTML = ""; return; }
   const c = CAL.v;
-  const state = c ? `Calibrated at ${hhmm(c.at)}${c.start !== w.start_ms ? " (an earlier window)" : ""}: Claude said ${c.real}% when this meter said ${c.meter}%, so the meter is scaled by ${c.k.toFixed(2)}.` : "The meter only sees this Mac.";
+  const state = c ? `Calibrated at ${hhmm(c.at)}${c.start !== w.start_ms ? " (an earlier window)" : ""}: Claude said ${c.real}% when this meter said ${c.meter}%, so the meter is scaled by ${c.k.toFixed(2)}.` : "The meter only sees this device.";
   el.innerHTML = CAL.open
     ? `<div>${esc(state)}</div><div class="row"><label for="calIn">Claude's <b>/usage</b> says</label><input id="calIn" type="number" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent used according to Claude's /usage">% used<button class="iconbtn" type="button" id="calSet">Set</button>${c ? '<button class="iconbtn" type="button" id="calClear">Clear</button>' : ""}<button class="linkish" type="button" id="calClose">cancel</button></div>`
     : `<span>${esc(state)}</span> <button class="linkish" type="button" id="calOpen">${c ? "recalibrate" : "Calibrate from /usage"}</button>`;
@@ -1176,7 +1688,7 @@ function renderWindow() {
       if (w.cc) {
         h += `<div class="hero"><span class="big din num">${esc(pctText(w.cc.pct))}</span><span class="pct din">%</span><span class="note">${esc(note(w.pct))}</span>
           <span class="of">from Claude Code, ${esc(hhmm(w.cc.at))} (${esc(dur(now() - w.cc.at))} old)</span></div>`;
-        if (w.estimate_pct != null) h += `<p class="fine muted">this Mac's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
+        if (w.estimate_pct != null) h += `<p class="fine muted">this device's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
       } else {
         h += `<div class="hero"><span class="big din num">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}</span><span class="pct din">%</span><span class="note">${note(w.pct)}</span>
           <span class="of">${w.calibrated ? "eaten, calibrated to Claude's /usage. Based on" : "eaten, measured against"} the usage that hit the limit at ${hhmm(cap.hit_ms)}${now() - cap.hit_ms > 20 * 3600e3 ? " on an earlier day" : ""}</span></div>`;
@@ -1207,7 +1719,7 @@ function renderWindow() {
         <span class="of">from Claude Code, ${esc(hhmm(w.cc.at))} (${esc(dur(now() - w.cc.at))} old)</span></div>
         <div class="wbar"><i class="m0" style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i></div>
         <div class="wscale"><span>0</span><span>100%</span></div>`;
-      if (w.estimate_pct != null) h += `<p class="fine muted">this Mac's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
+      if (w.estimate_pct != null) h += `<p class="fine muted">this device's estimate: ${esc(pctText(w.estimate_pct))}%</p>`;
     } else {
       h += `<div class="hero"><span class="big din num">${compact(w.calls)}</span><span class="of">requests in this window. No limit hit has been recorded yet, so there is nothing to compare against.</span></div>`;
       h += `<div class="legend">${famRow(w.by_family, used)}</div>`;
@@ -1220,7 +1732,7 @@ function renderWindow() {
       ${w.observer > 0 ? `<dt>Note-taker</dt><dd>${((w.observer / used) * 100).toFixed(1)}% of this window</dd>` : ""}
     </dl>`;
   }
-  h += `<p class="fine">Estimated from Claude Code and T3 activity on this Mac, weighting each model by its list price. Chat on claude.ai and other devices also count toward the limit but are not visible here.</p>`;
+  h += `<p class="fine">Estimated from Claude Code and T3 activity on this device, weighting each model by its list price. Chat on claude.ai and other devices also count toward the limit but are not visible here.</p>`;
   // Codex keeps its own meter, read from its session files. Not part of this plate.
   const cl = L.codex_limit;
   if (cl && cl.resets_ms > now()) {
@@ -1230,7 +1742,7 @@ function renderWindow() {
     const pct = cl.pct < 10 && cl.pct > 0 ? cl.pct.toFixed(1) : Math.round(cl.pct);
     h += `<p class="fine codexline" data-tip="Codex's own number, read from its session files at ${hhmm(cl.ts)}. It does not count toward the Claude plate above.">Codex says: ${pct}% of its ${win} limit used, resets ${when}.</p>`;
   }
-  el.innerHTML = h;
+  setRoomHtml(el, h);
 }
 
 // ------------------------------------------------------------------ feed
@@ -1270,7 +1782,7 @@ function renderFeed() {
   let items = [...S.feed.values()];
   if (S.feedFilter === "key") items = items.filter((f) => KEY_KINDS.has(f.k));
   items.sort((a, b) => b.ts - a.ts);
-  items = items.slice(0, 160);
+  items = items.slice(0, 50);
   const existing = new Map();
   for (const el of list.children) existing.set(el.dataset.key, el);
   let prev = null;
@@ -1278,11 +1790,10 @@ function renderFeed() {
   for (const f of items) {
     seen.add(f.id);
     const { k, t } = feedText(f);
-    const html = `<span class="time num">${hhmmss(f.ts)}</span><span class="k ${k}" aria-hidden="true"></span><span class="what">${t}</span>`;
+    const html = `<span class="time num">${hhmm(f.ts)}</span><span class="k ${k}" aria-hidden="true"></span><span class="what">${t}</span>`;
     let el = existing.get(f.id);
     if (!el) {
       el = document.createElement("li"); el.dataset.key = f.id;
-      if (S.feedReady && S.fresh.has(f.id)) { el.className = "fresh"; setTimeout(() => el.classList.remove("fresh"), 1700); }
     }
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
     const want = prev ? prev.nextSibling : list.firstChild;
@@ -1291,14 +1802,17 @@ function renderFeed() {
   }
   for (const [k, el] of existing) if (!seen.has(k)) el.remove();
   if (!items.length) list.innerHTML = '<li class="muted" data-key="none"><span></span><span></span><span>No crumbs yet. Events show up here as your agents work.</span></li>';
-  S.fresh.clear();
-  S.feedReady = true;
 }
-document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-  S.feedFilter = b.dataset.f;
-  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  $("feed").innerHTML = ""; renderFeed();
-}));
+const feedFilters = $("feedFilters").querySelectorAll("button");
+for (const b of feedFilters) {
+  b.setAttribute("aria-pressed", String(b.dataset.f === S.feedFilter));
+  b.addEventListener("click", () => {
+    S.feedFilter = b.dataset.f;
+    savePreference("wamt.recent", S.feedFilter);
+    feedFilters.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderFeed();
+  });
+}
 
 // ------------------------------------------------------------------ six hours
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -1333,8 +1847,10 @@ function renderSpark() {
     s += `<text class="axis" x="${x}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n ? "end" : "middle"}">${hhmm(start + i * step)}</text>`;
   }
   if (L.window && L.window.active && L.window.start_ms > start) {
-    const x = padL + ((L.window.start_ms - start) / step) * colW;
-    s += `<line class="mark-line" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + plotH}"/><text class="axis" x="${x + 4}" y="${padT + 10}">window opened ${hhmm(L.window.start_ms)}</text>`;
+    const x = Math.min(width - 4, padL + ((L.window.start_ms - start) / step) * colW);
+    const alignRight = x > (padL + width) / 2;
+    s += `<line class="mark-line" x1="${x}" x2="${x}" y1="${padT}" y2="${padT + plotH}"/>
+      <text class="axis" data-window-opened x="${x + (alignRight ? -4 : 4)}" y="${padT + 10}" text-anchor="${alignRight ? "end" : "start"}">window opened ${hhmm(L.window.start_ms)}</text>`;
   }
   for (let i = 0; i < n; i++) {
     const cell = L.spark.w[i];
@@ -1370,7 +1886,7 @@ function renderSpark() {
   $("sparkLegend").innerHTML = (unit ? '<span class="muted">Each column is five minutes, as a share of the last limit</span>' : '<span class="muted">Each column is five minutes of weighted usage</span>') + fams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 }
 let resizeT = 0;
-addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { S.sparkKey = ""; renderSpark(); renderDays(true); }, 150); });
+addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { redrawSpendCharts(); }, 150); });
 
 // ------------------------------------------------------------------ days
 function stripSvg(d, isToday, maxW, width) {
@@ -1434,7 +1950,7 @@ function dedupePrs(days) {
 
 // ------------------------------------------------------------- weekly meter
 // Claude's weekly limit resets at a fixed time, not a rolling 7 days. The
-// dashboard only sees this Mac, so the % from /usage anchors the cap. Browser
+// dashboard only sees this device, so the % from /usage anchors the cap. Browser
 // only: nothing is sent to the server.
 const WEEK_MS = 7 * 24 * 3600e3;
 const WEEKCAL = { v: null, open: false, q: null };
@@ -1569,8 +2085,8 @@ function weekCalibHtml(st) {
     return `<span>${esc(`Claude Code reported ${pctText(c.pct)}% at ${hhmm(c.at)} (${dur(now() - c.at)} old). Calibration is automatic.`)}</span>`;
   }
   const state = c
-    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this Mac had ${esc(compact(c.used_at_cal))} weighted units in the window.`
-    : "The meter only sees this Mac.";
+    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this device had ${esc(compact(c.used_at_cal))} weighted units in the window.`
+    : "The meter only sees this device.";
   return WEEKCAL.open
     ? `<div>${state}</div><div class="row"><label for="wkIn">Claude's <b>/usage</b> says</label><input id="wkIn" type="number" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent used this week according to Claude's /usage">% used this week<label for="wkReset">resets at</label><input id="wkReset" type="datetime-local" aria-label="Weekly reset time"><button class="iconbtn" type="button" id="wkSet">Set</button>${c ? '<button class="iconbtn" type="button" id="wkClear">Clear</button>' : ""}<button class="linkish" type="button" id="wkCancel">cancel</button></div>`
     : `<span>${state}</span> <button class="linkish" type="button" id="wkOpen">${c ? "recalibrate" : "Set from /usage"}</button>`;
@@ -1641,13 +2157,13 @@ function weekInner(D) {
       ? `${segs}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The weekly cap"></span>`
       : `<i style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i>`;
     const detail = st.auto && !(st.cap > 0)
-      ? `${note} No usage in this window on this Mac yet.`
-      : `${note} ${esc(compact(st.used))} weighted units this week on this Mac, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
+      ? `${note} No usage in this window on this device yet.`
+      : `${note} ${esc(compact(st.used))} weighted units this week on this device, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
     meterHtml = `<div class="wkmeter"><div class="hero"><span class="big din num">${esc(pctText(pct))}</span><span class="pct din">%</span><span class="of">of the weekly limit; resets ${esc(weekWdTime(st.reset))}</span></div>
       <div class="wbar">${bar}</div>
       <div class="wscale"><span>0</span><span>weekly cap</span></div>
       ${st.forecast ? `<p class="forecast">${st.forecast}<span class="tag">estimate</span></p>` : ""}
-      ${st.auto && st.estimate != null ? `<p class="fine muted">this Mac's estimate: ${esc(pctText(st.estimate))}%</p>` : ""}
+      ${st.auto && st.estimate != null ? `<p class="fine muted">this device's estimate: ${esc(pctText(st.estimate))}%</p>` : ""}
       <p class="fine">${detail}</p></div>`;
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
@@ -1655,8 +2171,15 @@ function weekInner(D) {
   return `<div class="weekhead"><h3>the week so far</h3><button class="iconbtn" type="button" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
     <div class="weekcols">${cols}</div>${meterHtml}<div class="wcal" id="weekCalib">${weekCalibHtml(st)}</div>`;
 }
-function weekHtml(D) { const inner = weekInner(D); return inner ? `<div class="weekbox" id="weekBox">${inner}</div>` : ""; }
-function renderWeekBox() { const el = $("weekBox"); if (el && S.days) el.innerHTML = weekInner(S.days); bindWeekCalib(); }
+function renderWeekBox() {
+  if (!S.days) return;
+  const box = $("weekBox");
+  const html = weekInner(S.days);
+  box.hidden = !html;
+  if (box._roomHtml === html) return;
+  setRoomHtml(box, html);
+  bindWeekCalib();
+}
 
 // The month: one thin column per day, stacked by model family. History days
 // hold totals only; the newest seven share their numbers with the week strip.
@@ -1691,7 +2214,7 @@ function monthHtml(D) {
     return `<div class="mcol${today ? " today" : ""}${m.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}"><div class="mbars">${segs}</div><div class="mlab">${label}</div></div>`;
   }).join("");
   return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num">${esc(compact(totW))}</span><span>weighted units</span><span class="num" data-tip="Weighted usage divided by 1,000,000, an API-equivalent estimate">${esc(usd(totW))}</span>${legend}</div></div>
-    <div class="monthcols">${avgLine}${cols}</div><p class="fine">Daily totals only: no sessions, hours or per-thread detail. API-equivalent dollars are w / 1,000,000, an estimate; your plan is not billed this way.</p></div>`;
+    <div class="monthcols">${avgLine}${cols}</div><p class="fine">The chart shows daily totals. Dividing weighted usage by 1,000,000 estimates the cost at API list prices.</p></div>`;
 }
 
 function renderDays(force) {
@@ -1705,7 +2228,7 @@ function renderDays(force) {
   const allFams = [0, 1, 2, 3, 4].filter((f) => days.some((d) => famsOf(d)[f] > 0));
   $("daysLegend").innerHTML = allFams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 
-  let h = weekHtml(D) + monthHtml(D);
+  let h = monthHtml(D);
   days.forEach((d, i) => {
     const p = dayParts(d.day);
     const out = d.total.t[1];
@@ -1798,18 +2321,15 @@ function renderDays(force) {
         for (const title of pr.threads) { const w = threadW.get(title); if (w != null) { cost += w / (prsPer.get(title) || 1); known = true; } }
         const st = pr.draft ? "draft" : (pr.state || "").toLowerCase();
         const open = pr.thread_id ? ` data-thread="${esc(pr.thread_id)}" data-day="${esc(days[pr.day].day)}" tabindex="0" title="Open this thread's day"` : "";
-        return `<tr${open}><td class="num">#${pr.n}</td><td style="text-align:left;white-space:normal;min-width:240px">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left;max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
+        return `<tr${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
       }).join("") + "</tbody></table></div>" + (prs.length > 12 ? `<p class="fine">and ${prs.length - 12} more</p>` : "");
   }
   $("days").innerHTML = h;
-  bindWeekCalib();
+  labelSpendCells($("days"));
   for (const el of document.querySelectorAll(".dstrip")) {
     const i = Number(el.dataset.i);
     el.innerHTML = stripSvg(days[i], i === 0, maxW, Math.max(200, el.clientWidth));
   }
-  renderLedger();
-  renderDiet();
-  renderProjects();
 }
 
 // ------------------------------------------------------------------ diet tips
@@ -1893,6 +2413,16 @@ function renderProjects() {
   }
   h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs.</p>';
   $("projects").innerHTML = h;
+  labelSpendCells($("projects"));
+}
+
+function labelSpendCells(section) {
+  for (const table of section.querySelectorAll("table")) {
+    const labels = [...table.querySelectorAll("thead th")].map((cell) => cell.textContent.trim());
+    for (const row of table.querySelectorAll("tbody tr, tfoot tr")) {
+      for (let i = 1; i < row.cells.length; i++) row.cells[i].dataset.column = labels[i];
+    }
+  }
 }
 
 // ------------------------------------------------------------------ ledger
@@ -1909,8 +2439,21 @@ function renderLedger() {
   const D = S.days; if (!D || !D.days) return;
   const tabs = $("ledgerTabs");
   const names = ["Today", "Yesterday"];
-  tabs.innerHTML = D.days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === S.ledgerDay}" data-i="${i}">${esc(names[i] || dayParts(d.day).wd)}</button>`).join("");
-  tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.ledgerDay = Number(b.dataset.i); renderLedger(); }));
+  if (S.ledgerDay >= D.days.length) S.ledgerDay = 0;
+  while (tabs.childElementCount > D.days.length) tabs.lastElementChild.remove();
+  D.days.forEach((d, i) => {
+    let button = tabs.children[i];
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.i = i;
+      button.setAttribute("role", "tab");
+      button.addEventListener("click", () => { S.ledgerDay = i; renderLedger(); });
+      tabs.append(button);
+    }
+    setRoomText(button, names[i] || dayParts(d.day).wd);
+    button.setAttribute("aria-selected", String(i === S.ledgerDay));
+  });
   const d = D.days[S.ledgerDay];
   if (!d || !d.total.n) { $("ledger").innerHTML = `<p class="muted">Nothing on the bill for this day.</p>`; return; }
   const totalW = d.total.w || 1;
@@ -1924,11 +2467,12 @@ function renderLedger() {
   const row = (label, u, extra, attrs) => `<tr${attrs || ""}><td>${label}${extra || ""}</td><td>${full(u.n)}</td><td>${compact(u.t[0])}</td><td>${compact(u.t[2])}</td><td>${compact(u.t[3] + u.t[4])}</td><td>${compact(u.t[1])}</td><td>${hit(u.t)}</td><td>${lastCol(u)}</td></tr>`;
   const rates = Object.entries(D.prices || {}).map(([m, p]) => `<b>${esc(modelName(m))}</b>: $${p[0]} in, $${p[1]} out, $${p[2]} cache read`).join("<br>");
   const lastHead = api
-    ? `<th data-tip="${esc("API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">API cost</th>`
-    : `<th data-tip="Share of the day's usage, weighting each model by its list price">Share</th>`;
+    ? `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. Claude API cost</th>`
+    : `<th data-tip="Share of the day's estimated Claude API cost">Claude cost share</th>`;
   const head = `<thead><tr><th></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
-  let h = `<div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Total", d.total)}</tfoot></table></div>`;
+  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
+    <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace("<th></th>", "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
       const open = s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
@@ -1939,6 +2483,7 @@ function renderLedger() {
     (api ? `<p class="fine">API-equivalent, estimated: what these tokens would cost at API list prices. Your plan is not billed this way.</p>` : "") +
     '<p class="norefunds">no refunds.</p>';
   $("ledger").innerHTML = h;
+  labelSpendCells($("ledger"));
 }
 
 // ------------------------------------------------------------------ who ate when
@@ -2060,23 +2605,28 @@ function renderFoot() {
   const h = L.health;
   $("foot").innerHTML = `<span>Reads T3, Claude Code and Codex files read-only.</span>
     <span>T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
-    <span>This dashboard itself: <b>${(h.mem / 1048576).toFixed(1)} MB</b> memory, ${h.cpu}% CPU, up ${dur(h.uptime * 1000)}.</span>`;
+    <span title="${h.cpu}% of one core in the last sample">Dashboard: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}.</span>`;
 }
 
 // ------------------------------------------------------------------ ticking
 function tick() {
   const t = now();
-  for (const el of document.querySelectorAll("[data-since]")) { const v = dur(t - Number(el.dataset.since)); if (el.textContent !== v) el.textContent = v; }
-  for (const el of document.querySelectorAll("[data-until]")) { const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
-  for (const el of document.querySelectorAll("[data-ago]")) {
+  const shown = (el) => !el.closest(".spend-panel[hidden]");
+  for (const el of $("spendPage").querySelectorAll("[data-since]")) {
+    if (!shown(el)) continue;
+    const age = t - Number(el.dataset.since);
+    const v = dur(age);
+    if (el.textContent !== v) el.textContent = v;
+  }
+  for (const el of $("spendPage").querySelectorAll("[data-until]")) { if (!shown(el)) continue; const v = dur(Number(el.dataset.until) - t); if (el.textContent !== v) el.textContent = v; }
+  for (const el of $("spendPage").querySelectorAll("[data-ago]")) {
+    if (!shown(el)) continue;
     const ms = t - Number(el.dataset.ago);
     const a = ago(ms);
     const v = Number(el.dataset.ago) ? (a === "now" || el.classList.contains("ago") ? a : a + " ago") : "";
     if (el.textContent !== v) el.textContent = v;
   }
-  renderStatus();
 }
-setInterval(tick, 1000);
 
 // ------------------------------------------------------------------ standup
 // Plain text for a standup, from the days payload: metadata only.
@@ -2175,19 +2725,13 @@ const A = { icon: null, key: "", seen: new Set(), primed: false, on: false };
   });
 })();
 function alerts(L) {
+  if (document.hidden && !A.on) return;
   const w = plateOf(L);
   const pct = w && w.active && w.cap && w.pct != null ? w.pct : null;
   const waiting = L.threads.filter((t) => t.waiting || (t.run && t.run.status === "waiting"));
-  const eating = L.threads.filter((t) => t.run && t.run.status !== "waiting").length;
-  // Title: the most urgent part first, since tabs cut titles short.
-  const parts = [];
-  if (waiting.length) parts.push(`${waiting.length} needs you`);
-  if (pct != null) parts.push(`${Math.round(pct * 100)}%`);
-  if (eating) parts.push(`${eating} eating`);
-  document.title = parts.length ? parts.join(" · ") + " · Who Ate My Tokens" : "Who Ate My Tokens";
   // Favicon: a ring that fills with the plate, a red dot when a thread waits.
   const key = `${pct == null ? "-" : Math.round(pct * 50)}|${waiting.length > 0}`;
-  if (A.icon && key !== A.key) {
+  if (!document.hidden && A.icon && key !== A.key) {
     A.key = key;
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d");
@@ -2207,9 +2751,9 @@ function alerts(L) {
     const since = (t.waiting && t.waiting.since) || (t.run && t.run.step && t.run.step.since) || "";
     events.push([`wait:${t.id}:${since}`, "A thread needs you", t.title || "A T3 thread is waiting on you"]);
   }
-  if (pct != null && pct >= 0.8) events.push([`p80:${w.start_ms}`, `The plate is ${Math.round(pct * 100)}% eaten`, `Resets at ${hhmm(w.end_ms)}. Estimated from this Mac's usage.`]);
+  if (pct != null && pct >= 0.8) events.push([`p80:${w.start_ms}`, `The plate is ${Math.round(pct * 100)}% eaten`, `Resets at ${hhmm(w.end_ms)}. Estimated from this device's usage.`]);
   const wk = weekState();
-  if (wk && wk.cal && wk.cap > 0 && wk.pct >= 0.8) events.push([`w80:${wk.start}`, `The weekly meter is ${Math.round(wk.pct * 100)}% used`, `Resets ${weekWdTime(wk.reset)}. Estimated from this Mac's usage.`]);
+  if (wk && wk.cal && wk.cap > 0 && wk.pct >= 0.8) events.push([`w80:${wk.start}`, `The weekly meter is ${Math.round(wk.pct * 100)}% used`, `Resets ${weekWdTime(wk.reset)}. Estimated from this device's usage.`]);
   if (S.days && S.days.week && S.days.week.length) {
     const ps = paceStats(S.days.week, paceHourFrac(now(), off()));
     if (ps && ps.ratio >= 2 && ps.today > ps.normalFull * 0.1) {
@@ -2244,7 +2788,7 @@ function alerts(L) {
 // ------------------------------------------------------------------ drill-down
 // One thread's day: runs, tool counts, subagents and a 10-minute token
 // timeline, fetched on demand from /api/thread (counts and names only).
-const D = { id: null, day: null, opener: null, timer: 0, seq: 0 };
+const D = { id: null, day: null, opener: null, fetchedAt: 0, seq: 0 };
 const drillEl = $("drill"), drillBody = $("drillBody");
 
 function openDrill(id, opener, day) {
@@ -2256,19 +2800,17 @@ function openDrill(id, opener, day) {
   document.body.style.overflow = "hidden";
   if (!again) drillBody.innerHTML = '<span class="ticket t-sky">Thread</span><p class="none">Loading the day for this thread.</p>';
   loadDrill(id, !again, day);
-  clearInterval(D.timer);
-  D.timer = setInterval(() => loadDrill(id, false, day), 20000);
   if (!again) $("drillClose").focus();
 }
 function closeDrill() {
   if (drillEl.hidden) return;
   drillEl.hidden = true; D.id = null; D.day = null; D.seq++;
-  clearInterval(D.timer);
   document.body.style.overflow = "";
   const o = D.opener; D.opener = null;
-  if (o && o.isConnected) o.focus();
+  if (o && o.isConnected) o.focus({ preventScroll: true });
 }
 function loadDrill(id, first, day) {
+  D.fetchedAt = performance.now();
   const seq = ++D.seq;
   const url = DEMO ? "/assets/demo/thread.json"
     : "/api/thread?id=" + encodeURIComponent(id) + (day ? "&day=" + encodeURIComponent(day) : "");
@@ -2282,7 +2824,7 @@ function loadDrill(id, first, day) {
 
 function drillTimeline(d) {
   const tl = d.timeline, B = tl.bucket_ms, bs = tl.buckets;
-  if (!bs.length) return '<p class="none">No token usage recorded for this thread today.</p>';
+  if (!bs.length) return '<p class="none">Transcript token data unavailable for this thread today.</p>';
   const first = Math.floor((bs[0].t - d.day_start) / B), nowSlot = Math.floor((d.now - d.day_start) / B);
   const last = Math.max(nowSlot, Math.floor((bs[bs.length - 1].t - d.day_start) / B));
   const from = Math.max(0, Math.min(first, last - 5)), n = last - from + 1;
@@ -2323,7 +2865,8 @@ function drillHtml(d) {
     <div class="dmeta">${d.model ? chip(d.model) : ""}${d.project ? `<span>${esc(d.project)}</span>` : ""}<span class="muted">${d.is_today ? "today, until " + hhmm(d.now) : esc(d.day)}</span></div>
     <span class="hand aside">what it ate ${when}</span>`;
   // Buckets are kept for the current day only; other days get one quiet line.
-  h += `<h4>Token timeline <span class="sub2">per 10 minutes</span></h4>` +
+  h += `<h4>Daily transcript tokens <span class="sub2">per 10 minutes</span></h4>
+    <p class="none">From Claude Code and Codex transcripts.</p>` +
     (d.is_today ? drillTimeline(d) : '<p class="none">The 10-minute token timeline is available for today only.</p>');
 
   h += `<h4>Runs ${when} <span class="sub2">${d.runs.length}</span></h4>`;
@@ -2383,67 +2926,1308 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ stream
-// While the tab is hidden, keep the data and the alerts (title, favicon,
-// notifications) current but skip drawing; draw once when it is shown again.
-function drawAll() {
-  if (S.live) { renderHeader(); renderReadout(); renderBoard(); renderWindow(); renderSpark(); renderFoot(); tick(); }
-  if (S.days) renderDays(false);
-  renderFeed();
+function redrawSpendCharts() {
+  if (document.hidden || ROOM.route?.name !== "spend") return;
+  S.sparkKey = "";
+  drawSpend(true);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.behind) { S.behind = false; drawAll(); } });
+function drawSpend(force = false) {
+  if (document.hidden) return;
+  const tab = ROOM.route?.tab || "overview";
+  if (S.live) {
+    const live = S.live;
+    if (tab === "overview") {
+      const sparkKey = JSON.stringify([live.spark, live.window?.start_ms, live.window?.cap?.used]);
+      if (force || sparkKey !== S.spendSparkKey) { S.spendSparkKey = sparkKey; renderSpark(); }
+      renderReadout();
+      renderWindow();
+      renderFoot();
+      if (S.days && (force || S.rawWeekRendered !== S.rawDays)) {
+        S.rawWeekRendered = S.rawDays;
+        renderWeekBox();
+      }
+    } else if (tab === "live") {
+      const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker]);
+      if (force || boardKey !== S.spendBoardKey) { S.spendBoardKey = boardKey; renderBoard(); }
+    }
+    tick();
+  }
+  if (!S.days) return;
+  if (tab === "days") renderDays(force);
+  else if (tab === "when" && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+  else if (tab === "diet") renderDiet();
+  else if (tab === "projects") renderProjects();
+  else if (tab === "ledger") renderLedger();
+}
+function drawAll() {
+  renderHeader();
+  renderStatus();
+  drawShell();
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (ROOM.route?.name === "now") renderFeed();
+  if (ROOM.route?.name === "agents") syncAgents();
+}
+let resumeStream = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  resumeStream?.();
+  drawAll();
+});
 function onLive(L) {
-  S.live = L; S.skew = L.now - Date.now(); S.lastMsg = Date.now();
-  if (document.hidden) S.behind = true;
-  else { renderHeader(); renderReadout(); renderBoard(); renderWindow(); renderSpark(); renderFoot(); tick(); }
+  const environmentChanged = S.live?.health.t3_environment !== L.health.t3_environment;
+  S.live = L;
+  S.skew = L.now - Date.now();
+  if (document.hidden) { alerts(L); return; }
+  renderHeader();
+  renderStatus();
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (!ROOM.summary || L.now >= ROOM.nextExpiry || environmentChanged) drawShell();
+  if (environmentChanged && ROOM.route?.name === "prs" && ROOM.prs) drawPullRequests();
+  if (environmentChanged && ROOM.route?.name === "agents" && ROOM.family) {
+    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    if (node) drawAgentDetail(node, true);
+  }
+  const minute = Math.floor(L.now / 60000);
+  if (S.ageMinute !== minute) {
+    S.ageMinute = minute;
+    for (const el of document.querySelectorAll(".room-page:not([hidden]) [data-activity]")) {
+      setRoomText(el, activityAge(Number(el.dataset.activity)));
+    }
+  }
   alerts(L);
 }
-function onDays(raw) { S.rawDays = raw; S.days = JSON.parse(raw); if (document.hidden) S.behind = true; else { renderDays(false); renderReadout(); } }
-function onFeed(items, fresh) {
-  for (const f of items) { if (fresh && !S.feed.has(f.id)) S.fresh.add(f.id); S.feed.set(f.id, f); }
-  if (S.feed.size > 600) { const sorted = [...S.feed.values()].sort((a, b) => a.ts - b.ts); for (const f of sorted.slice(0, S.feed.size - 600)) S.feed.delete(f.id); }
-  if (document.hidden) S.behind = true; else renderFeed();
+function onDays(raw) {
+  // The timestamp moves on every publish, even when the plates are unchanged.
+  const content = raw.replace(/^\{"now":-?\d+,/, "{");
+  if (S.rawDays === content) return;
+  S.rawDays = content;
+  S.days = JSON.parse(raw);
+  if (document.hidden) return;
+  if (ROOM.route?.name === "spend") drawSpend();
+  if (!ROOM.summary) drawShell();
 }
-function connect() {
-  const params = new URLSearchParams(location.search);
-  if (DEMO) {
-    fetch("/assets/demo/state.json").then((r) => r.json()).then((s) => {
-      S.skew = s.live.now - Date.now();
-      S.connected = true;
-      onLive(s.live); S.lastMsg = now();
-      onDays(JSON.stringify(s.days)); onFeed(s.feed, false);
-      loadWhen(params.get("timeline"));
-      if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day"));
-    });
-    return;
+function onFeed(items) {
+  for (const event of items) S.feed.set(event.id, event);
+  if (S.feed.size > 600) {
+    const sorted = [...S.feed.values()].sort((a, b) => a.ts - b.ts);
+    for (const event of sorted.slice(0, S.feed.size - 600)) S.feed.delete(event.id);
   }
-  if (params.has("snapshot")) {
-    fetch("/api/state").then((r) => r.json()).then((s) => { S.connected = true; onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadWhen(params.get("timeline")); if (params.get("thread")) openDrill(params.get("thread"), null, params.get("day")); });
+  if (!document.hidden && ROOM.route?.name === "now") renderFeed();
+  if (!document.hidden && ROOM.route?.name === "agents") {
+    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    const log = $("agentMilestones");
+    if (log && node?.thread && items.some((event) => event.th === node.thread)) {
+      setRoomHtml(log, agentMilestones(node.thread));
+    }
+  }
+}
+const PARAMS = new URLSearchParams(location.search);
+function connect() {
+  function initial(state) {
+    S.connected = true;
+    onLive(state.live);
+    onDays(JSON.stringify(state.days));
+    onFeed(state.feed);
+    loadLineage();
+    if (PARAMS.get("thread")) openDrill(PARAMS.get("thread"), null, PARAMS.get("day"));
+  }
+  if (DEMO || PARAMS.has("snapshot")) {
+    fetch(DEMO ? "/assets/demo/state.json" : "/api/state")
+      .then((response) => {
+        if (!response.ok) throw Error("Dashboard unavailable");
+        return response.json();
+      })
+      .then(initial)
+      .catch(() => setRoomText($("status"), "Dashboard unavailable"));
     return;
   }
   const es = new EventSource("/events");
-  es.addEventListener("hello", (e) => {
-    S.connected = true;
-    const s = JSON.parse(e.data);
-    S.feed.clear(); $("feed").innerHTML = ""; S.feedReady = false;
-    // Live first: it carries the time zone every other panel formats with.
-    onLive(s.live); onDays(JSON.stringify(s.days)); onFeed(s.feed, false); loadWhen();
+  const queue = {};
+  const receiveHello = (raw) => {
+    S.feed.clear();
+    initial(JSON.parse(raw));
+  };
+  const receive = (type, callback) => {
+    es.addEventListener(type, (event) => {
+      if (document.hidden) {
+        // An opted-in notification must see short waits between visible frames.
+        if (A.on && type === "live") onLive(JSON.parse(event.data));
+        if (A.on && type === "hello") onLive(JSON.parse(event.data).live);
+        if (type === "hello") {
+          delete queue.live;
+          delete queue.days;
+        }
+        queue[type] = event.data;
+      } else callback(event.data);
+    });
+  };
+  receive("hello", receiveHello);
+  receive("live", (raw) => { S.connected = true; onLive(JSON.parse(raw)); });
+  receive("days", onDays);
+  es.addEventListener("feed", (event) => {
+    if (document.hidden) {
+      queue.feed ||= [];
+      queue.feed.push(event.data);
+      if (queue.feed.length > 400) queue.feed.shift();
+    } else onFeed(JSON.parse(event.data));
   });
-  es.addEventListener("live", (e) => { S.connected = true; onLive(JSON.parse(e.data)); });
-  es.addEventListener("days", (e) => onDays(e.data));
-  es.addEventListener("feed", (e) => onFeed(JSON.parse(e.data), true));
+  resumeStream = () => {
+    if (queue.hello) receiveHello(queue.hello);
+    if (queue.live) onLive(JSON.parse(queue.live));
+    if (queue.days) onDays(queue.days);
+    if (queue.feed) onFeed(queue.feed.flatMap((raw) => JSON.parse(raw)));
+    for (const key of Object.keys(queue)) delete queue[key];
+  };
+  es.addEventListener("lineage", () => {
+    loadLineage({ update: true });
+    if (!document.hidden && D.id && performance.now() - D.fetchedAt > 10000) loadDrill(D.id, false, D.day);
+  });
   es.onopen = () => { S.connected = true; S.retry = 1000; };
   es.onerror = () => {
-    S.connected = false; renderStatus(); $("hdrLamp").className = "lamp";
-    // The browser retries dropped streams itself, but gives up for good
-    // after an HTTP error (a restart mid-request, the connection cap).
-    // Then reconnect here, backing off up to 30 s.
+    S.connected = false;
+    if (!document.hidden) renderStatus();
     if (es.readyState === EventSource.CLOSED) {
       S.retry = Math.min(30000, (S.retry || 1000) * 2);
       setTimeout(connect, S.retry);
     }
   };
 }
+
+let cookieSequence = 0;
+const LIN_LOGO = { claude: "logo-claude", codex: "logo-codex", opencode: "logo-opencode", gemini: "logo-antigravity" };
+function linProv(p) {
+  p = p || "";
+  if (p.startsWith("claude")) return ["claude", "Claude"];
+  if (p.startsWith("codex")) return ["codex", "Codex"];
+  if (p.startsWith("opencode")) return ["opencode", "OpenCode"];
+  if (p.startsWith("antigravity")) return ["gemini", "Antigravity"];
+  return ["unknown", p || "Unknown"];
+}
+function linColor(p) {
+  const k = linProv(p)[0];
+  return k === "claude" ? "var(--m1)" : k === "codex" ? "var(--m4)" : k === "gemini" ? "var(--m0)" : k === "opencode" ? "var(--m2)" : "var(--m3)";
+}
+function linTile(node, sm) {
+  const [k, label] = linProv(node.provider);
+  const cls = "lin-tile " + k + (sm ? " sm" : "");
+  if (k === "unknown") return `<span class="${cls}" title="${esc(label)}">?</span>`;
+  return `<span class="${cls}" title="${esc(label)}"><svg aria-hidden="true"><use href="#${LIN_LOGO[k]}"/></svg></span>`;
+}
+function linCookie(id = "ck" + (++cookieSequence)) {
+  return `<span class="eat-ck" aria-hidden="true"><svg viewBox="0 0 30 30"><defs><mask id="${id}"><rect width="30" height="30" fill="#fff"/><circle class="bite b1" cx="26.5" cy="7" r="5.5" fill="#000"/><circle class="bite b2" cx="28" cy="15" r="4.5" fill="#000"/><circle class="bite b3" cx="25" cy="22.5" r="4" fill="#000"/></mask></defs><g mask="url(#${id})"><circle cx="15" cy="15" r="11" fill="#d9a05b" stroke="var(--border)" stroke-width="1.6"/><circle cx="10" cy="11" r="1.8" fill="#6b4423"/><circle cx="17" cy="19" r="1.8" fill="#6b4423"/><circle cx="12" cy="20" r="1.5" fill="#6b4423"/><circle cx="19" cy="10" r="1.5" fill="#6b4423"/></g></svg><i class="crumb c1"></i><i class="crumb c2"></i><i class="crumb c3"></i></span>`;
+}
+function linLamp(status) {
+  const cls = status === "live" ? "on" : status === "waiting" || status === "failed" ? "need" : "done";
+  return `<span class="lamp ${cls}"></span>`;
+}
+function linTl(segs, dayStart, dayEnd, now, provOfSeg) {
+  const span = Math.max(1, dayEnd - dayStart);
+  let h = '<span class="grid0"></span>';
+  for (const s of (segs || []).slice(0, 120)) {
+    const l = Math.max(0, (s.a - dayStart) / span * 100);
+    const w = Math.max(0.6, (s.b - s.a) / span * 100);
+    const c = provOfSeg ? provOfSeg(s) : "";
+    h += `<span class="lseg ${esc(s.k)}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;${c ? "--segc:" + c + ";" : ""}"></span>`;
+  }
+  if (now >= dayStart && now <= dayEnd) h += `<span class="lnow" style="left:${((now - dayStart) / span * 100).toFixed(2)}%"></span>`;
+  return h;
+}
+const LIN_STEPS = new Map([
+  ["Bash", "running a command"], ["Read", "reading a file"], ["Edit", "editing files"],
+  ["WebSearch", "searching the web"], ["Subagent", "working with a helper"],
+  ...["running", "live", "queued", "starting", "preparing", "pending", "built-in subagent", "subagent"].map((label) => [label, ""])
+]);
+// One shell and one active route. Agent links also work when copied or opened in a new tab.
+const ROOM = {
+  route: null, summary: null, family: null, requested: null, request: 0, refresh: false,
+  stale: new Set(), waitingIds: null, prs: null, board: null,
+  agentOrigin: null,
+  view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
+  rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
+  nextExpiry: Infinity
+};
+const ERROR_AGE = 6 * 60 * 60 * 1000;
+const PROJECT_AGE = 24 * 60 * 60 * 1000;
+const UNFILED = "No project";
+const projectName = (name) => !name || name === UNFILED ? "Unfiled" : name;
+const dismissKey = "wamt.dismissedAttention";
+const dismissedAttention = new Map();
+try {
+  const saved = JSON.parse(readPreference(dismissKey) || "[]");
+  for (const [id, state] of saved) if (typeof id === "string" && typeof state === "string") dismissedAttention.set(id, state);
+} catch (_) { dismissedAttention.clear(); }
+
+const attentionState = (node) => JSON.stringify([node.status, node.since, node.waiting_kind, node.failure]);
+function visibleAttention(summary) {
+  const at = now();
+  return summary.attention.filter((node) =>
+    (node.status === "waiting" || node.status === "failed" && node.since > 0 && at - node.since <= ERROR_AGE)
+    && dismissedAttention.get(node.id) !== attentionState(node));
+}
+const SHEET = matchMedia("(max-width: 690px)");
+const ROW_HEIGHT = 43;
+const agentViews = [...document.querySelectorAll("[data-agent-view]")];
+const routeLinks = [...document.querySelectorAll(".room-nav [data-route]")];
+const spendTabLinks = [...document.querySelectorAll("#spendTabs [data-spend-tab]")];
+const spendPanels = [...document.querySelectorAll("#spendPage .spend-panel")];
+const SPEND_TABS = spendTabLinks.map((link) => link.dataset.spendTab);
+const agentList = $("agentList");
+const statusText = { live: "Working", waiting: "Waiting for you", failed: "Error", done: "Finished" };
+const activeAgent = (node) => node.status === "live" || node.status === "waiting";
+const byActivity = (a, b) => (b.last_activity || 0) - (a.last_activity || 0) || a.id.localeCompare(b.id);
+
+function readRoute() {
+  const [name, query = ""] = location.hash.slice(2).split("?", 2);
+  const params = new URLSearchParams(query);
+  if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
+  if (name === "prs" || name === "board") return { name };
+  if (name === "spend" || name.startsWith("spend/")) {
+    const tab = name.slice(6);
+    return { name: "spend", tab: SPEND_TABS.includes(tab) ? tab : "overview" };
+  }
+  return { name: "now", project: params.get("project") };
+}
+function agentHref(familyId, agentId) {
+  const params = new URLSearchParams();
+  if (familyId) params.set("family", familyId);
+  if (agentId) params.set("agent", agentId);
+  return "#/agents" + (params.size ? "?" + params : "");
+}
+function projectHref(project) {
+  return "#/now?" + new URLSearchParams({ project });
+}
+function t3Href(thread) {
+  const environment = S.live?.health.t3_environment;
+  if (DEMO || !environment || !thread) return "";
+  return "t3code://threads/" + encodeURIComponent(environment) + "/" + encodeURIComponent(thread);
+}
+function syncSpendTabs() {
+  const tab = ROOM.route.tab;
+  for (const link of spendTabLinks) {
+    const active = link.dataset.spendTab === tab;
+    link.setAttribute("aria-selected", String(active));
+    link.tabIndex = active ? 0 : -1;
+  }
+  for (const panel of spendPanels) panel.hidden = panel.dataset.spendTab !== tab;
+}
+function changeRoute() {
+  const route = readRoute();
+  const previous = ROOM.route;
+  ROOM.route = route;
+  document.body.dataset.route = route.name;
+  for (const name of ["now", "agents", "spend", "prs", "board"]) $(name + "Page").hidden = name !== route.name;
+  if (previous && !drillEl.hidden) closeDrill();
+  for (const link of routeLinks) {
+    if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  const spendChanged = route.name === "spend" && (previous?.name !== "spend" || previous.tab !== route.tab);
+  if (route.name !== previous?.name || spendChanged) {
+    window.scrollTo(0, 0);
+    if (spendChanged) $("spendBody").scrollTop = 0;
+  }
+  if (route.name === "agents") {
+    if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
+      ROOM.viewChosen = false;
+      ROOM.foldedOpen.clear();
+      ROOM.lineageError = false;
+      $("agentSearch").value = "";
+    }
+    if (route.agent !== previous?.agent) {
+      ROOM.displayCount = 20;
+      $("agentDetail").scrollTop = 0;
+    }
+    syncAgents(previous?.name !== "agents" || previous?.agent !== route.agent);
+  } else {
+    syncSheet(false);
+    if (route.name === "spend") { syncSpendTabs(); drawSpend(); }
+    else if (route.name === "prs") drawPullRequests();
+    else if (route.name === "board") drawControlBoard(ROOM.board);
+    else { drawNow(); renderFeed(); }
+  }
+  drawShell();
+  if (previous?.name === "agents" && route.name !== "agents" && ROOM.agentOrigin) {
+    const { page, hash, link, href } = ROOM.agentOrigin;
+    if (!page.hidden && hash === location.hash) {
+      const target = link.isConnected && link.getClientRects().length ? link :
+        [...page.querySelectorAll("a[href]")].find((item) => item.getAttribute("href") === href && item.getClientRects().length);
+      target?.focus({ preventScroll: true });
+    }
+    ROOM.agentOrigin = null;
+  }
+  if (S.live) loadLineage();
+}
+
+function activityAge(at) {
+  if (!at) return "No activity yet";
+  const age = Math.max(0, now() - at);
+  if (age < 60000) return "just now";
+  if (age < 3600000) return Math.floor(age / 60000) + " min ago";
+  if (age < 86400000) return Math.floor(age / 3600000) + " h ago";
+  const days = Math.floor(age / 86400000);
+  return days + (days === 1 ? " day ago" : " days ago");
+}
+function timeLabel(at) {
+  return `<time data-activity="${Number(at) || 0}">${activityAge(at)}</time>`;
+}
+function setRoomHtml(el, html) {
+  if (el._roomHtml === html) return;
+  const focused = document.activeElement?.closest("a, button, [tabindex='-1']");
+  const key = focused && el.contains(focused) && (focused.id || focused.getAttribute("href"));
+  el.innerHTML = html;
+  el._roomHtml = html;
+  if (key) [...el.querySelectorAll("a, button, [tabindex='-1']")].find((item) =>
+    (item.id || item.getAttribute("href")) === key)?.focus({ preventScroll: true });
+}
+function setRoomText(el, value) {
+  if (el.textContent !== String(value)) el.textContent = value;
+}
+function roomLamp(state) {
+  return `<span aria-hidden="true" class="lamp ${state}"></span>`;
+}
+function stepText(node) {
+  return LIN_STEPS.get(node.doing) ?? node.doing ?? "";
+}
+function attentionReason(node) {
+  if (node.status === "failed") {
+    return { usage_limit: "Usage limit reached", provider_error: "Provider error" }[node.failure] || "Error details unavailable";
+  }
+  return node.waiting_kind ? node.waiting_kind.replace(/[_-]/g, " ") : "";
+}
+function populateSummary(data) {
+  const lookup = new Map();
+  const needsLookup = !data.projects || data.attention?.some((node) => !node.path);
+  for (const tree of needsLookup ? [data.tree, ...(data.families || []).map((f) => f.tree)] : []) {
+    if (!tree?.id) continue;
+    const stack = [[tree, []]];
+    while (stack.length) {
+      const [node, path] = stack.pop();
+      lookup.set(node.id, { ...node, path });
+      for (const child of node.kids || []) stack.push([child, [...path, node]]);
+    }
+  }
+  const fallbackProjects = Object.create(null);
+  if (!data.projects) {
+    for (const node of lookup.values()) {
+      const state = fallbackProjects[node.project || UNFILED] ||= { last_activity: 0, working: 0, waiting: 0 };
+      state.last_activity = Math.max(state.last_activity, node.last_activity || 0);
+      state.working += Number(node.status === "live");
+      state.waiting += Number(node.status === "waiting");
+    }
+  }
+  const attention = (data.attention || []).map((node) => ({
+    ...node,
+    project: node.project ?? lookup.get(node.id)?.project ?? UNFILED,
+    path: node.path ?? lookup.get(node.id)?.path ?? []
+  }));
+  if (dismissedAttention.size) {
+    const current = new Map(attention.map((node) => [node.id, attentionState(node)]));
+    let changed = false;
+    for (const [id, state] of dismissedAttention) {
+      if (current.get(id) !== state) changed = dismissedAttention.delete(id) || changed;
+    }
+    if (changed) savePreference(dismissKey, JSON.stringify([...dismissedAttention]));
+  }
+  const previous = ROOM.waitingIds;
+  const waiting = attention.filter((node) => node.status === "waiting");
+  ROOM.waitingIds = new Set(waiting.map((node) => node.id));
+  const added = previous ? waiting.filter((node) => !previous.has(node.id)) : [];
+  if (!document.hidden && added.length) {
+    const names = new Intl.ListFormat("en").format(added.map((node) => node.title));
+    setRoomText($("attentionNotice"), names + (added.length === 1 ? " is waiting for you." : " are waiting for you."));
+  }
+  ROOM.summary = { attention, projects: data.projects ?? fallbackProjects,
+    today: data.today_by_provider ?? {}, openPrs: data.open_prs ?? {} };
+  if (!document.hidden) drawShell();
+}
+function providerToday() {
+  const providers = new Map();
+  const add = (provider, tokens) => {
+    const [key, label] = linProv(provider);
+    const id = key === "unknown" ? label : key;
+    const item = providers.get(id) || { provider, label, tokens: 0 };
+    item.tokens += tokens;
+    providers.set(id, item);
+  };
+  if (ROOM.summary && (Object.keys(ROOM.summary.projects).length || Object.keys(ROOM.summary.today).length)) {
+    for (const [provider, tokens] of Object.entries(ROOM.summary.today)) add(provider, tokens);
+  } else if (S.days?.days?.[0]) {
+    for (const [name, item] of Object.entries(S.days.days[0].models || {})) {
+      const provider = /^claude-/.test(name) ? "claudeAgent" : /^(gpt|o\d|codex)/.test(name) ? "codex" : "Other";
+      const tokens = tokTotal(item.t);
+      if (tokens) add(provider, tokens);
+    }
+  }
+  return [...providers.values()].sort((a, b) => b.tokens - a.tokens);
+}
+function drawShell() {
+  const summary = ROOM.summary;
+  const attention = summary && visibleAttention(summary);
+  const urgent = attention?.length ?? S.live?.today.waiting;
+  const working = summary?.attention.filter((node) => node.status === "live").length ??
+    (S.live ? S.live.today.runs_live + S.live.today.subagents_live : null);
+  const providers = providerToday();
+  const tokens = (summary && Object.keys(summary.projects).length) || providers.length
+    ? providers.reduce((total, provider) => total + provider.tokens, 0) : S.live?.today.tokens;
+  for (const [id, value] of [["topAttention", urgent], ["topWorking", working], ["topTokens", tokens == null ? null : compact(tokens)]]) {
+    setRoomText($(id).firstElementChild, value ?? "-");
+  }
+  $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
+  setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " transcript tokens today");
+  document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
+  if (summary) {
+    const at = now();
+    const expiring = summary.attention.filter((node) => node.status === "failed").map((node) => node.since + ERROR_AGE + 1);
+    const rank = (value) => value.working || value.waiting ? 0 : at - value.last_activity < PROJECT_AGE ? 1 : 2;
+    const projects = Object.entries(summary.projects).sort(([a, av], [b, bv]) =>
+      rank(av) - rank(bv) || bv.last_activity - av.last_activity || a.localeCompare(b));
+    const currentProjects = projects.filter(([, value]) => rank(value) < 2);
+    const quiet = projects.slice(currentProjects.length);
+    const projectLink = ([name, value]) => {
+      const status = value.waiting ? "Waiting for you" : value.working ? "Working" : rank(value) === 1 ? "Recently active" : "Quiet";
+      const current = ROOM.route?.name === "now" && ROOM.route.project === name;
+      return `<a class="room-project" href="${esc(projectHref(name))}" title="${esc(projectName(name))}: ${status}"${current ? ' aria-current="true"' : ""}>${roomLamp(value.waiting ? "need" : value.working ? "on" : "")}<span class="room-project-name">${esc(projectName(name))}</span></a>`;
+    };
+    const rail = $("roomProjectList");
+    const open = rail.querySelector("#quietRail")?.open || quiet.some(([name]) => ROOM.route?.project === name);
+    setRoomHtml(rail, currentProjects.map(projectLink).join("") + (quiet.length
+      ? `<details id="quietRail"><summary>${quiet.length} quiet projects</summary>${quiet.map(projectLink).join("")}</details>` : ""));
+    if ($("quietRail")) $("quietRail").open = Boolean(open);
+    for (const [, value] of currentProjects) if (rank(value) === 1) expiring.push(value.last_activity + PROJECT_AGE);
+    ROOM.nextExpiry = expiring.reduce((soon, expiry) => expiry > at ? Math.min(expiry, soon) : soon, Infinity);
+    const picker = $("nowProject");
+    setRoomHtml(picker, '<option value="">All projects</option>' + projects.map(([name, state]) => {
+      const status = state.waiting ? " (waiting)" : state.working ? " (working)" : "";
+      return `<option value="${esc(name)}">${esc(projectName(name) + status)}</option>`;
+    }).join(""));
+    const selectedProject = ROOM.route?.project || "";
+    if (picker.value !== selectedProject) picker.value = selectedProject;
+    picker.disabled = !projects.length;
+  }
+  if (ROOM.route?.name === "now") drawNow(attention, providers);
+}
+function drawNow(attention = null, providers = providerToday()) {
+  const summary = ROOM.summary;
+  const scope = ROOM.route.project;
+  $("clearProject").hidden = !scope;
+  $("nowScope").hidden = !scope;
+  if (summary) {
+    attention ||= visibleAttention(summary);
+    attention.sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
+    const list = $("attentionTickets");
+    const activeId = document.activeElement?.closest(".attention-card")?.dataset.attentionId;
+    if (activeId && attention.findIndex((node) => node.id === activeId) >= 4) ROOM.queueOpen = true;
+    $("attentionEmpty").hidden = attention.length > 0;
+    setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : "Nothing needs you");
+    const more = $("attentionMore");
+    more.hidden = attention.length <= 4;
+    more.setAttribute("aria-expanded", String(ROOM.queueOpen));
+    setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
+    syncAttentionCards(list, ROOM.queueOpen ? attention : attention.slice(0, 4));
+    drawRunning(summary, scope);
+  } else if (ROOM.lineageError) {
+    setRoomText($("attentionEmpty"), "Could not read agent requests");
+    setRoomHtml($("runningProjects"), '<p class="room-empty">T3 project activity is unavailable.</p>');
+  }
+  setRoomHtml($("todayProviders"), providers.map((entry) =>
+    `<span class="today-provider" title="${full(entry.tokens)} tokens">${linTile(entry, true)} ${esc(entry.label)} <b class="num">${compact(entry.tokens)}</b></span>`
+  ).join("") || '<span class="room-empty">No tokens recorded today</span>');
+}
+function syncAttentionCards(list, attention) {
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const old = new Map([...list.children].map((card) => [card.dataset.attentionId, card]));
+  let before = list.firstElementChild;
+  for (const node of attention) {
+    let card = old.get(node.id);
+    old.delete(node.id);
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "attention-card";
+      card.dataset.attentionId = node.id;
+      card.innerHTML = `<a class="attention-ticket"></a><details class="attention-menu"><summary>⋯</summary>
+        <a hidden>Open in T3</a><button type="button" data-dismiss-attention="${esc(node.id)}">Dismiss</button></details>`;
+    }
+    const ticket = card.firstElementChild;
+    ticket.href = agentHref(node.root_id, node.id);
+    ticket.title = node.title;
+    const reason = attentionReason(node);
+    setRoomHtml(ticket, `${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
+      <span class="room-truncate">${statusText[node.status]}${reason ? " · " + esc(reason) : ""} · ${timeLabel(node.since)}</span></span>`);
+    card.querySelector("summary").setAttribute("aria-label", "More actions for " + node.title);
+    const openInT3 = card.querySelector("details a");
+    const href = t3Href(node.thread);
+    openInT3.hidden = !href;
+    if (href) openInT3.href = href;
+    else openInT3.removeAttribute("href");
+    if (card !== before) list.insertBefore(card, before);
+    before = card.nextElementSibling;
+  }
+  for (const card of old.values()) card.remove();
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+}
+function workingLead(node) {
+  if (node.edge === "launched") return node;
+  return node.path.findLast((entry) => entry.edge === "launched") || node.path[0] || node;
+}
+function workRow(node, root, helper = false, open = 0) {
+  const live = node.status === "live";
+  const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
+  const step = live && stepText(node);
+  const title = node.path?.length ? node.path.map((entry) => entry.title).concat(node.title).join(" / ") : node.title;
+  return `<div class="work-path${helper ? " work-helper" : " work-lead"}"${helper ? "" : ` data-work-lead="${esc(node.id)}"`}>
+    <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
+      ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
+      <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-meta"><span class="work-state">${state}</span>
+      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}</span>${prBadge(open)}
+    </a></div>`;
+}
+function drawRunning(summary, scope) {
+  const grouped = new Map();
+  for (const node of summary.attention) {
+    if (node.status !== "live" || scope && node.project !== scope) continue;
+    const project = node.project;
+    if (!grouped.has(project)) grouped.set(project, new Map());
+    const groups = grouped.get(project);
+    const lead = workingLead(node);
+    if (!groups.has(lead.id)) groups.set(lead.id, { lead, root: node.root_id, helpers: [] });
+    const group = groups.get(lead.id);
+    if (lead.id === node.id) group.lead = node;
+    else group.helpers.push(node);
+  }
+  const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, groups]) =>
+    `<section class="project-lane"><h3>${esc(projectName(project))}</h3>${[...groups.values()].map(({ lead, root, helpers }) =>
+      workRow(lead, root, false, summary.openPrs[lead.id]) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
+  const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
+    .sort(([a], [b]) => a.localeCompare(b));
+  const quietText = ([name, state]) => `${esc(projectName(name))}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
+  const quietHtml = scope && quiet.length ? `<p class="room-empty">${quietText(quiet[0])}</p>` : quiet.length ?
+    `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
+  const box = $("runningProjects");
+  const expanded = box.querySelector("details")?.open;
+  setRoomHtml(box, (lanes ? `<div class="project-lanes">${lanes}</div>` :
+    quiet.length && scope ? "" : '<p class="room-empty">No agents are working right now.</p>') + quietHtml);
+  if (expanded && box.querySelector("details")) box.querySelector("details").open = true;
+}
+
+function indexFamily(data) {
+  if (ROOM.family?.root_id !== data.root_id) {
+    ROOM.items = [];
+    ROOM.cursor = -1;
+    agentList.scrollTop = 0;
+  }
+  ROOM.family = data;
+  ROOM.nodes.clear();
+  ROOM.parents.clear();
+  const stack = data.tree?.id ? [[data.tree, null, 0]] : [];
+  while (stack.length) {
+    const [node, parent, depth] = stack.pop();
+    ROOM.nodes.set(node.id, { node, depth });
+    if (parent) ROOM.parents.set(node.id, parent);
+    for (let i = (node.kids || []).length - 1; i >= 0; i--) {
+      stack.push([node.kids[i], node, depth + 1]);
+    }
+  }
+}
+function ancestorsOf(node) {
+  const path = [];
+  for (let parent = ROOM.parents.get(node.id); parent; parent = ROOM.parents.get(parent.id)) path.push(parent);
+  return path.reverse();
+}
+function agentEntry(node, extra = {}) {
+  return { key: "agent:" + node.id, node, depth: ROOM.nodes.get(node.id).depth, ...extra };
+}
+function rebuildAgentItems(query) {
+  const data = ROOM.family;
+  const rows = [];
+  if (!data) return rows;
+  const matches = (node) => !query || node.title.toLowerCase().includes(query);
+  const nodes = [...ROOM.nodes.values()].map((entry) => entry.node);
+  if (ROOM.view === "running") {
+    const hits = nodes.filter((node) => activeAgent(node) && matches(node));
+    const matched = new Set(hits.map((node) => node.id));
+    const show = new Set(matched);
+    for (const hit of hits) {
+      for (let parent = ROOM.parents.get(hit.id); parent && !show.has(parent.id); parent = ROOM.parents.get(parent.id)) {
+        show.add(parent.id);
+      }
+    }
+    for (const node of nodes) if (show.has(node.id)) rows.push(agentEntry(node, { muted: !matched.has(node.id) }));
+  } else {
+    const historical = nodes.filter((node) => !activeAgent(node)).sort(byActivity);
+    const hasHistoryBelow = new Set();
+    const blocked = new Set();
+    for (const node of nodes.slice().reverse()) {
+      const parent = ROOM.parents.get(node.id);
+      if (parent && (!activeAgent(node) || hasHistoryBelow.has(node.id))) hasHistoryBelow.add(parent.id);
+    }
+    const isLead = (node) => node.edge === "launched" && !activeAgent(node) && hasHistoryBelow.has(node.id);
+    if (!query) {
+      for (const node of nodes) {
+        const parent = ROOM.parents.get(node.id);
+        if (parent && (blocked.has(parent.id) || isLead(parent) && !ROOM.foldedOpen.has(parent.id))) blocked.add(node.id);
+      }
+    }
+    const bucket = (node) => node.last_activity >= data.day_start ? "Today" :
+      node.last_activity >= data.day_start - (data.day_end - data.day_start) ? "Yesterday" : "Earlier";
+    let group = "";
+    for (const node of historical) {
+      if (!matches(node) || blocked.has(node.id)) continue;
+      const heading = bucket(node);
+      if (group !== heading) { group = heading; rows.push({ key: "date:" + group, group }); }
+      rows.push(agentEntry(node, { fold: !query && isLead(node), opened: ROOM.foldedOpen.has(node.id) }));
+    }
+  }
+  return rows;
+}
+function syncAgents(reveal = false) {
+  if (ROOM.route?.name !== "agents") return;
+  const data = ROOM.family;
+  const ready = data && (!ROOM.route.family || ROOM.route.family === data.root_id);
+  const picked = ready && ROOM.nodes.get(ROOM.route.agent)?.node;
+  if (picked && reveal && !ROOM.items.some((item) => item.node?.id === picked.id)) {
+    ROOM.view = activeAgent(picked) ? "running" : "history";
+  }
+  else if (ready && !ROOM.viewChosen && !picked) ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+  if (picked && reveal && ROOM.view === "history") {
+    for (const parent of ancestorsOf(picked)) ROOM.foldedOpen.add(parent.id);
+  }
+  for (const button of agentViews) button.setAttribute("aria-pressed", String(button.dataset.agentView === ROOM.view));
+  if (data) {
+    const options = [...(data.roots || [])];
+    if (data.root_id && !options.some((option) => option.id === data.root_id)) {
+      options.unshift({ id: data.root_id, title: data.tree.title, agents: data.totals.agents });
+    }
+    const select = $("agentFamily");
+    const html = options.map((option) => `<option value="${esc(option.id)}">${esc(option.title)}${option.project ? " (" + esc(option.project) + ")" : ""} · ${option.agents}</option>`).join("");
+    setRoomHtml(select, html || "<option>No families available</option>");
+    if (select.value !== data.root_id) select.value = data.root_id;
+    select.disabled = !options.length;
+  }
+  const focused = ROOM.items[ROOM.cursor]?.key;
+  ROOM.items = ready ? rebuildAgentItems($("agentSearch").value.trim().toLowerCase()) : [];
+  ROOM.cursor = ROOM.items.findIndex((item) => item.key === focused);
+  if (reveal) {
+    const index = ROOM.items.findIndex((item) => item.node?.id === picked?.id && item.node);
+    if (index >= 0) { ROOM.cursor = index; scrollToAgentRow(index); }
+  }
+  if (ROOM.cursor < 0) ROOM.cursor = ROOM.items.findIndex((item) => item.node);
+  const empty = $("agentListEmpty");
+  empty.hidden = ROOM.items.length > 0;
+  setRoomText(empty, !ready ? ROOM.lineageError ? "Could not load this family." : "Loading family" :
+    $("agentSearch").value.trim() ? "No matching agents." : ROOM.view === "running" ? "No agents are working or waiting in this family." : "No agent history in this family.");
+  renderAgentRows();
+  drawAgentDetail(ready ? picked : null, ready);
+  syncSheet(Boolean(ROOM.route.agent), Boolean(picked));
+  const origin = ROOM.agentOrigin;
+  if (picked && origin?.focusPending && origin.href === location.hash) {
+    origin.focusPending = false;
+    if (!SHEET.matches) $("agentSelectedTitle")?.focus({ preventScroll: true });
+  }
+}
+function agentRowHtml(row, index, selected) {
+  const n = row.node;
+  const status = row.muted ? "Ancestor" : statusText[n.status] || "Unknown";
+  const indent = Math.min(row.depth, 3) * 8;
+  const age = timeLabel(n.last_activity);
+  const icon = n.status === "live" ? linCookie() : linLamp(n.status);
+  return `<a class="agent-row" id="agent-option-${index}" href="${esc(agentHref(ROOM.family.root_id, n.id))}"
+    tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
+    ${icon}${linTile(n, true)}<span class="room-truncate agent-name" title="${esc(n.title)}">${esc(n.title)}</span>
+    <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span></a>
+    ${row.fold ? `<button class="agent-fold" id="agent-fold-${index}" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
+      aria-label="${row.opened ? "Fold" : "Show"} helpers of ${esc(n.title)}">${row.opened ? "−" : "+"}</button>` : ""}`;
+}
+function renderAgentRows() {
+  if (document.hidden || ROOM.route?.name !== "agents") return;
+  const content = $("agentListContent");
+  const height = ROOM.items.length * ROW_HEIGHT;
+  const top = Math.min(agentList.scrollTop, Math.max(0, height - agentList.clientHeight));
+  const start = Math.max(0, Math.floor(top / ROW_HEIGHT) - 4);
+  const end = Math.min(ROOM.items.length, Math.ceil((top + agentList.clientHeight) / ROW_HEIGHT) + 4);
+  if (content.style.height !== height + "px") content.style.height = height + "px";
+  const keep = new Set();
+  for (let i = start; i < end; i++) {
+    const item = ROOM.items[i];
+    keep.add(item.key);
+    let el = ROOM.rows.get(item.key);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = item.group ? "agent-line heading" : "agent-line";
+      ROOM.rows.set(item.key, el);
+      content.append(el);
+    }
+    const y = i * ROW_HEIGHT + "px";
+    if (el.style.top !== y) el.style.top = y;
+    if (item.group) { setRoomText(el, item.group); continue; }
+    const selected = ROOM.route.agent === item.node.id;
+    const visual = JSON.stringify([i, item.node.title, item.node.provider, item.node.status, item.node.last_activity,
+      item.depth, item.muted, item.fold, item.opened, ROOM.family.root_id]);
+    if (visual !== el._agentVisual) {
+      setRoomHtml(el, agentRowHtml(item, i, selected));
+      el._agentVisual = visual;
+    }
+    const row = el.firstElementChild;
+    if (row.getAttribute("aria-selected") !== String(selected)) row.setAttribute("aria-selected", String(selected));
+    row.toggleAttribute("data-cursor", i === ROOM.cursor);
+  }
+  for (const [key, el] of ROOM.rows) if (!keep.has(key)) { el.remove(); ROOM.rows.delete(key); }
+  if (ROOM.cursor >= start && ROOM.cursor < end) agentList.setAttribute("aria-activedescendant", "agent-option-" + ROOM.cursor);
+  else agentList.removeAttribute("aria-activedescendant");
+}
+function scrollToAgentRow(index) {
+  const y = index * ROW_HEIGHT;
+  if (y < agentList.scrollTop) agentList.scrollTop = y;
+  else if (y + ROW_HEIGHT > agentList.scrollTop + agentList.clientHeight) {
+    const content = $("agentListContent");
+    content.style.height = ROOM.items.length * ROW_HEIGHT + "px";
+    agentList.scrollTop = y + ROW_HEIGHT - agentList.clientHeight;
+  }
+}
+
+function agentMilestones(thread) {
+  const milestones = thread ? [...S.feed.values()]
+    .filter((event) => event.th === thread && KEY_KINDS.has(event.k))
+    .sort((a, b) => b.ts - a.ts).slice(0, 5) : [];
+  return milestones.length ? `<ol class="agent-milestones">${milestones.map((event) =>
+    `<li><time>${hhmm(event.ts)}</time> ${feedText(event).t}</li>`).join("")}</ol>`
+    : '<p class="room-empty">No recent milestones recorded.</p>';
+}
+const prState = (pr) => String(pr.state || "").toLowerCase();
+const isOpenPr = (pr) => prState(pr) === "open";
+function prStateLabel(pr) {
+  if (isOpenPr(pr) && pr.draft) return "Draft";
+  const state = prState(pr);
+  return state ? state[0].toUpperCase() + state.slice(1) : pr.draft ? "Draft, state unavailable" : "State unavailable";
+}
+function prBadge(count) {
+  return count ? `<span class="room-pr-badge">${count} ${count === 1 ? "PR" : "PRs"} open</span>` : "";
+}
+function prUrl(pr) {
+  try {
+    const url = new URL(pr.url);
+    if (!url.username && !url.password && ["https:", "http:"].includes(url.protocol)) return url.href;
+  } catch (_) { /* No recorded URL. */ }
+  return "";
+}
+function prExternalLink(pr) {
+  const url = prUrl(pr);
+  return url ? `<a data-pr-url href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open PR</a>` : "";
+}
+function drawPullRequests() {
+  const host = $("prsGroups");
+  if (!ROOM.prs) {
+    setRoomHtml(host, `<p class="room-empty">${ROOM.lineageError ? "Could not read pull requests." : "Reading recorded pull requests"}</p>`);
+    return;
+  }
+  const byProject = new Map();
+  for (const pr of ROOM.prs) {
+    const project = pr.project || UNFILED;
+    if (!byProject.has(project)) byProject.set(project, []);
+    byProject.get(project).push(pr);
+  }
+  const stateRank = { open: 0, merged: 1, closed: 2 };
+  const groups = [...byProject].sort(([a, aa], [b, bb]) => Number(bb.some(isOpenPr)) - Number(aa.some(isOpenPr)) || a.localeCompare(b));
+  setRoomHtml(host, groups.map(([project, prs]) => `<section class="room-panel prs-group"><h2>${esc(projectName(project))}</h2>
+    ${prs.sort((a, b) => (stateRank[prState(a)] ?? 3) - (stateRank[prState(b)] ?? 3) || b.linked - a.linked).map((pr) => {
+      const t3 = t3Href(pr.thread);
+      return `<article class="prs-row">
+        <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span></div>
+        <span class="prs-state" data-state="${esc(prState(pr))}">${esc(prStateLabel(pr))}</span>
+        ${pr.linked ? `<span class="prs-state" title="${esc(new Date(pr.linked).toLocaleString())}">Linked ${timeLabel(pr.linked)}</span>` : '<span class="prs-state">Link time unavailable</span>'}
+        <div class="prs-actions">${pr.root_id && pr.thread
+          ? `<a data-pr-agent href="${esc(agentHref(pr.root_id, pr.thread))}" title="First thread that linked this PR">${esc(pr.thread_title || "View agent")}</a>`
+          : '<span class="prs-state">Thread unavailable</span>'}
+        ${t3 ? `<a data-pr-t3 href="${esc(t3)}">Open in T3</a>` : ""}${prExternalLink(pr)}</div>
+      </article>`;
+    }).join("")}</section>`).join("") || '<p class="room-empty">No pull requests recorded by T3.</p>');
+}
+function runDurationToday(node, data) {
+  let total = 0;
+  let end = data.day_start;
+  for (const seg of node.segs || []) {
+    if (seg.k === "wait") continue;
+    const stop = Math.min(data.day_end, seg.k === "live" ? now() : seg.b);
+    total += Math.max(0, stop - Math.max(end, seg.a));
+    end = Math.max(end, stop);
+  }
+  return total;
+}
+function drawAgentDetail(node, ready) {
+  const body = $("agentDetailBody");
+  if (!node) {
+    setRoomHtml(body, `<p class="room-empty">${ROOM.route.agent ? ready ? "This agent is unavailable in this family." :
+      ROOM.lineageError ? "Could not load agent details." : "Loading agent details" : "Select an agent to see its activity."}</p>`);
+    return;
+  }
+  const data = ROOM.family;
+  const parents = ancestorsOf(node);
+  const separator = '<span aria-hidden="true">›</span>';
+  const trail = parents.map((parent) => `<a href="${esc(agentHref(data.root_id, parent.id))}">${esc(parent.title)}</a>`).join(separator);
+  const role = node.id === data.root_id ? "Main thread" : /^review(?:er)?$/i.test(node.rel || "") ? "Reviewer" :
+    node.edge === "launched" ? "Lead, launched by " + (parents.at(-1)?.title || "another thread") : "Subagent";
+  const step = node.status === "live" && stepText(node);
+  const started = node.started || node.segs?.findLast((seg) => seg.k !== "wait")?.a;
+  const duration = runDurationToday(node, data);
+  const reason = attentionReason(node);
+  const describing = {
+    live: step ? step[0].toUpperCase() + step.slice(1) : "Working",
+    waiting: reason ? "Waiting for you to respond to " + reason : "Waiting for you",
+    failed: reason ? "Stopped with an error (" + reason.toLowerCase() + ")" : "Stopped with an error",
+    done: "Finished"
+  };
+  const parts = [describing[node.status] || "Status unavailable"];
+  const since = node.status === "live" && started && Math.max(0, now() - started);
+  if (since >= 60000) parts[0] += " for " + activityAge(started).replace(/ ago$/, "");
+  const lead = parents.findLast((parent) => parent.edge === "launched") || parents[0];
+  if (lead) parts.push("under " + lead.title);
+  parts.push("in " + projectName(node.project));
+  const kids = [...(node.kids || [])].sort((a, b) => Number(activeAgent(b)) - Number(activeAgent(a)) || byActivity(a, b));
+  const helpers = kids.slice(0, ROOM.displayCount).map((child) =>
+    `<tr><td><a data-agent-sibling href="${esc(agentHref(data.root_id, child.id))}" title="${esc(child.title)}">
+      ${linTile(child, true)}<span class="room-truncate">${esc(child.title)}</span></a></td>
+      <td>${statusText[child.status] || "Unknown"}</td><td class="num">${compact(child.subtree)}</td><td>${timeLabel(child.last_activity)}</td></tr>`).join("");
+  const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(local(data.day_start));
+  const timeline = node.segs?.length ? `<div class="lin-tl" aria-label="Agent activity from midnight to midnight local time">
+      ${linTl(node.segs, data.day_start, data.day_end, data.now, () => linColor(node.provider))}</div>
+      <div class="agent-axis num"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>` :
+    '<p class="room-empty">No recorded activity today.</p>';
+  const split = node.subtree > 0 ? `<div class="splitbar" aria-hidden="true">
+      <i style="width:${node.own / node.subtree * 100}%;background:repeating-linear-gradient(45deg,${linColor(node.provider)} 0 3px,transparent 3px 6px)"></i>
+      <i style="width:${(node.subtree - node.own) / node.subtree * 100}%;background:${linColor(node.provider)}"></i></div>` : "";
+  const openInT3 = t3Href(node.thread);
+  setRoomHtml(body, `${trail ? `<nav class="agent-crumb" aria-label="Agent ancestry">${trail}${separator}<span aria-current="page">${esc(node.title)}</span></nav>` : ""}
+    <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
+    <p>${esc(role)} · ${esc(linProv(node.provider)[1])}${node.model ? " · " + esc(modelName(node.model)) : ""}</p></div></header>
+    <p class="agent-summary">${esc(parts.join(", "))}.</p>
+    <div class="agent-meta">
+      <span>${started ? `${node.status === "live" ? "Current" : "Most recent"} run started ${timeLabel(started)}` : "Run start unavailable"}</span>
+      <span>Last activity ${timeLabel(node.last_activity)}</span>
+      <span>${duration ? `Total run time today ${dur(duration)}` : "No run time recorded today"}</span>
+    </div>
+    <section class="agent-detail-section"><h3 title="Reported usage from T3 provider turn records">Lifetime tokens</h3><div class="agent-token-numbers">
+      <div><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself<small>Tokens this agent used.</small></div>
+      <div><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers<small>Tokens this agent and its helpers used together.</small></div></div>${split}
+      ${node.unavailable ? `<p class="room-empty">Usage was unavailable for ${node.unavailable} ${node.unavailable === 1 ? "turn" : "turns"}.</p>` : ""}</section>
+    <section class="agent-detail-section"><h3>Today's timeline <span class="ink2">· ${date}</span></h3>${timeline}</section>
+    <section class="agent-detail-section"><h3>Helpers${kids.length ? " (" + kids.length + ")" : ""}</h3>
+      ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
+      '<p class="room-empty">No helpers.</p>'}
+      ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
+    <section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge((node.prs || []).filter(isOpenPr).length)}</h3>
+      ${node.prs?.length ? `<ul class="agent-prs">${node.prs.map((pr) => `<li>
+        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small></span>
+        ${prExternalLink(pr)}</li>`).join("")}</ul>` : '<p class="room-empty">No pull requests linked to this agent.</p>'}</section>
+    <section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${agentMilestones(node.thread)}</div></section>
+    ${node.thread ? `<div class="agent-actions">
+      <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
+      ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
+}
+
+function syncSheet(open, selected = false) {
+  const page = $("agentsPage"), detail = $("agentDetail");
+  const isOpen = open && SHEET.matches && ROOM.route?.name === "agents";
+  const wasOpen = page.hasAttribute("data-sheet");
+  page.toggleAttribute("data-sheet", isOpen);
+  for (const id of ["roomRail", "roomTop", "agentBrowser"]) $(id).inert = isOpen;
+  detail.setAttribute("role", isOpen ? "dialog" : "region");
+  if (isOpen) detail.setAttribute("aria-modal", "true");
+  else detail.removeAttribute("aria-modal");
+  if (isOpen && !wasOpen) $("closeAgent").focus({ preventScroll: true });
+  if (!isOpen && wasOpen && ROOM.route?.name === "agents") agentList.focus({ preventScroll: true });
+  if (selected && isOpen && document.activeElement === document.body) $("closeAgent").focus({ preventScroll: true });
+}
+function closeAgent() {
+  if (ROOM.route?.name !== "agents" || !ROOM.route.agent) return;
+  history.replaceState(null, "", agentHref(ROOM.route.family || ROOM.family?.root_id));
+  changeRoute();
+}
+
+async function loadLineage({ update = false } = {}) {
+  if (update) for (const slot of ["summary", "family", "prs", "board"]) ROOM.stale.add(slot);
+  if (document.hidden) { ROOM.refresh = true; return; }
+  const route = ROOM.route?.name;
+  const wantsFamily = route === "agents";
+  const root = wantsFamily ? ROOM.route.family : null;
+  const isView = route === "prs" || route === "board";
+  const slot = wantsFamily ? "family" : isView ? route : "summary";
+  const key = wantsFamily ? "family:" + (root ?? "") : slot;
+  const cached = ROOM[slot] && (!wantsFamily || !root || root === ROOM.family.root_id);
+  if (cached && !ROOM.stale.has(slot)) {
+    if (ROOM.requested && ROOM.requested !== key) {
+      ROOM.request++;
+      ROOM.requested = null;
+      ROOM.refresh = false;
+    }
+    return;
+  }
+  if (ROOM.requested === key) { ROOM.refresh ||= update; return; }
+  ROOM.requested = key;
+  const request = ++ROOM.request;
+  ROOM.refresh = false;
+  const source = DEMO ? "/assets/demo/lineage.json" : wantsFamily ? "/api/lineage" : `/api/lineage?${isView ? route : "summary"}=1`;
+  try {
+    const response = await fetch(source + (!DEMO && root ? "?root=" + encodeURIComponent(root) : ""));
+    if (request !== ROOM.request) return;
+    if (!response.ok) throw Error("Could not read lineage");
+    const data = await response.json();
+    if (request !== ROOM.request) return;
+    const fixture = DEMO && data.families?.find((family) => family.root_id === root);
+    const family = fixture ? { ...data, ...fixture } : data;
+    if (DEMO && root && !fixture && root !== data.root_id) throw Error("Could not find the family");
+    ROOM.lineageError = false;
+    if (route === "prs") ROOM.prs = data.prs || [];
+    if (route === "board") ROOM.board = data;
+    const newFamily = ROOM.family?.root_id !== family.root_id;
+    const previousSelection = ROOM.nodes.has(ROOM.route?.agent);
+    if (wantsFamily || DEMO && !ROOM.family) {
+      indexFamily(family);
+      ROOM.stale.delete("family");
+    }
+    ROOM.stale.delete(slot);
+    ROOM.stale.delete("summary");
+    populateSummary(data);
+    if (ROOM.route?.name === "prs") drawPullRequests();
+    if (ROOM.route?.name === "board") drawControlBoard(ROOM.board);
+    syncAgents(Boolean(ROOM.route?.agent) && (newFamily || !update || !previousSelection));
+  } catch (_) {
+    if (request === ROOM.request) {
+      ROOM.lineageError = true;
+      if (!document.hidden) {
+        if (ROOM.route?.name === "now") drawNow();
+        if (ROOM.route?.name === "prs") drawPullRequests();
+        if (ROOM.route?.name === "board" && !ROOM.board) setRoomText($("boardProjects"), "Could not read board activity.");
+        syncAgents();
+      }
+    }
+  } finally {
+    if (request === ROOM.request) {
+      ROOM.requested = null;
+      if (ROOM.refresh && !document.hidden) loadLineage({ update: true });
+    }
+  }
+}
+
+// ------------------------------------------------------------------ control board
+// Read only: cards move as agents work. The parent feeds this on each render and
+// passes null while a refresh is in flight. Data is never fetched here.
+const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
+const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting for you", review: "In review", done: "Done", error: "Error" };
+const BOARD_LIMIT = 20;
+const BOARD_LANE_KEY = "wamt.board.lanes";
+const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map() };
+try {
+  const saved = JSON.parse(readPreference(BOARD_LANE_KEY) || "{}");
+  if (saved && typeof saved === "object") for (const [key, value] of Object.entries(saved)) BOARD.open.set(key, Boolean(value));
+} catch (_) { BOARD.open.clear(); }
+function boardDayStart(data) {
+  const raw = data && data.day_start;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+function boardLaneOrder(data) {
+  const order = [], seen = new Set();
+  const add = (name) => { if (name && !seen.has(name)) { seen.add(name); order.push(name); } };
+  const projects = data && data.projects;
+  if (Array.isArray(projects)) {
+    for (const item of projects) add(typeof item === "string" ? item : item && (item.name || item.id || item.project));
+  } else if (projects && typeof projects === "object") {
+    for (const [key, value] of Object.entries(projects)) add(typeof value === "string" ? value : value && (value.name || value.title) || key);
+  }
+  for (const card of (Array.isArray(data && data.cards) ? data.cards : [])) if (card && typeof card === "object") add(card.project || "");
+  return order;
+}
+function boardSignature(data) {
+  return JSON.stringify([boardDayStart(data), BOARD.window, [...BOARD.open], [...BOARD.more], data && [data.projects, data.cards]]);
+}
+function boardStateIcon(status, cookieId) {
+  return status === "working" ? linCookie(cookieId)
+    : linLamp({ waiting: "waiting", review: "live", done: "done", error: "failed" }[status] || "waiting");
+}
+function boardCard(card, cookieId) {
+  const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
+  const title = card.title || "Untitled";
+  const rawLead = card.lead && card.lead !== projectName(card.project) ? card.lead : "";
+  const lead = rawLead ? esc(rawLead) : "";
+  const pr = card.pr_badge ? esc(card.pr_badge) : "";
+  const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
+  const label = [title, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", ");
+  return { status, title, label, html:
+    `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status, cookieId)}</span><span class="board-card-title">${esc(title)}</span></span>`
+    + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
+    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "") };
+}
+function syncBoardCell(cell, cards) {
+  const shown = BOARD.more.get(cell.dataset.boardCell) || BOARD_LIMIT;
+  const old = new Map([...cell.querySelectorAll("[data-board-card]")].map((link) => [link.dataset.boardCard, link]));
+  let before = cell.firstElementChild;
+  for (const card of cards.slice(0, shown)) {
+    const link = old.get(card.id) || document.createElement("a");
+    old.delete(card.id);
+    if (card.status === "working") link.cookieId ||= "ck" + (++cookieSequence);
+    const { status, title, label, html } = boardCard(card, link.cookieId);
+    link.className = "board-card";
+    link.dataset.boardCard = card.id;
+    link.dataset.status = status;
+    link.href = agentHref(card.root_id, card.id);
+    link.title = title;
+    link.setAttribute("aria-label", label);
+    setRoomHtml(link, html);
+    if (link !== before) cell.insertBefore(link, before);
+    before = link.nextElementSibling;
+  }
+  for (const link of old.values()) link.remove();
+  const empty = cell.querySelector(".board-cell-empty");
+  if (cards.length) empty?.remove();
+  else if (!empty) cell.insertAdjacentHTML("beforeend", '<span class="board-cell-empty">Nothing here</span>');
+  let more = cell.querySelector("[data-board-more]");
+  if (cards.length <= shown) { more?.remove(); return; }
+  if (!more) {
+    cell.insertAdjacentHTML("beforeend", '<button type="button" class="board-more" data-board-more></button>');
+    more = cell.lastElementChild;
+  }
+  setRoomText(more, `Show ${compact(cards.length - shown)} more`);
+}
+function boardActive(card, at) {
+  return ["working", "waiting", "review"].includes(card.status) || card.status === "error" && at - (card.error_at ?? card.activity) <= ERROR_AGE;
+}
+function boardLane(lane, name, cards, from, open) {
+  const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
+  for (const card of cards) {
+    const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
+    if (stage === "done" && card.activity < from || stage === "error" && (card.error_at ?? card.activity) < from) continue;
+    byStage[stage].push(card);
+  }
+  BOARD.groups.set(name, byStage);
+  const counts = BOARD_STAGES.filter((stage) => byStage[stage].length)
+    .map((stage) => byStage[stage].length + " " + BOARD_STAGE_LABEL[stage].toLowerCase()).join(" · ");
+  if (!lane) {
+    lane = document.createElement("details");
+    lane.className = "board-lane";
+    lane.dataset.project = name;
+    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts"></span></summary>`
+      + '<div class="board-cells"></div>';
+  }
+  lane.open = open;
+  setRoomText(lane.querySelector(".board-lane-counts"), counts);
+  syncBoardLane(lane);
+  return lane;
+}
+function syncBoardLane(lane) {
+  const host = lane.querySelector(".board-cells");
+  if (!lane.open) { host.replaceChildren(); return; }
+  const name = lane.dataset.project;
+  const byStage = BOARD.groups.get(name);
+  if (!host.childElementCount) host.innerHTML = BOARD_STAGES.map((stage) =>
+    `<div class="board-cell" role="group" aria-label="${BOARD_STAGE_LABEL[stage]}" data-stage="${stage}" data-board-cell="${esc(JSON.stringify([name, stage]))}"></div>`).join("");
+  for (const cell of host.children) syncBoardCell(cell, byStage[cell.dataset.stage]);
+}
+function drawControlBoard(data) {
+  const page = $("boardPage"), host = $("boardProjects");
+  if (!page || !host) return;
+  BOARD.data = data || null;
+  if (!data) {
+    if (BOARD.sig === "loading") return;
+    BOARD.sig = "loading";
+    BOARD.groups.clear();
+    host.innerHTML = '<p class="room-empty board-loading">Loading board</p>';
+    return;
+  }
+  const sig = boardSignature(data);
+  if (BOARD.sig === sig) return;
+  BOARD.sig = sig;
+  BOARD.groups.clear();
+  const dayStart = boardDayStart(data);
+  const from = BOARD.window === "week" ? dayStart - 6 * 86400000 : dayStart;
+  const groups = new Map();
+  for (const card of (Array.isArray(data.cards) ? data.cards : [])) {
+    if (!card || typeof card !== "object") continue;
+    const key = card.project || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(card);
+  }
+  const order = boardLaneOrder(data);
+  for (const key of groups.keys()) if (!order.includes(key)) order.push(key);
+  const at = data.now || now();
+  const active = new Set(order.filter((name) => groups.get(name)?.some((card) => boardActive(card, at))));
+  order.sort((a, b) => Number(active.has(b)) - Number(active.has(a)) || projectName(a).localeCompare(projectName(b)));
+  if (!order.length) {
+    host.innerHTML = '<p class="room-empty board-loading">Nothing on the board yet</p>';
+    return;
+  }
+  host.querySelector(".board-loading")?.remove();
+  const focused = host.contains(document.activeElement) ? document.activeElement : null;
+  const old = new Map([...host.children].map((lane) => [lane.dataset.project, lane]));
+  let before = host.firstElementChild;
+  for (const name of order) {
+    const lane = boardLane(old.get(name), name, groups.get(name) || [], from, BOARD.open.get(name) ?? active.has(name));
+    old.delete(name);
+    if (lane !== before) host.insertBefore(lane, before);
+    before = lane.nextElementSibling;
+  }
+  for (const lane of old.values()) lane.remove();
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+}
+$("boardPage").dataset.boardStage = BOARD.stage;
+for (const button of document.querySelectorAll("[data-board-window]")) button.addEventListener("click", () => {
+  const value = button.dataset.boardWindow;
+  if (BOARD.window === value) return;
+  BOARD.window = value;
+  for (const item of document.querySelectorAll("[data-board-window]")) item.setAttribute("aria-pressed", String(item === button));
+  BOARD.sig = null;
+  drawControlBoard(BOARD.data);
+});
+for (const button of document.querySelectorAll("[data-board-stage]")) button.addEventListener("click", () => {
+  const value = button.dataset.boardStage;
+  if (BOARD.stage === value) return;
+  BOARD.stage = value;
+  $("boardPage").dataset.boardStage = value;
+  for (const item of document.querySelectorAll("[data-board-stage]")) item.setAttribute("aria-pressed", String(item === button));
+});
+$("boardLanes").addEventListener("toggle", (event) => {
+  const lane = event.target.closest("details.board-lane");
+  if (lane?.isConnected) syncBoardLane(lane);
+}, true);
+$("boardLanes").addEventListener("click", (event) => {
+  const summary = event.target.closest("[data-board-lane]");
+  if (summary) {
+    const lane = summary.parentElement;
+    BOARD.open.set(lane.dataset.project, !lane.open);
+    savePreference(BOARD_LANE_KEY, JSON.stringify(Object.fromEntries(BOARD.open)));
+    return;
+  }
+  const button = event.target.closest("[data-board-more]");
+  if (!button) return;
+  const cell = button.closest("[data-board-cell]");
+  const name = cell.closest(".board-lane").dataset.project;
+  const cards = BOARD.groups.get(name)[cell.dataset.stage];
+  const key = cell.dataset.boardCell;
+  const shown = BOARD.more.get(key) || BOARD_LIMIT;
+  const shownNow = Math.min(shown + BOARD_LIMIT, cards.length);
+  BOARD.more.set(key, shownNow);
+  syncBoardCell(cell, cards);
+  cell.querySelectorAll("[data-board-card]")[shown]?.focus();
+});
+
+window.addEventListener("hashchange", changeRoute);
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const link = event.target.closest('a[href^="#/agents?"]');
+  const page = link?.closest(".room-page");
+  if (page && page.id !== "agentsPage") {
+    ROOM.agentOrigin = { page, link, hash: location.hash, href: link.hash, focusPending: true };
+  }
+});
+$("spendTabs").addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const i = spendTabLinks.indexOf(document.activeElement);
+  if (i < 0) return;
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? spendTabLinks.length - 1
+    : (i + (event.key === "ArrowRight" ? 1 : -1) + spendTabLinks.length) % spendTabLinks.length;
+  location.hash = spendTabLinks[next].getAttribute("href");
+  spendTabLinks[next].focus({ preventScroll: true });
+});
+$("nowProject").addEventListener("change", (event) => {
+  location.hash = event.target.value ? projectHref(event.target.value) : "#/now";
+});
+$("attentionMore").addEventListener("click", () => { ROOM.queueOpen = !ROOM.queueOpen; drawNow(); });
+$("attentionTickets").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dismiss-attention]");
+  if (!button || !ROOM.summary) return;
+  const node = ROOM.summary.attention.find((item) => item.id === button.dataset.dismissAttention);
+  if (!node) return;
+  dismissedAttention.set(node.id, attentionState(node));
+  savePreference(dismissKey, JSON.stringify([...dismissedAttention]));
+  drawShell();
+  const next = $("attentionTickets").querySelector("summary");
+  (next || $("attentionEmpty")).focus({ preventScroll: true });
+});
+$("agentFamily").addEventListener("change", (event) => { location.hash = agentHref(event.target.value); });
+$("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM.cursor = -1; syncAgents(); });
+for (const button of agentViews) button.addEventListener("click", () => {
+  ROOM.view = button.dataset.agentView;
+  ROOM.viewChosen = true;
+  agentList.scrollTop = 0;
+  ROOM.cursor = -1;
+  syncAgents();
+});
+agentList.addEventListener("scroll", renderAgentRows, { passive: true });
+agentList.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("[data-agent-row]")) agentList.focus({ preventScroll: true });
+});
+new ResizeObserver(renderAgentRows).observe(agentList);
+agentList.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-agent-fold]");
+  if (!toggle) return;
+  const id = toggle.dataset.agentFold;
+  if (ROOM.foldedOpen.has(id)) ROOM.foldedOpen.delete(id);
+  else ROOM.foldedOpen.add(id);
+  syncAgents();
+});
+function agentKeys(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === "Enter" && (event.target === agentList || event.target.closest("[data-agent-row]"))) {
+    const node = ROOM.items[ROOM.cursor]?.node;
+    if (node) { event.preventDefault(); location.hash = agentHref(ROOM.family.root_id, node.id); }
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  const fromSearch = event.target === $("agentSearch");
+  const direction = event.key === "ArrowDown" ? 1 : -1;
+  let index = fromSearch ? direction > 0 ? -1 : ROOM.items.length : ROOM.cursor;
+  const query = $("agentSearch").value.trim();
+  do { index += direction; } while (ROOM.items[index] && (!ROOM.items[index].node || (query && ROOM.items[index].muted)));
+  if (!ROOM.items[index]) return;
+  ROOM.cursor = index;
+  if (document.activeElement !== agentList) agentList.focus({ preventScroll: true });
+  scrollToAgentRow(index);
+  renderAgentRows();
+}
+agentList.addEventListener("keydown", agentKeys);
+$("agentSearch").addEventListener("keydown", agentKeys);
+$("closeAgent").addEventListener("click", closeAgent);
+$("agentVeil").addEventListener("click", closeAgent);
+$("agentDetail").addEventListener("click", (event) => {
+  if (event.target.id === "agentHelperMore") {
+    const first = ROOM.displayCount;
+    ROOM.displayCount += 20;
+    drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+    $("agentDetail").querySelectorAll("[data-agent-sibling]")[first]?.focus({ preventScroll: true });
+    return;
+  }
+  if (!event.target.closest("a")) {
+    const helper = event.target.closest(".agent-helpers tbody tr")?.querySelector("[data-agent-sibling]");
+    if (helper) location.hash = helper.hash;
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || !drillEl.hidden || !$("agentsPage").hasAttribute("data-sheet")) return;
+  if (event.key === "Escape") { event.preventDefault(); closeAgent(); }
+  if (event.key !== "Tab") return;
+  const controls = [...$("agentDetail").querySelectorAll("button, a[href]")];
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (document.activeElement === edge) {
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0]).focus();
+  }
+});
+SHEET.addEventListener("change", () => {
+  if (ROOM.route?.name === "agents") syncSheet(Boolean(ROOM.route.agent));
+});
+document.addEventListener("visibilitychange", () => {
+  document.documentElement.toggleAttribute("data-paused", document.hidden);
+  if (!document.hidden && ROOM.refresh) loadLineage({ update: true });
+});
+document.documentElement.toggleAttribute("data-paused", document.hidden);
+if (!location.hash && new URLSearchParams(location.search).has("thread")) {
+  history.replaceState(null, "", "#/spend");
+}
+changeRoute();
 connect();
+
 </script>
 </body>
 </html>

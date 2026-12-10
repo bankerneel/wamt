@@ -202,6 +202,33 @@ impl Server {
                     Err(drill::DrillErr::Db) => respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read thread", head),
                 };
             }
+            "/api/lineage" => {
+                let root = match crate::lineage::root_from_query(&req.query) {
+                    Ok(root) => root,
+                    Err(()) => {
+                        let _ = respond(&mut s, "400 Bad Request", "text/plain", b"bad root id", head);
+                        return;
+                    }
+                };
+                let summary = root.is_none() && req.query.split('&').any(|field| field == "summary=1");
+                let prs = root.is_none() && req.query.split('&').any(|field| field == "prs=1");
+                let board = root.is_none() && req.query.split('&').any(|field| field == "board=1");
+                let lineage = self.hub.lineage(Duration::from_secs(8)).and_then(|data| {
+                    if board { data.board() }
+                    else if prs { data.prs() }
+                    else if summary { data.summary() }
+                    else { data.render(root.as_deref()) }
+                });
+                let _ = match lineage {
+                    Ok(body) => respond(&mut s, "200 OK", "application/json", body.as_bytes(), head),
+                    Err(crate::lineage::LineageErr::NotFound) => {
+                        respond(&mut s, "404 Not Found", "text/plain", b"unknown root thread", head)
+                    }
+                    Err(crate::lineage::LineageErr::Db) => {
+                        respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read the lineage", head)
+                    }
+                };
+            }
             "/api/timeline" => {
                 let day = match timeline::day_from_timeline_query(&req.query) {
                     Ok(day) => day,
@@ -272,7 +299,7 @@ impl Server {
         }
         loop {
             let up = self.hub.wait(seen, HEARTBEAT);
-            let quiet = up.live.is_none() && up.days.is_none() && up.feed.is_empty();
+            let quiet = up.live.is_none() && up.days.is_none() && up.feed.is_empty() && up.lineage.is_none();
             let res = if quiet {
                 s.write_all(b": ping\n\n").and_then(|_| s.flush())
             } else {
@@ -282,6 +309,9 @@ impl Server {
                     }
                     if let Some(d) = &up.days {
                         write_event(&mut s, "days", d)?;
+                    }
+                    if let Some(revision) = up.lineage {
+                        write_event(&mut s, "lineage", &format!("{{\"revision\":{revision}}}"))?;
                     }
                     if !up.feed.is_empty() {
                         let mut arr = String::with_capacity(up.feed.len() * 200 + 2);
@@ -390,6 +420,7 @@ mod tests {
         for bad in ["/api/timeline", "/api/timeline?day=", "/api/timeline?day=2026-13-01", "/api/timeline?day=2026-02-30", "/api/timeline?day=1999-01-01"] {
             assert!(get(port, bad, &h).starts_with("HTTP/1.1 400"), "{bad}");
         }
+        assert!(get(port, "/api/lineage?root=a%2fb", &h).starts_with("HTTP/1.1 400"));
         assert!(get(port, &format!("/api/timeline?day={today}"), &h).starts_with("HTTP/1.1 500"));
         assert!(get(port, "/api/timeline?day=2026-11-18", "evil.example:80").starts_with("HTTP/1.1 403"));
         assert!(get(port, "/api/thread?id=mcp:abc", "evil.example:80").starts_with("HTTP/1.1 403"));
@@ -406,6 +437,7 @@ mod tests {
     fn sse_starts_with_hello_then_streams() {
         let (port, hub) = start();
         let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
         write!(s, "GET /events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").unwrap();
         let mut r = std::io::BufReader::new(s);
         let mut lines = Vec::new();
@@ -427,5 +459,15 @@ mod tests {
             }
         }
         assert!(got);
+        hub.set_lineage(None);
+        line.clear();
+        r.read_line(&mut line).unwrap();
+        assert_eq!(line, "\n");
+        line.clear();
+        r.read_line(&mut line).unwrap();
+        assert_eq!(line, "event: lineage\n");
+        line.clear();
+        r.read_line(&mut line).unwrap();
+        assert_eq!(line, "data: {\"revision\":1}\n");
     }
 }

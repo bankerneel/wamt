@@ -1,12 +1,39 @@
 //! wamt's own footprint, shown on the page so its cost is visible.
 
+use std::collections::VecDeque;
 use std::time::Instant;
+
+struct CpuSample {
+    end: Instant,
+    elapsed: f64,
+    machine_pct: f64,
+}
 
 pub struct Sys {
     last_cpu: f64,
     last_wall: Instant,
     pub started: Instant,
     pub cpu_pct: f64,
+    pub cpu_machine_pct: f64,
+    pub cpu_minute_pct: f64,
+    pub cpu_peak_pct: f64,
+    processors: u32,
+    samples: VecDeque<CpuSample>,
+}
+
+fn machine_percent(core_percent: f64, processors: u32) -> f64 {
+    core_percent / f64::from(processors.max(1))
+}
+
+#[cfg(windows)]
+fn processor_count() -> u32 {
+    // SAFETY: the API takes a processor group number and writes no memory.
+    unsafe { win::GetActiveProcessorCount(u16::MAX) }.max(1)
+}
+
+#[cfg(not(windows))]
+fn processor_count() -> u32 {
+    std::thread::available_parallelism().map_or(1, |count| count.get() as u32)
 }
 
 #[cfg(not(windows))]
@@ -38,6 +65,7 @@ mod win {
     }
     extern "system" {
         pub fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        pub fn GetActiveProcessorCount(group: u16) -> u32;
         pub fn GetProcessTimes(
             process: *mut std::ffi::c_void,
             creation: *mut FileTime,
@@ -180,18 +208,57 @@ pub fn release_free_memory() -> usize {
 
 impl Sys {
     pub fn new() -> Self {
-        Sys { last_cpu: cpu_seconds(), last_wall: Instant::now(), started: Instant::now(), cpu_pct: 0.0 }
+        let started = Instant::now();
+        Sys {
+            last_cpu: cpu_seconds(),
+            last_wall: started,
+            started,
+            cpu_pct: 0.0,
+            cpu_machine_pct: 0.0,
+            cpu_minute_pct: 0.0,
+            cpu_peak_pct: 0.0,
+            processors: processor_count(),
+            samples: VecDeque::with_capacity(13),
+        }
     }
 
     /// Updates the CPU percentage at most every 5 seconds.
     pub fn sample(&mut self) {
-        let wall = self.last_wall.elapsed().as_secs_f64();
+        let now = Instant::now();
+        let wall = now.duration_since(self.last_wall).as_secs_f64();
         if wall < 5.0 {
             return;
         }
         let cpu = cpu_seconds();
         self.cpu_pct = ((cpu - self.last_cpu) / wall * 100.0).max(0.0);
+        self.cpu_machine_pct = machine_percent(self.cpu_pct, self.processors);
         self.last_cpu = cpu;
-        self.last_wall = Instant::now();
+        self.last_wall = now;
+        self.samples.push_back(CpuSample { end: now, elapsed: wall, machine_pct: self.cpu_machine_pct });
+        while self.samples.front().is_some_and(|sample| now.duration_since(sample.end).as_secs_f64() >= 60.0) {
+            self.samples.pop_front();
+        }
+        let mut total = 0.0;
+        let mut seconds = 0.0;
+        self.cpu_peak_pct = 0.0;
+        for sample in &self.samples {
+            let overlap = sample.elapsed.min(60.0 - now.duration_since(sample.end).as_secs_f64());
+            total += sample.machine_pct * overlap;
+            seconds += overlap;
+            self.cpu_peak_pct = self.cpu_peak_pct.max(sample.machine_pct);
+        }
+        self.cpu_minute_pct = total / seconds;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::machine_percent;
+
+    #[test]
+    fn cpu_percentage_uses_the_whole_machine() {
+        assert!((machine_percent(35.1, 22) - 1.59545).abs() < 0.00001);
+        assert_eq!(machine_percent(2200.0, 22), 100.0);
+        assert_eq!(machine_percent(50.0, 0), 50.0);
     }
 }

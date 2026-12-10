@@ -87,7 +87,7 @@ scripts/wamt update --no-docker  # skip the Docker test and Linux build
 python3 tools/make-demo.py
 ```
 
-It writes `ui/assets/demo/state.json`, `thread.json` and `timeline.json`. The script is seeded, so output is byte-for-byte identical on every run. Keys and nesting mirror the live API payloads, but every project, thread, id and number is invented. The files are compiled into the binary through the `ASSETS` table in `src/main.rs`, so rebuild after changing them unless you are serving the UI from disk.
+It writes `ui/assets/demo/state.json`, `thread.json`, `timeline.json` and `lineage.json`. The script is seeded, so output is byte-for-byte identical on every run. Keys and nesting mirror the live API payloads, but every project, thread, id and number is invented. The files are compiled into the binary through the `ASSETS` table in `src/main.rs`, so rebuild after changing them unless you are serving the UI from disk.
 
 ## Code layout
 

@@ -3,7 +3,8 @@
 //! T3's schema is internal and undocumented, so every query lives here and
 //! `schema_problems` checks the tables and columns we depend on. Queries only
 //! return ids, titles, statuses, timestamps, model ids, tool names and
-//! numbers. Message text, tool inputs and outputs never leave SQLite.
+//! numbers, as well as recorded pull request metadata. Message text, tool
+//! inputs and outputs never leave SQLite.
 //! Each poll runs inside one short read transaction so T3's WAL checkpoints
 //! are never held back for long.
 
@@ -24,7 +25,7 @@ const REQUIRED: &[(&str, &[&str])] = &[
     ("orchestration_events", &["sequence", "event_type", "stream_id", "occurred_at", "payload_json"]),
     (
         "orchestration_v2_projection_threads",
-        &["thread_id", "project_id", "title", "created_at", "updated_at", "archived_at", "deleted_at", "payload_json", "default_provider"],
+        &["thread_id", "project_id", "title", "created_at", "updated_at", "archived_at", "deleted_at", "payload_json", "default_provider", "provider_instance_id"],
     ),
     ("projection_projects", &["project_id", "title"]),
     ("orchestration_v2_projection_runs", &["run_id", "thread_id", "ordinal", "status", "requested_at", "completed_at", "payload_json"]),
@@ -48,6 +49,59 @@ pub struct Pr {
     pub draft: bool,
     pub checks: Option<String>,
     pub review: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_at: Option<i64>,
+    #[serde(skip)]
+    pub(crate) first_linked: Option<i64>,
+    #[serde(skip)]
+    pub(crate) snapshot_at: Option<i64>,
+    #[serde(skip)]
+    pub(crate) has_snapshot: bool,
+}
+
+impl Pr {
+    pub fn is_open(&self) -> bool {
+        self.state.as_deref().is_some_and(|state| state.eq_ignore_ascii_case("open"))
+    }
+
+    pub(crate) fn snapshot_rank(&self) -> (bool, bool, Option<i64>) {
+        (self.state.is_some(), self.has_snapshot, self.snapshot_at)
+    }
+}
+
+fn recorded_pr_url(url: String) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || url.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>' | '`'))
+    {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let port = if let Some(bracketed) = authority.strip_prefix('[') {
+        let (host, suffix) = bracketed.split_once(']')?;
+        host.parse::<std::net::Ipv6Addr>().ok()?;
+        suffix
+    } else {
+        let host = authority.split(':').next()?;
+        let mut labels = host.strip_suffix('.').unwrap_or(host).split('.');
+        if !labels.all(|label| {
+            !label.is_empty() && !label.starts_with('-') && !label.ends_with('-')
+                && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        }) {
+            return None;
+        }
+        &authority[host.len()..]
+    };
+    if !port.is_empty() {
+        let port = port.strip_prefix(':')?;
+        if !port.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        port.parse::<u16>().ok()?;
+    }
+    Some(url)
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -65,6 +119,9 @@ pub struct ThreadMeta {
     pub fast: bool,
     pub source: Option<String>,
     pub provider: String,
+    /// The provider instance behind `provider` (for example a second
+    /// Antigravity instance), when T3 records one.
+    pub instance: Option<String>,
     pub created: i64,
     pub updated: i64,
     pub archived: bool,
@@ -131,6 +188,12 @@ pub struct RunRow {
     pub completed: Option<i64>,
     pub model: Option<String>,
     pub delegated: bool,
+}
+
+pub struct RunOutcome {
+    pub ordinal: i64,
+    pub ended: i64,
+    pub failed: bool,
 }
 
 /// One run of a thread, for the drill-down.
@@ -220,6 +283,14 @@ pub struct Ev {
     pub pr_repo: Option<String>,
 }
 
+#[derive(Default)]
+pub struct LineageUsage {
+    pub total: i64,
+    pub turns: i64,
+    pub unavailable: i64,
+    pub today: i64,
+}
+
 pub struct T3 {
     conn: Connection,
     pub threads: HashMap<String, ThreadMeta>,
@@ -234,6 +305,19 @@ pub struct T3 {
 
 fn ts(s: Option<String>) -> Option<i64> {
     s.as_deref().and_then(parse_ts_ms)
+}
+
+/// The desktop app uses this public identifier in its thread links.
+pub fn environment_id(db: &Path) -> Option<String> {
+    let path = db.parent()?.join("environment-id");
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > 128 {
+        return None;
+    }
+    let raw = std::fs::read_to_string(path).ok()?;
+    let id = raw.trim();
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')))
+        .then(|| id.to_string())
 }
 
 fn uri_path(p: &Path) -> String {
@@ -396,6 +480,11 @@ impl T3 {
             .query_row([], |r| r.get(0))
     }
 
+    /// Changes when another connection commits, including projection-only writes.
+    pub fn data_version(&self) -> rusqlite::Result<i64> {
+        self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))
+    }
+
     /// Loads all threads, or one thread when `only` is set.
     pub fn load_threads(&mut self, only: Option<&str>) -> rusqlite::Result<()> {
         let sql = "SELECT t.thread_id, t.title, p.title, t.created_at, t.updated_at, t.archived_at, t.default_provider,
@@ -410,7 +499,8 @@ impl T3 {
               json_extract(t.payload_json,'$.settledAt'),
               json_extract(t.payload_json,'$.snoozedUntil'),
               json_extract(t.payload_json,'$.limitRecovery.resetAt'),
-              json_extract(t.payload_json,'$.branch')
+              json_extract(t.payload_json,'$.branch'),
+              t.provider_instance_id
             FROM orchestration_v2_projection_threads t
             LEFT JOIN projection_projects p ON p.project_id = t.project_id
             WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1)";
@@ -438,6 +528,7 @@ impl T3 {
                     snoozed_until: ts(r.get(14)?),
                     reset_at: ts(r.get(15)?),
                     branch: r.get(16)?,
+                    instance: r.get(17)?,
                     launcher: None,
                     prs: Vec::new(),
                 })
@@ -447,40 +538,73 @@ impl T3 {
         let prs_sql = "SELECT t.thread_id, json_extract(p.value,'$.number'), json_extract(p.value,'$.repository'),
               json_extract(p.value,'$.linkedAt'), json_extract(p.value,'$.snapshot.state'),
               json_extract(p.value,'$.snapshot.title'), json_extract(p.value,'$.snapshot.isDraft'),
-              json_extract(p.value,'$.snapshot.checksState'), json_extract(p.value,'$.snapshot.reviewDecision')
+              json_extract(p.value,'$.snapshot.checksState'), json_extract(p.value,'$.snapshot.reviewDecision'),
+              CASE json_type(p.value,'$.url') WHEN 'text' THEN json_extract(p.value,'$.url') END,
+              CASE json_type(p.value,'$.snapshot.url') WHEN 'text' THEN json_extract(p.value,'$.snapshot.url') END,
+              CASE json_type(p.value,'$.snapshot.updatedAt') WHEN 'text' THEN json_extract(p.value,'$.snapshot.updatedAt') END,
+              coalesce(json_type(p.value,'$.snapshot') = 'object', 0),
+              CASE json_type(p.value,'$.snapshot.mergedAt') WHEN 'text' THEN json_extract(p.value,'$.snapshot.mergedAt') END,
+              CASE json_type(p.value,'$.mergedAt') WHEN 'text' THEN json_extract(p.value,'$.mergedAt') END
             FROM orchestration_v2_projection_threads t, json_each(t.payload_json,'$.pullRequests') p
-            WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1)";
+            WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1) AND p.type = 'object'";
         let mut prs: HashMap<String, Vec<Pr>> = HashMap::new();
         {
             let mut st = self.conn.prepare_cached(prs_sql)?;
             let it = st.query_map(params![only], |r| {
+                let linked = ts(r.get(3)?);
                 Ok((
                     r.get::<_, String>(0)?,
                     Pr {
                         n: r.get::<_, Option<i64>>(1)?.unwrap_or(0),
                         repo: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-                        linked: ts(r.get(3)?).unwrap_or(0),
+                        linked: linked.unwrap_or(0),
                         state: r.get(4)?,
                         title: r.get(5)?,
                         draft: r.get::<_, Option<i64>>(6)?.unwrap_or(0) != 0,
                         checks: r.get(7)?,
                         review: r.get(8)?,
+                        url: r.get::<_, Option<String>>(9)?.and_then(recorded_pr_url)
+                            .or(r.get::<_, Option<String>>(10)?.and_then(recorded_pr_url)),
+                        merged_at: ts(r.get(13)?).or(ts(r.get(14)?)),
+                        first_linked: linked,
+                        snapshot_at: ts(r.get(11)?),
+                        has_snapshot: r.get(12)?,
                     },
                 ))
             })?;
             for row in it.flatten() {
-                prs.entry(row.0).or_default().push(row.1);
+                if row.1.n > 0 && !row.1.repo.trim().is_empty() {
+                    prs.entry(row.0).or_default().push(row.1);
+                }
             }
         }
         if only.is_none() {
             self.threads.clear();
         }
         for mut t in rows {
-            t.prs = prs.remove(&t.id).unwrap_or_default();
-            t.prs.sort_by_key(|p| std::cmp::Reverse(p.linked));
-            // Same PR linked twice (relinks) shows once.
-            let mut seen = HashSet::new();
-            t.prs.retain(|p| seen.insert((p.repo.clone(), p.n)));
+            let mut links = prs.remove(&t.id).unwrap_or_default();
+            links.sort_by_key(|p| std::cmp::Reverse(p.linked));
+            let mut seen = HashMap::new();
+            for mut link in links {
+                let next = t.prs.len();
+                let index = *seen.entry((link.repo.clone(), link.n)).or_insert(next);
+                if index == next {
+                    t.prs.push(link);
+                    continue;
+                }
+                let current = &mut t.prs[index];
+                // Keep the latest link for existing activity counts and the
+                // earliest recorded link for workspace attribution.
+                let first = current.first_linked.into_iter().chain(link.first_linked).min();
+                if link.snapshot_rank() > current.snapshot_rank() {
+                    link.linked = current.linked;
+                    link.url = link.url.or_else(|| current.url.take());
+                    *current = link;
+                } else if current.url.is_none() {
+                    current.url = link.url;
+                }
+                current.first_linked = first;
+            }
             t.launcher = self.launch.get(&t.id).cloned();
             self.threads.insert(t.id.clone(), t);
         }
@@ -499,6 +623,77 @@ impl T3 {
             self.session_thread.insert(s, t);
         }
         Ok(())
+    }
+
+    /// Recorded token totals per thread from T3's provider turns: for every
+    /// turn, main-agent input (fresh + cached + created) plus output, plus
+    /// the auxiliary `otherUsage` bucket Claude turns sometimes carry.
+    /// Returns thread id -> (tokens, turns with numbers, turns T3 reports
+    /// as unavailable). Numbers only; no message text is selected.
+    pub fn lineage_tokens(&self, day_start: i64, day_end: i64, thread: Option<&str>) -> rusqlite::Result<HashMap<String, LineageUsage>> {
+        // The full refresh reads every turn. A sequential pass avoids touching
+        // the same pages repeatedly in index order with the small SQLite cache.
+        let source = if thread.is_some() { "WHERE thread_id = ?3" } else { "NOT INDEXED" };
+        let sql = format!("WITH turns AS (
+            SELECT thread_id,
+                coalesce(json_extract(payload_json,'$.turnTokenUsage.inputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.outputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.inputTokens'),0)
+                + coalesce(json_extract(payload_json,'$.turnTokenUsage.otherUsage.outputTokens'),0) AS tokens,
+                json_extract(payload_json,'$.turnTokenUsage.inputTokens') IS NOT NULL AS recorded,
+                json_extract(payload_json,'$.turnTokenUsage.usageStatus') = 'unavailable' AS unavailable,
+                unixepoch(coalesce(completed_at,started_at)) AS at
+            FROM orchestration_v2_projection_provider_turns {source}
+          )
+          SELECT thread_id, tokens, recorded, coalesce(unavailable,0),
+              CASE WHEN at >= ?1 AND at < ?2 THEN tokens ELSE 0 END
+          FROM turns");
+        let (start, end) = (day_start / 1000, day_end / 1000);
+        let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&start, &end];
+        if thread.is_some() { bindings.push(&thread); }
+        let mut st = self.conn.prepare_cached(&sql)?;
+        // Keep only per-thread counters. SQLite does not need a temporary
+        // GROUP BY table containing a row for every provider turn.
+        let mut totals: HashMap<String, LineageUsage> = HashMap::new();
+        let mut rows = st.query(bindings.as_slice())?;
+        while let Some(row) = rows.next()? {
+            let thread_id = row.get_ref(0)?.as_str().map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+            })?;
+            let usage = match totals.get_mut(thread_id) {
+                Some(usage) => usage,
+                None => totals.entry(thread_id.to_owned()).or_default(),
+            };
+            usage.total = usage.total.saturating_add(row.get(1)?);
+            usage.turns += row.get::<_, i64>(2)?;
+            usage.unavailable += row.get::<_, i64>(3)?;
+            usage.today = usage.today.saturating_add(row.get(4)?);
+        }
+        Ok(totals)
+    }
+
+    pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
+        let mut st = self.conn.prepare_cached("SELECT DISTINCT title FROM projection_projects WHERE title IS NOT NULL ORDER BY title")?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        rows.collect()
+    }
+
+    /// Returns only a known failure category. Provider messages can contain
+    /// workspace paths or prompts and never leave the database.
+    pub fn failure_class(&self, thread: &str, ordinal: i64) -> rusqlite::Result<Option<&'static str>> {
+        let value: Option<String> = self.conn.prepare_cached(
+            "SELECT json_extract(i.payload_json,'$.failure.class')
+             FROM orchestration_v2_projection_turn_items i
+             JOIN orchestration_v2_projection_runs r ON r.run_id=i.run_id
+             WHERE i.thread_id=?1 AND r.thread_id=?1 AND r.ordinal=?2
+               AND i.type='error' AND i.status='failed'
+             ORDER BY i.updated_at DESC, i.ordinal DESC LIMIT 1",
+        )?.query_row(params![thread, ordinal], |row| row.get(0)).optional()?.flatten();
+        Ok(match value.as_deref() {
+            Some("provider_error") => Some("provider_error"),
+            Some("usage_limit") => Some("usage_limit"),
+            _ => None,
+        })
     }
 
     /// One full pass matching launched thread ids inside launch tool items.
@@ -587,7 +782,7 @@ impl T3 {
                    THEN json_extract(payload_json,'$.status') END,
               CASE WHEN event_type IN ('run.updated','run.created','subagent.updated','turn-item.updated')
                    THEN json_extract(payload_json,'$.id') END,
-              CASE WHEN event_type = 'turn-item.updated' THEN json_extract(payload_json,'$.type')
+              CASE WHEN event_type IN ('turn-item.created','turn-item.updated') THEN json_extract(payload_json,'$.type')
                    WHEN event_type = 'runtime-request.updated' THEN json_extract(payload_json,'$.kind') END,
               CASE WHEN event_type = 'turn-item.updated' THEN json_extract(payload_json,'$.toolName') END,
               CASE WHEN event_type = 'subagent.updated' THEN json_extract(payload_json,'$.model')
@@ -844,14 +1039,45 @@ impl T3 {
     /// Open requests for the user (approvals, input) from the last day.
     /// T3 marks them `pending` until resolved or cancelled.
     pub fn waiting(&self, now: i64) -> rusqlite::Result<Vec<Waiting>> {
+        self.waiting_since(now - 24 * 60 * MS_PER_MIN)
+    }
+
+    pub fn waiting_since(&self, since: i64) -> rusqlite::Result<Vec<Waiting>> {
         let mut st = self.conn.prepare_cached(
             "SELECT thread_id, kind, created_at FROM orchestration_v2_projection_runtime_requests
              WHERE status = 'pending' AND created_at >= ?1",
         )?;
-        let rows = st.query_map([iso_ms(now - 24 * 60 * MS_PER_MIN)], |r| {
+        let rows = st.query_map([iso_ms(since)], |r| {
             Ok(Waiting { thread: r.get(0)?, kind: r.get(1)?, since: ts(r.get(2)?).unwrap_or(0) })
         })?;
         rows.collect()
+    }
+
+    /// Latest successful or failed run for each thread. The full refresh reads
+    /// only run metadata. Event-driven refreshes use the thread index.
+    pub fn run_outcomes(&self, thread: Option<&str>) -> rusqlite::Result<HashMap<String, RunOutcome>> {
+        let filter = if thread.is_some() { "AND thread_id = ?1" } else { "" };
+        let sql = format!(
+            "SELECT thread_id, ordinal, status, requested_at, completed_at
+             FROM orchestration_v2_projection_runs
+             WHERE status IN ('completed', 'failed') {filter}"
+        );
+        let mut stmt = self.conn.prepare_cached(&sql)?;
+        let mut rows = stmt.query(rusqlite::params_from_iter(thread))?;
+        let mut outcomes: HashMap<String, RunOutcome> = HashMap::new();
+        while let Some(row) = rows.next()? {
+            let id = row.get_ref(0)?.as_str().map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+            })?;
+            let ordinal = row.get(1)?;
+            let ended = row.get_ref(4)?.as_str().ok().and_then(parse_ts_ms)
+                .or_else(|| row.get_ref(3).ok()?.as_str().ok().and_then(parse_ts_ms)).unwrap_or(0);
+            let failed = row.get_ref(2)?.as_str().is_ok_and(|status| status == "failed");
+            if outcomes.get(id).is_none_or(|run| (ended, ordinal) > (run.ended, run.ordinal)) {
+                outcomes.insert(id.to_owned(), RunOutcome { ordinal, ended, failed });
+            }
+        }
+        Ok(outcomes)
     }
 
     /// For the "who ate when" day timeline: runs and wait periods of every
@@ -861,8 +1087,20 @@ impl T3 {
     /// time (most active first) and capped at `limit`. Every value is bound;
     /// the query selects metadata only, never message text or tool payloads.
     pub fn timeline_lanes(&self, from_ms: i64, to_ms: i64, now: i64, limit: usize) -> rusqlite::Result<Vec<TimelineLane>> {
+        self.timeline_lanes_for(from_ms, to_ms, now, limit, None)
+    }
+
+    /// The lineage worker refreshes only dirty threads, using the same day rules.
+    pub fn timeline_lanes_for(&self, from_ms: i64, to_ms: i64, now: i64, limit: usize, thread: Option<&str>) -> rusqlite::Result<Vec<TimelineLane>> {
         let (from, to) = (iso_ms(from_ms), iso_ms(to_ms));
-        let run_sql = "SELECT r.thread_id, coalesce(t.title, r.thread_id),
+        let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&from, &to];
+        let (run_filter, wait_filter) = if thread.is_some() {
+            bindings.push(&thread);
+            (" AND r.thread_id = ?3", " AND thread_id = ?3")
+        } else {
+            ("", "")
+        };
+        let run_sql = format!("SELECT r.thread_id, coalesce(t.title, r.thread_id),
                               json_extract(t.payload_json,'$.lineage.parentThreadId'),
                               json_extract(t.payload_json,'$.modelSelection.model'),
                               r.ordinal, r.status, r.requested_at,
@@ -871,13 +1109,13 @@ impl T3 {
                        FROM orchestration_v2_projection_runs r
                        LEFT JOIN orchestration_v2_projection_threads t
                          ON t.thread_id = r.thread_id AND t.deleted_at IS NULL
-                       WHERE (r.requested_at >= ?1 AND r.requested_at < ?2)
-                          OR (r.requested_at < ?1 AND r.completed_at >= ?1 AND r.completed_at < ?2)
-                       ORDER BY r.thread_id, r.ordinal";
+                       WHERE ((r.requested_at >= ?1 AND r.requested_at < ?2)
+                          OR (r.requested_at < ?1 AND r.completed_at >= ?1 AND r.completed_at < ?2)){run_filter}
+                       ORDER BY r.thread_id, r.ordinal");
         let mut lanes: HashMap<String, TimelineLane> = HashMap::new();
         {
-            let mut st = self.conn.prepare_cached(run_sql)?;
-            let rows = st.query_map(params![from, to], |r| {
+            let mut st = self.conn.prepare_cached(&run_sql)?;
+            let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
@@ -914,16 +1152,16 @@ impl T3 {
             }
         }
         // T3 also records a wait as an approval or link request turn item.
-        let wait_sql = "SELECT thread_id,
+        let wait_sql = format!("SELECT thread_id,
                                coalesce(json_extract(payload_json,'$.startedAt'), updated_at),
                                updated_at, type
                         FROM orchestration_v2_projection_turn_items
                         WHERE type IN ('approval_request','link_request')
-                          AND updated_at >= ?1 AND updated_at < ?2
-                        ORDER BY thread_id, updated_at";
+                          AND updated_at >= ?1 AND updated_at < ?2{wait_filter}
+                        ORDER BY thread_id, updated_at");
         {
-            let mut st = self.conn.prepare_cached(wait_sql)?;
-            let rows = st.query_map(params![from, to], |r| {
+            let mut st = self.conn.prepare_cached(&wait_sql)?;
+            let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))
             })?;
             for row in rows.flatten() {
@@ -988,7 +1226,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("statev2.sqlite");
         let c = Connection::open(&p).unwrap();
-        let threads_cols = if drop_col { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, default_provider" } else { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, payload_json, default_provider" };
+        let threads_cols = if drop_col { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, default_provider, provider_instance_id" } else { "thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, payload_json, default_provider, provider_instance_id" };
         c.execute_batch(&format!(
             "CREATE TABLE orchestration_events (sequence INTEGER PRIMARY KEY, event_type TEXT, stream_id TEXT, occurred_at TEXT, payload_json TEXT);
              CREATE TABLE orchestration_v2_projection_threads ({threads_cols});
@@ -1006,9 +1244,9 @@ mod tests {
                 r#"INSERT INTO projection_projects VALUES ('p1','demo');
                  INSERT INTO orchestration_v2_projection_threads VALUES
                    ('orch','p1','Orchestrator','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
-                    '{"modelSelection":{"model":"claude-opus-5-5","options":[{"id":"effort","value":"xhigh"},{"id":"fastMode","value":false}]},"creationSource":"web","pullRequests":[{"number":7,"repository":"o/r","linkedAt":"2026-11-17T09:00:00.000Z","snapshot":{"state":"open","title":"Fix"}}]}','claudeAgent'),
+                    '{"modelSelection":{"model":"claude-opus-5-5","options":[{"id":"effort","value":"xhigh"},{"id":"fastMode","value":false}]},"creationSource":"web","pullRequests":[{"number":7,"repository":"o/r","linkedAt":"2026-11-17T09:00:00.000Z","snapshot":{"state":"open","title":"Fix"}}]}','claudeAgent','claudeAgent'),
                    ('kid','p1','Backend','2026-11-17T08:30:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,
-                    '{"modelSelection":{"model":"claude-opus-5-5","options":[]},"creationSource":"mcp"}','claudeAgent');
+                    '{"modelSelection":{"model":"claude-opus-5-5","options":[]},"creationSource":"mcp"}','claudeAgent','claudeAgent');
                  INSERT INTO orchestration_v2_projection_turn_items VALUES
                    ('i1','orch','r1',1,'dynamic_tool','completed','2026-11-17T08:30:01.000Z','{"toolName":"mcp__t3-code__t3_thread_launch","output":{"threadId":"kid","text":"secret"}}'),
                    ('i2','kid','r2',1,'reasoning','completed','2026-11-17T09:00:00.000Z','{}'),
@@ -1023,6 +1261,58 @@ mod tests {
             .unwrap();
         }
         p
+    }
+
+    #[test]
+    fn lineage_usage_rolls_up_full_and_thread_reads_consistently() {
+        let path = fixture("lineage-usage", false);
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO orchestration_v2_projection_provider_turns VALUES
+               ('kid','2026-11-16T23:59:00.000Z',NULL,'completed',
+                '{"turnTokenUsage":{"inputTokens":18,"outputTokens":3}}'),
+               ('kid','2026-11-16T23:59:00.000Z','2026-11-17T00:01:00.000Z','completed',
+                '{"turnTokenUsage":{"inputTokens":10,"outputTokens":2,"otherUsage":{"inputTokens":4,"outputTokens":1}}}'),
+               ('kid','2026-11-17T08:00:00.000Z',NULL,'failed',
+                '{"turnTokenUsage":{"usageStatus":"unavailable"}}'),
+               ('orch','2026-11-17T08:01:00.000Z',NULL,'completed','{}');"#,
+        ).unwrap();
+        let t = T3::open(&path).unwrap();
+        let from = ts(Some("2026-11-17T00:00:00.000Z".into())).unwrap();
+        let to = ts(Some("2026-11-18T00:00:00.000Z".into())).unwrap();
+        let all = t.lineage_tokens(from, to, None).unwrap();
+        let one = t.lineage_tokens(from, to, Some("kid")).unwrap();
+        for usage in [&all["kid"], &one["kid"]] {
+            assert_eq!((usage.total, usage.today, usage.turns, usage.unavailable), (38, 17, 2, 1));
+        }
+        assert_eq!(all["orch"].total, 0);
+        assert_eq!(one.len(), 1);
+    }
+
+    #[test]
+    fn environment_id_reads_only_a_bounded_public_identifier() {
+        let db = fixture("environment-id", false);
+        let path = db.with_file_name("environment-id");
+        assert_eq!(environment_id(&db), None);
+        std::fs::write(&path, "  fixture-host_12\r\n").unwrap();
+        assert_eq!(environment_id(&db).as_deref(), Some("fixture-host_12"));
+        std::fs::write(&path, "fixture/host?route=other").unwrap();
+        assert_eq!(environment_id(&db), None);
+        std::fs::write(&path, "a".repeat(129)).unwrap();
+        assert_eq!(environment_id(&db), None);
+    }
+
+    #[test]
+    fn data_version_detects_projection_writes_without_events() {
+        let db = fixture("projection-version", false);
+        let reader = T3::open(&db).unwrap();
+        let before = reader.data_version().unwrap();
+        let events = reader.max_seq().unwrap();
+        assert_eq!(reader.data_version().unwrap(), before);
+        let writer = Connection::open(&db).unwrap();
+        writer.execute("UPDATE projection_projects SET title='Changed'", []).unwrap();
+        assert_eq!(reader.max_seq().unwrap(), events);
+        assert_ne!(reader.data_version().unwrap(), before);
     }
 
     #[test]
@@ -1062,6 +1352,55 @@ mod tests {
         assert_eq!(root.effort.as_deref(), Some("xhigh"));
         assert_eq!(root.prs.len(), 1);
         assert_eq!(root.prs[0].title.as_deref(), Some("Fix"));
+    }
+
+    #[test]
+    fn pr_metadata_refreshes_only_the_requested_thread() {
+        let path = fixture("pr-metadata", false);
+        let mut t = T3::open(&path).unwrap();
+        t.load_threads(None).unwrap();
+        let disk = Connection::open(&path).unwrap();
+        disk.execute(
+            "UPDATE orchestration_v2_projection_threads SET payload_json=?1 WHERE thread_id='kid'",
+            [r#"{"pullRequests":[
+                {"number":8,"repository":"o/r","linkedAt":"2026-11-17T09:30:00Z",
+                 "url":"javascript:alert(1)","snapshot":{"url":"https://forge.example/o/r/pull/8","state":"open"}},
+                {"number":9,"repository":"o/r","url":{"value":"https://forge.example/o/r/pull/9"}},
+                {"number":10,"repository":"o/r","url":"HTTP://forge.example:8080/o/r/pull/10",
+                 "snapshot":{"url":"https://forge.example/o/r/different"}},
+                {"number":11},null,"malformed"
+            ]}"#],
+        ).unwrap();
+        t.load_threads(Some("kid")).unwrap();
+
+        let kid = &t.threads["kid"].prs;
+        assert_eq!(kid.iter().map(|pr| pr.n).collect::<Vec<_>>(), [8, 9, 10]);
+        assert_eq!(kid[0].url.as_deref(), Some("https://forge.example/o/r/pull/8"));
+        assert!(serde_json::to_value(&kid[1]).unwrap().get("url").is_none());
+        assert_eq!(kid[2].url.as_deref(), Some("HTTP://forge.example:8080/o/r/pull/10"));
+        assert_eq!(t.threads["orch"].prs[0].n, 7);
+
+        disk.execute("UPDATE orchestration_v2_projection_threads SET payload_json='{}' WHERE thread_id='kid'", []).unwrap();
+        t.load_threads(Some("kid")).unwrap();
+        assert!(t.threads["kid"].prs.is_empty());
+    }
+
+    #[test]
+    fn pr_metadata_accepts_only_safe_http_urls() {
+        for url in [
+            "https://example.test/o/r/pull/1?tab=checks#log",
+            "http://[2001:db8::1]:8080/r/1",
+        ] {
+            assert_eq!(recorded_pr_url(url.into()).as_deref(), Some(url));
+        }
+        for url in [
+            "javascript:alert(1)", "data:text/html,foo", "//example.test/pull/1", "https:///pull/1",
+            "https://user:pass@example.test/pull/1", "https://user%40example.test/pull/1",
+            "https://example.test\\evil/pull/1", "https://example.test/pull\n/1",
+            "https://example.test/pull/\"", "https://example.test:bad/pull/1", "https://./pull/1",
+        ] {
+            assert_eq!(recorded_pr_url(url.into()), None, "{url:?}");
+        }
     }
 
     #[test]
@@ -1203,7 +1542,7 @@ mod tests {
             let c = Connection::open(&p).unwrap();
             c.execute_batch(
                 "INSERT INTO orchestration_v2_projection_threads VALUES
-                   ('waiter','p1','Waiter','2026-11-17T11:00:00.000Z','2026-11-17T12:00:00.000Z',NULL,NULL,'{}','claudeAgent');
+                   ('waiter','p1','Waiter','2026-11-17T11:00:00.000Z','2026-11-17T12:00:00.000Z',NULL,NULL,'{}','claudeAgent','claudeAgent');
                  INSERT INTO orchestration_v2_projection_runs VALUES
                    ('r1','kid',1,'completed','2026-11-17T08:30:00.000Z','2026-11-17T08:40:00.000Z','{\"startedAt\":\"2026-11-17T08:31:00.000Z\",\"modelSelection\":{\"model\":\"claude-sonnet-5-5\"}}'),
                    ('r-old','kid',0,'completed','2026-11-16T08:30:00.000Z','2026-11-16T08:40:00.000Z','{}'),
@@ -1245,7 +1584,7 @@ mod tests {
             let mut sql = String::from("INSERT INTO orchestration_v2_projection_threads VALUES ");
             for i in 0..45 {
                 if i > 0 { sql.push(','); }
-                sql.push_str(&format!("('t{i:02}','p1','T {i:02}','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,'{{}}','claudeAgent')"));
+                sql.push_str(&format!("('t{i:02}','p1','T {i:02}','2026-11-17T08:00:00.000Z','2026-11-17T09:00:00.000Z',NULL,NULL,'{{}}','claudeAgent','claudeAgent')"));
             }
             sql.push(';');
             c.execute_batch(&sql).unwrap();

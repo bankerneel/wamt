@@ -482,16 +482,166 @@ def make_timeline_fixture():
             "wait_available": True}
 
 
+def make_lineage_fixture():
+    def seg(h0, h1, k):
+        return {"a": TODAY_START + int(h0 * HOUR), "b": min(NOW, TODAY_START + int(h1 * HOUR)), "k": k}
+
+    def node(nid, thread, title, provider, instance, model, own, status, doing, segs, kids, edge="lineage"):
+        return {"id": nid, "thread": thread, "title": title, "provider": provider,
+                "instance": instance, "model": model, "effort": None,
+                "project": None, "branch": None, "edge": edge, "rel": None,
+                "own": own, "subtree": own, "turns": rng.randint(20, 400),
+                "unavailable": 0, "status": status, "doing": doing,
+                "last_activity": min(NOW, max(s["b"] for s in segs)),
+                "started": segs[-1]["a"],
+                "finished": segs[-1]["b"] if status == "done" else None,
+                "prs": [],
+                "segs": segs, "kids": kids}
+
+    repo_map = node("thread:sub:repo-map", "thread:sub:repo-map", "Map the service boundaries",
+                    "claudeAgent", "claudeAgent", "claude-haiku-5-5", 2_100_000, "done", "done",
+                    [seg(9, 9.4, "run")], [])
+    repo_map["rel"] = "reviewer"
+    migration = node("thread:sub:migration-check", "thread:sub:migration-check", "Check the migration plan",
+                     "codex", "codex", CODEX_MODEL, 4_900_000, "live", "Bash",
+                     [seg(13, 16.3, "live")], [])
+    auth = node(DEMO_THREAD, DEMO_THREAD, "Refactor auth middleware",
+                "claudeAgent", "claudeAgent", "claude-opus-5-5", 31_400_000, "live", "Edit",
+                [seg(8, 10, "run"), seg(11, 13, "run"), seg(14.5, 16.3, "live")], [repo_map])
+    billing = node("thread:acme-api:billing-webhooks", "thread:acme-api:billing-webhooks", "Add billing webhooks",
+                   "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 12_800_000, "done", "done",
+                   [seg(9, 12, "run")], [migration], edge="launched")
+    flaky = node("thread:acme-web:flaky-e2e", "thread:acme-web:flaky-e2e", "Fix flaky e2e tests",
+                 "claudeAgent", "claudeAgent", "claude-haiku-5-5", 3_900_000, "waiting", "needs you",
+                 [seg(10, 11, "run"), seg(11, 16.3, "wait")], [])
+    cacheh = node("thread:acme-web:cache-headers", "thread:acme-web:cache-headers", "Tune cache headers",
+                  "claudeAgent", "claudeAgent", "claude-opus-5-5", 6_700_000, "waiting", "needs you",
+                  [seg(8.5, 10.5, "run"), seg(15, 16.3, "wait")], [])
+    notes = node("thread:docs-site:launch-notes", "thread:docs-site:launch-notes", "Write launch notes",
+                 "claudeAgent", "claudeAgent", "claude-sonnet-5-5", 2_900_000, "failed", "failed",
+                 [seg(12, 13.5, "fail")], [])
+    schema = node("thread:acme-api:schema-check", None, "Check webhook signatures",
+                  "codex", "codex", CODEX_MODEL, 2_400_000, "failed", "failed",
+                  [seg(14, 14.8, "fail")], [])
+    links = node("thread:docs-site:link-check", None, "Check release links",
+                 "opencode", "opencode", "gpt-5.4", 860_000, "done", "done",
+                 [seg(11, 11.5, "run")], [])
+    routes = node("thread:acme-web:route-check", None, "Review the rollout routes",
+                  "antigravity", "antigravity", "gemini-3-pro", 540_000, "done", "done",
+                  [seg(12, 12.4, "run")], [])
+    billing["kids"].append(routes)
+    root = node(ORCH, ORCH, "Acme release train 2.4", "claudeAgent", "claudeAgent",
+                "claude-opus-5-5", 48_200_000, "live", "Bash",
+                [seg(8, 10.5, "run"), seg(12, 14, "run"), seg(15, 16.3, "live")],
+                [auth, billing, cacheh, flaky, notes, schema, links], edge="root")
+    root["kids"].sort(key=lambda k: -(k["own"] + sum(c["own"] for c in k["kids"])))
+
+    rollout_check = node("thread:infra:rollout-check", "thread:infra:rollout-check", "Check rollout metrics",
+                         "antigravity", "antigravity", "gemini-3-pro", 1_400_000, "live", "Read",
+                         [seg(15.7, 16.3, "live")], [])
+    infra = node("thread:infra:release", "thread:infra:release", "Approve the infrastructure release",
+                 "opencode", "opencode", "gpt-5.4", 2_700_000, "waiting", "needs you",
+                 [seg(15.9, 16.3, "wait")], [rollout_check], edge="root")
+
+    for project, members in {
+        "acme-api": (auth, billing, migration, repo_map, schema),
+        "acme-web": (flaky, cacheh, routes),
+        "docs-site": (notes, links),
+        "infra": (root, infra, rollout_check),
+    }.items():
+        for agent in members:
+            agent["project"] = project
+    routes["finished"] = TODAY_START - 2 * DAY + 12 * HOUR
+    routes["last_activity"] = routes["finished"]
+    routes["segs"] = []
+
+    def pr(n, repo, title, state, hours_ago, **fields):
+        return {"n": n, "repo": repo, "title": title, "state": state,
+                "linked": NOW - hours_ago * HOUR, "draft": False,
+                "url": f"https://example.invalid/{repo}/pull/{n}", **fields}
+
+    billing["prs"].append(pr(61, "acme/acme-api", "Add billing webhooks", "open", 2))
+    repo_map["prs"].append(pr(58, "acme/acme-api", "Map service boundaries", "merged", 5, merged_at=NOW - HOUR))
+    notes["prs"].append(pr(39, "acme/docs-site", "Refresh launch notes", "closed", 3))
+    cacheh["prs"].append(pr(42, "acme/acme-web", "Set cache headers", None, 1))
+
+    def rollup(n):
+        n["subtree"] = n["own"] + sum(rollup(k) for k in n["kids"])
+        return n["subtree"]
+
+    def collect(n, path=()):
+        yield n, list(path)
+        ancestor = {k: n[k] for k in ("id", "title", "status", "doing", "edge", "provider")}
+        for child in n["kids"]:
+            yield from collect(child, (*path, ancestor))
+
+    families, roots, attention, prs, cards = [], [], [], [], []
+    projects = {name: {"last_activity": 0, "working": 0, "waiting": 0}
+                for name in ("Archived lab", "No project")}
+    today, open_prs = {}, {}
+    for family in (root, infra):
+        total = rollup(family)
+        indexed = list(collect(family))
+        flat = [agent for agent, _ in indexed]
+        prov = {}
+        for n, path in indexed:
+            key = (n["provider"], n["instance"])
+            tok, cnt = prov.get(key, (0, 0))
+            prov[key] = (tok + n["own"], cnt + 1)
+            today[n["provider"]] = today.get(n["provider"], 0) + n["own"]
+            project = projects.setdefault(n["project"], {"last_activity": 0, "working": 0, "waiting": 0})
+            project["last_activity"] = max(project["last_activity"], n["last_activity"])
+            project["working"] += int(n["status"] == "live")
+            project["waiting"] += int(n["status"] == "waiting")
+            lead = next((a for a in reversed([*path, n]) if a["edge"] == "launched"), family)
+            prs.extend(p | {"thread": n["thread"], "root_id": family["id"], "thread_title": n["title"],
+                            "project": n["project"], "provider": n["provider"]} for p in n["prs"])
+            opens = sum(p["state"] == "open" for p in n["prs"])
+            if opens:
+                open_prs[lead["id"]] = open_prs.get(lead["id"], 0) + opens
+            phase = {"waiting": "waiting", "failed": "error"}.get(n["status"])
+            if not phase:
+                phase = ("review" if opens or n["status"] == "live" and n["rel"] == "reviewer"
+                         else "working" if n["status"] == "live" else "done")
+            lead_name = next((a["title"] for a in [lead, *path[-1:]]
+                              if a["id"] != n["id"] and a["title"] != n["project"]), None)
+            cards.append({k: n[k] for k in ("id", "title", "project", "provider")} |
+                         {"root_id": family["id"], "lead": lead_name,
+                          "tokens": n["own"], "status": phase,
+                          "activity": n["finished"] if phase == "done" else n["last_activity"],
+                          "pr_badge": "1 PR open" if opens else "1 PR merged" if any(p["state"] == "merged" for p in n["prs"]) else None} |
+                         ({"error_at": n["segs"][-1]["b"]} if phase == "error" else {}))
+            if n["status"] != "done":
+                attention.append({k: n[k] for k in ("id", "thread", "title", "project", "provider", "model", "status", "doing", "edge")} |
+                                 {"root_id": family["id"], "path": path,
+                                  "waiting_kind": "approval" if n is infra else "question" if n in (flaky, cacheh) else None,
+                                  "since": n["segs"][-1]["b" if n["status"] == "failed" else "a"]})
+        providers = [{"provider": p, "instance": i, "tokens": tok, "agents": cnt}
+                     for (p, i), (tok, cnt) in sorted(prov.items(), key=lambda kv: -kv[1][0])]
+        totals = {"agents": len(flat), "tokens": total}
+        totals.update({status: sum(n["status"] == status for n in flat) for status in ("live", "waiting", "failed")})
+        roots.append({k: family[k] for k in ("id", "title", "project", "provider", "model")} |
+                     {"agents": len(flat), "tokens": total})
+        families.append({"root_id": family["id"], "totals": totals, "providers": providers, "tree": family})
+    order = {"waiting": 0, "failed": 1, "live": 2}
+    attention.sort(key=lambda a: (order[a["status"]], a["since"]))
+    return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
+            "roots": roots, "attention": attention, "projects": projects,
+            "today_by_provider": today, "families": families[1:], "prs": prs, "open_prs": open_prs,
+            "cards": cards} | families[0]
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_dir = os.path.join(root, "ui", "assets", "demo")
     os.makedirs(out_dir, exist_ok=True)
     fixtures = {"state.json": make_state(),
                 "thread.json": make_thread_fixture(),
-                "timeline.json": make_timeline_fixture()}
+                "timeline.json": make_timeline_fixture(),
+                "lineage.json": make_lineage_fixture()}
     for name, data in fixtures.items():
         path = os.path.join(out_dir, name)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
             f.write("\n")
         print("%s (%d bytes)" % (path, os.path.getsize(path)))
