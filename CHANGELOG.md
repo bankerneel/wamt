@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (10 Dec 2026)
+
+- The sidebar wordmark sits directly on the rail, without a panel box.
+- Release automation: the Homebrew bottle step finds bottles that Homebrew names with a rebuild number (`.bottle.1.tar.gz`), so the prebuilt bottle is uploaded and added to the tap.
+
 ## 0.1.0 (10 Dec 2026)
 
 First public release.
