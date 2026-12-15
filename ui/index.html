@@ -20,7 +20,7 @@
   --panel-2: #f7ecdd;
   --ink: #3a2f3d;
   --ink-soft: #5f4f62;
-  --muted: #86768a;
+  --muted: #75657a;
   --rule: rgba(58, 47, 61, .2);
   --border: #3a2f3d;
   --shadow: rgba(58, 47, 61, .22);
@@ -46,7 +46,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --dream: radial-gradient(70% 55% at 18% 12%, #4a2f3f 0%, transparent 60%), radial-gradient(60% 50% at 82% 8%, #3b2a4d 0%, transparent 58%), radial-gradient(85% 70% at 50% 100%, #24304d 0%, transparent 62%), linear-gradient(180deg, #2a1f2b 0%, #241d33 52%, #1b1b2e 100%);
-    --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #a596a7;
+    --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #ab9cad;
     --rule: rgba(242, 233, 220, .16); --border: #f2e9dc; --shadow: rgba(0, 0, 0, .5); --accent-ink: #e59a74; --marker: rgba(192, 112, 72, .42);
     --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
     --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
@@ -58,7 +58,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --dream: radial-gradient(70% 55% at 18% 12%, #4a2f3f 0%, transparent 60%), radial-gradient(60% 50% at 82% 8%, #3b2a4d 0%, transparent 58%), radial-gradient(85% 70% at 50% 100%, #24304d 0%, transparent 62%), linear-gradient(180deg, #2a1f2b 0%, #241d33 52%, #1b1b2e 100%);
-  --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #a596a7;
+  --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #ab9cad;
   --rule: rgba(242, 233, 220, .16); --border: #f2e9dc; --shadow: rgba(0, 0, 0, .5); --accent-ink: #e59a74; --marker: rgba(192, 112, 72, .42);
   --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
   --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
@@ -79,9 +79,20 @@ body {
 .hand { font-family: "Caveat", cursive; font-weight: 600; color: var(--accent-ink); }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+/* Segmented controls clip an outer ring, and the accent fades on their filled
+   state, so the ring sits inside in ink. */
+.seg button:focus-visible, .tabs button:focus-visible, .spend-tabs a:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.seg button:focus-visible:is([aria-selected="true"], [aria-pressed="true"]), .tabs button[aria-selected="true"]:focus-visible, .spend-tabs a[aria-selected="true"]:focus-visible { outline-color: var(--chip-ink); }
+/* Inside scrollers and clipped boxes the ring is drawn inward. */
+.work-path a:focus-visible, .attention-ticket:focus-visible, .board-card:focus-visible, .board-lane > summary:focus-visible,
+.agent-helpers a:focus-visible, .cmpwrap:focus-visible, #feed:focus-visible, .prs-groups:focus-visible,
+.spend-panel:focus-visible, :not(button)[data-thread]:focus-visible { outline-offset: -2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip-link { position: fixed; z-index: 30; left: 8px; top: 8px; padding: 8px 12px; border: 2px solid var(--border); border-radius: 2px; background: var(--c3); color: var(--chip-ink); box-shadow: 3px 3px 0 var(--shadow); font-weight: 850; font-size: 13px; text-decoration: none; }
+.skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); box-shadow: none; }
 .muted { color: var(--muted); }
 .ink2 { color: var(--ink-soft); }
-h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-height: 1; color: var(--accent-ink); margin: 18px 0 8px; transform: rotate(-1deg); transform-origin: left; }
+h3, .handhead { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-height: 1; color: var(--accent-ink); margin: 18px 0 8px; transform: rotate(-1deg); transform-origin: left; }
 
 .chassis { max-width: 1680px; margin: 0 auto; padding: 16px 22px 30px; display: grid; gap: 30px; }
 .plate { background: var(--panel); border: 2px solid var(--border); border-radius: 2px; box-shadow: 6px 6px 0 var(--shadow); padding: 20px 18px 16px; min-width: 0; position: relative; }
@@ -226,7 +237,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .seg { display: inline-flex; border: 2px solid var(--border); border-radius: 2px; overflow: hidden; box-shadow: 3px 3px 0 var(--shadow); }
 .seg button { background: var(--panel); border: 0; padding: 4px 10px; font-size: 12px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
 .seg button + button { border-left: 2px solid var(--border); }
-.seg button[aria-pressed="true"] { background: var(--c3); color: var(--chip-ink); font-weight: 850; }
+.seg button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--c3); color: var(--chip-ink); font-weight: 850; }
 .feed ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 560px; overflow-y: auto; scrollbar-width: thin; }
 .feed li { display: grid; grid-template-columns: 60px 12px 1fr; gap: 8px; padding: 6px 2px; font-size: 13px; border-bottom: 1px dashed var(--rule); align-items: baseline; }
 .feed li:last-child { border-bottom: 0; }
@@ -276,7 +287,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 .split i { display: block; height: 100%; }
 .weekbox { border: 2px solid var(--border); border-radius: 2px; padding: 12px 14px 10px; margin: 0 0 20px; background: var(--panel); }
 .weekhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
-.weekhead h3 { margin: 0; }
+.weekhead .handhead { margin: 0; }
 .weektot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; color: var(--ink-soft); }
 .weektot .big { font-size: 26px; line-height: 1; color: var(--ink); }
 .weekcols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -455,7 +466,7 @@ footer b { font-weight: 800; }
 #drill .dtitle { font-size: 20px; font-weight: 850; letter-spacing: -.02em; line-height: 1.2; margin: 4px 36px 6px 0; overflow-wrap: anywhere; }
 #drill .dmeta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--ink-soft); }
 #drill .aside { margin: 10px 0 0; font-size: 22px; transform: rotate(-1deg); transform-origin: left; display: block; }
-#drill h4 { font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--border); }
+#drill h3 { font-family: "Archivo", sans-serif; line-height: 1.45; transform: none; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--border); }
 #drill .sub2 { font-weight: 600; letter-spacing: 0; text-transform: none; margin-left: 6px; }
 #drill table { font-size: 13px; table-layout: fixed; }
 #drill :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
@@ -539,10 +550,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-actions .demo-tag { padding: 2px 5px; font-size: 9px; border-width: 1px; box-shadow: none; white-space: nowrap; }
 .room-mobile-brand { display: none; }
 .room-page { min-width: 0; }
-.room-page h1 { font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
+.room-page h1 { width: fit-content; font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
 .now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
 .now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
-.now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
+.now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
 #status { color: var(--ink-soft); font-size: 11px; }
 .now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
 .now-stack { display: grid; gap: 14px; min-width: 0; }
@@ -559,9 +570,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .attention-card:hover { border-color: var(--need); }
 .attention-ticket { display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); }
 .attention-menu { flex: none; align-self: center; margin-right: 4px; }
-.attention-menu summary { display: grid; place-items: center; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
+.attention-menu summary { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
 .attention-menu summary:hover, .attention-menu[open] { background: var(--panel); }
-.attention-menu a, .attention-menu button { display: block; padding: 4px; color: var(--ink); font: inherit; font-size: 11px; }
+.attention-menu a, .attention-menu button { display: block; min-height: 24px; padding: 4px; color: var(--ink); font: inherit; font-size: 11px; }
 .attention-menu button { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .attention-menu button:hover { text-decoration: underline; }
 .attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
@@ -604,10 +615,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
 .agent-controls label { display: grid; min-width: 0; gap: 3px; color: var(--ink-soft); font-size: 11px; font-weight: 750; }
-.agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
+.agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
 .agent-controls input::placeholder { color: var(--ink-soft); opacity: 1; }
 .agent-controls select { text-overflow: ellipsis; }
 .agent-tabs { justify-self: start; }
+.agent-panel { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .agent-list { position: relative; min-height: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; scrollbar-gutter: stable; }
 .agent-list-content { position: relative; }
 .agent-line { position: absolute; left: 0; right: 0; height: 43px; display: flex; align-items: center; gap: 5px; padding: 0 8px; border-bottom: 1px solid var(--rule); }
@@ -622,11 +634,14 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-line:has(.agent-row:hover), .agent-line:has(.agent-row[aria-selected="true"]) { background: var(--panel-2); }
 .agent-line:has(.agent-row[aria-selected="true"]) { box-shadow: inset 3px 0 var(--accent-ink); }
 .agent-list:focus-visible .agent-line:has(.agent-row[data-cursor]) { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+/* The row ring is the focus ring; the list does not draw a second one round it. */
+.agent-list:focus-visible:has(.agent-row[data-cursor]) { outline: 0; }
 .agent-row .agent-name { font-weight: 750; font-size: 13px; }
 .agent-row[data-ancestor] .agent-name { color: var(--ink-soft); font-weight: 550; }
 .agent-row .agent-status, .agent-row .agent-time { font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
 .agent-row .agent-status.waiting, .agent-row .agent-status.failed { color: var(--need); }
 .agent-list-empty { padding: 8px 12px; }
+.agent-fold { min-width: 24px; min-height: 24px; }
 .agent-fold, #closeAgent { flex: none; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel-2); cursor: pointer; padding: 2px 6px; }
 .agent-fold:hover, #closeAgent:hover { border-color: var(--ink-soft); }
 .agent-detail { padding: 14px 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -690,7 +705,6 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .spend-tabs a { flex: none; padding: 5px 11px; color: var(--ink-soft); background: var(--panel); text-decoration: none; white-space: nowrap; font-size: 12px; font-weight: 700; }
 .spend-tabs a + a { border-left: 2px solid var(--border); }
 .spend-tabs a[aria-selected="true"] { background: var(--c4); color: var(--chip-ink); font-weight: 850; }
-.spend-tabs a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 .spend-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 12px; }
 .spend-panel { min-width: 0; display: grid; align-content: start; gap: 12px; }
 .spend-page .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
@@ -816,7 +830,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .board-colheads { position: sticky; top: 0; z-index: 2; border: 1px solid transparent; border-bottom-color: var(--rule); background: var(--ground); }
 .board-colheads span { min-width: 0; padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
-#boardLanes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: 3px; }
+#boardLanes { scroll-padding-top: 32px; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: 3px; }
 #boardProjects { display: grid; gap: 8px; margin-top: 8px; }
 .board-lane { min-width: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
 .board-lane > summary[data-board-lane] { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; cursor: pointer; list-style: none; }
@@ -868,13 +882,14 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .board-page[data-board-stage="error"] .board-cell[data-stage="error"] { display: grid; }
   .board-lane-counts { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .board-lane > summary[data-board-lane]::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 </style>
 </head>
 <body>
+<a class="skip-link" id="skipLink" href="#main">Skip to main content</a>
 <div class="room-shell">
-  <aside class="room-rail" id="roomRail">
+  <header class="room-rail" id="roomRail">
     <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens?" title="Who Ate My Tokens?">
       <img class="light-only" src="/assets/logo.png" alt="" width="43" height="43">
       <img class="dark-only" src="/assets/logo-dark.png" alt="" width="43" height="43">
@@ -908,9 +923,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <h2 id="roomProjectsTitle">Projects</h2>
       <div class="room-project-list" id="roomProjectList"></div>
     </section>
-  </aside>
+  </header>
 
-  <main class="room-main">
+  <main class="room-main" id="main">
     <header class="room-top" id="roomTop">
       <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
         <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
@@ -930,7 +945,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 
     <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle">
       <div class="now-head">
-        <h1 id="nowTitle">Now</h1>
+        <h1 id="nowTitle" tabindex="-1">Now</h1>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
       </div>
@@ -962,7 +977,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
               <button type="button" data-f="all" aria-pressed="false">All</button>
             </div>
           </div>
-          <ol id="feed" aria-live="off"></ol>
+          <ol id="feed" aria-live="off" aria-labelledby="h-feed"></ol>
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
@@ -972,20 +987,22 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </section>
 
     <section class="room-page agents-page" id="agentsPage" aria-labelledby="agentsTitle" hidden>
-      <h1 id="agentsTitle">Agents</h1>
+      <h1 id="agentsTitle" tabindex="-1">Agents</h1>
       <div class="agent-split">
         <section class="room-panel agent-browser" id="agentBrowser" aria-label="Browse agents">
           <div class="agent-controls">
             <label for="agentFamily">Family<select id="agentFamily"><option>Loading families</option></select></label>
             <label for="agentSearch">Search by title<input type="search" id="agentSearch" placeholder="Search agents" autocomplete="off"></label>
-            <div class="seg agent-tabs" role="group" aria-label="Agent activity">
-              <button type="button" data-agent-view="running" aria-pressed="true">Running</button>
-              <button type="button" data-agent-view="history" aria-pressed="false">History</button>
+            <div class="seg agent-tabs" role="tablist" aria-label="Agent activity">
+              <button type="button" role="tab" id="agent-tab-running" data-agent-view="running" aria-selected="true" aria-controls="agentPanel">Running</button>
+              <button type="button" role="tab" id="agent-tab-history" data-agent-view="history" aria-selected="false" aria-controls="agentPanel" tabindex="-1">History</button>
             </div>
           </div>
-          <div class="agent-list" id="agentList" role="listbox" aria-label="Agents in this family" tabindex="0">
-            <div class="agent-list-content" id="agentListContent"></div>
-            <p class="room-empty agent-list-empty" id="agentListEmpty">Loading family</p>
+          <div class="agent-panel" id="agentPanel" role="tabpanel" aria-labelledby="agent-tab-running">
+            <div class="agent-list" id="agentList" role="listbox" aria-label="Agents in this family" tabindex="0">
+              <div class="agent-list-content" id="agentListContent"></div>
+              <p class="room-empty agent-list-empty" id="agentListEmpty">Loading family</p>
+            </div>
           </div>
         </section>
         <div id="agentVeil" aria-hidden="true"></div>
@@ -997,21 +1014,21 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </section>
 
     <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
-      <header class="now-head"><h1 id="prsHeading">Pull requests</h1></header>
-      <div class="prs-groups" id="prsGroups" tabindex="0" aria-label="Pull requests by project">
+      <header class="now-head"><h1 id="prsHeading" tabindex="-1">Pull requests</h1></header>
+      <div class="prs-groups" id="prsGroups" role="region" aria-label="Pull requests by project">
         <p class="room-empty">Reading recorded pull requests</p>
       </div>
     </section>
 
     <section class="room-page board-page" id="boardPage" aria-labelledby="boardTitle" hidden>
-      <h1 id="boardTitle">Board</h1>
+      <h1 id="boardTitle" tabindex="-1">Board</h1>
       <p class="board-notice">Read only. Moves by itself as your agents work.</p>
       <div class="board-controls">
         <div class="board-window-wrap">
           <span class="board-window-label" id="boardWindowLabel">Show</span>
-          <div class="seg board-window" role="group" aria-labelledby="boardWindowLabel">
+          <div class="seg board-window" role="toolbar" aria-labelledby="boardWindowLabel" data-arrows>
             <button type="button" data-board-window="today" aria-pressed="true">Today</button>
-            <button type="button" data-board-window="week" aria-pressed="false">Seven days</button>
+            <button type="button" data-board-window="week" aria-pressed="false" tabindex="-1">Seven days</button>
           </div>
         </div>
         <div class="seg board-stages" role="group" aria-label="Board column">
@@ -1022,7 +1039,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           <button type="button" data-board-stage="error" aria-pressed="false">Error</button>
         </div>
       </div>
-      <div class="board-lanes" id="boardLanes" aria-label="Agent work by project">
+      <div class="board-lanes" id="boardLanes" role="region" aria-label="Agent work by project">
         <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
         <div id="boardProjects"></div>
       </div>
@@ -1030,16 +1047,16 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 
     <section class="room-page spend-page chassis" id="spendPage" aria-labelledby="spendTitle" hidden>
       <div class="spend-head">
-        <h1 id="spendTitle">Spend</h1>
-        <nav class="tabs spend-tabs" role="tablist" id="spendTabs" aria-label="Spend sections">
-          <a role="tab" id="spend-tab-overview" href="#/spend/overview" data-spend-tab="overview" aria-selected="true" tabindex="0">Overview</a>
-          <a role="tab" id="spend-tab-live" href="#/spend/live" data-spend-tab="live" aria-selected="false" tabindex="-1">Live</a>
-          <a role="tab" id="spend-tab-days" href="#/spend/days" data-spend-tab="days" aria-selected="false" tabindex="-1">Days</a>
-          <a role="tab" id="spend-tab-when" href="#/spend/when" data-spend-tab="when" aria-selected="false" tabindex="-1">When</a>
-          <a role="tab" id="spend-tab-diet" href="#/spend/diet" data-spend-tab="diet" aria-selected="false" tabindex="-1">Diet</a>
-          <a role="tab" id="spend-tab-projects" href="#/spend/projects" data-spend-tab="projects" aria-selected="false" tabindex="-1">Projects</a>
-          <a role="tab" id="spend-tab-ledger" href="#/spend/ledger" data-spend-tab="ledger" aria-selected="false" tabindex="-1">Ledger</a>
-        </nav>
+        <h1 id="spendTitle" tabindex="-1">Spend</h1>
+        <div class="tabs spend-tabs" role="tablist" id="spendTabs" aria-label="Spend sections">
+          <a role="tab" id="spend-tab-overview" href="#/spend/overview" aria-controls="spendOverview" data-spend-tab="overview" aria-selected="true" tabindex="0">Overview</a>
+          <a role="tab" id="spend-tab-live" href="#/spend/live" aria-controls="spendLive" data-spend-tab="live" aria-selected="false" tabindex="-1">Live</a>
+          <a role="tab" id="spend-tab-days" href="#/spend/days" aria-controls="spendDays" data-spend-tab="days" aria-selected="false" tabindex="-1">Days</a>
+          <a role="tab" id="spend-tab-when" href="#/spend/when" aria-controls="spendWhen" data-spend-tab="when" aria-selected="false" tabindex="-1">When</a>
+          <a role="tab" id="spend-tab-diet" href="#/spend/diet" aria-controls="spendDiet" data-spend-tab="diet" aria-selected="false" tabindex="-1">Diet</a>
+          <a role="tab" id="spend-tab-projects" href="#/spend/projects" aria-controls="spendProjects" data-spend-tab="projects" aria-selected="false" tabindex="-1">Projects</a>
+          <a role="tab" id="spend-tab-ledger" href="#/spend/ledger" aria-controls="spendLedger" data-spend-tab="ledger" aria-selected="false" tabindex="-1">Ledger</a>
+        </div>
       </div>
       <div class="spend-body" id="spendBody">
         <div class="spend-panel" id="spendOverview" data-spend-tab="overview" role="tabpanel" aria-labelledby="spend-tab-overview">
@@ -1051,9 +1068,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
                 <div class="chart" id="spark"></div>
               </section>
             </div>
-            <aside class="side">
+            <div class="side">
               <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
-            </aside>
+            </div>
           </div>
           <section class="weekbox" id="weekBox" aria-label="The week so far"></section>
           <footer id="foot"></footer>
@@ -1075,14 +1092,14 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         </div>
         <div class="spend-panel" id="spendWhen" data-spend-tab="when" role="tabpanel" aria-labelledby="spend-tab-when" hidden>
           <section class="plate when" aria-labelledby="h-when">
-            <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs"></div></div>
-            <div class="when-scroll"><div class="when-inner" id="when"></div></div>
+            <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs" aria-label="Day" data-panel="whenPanel"></div></div>
+            <div class="when-scroll" role="tabpanel" id="whenPanel"><div class="when-inner" id="when"></div></div>
           </section>
         </div>
         <div class="spend-panel" id="spendDiet" data-spend-tab="diet" role="tabpanel" aria-labelledby="spend-tab-diet" hidden>
           <section class="plate diet" aria-labelledby="h-diet">
-            <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs"></div></div>
-            <div id="diet"></div>
+            <div class="chart-head"><h2 class="ticket t-rose" id="h-diet">Diet tips</h2><div class="tabs" role="tablist" id="dietTabs" aria-label="Day" data-panel="diet"></div></div>
+            <div id="diet" role="tabpanel"></div>
           </section>
         </div>
         <div class="spend-panel" id="spendProjects" data-spend-tab="projects" role="tabpanel" aria-labelledby="spend-tab-projects" hidden>
@@ -1093,8 +1110,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         </div>
         <div class="spend-panel" id="spendLedger" data-spend-tab="ledger" role="tabpanel" aria-labelledby="spend-tab-ledger" hidden>
           <section class="plate bill" aria-labelledby="h-ledger">
-            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs"></div></div></div>
-            <div id="ledger"></div>
+            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs" aria-label="Day" data-panel="ledger"></div></div></div>
+            <div id="ledger" role="tabpanel"></div>
           </section>
         </div>
       </div>
@@ -1128,7 +1145,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     <div id="drillBody"></div>
   </div>
 </div>
-<div id="tip" role="tooltip"></div>
+<div id="tip" aria-hidden="true"></div>
 
 <script>
 "use strict";
@@ -2168,7 +2185,7 @@ function weekInner(D) {
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
   }
-  return `<div class="weekhead"><h3>the week so far</h3><button class="iconbtn" type="button" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
+  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
     <div class="weekcols">${cols}</div>${meterHtml}<div class="wcal" id="weekCalib">${weekCalibHtml(st)}</div>`;
 }
 function renderWeekBox() {
@@ -2276,7 +2293,7 @@ function renderDays(force) {
     }],
     ["Limit reached", (d) => cell(d.hits.length ? d.hits.map(hhmm).join(", ") : "no", !d.hits.length)],
   ];
-  h += `<div class="cmpwrap"><table class="cmpt"><thead><tr><th></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
+  h += `<div class="cmpwrap"><table class="cmpt"><thead><tr><th><span class="sr-only">Measure</span></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
     rows.map(([label, fn, fromT3]) => {
       // T3 rows say "unavailable" while T3 can't be read, never a false zero.
       const t3Down = fromT3 && S.live && S.live.health.t3 !== "ok";
@@ -2469,11 +2486,11 @@ function renderLedger() {
   const lastHead = api
     ? `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. Claude API cost</th>`
     : `<th data-tip="Share of the day's estimated Claude API cost">Claude cost share</th>`;
-  const head = `<thead><tr><th></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
+  const head = `<thead><tr><th><span class="sr-only">Model</span></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
   let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
     <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
-  h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace("<th></th>", "<th>Where</th>")}<tbody>` +
+  h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="sr-only">Model</span></th>', "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
       const open = s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
       return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
@@ -2861,15 +2878,15 @@ function drillTimeline(d) {
 function drillHtml(d) {
   const fam = family(d.model);
   const when = d.is_today ? "today" : "on " + esc(d.day);
-  let h = `<span class="ticket t-sky">Thread</span><div class="dtitle" id="drillTitle">${esc(d.title)}</div>
+  let h = `<span class="ticket t-sky">Thread</span><h2 class="dtitle" id="drillTitle">${esc(d.title)}</h2>
     <div class="dmeta">${d.model ? chip(d.model) : ""}${d.project ? `<span>${esc(d.project)}</span>` : ""}<span class="muted">${d.is_today ? "today, until " + hhmm(d.now) : esc(d.day)}</span></div>
     <span class="hand aside">what it ate ${when}</span>`;
   // Buckets are kept for the current day only; other days get one quiet line.
-  h += `<h4>Daily transcript tokens <span class="sub2">per 10 minutes</span></h4>
+  h += `<h3>Daily transcript tokens <span class="sub2">per 10 minutes</span></h3>
     <p class="none">From Claude Code and Codex transcripts.</p>` +
     (d.is_today ? drillTimeline(d) : '<p class="none">The 10-minute token timeline is available for today only.</p>');
 
-  h += `<h4>Runs ${when} <span class="sub2">${d.runs.length}</span></h4>`;
+  h += `<h3>Runs ${when} <span class="sub2">${d.runs.length}</span></h3>`;
   if (!d.runs.length) h += `<p class="none">No runs ${when}.</p>`;
   else {
     const shown = d.runs.slice(-30);
@@ -2878,7 +2895,7 @@ function drillHtml(d) {
       "</tbody></table></div>" + (d.runs.length > shown.length ? `<p class="fine">and ${d.runs.length - shown.length} earlier runs</p>` : "");
   }
 
-  h += `<h4>Tool calls ${when} <span class="sub2">${full(d.tools.reduce((a, t) => a + t.n, 0))}</span></h4>`;
+  h += `<h3>Tool calls ${when} <span class="sub2">${full(d.tools.reduce((a, t) => a + t.n, 0))}</span></h3>`;
   if (!d.tools.length) h += `<p class="none">No tool calls ${when}.</p>`;
   else {
     const mx = d.tools[0].n || 1;
@@ -2886,10 +2903,10 @@ function drillHtml(d) {
       (d.tools.length > 12 ? `<p class="fine">and ${d.tools.length - 12} more tools</p>` : "");
   }
 
-  h += `<h4>Turn items ${when}</h4>`;
+  h += `<h3>Turn items ${when}</h3>`;
   h += d.items.length ? '<div class="types">' + d.items.map((i) => `<span>${esc(i.type.replace(/_/g, " "))}<b class="num">${full(i.n)}</b></span>`).join("") + "</div>" : `<p class="none">None ${when}.</p>`;
 
-  h += `<h4>Subagents ${when} <span class="sub2">${d.subagents.length}</span></h4>`;
+  h += `<h3>Subagents ${when} <span class="sub2">${d.subagents.length}</span></h3>`;
   if (!d.subagents.length) h += `<p class="none">No subagents ${when}.</p>`;
   else h += `<div class="tablewrap"><table><thead><tr><th class="l">Subagent</th><th class="l">Model</th><th>Started</th><th>Length</th><th class="l">Status</th></tr></thead><tbody>` +
     d.subagents.slice(0, 30).map((s) => `<tr><td class="l" title="${esc(s.title || "")}">${esc(s.title || (s.origin === "provider_native" ? "built-in subagent" : "subagent"))}</td><td class="l">${s.model ? chip(s.model) : ""}</td><td class="num">${hhmm(s.at)}</td><td class="num">${s.ms != null ? dur(s.ms) : "-"}</td><td class="l"><span class="st ${esc(s.status)}">${esc(s.status)}</span></td></tr>`).join("") + "</tbody></table></div>" +
@@ -3210,6 +3227,7 @@ function syncSpendTabs() {
   }
   for (const panel of spendPanels) panel.hidden = panel.dataset.spendTab !== tab;
 }
+const PAGE_TITLES = { now: "nowTitle", agents: "agentsTitle", spend: "spendTitle", prs: "prsHeading", board: "boardTitle" };
 function changeRoute() {
   const route = readRoute();
   const previous = ROOM.route;
@@ -3217,6 +3235,7 @@ function changeRoute() {
   document.body.dataset.route = route.name;
   for (const name of ["now", "agents", "spend", "prs", "board"]) $(name + "Page").hidden = name !== route.name;
   if (previous && !drillEl.hidden) closeDrill();
+  if (previous && previous.name !== route.name) $(PAGE_TITLES[route.name]).focus({ preventScroll: true });
   for (const link of routeLinks) {
     if (link.dataset.route === route.name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -3246,6 +3265,7 @@ function changeRoute() {
     else { drawNow(); renderFeed(); }
   }
   drawShell();
+  queueScrollStops();
   if (previous?.name === "agents" && route.name !== "agents" && ROOM.agentOrigin) {
     const { page, hash, link, href } = ROOM.agentOrigin;
     if (!page.hidden && hash === location.hash) {
@@ -3591,7 +3611,12 @@ function syncAgents(reveal = false) {
   if (picked && reveal && ROOM.view === "history") {
     for (const parent of ancestorsOf(picked)) ROOM.foldedOpen.add(parent.id);
   }
-  for (const button of agentViews) button.setAttribute("aria-pressed", String(button.dataset.agentView === ROOM.view));
+  for (const button of agentViews) {
+    const on = button.dataset.agentView === ROOM.view;
+    button.setAttribute("aria-selected", String(on));
+    button.tabIndex = on ? 0 : -1;
+    if (on) $("agentPanel").setAttribute("aria-labelledby", button.id);
+  }
   if (data) {
     const options = [...(data.roots || [])];
     if (data.root_id && !options.some((option) => option.id === data.root_id)) {
@@ -3633,8 +3658,9 @@ function agentRowHtml(row, index, selected) {
   return `<a class="agent-row" id="agent-option-${index}" href="${esc(agentHref(ROOM.family.root_id, n.id))}"
     tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
     ${icon}${linTile(n, true)}<span class="room-truncate agent-name" title="${esc(n.title)}">${esc(n.title)}</span>
-    <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span></a>
-    ${row.fold ? `<button class="agent-fold" id="agent-fold-${index}" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
+    <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span>${row.fold
+      ? `<span class="sr-only">, helpers ${row.opened ? "shown, Left arrow folds them" : "folded, Right arrow shows them"}</span>` : ""}</a>
+    ${row.fold ? `<button class="agent-fold" id="agent-fold-${index}" type="button" tabindex="-1" aria-hidden="true" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
       aria-label="${row.opened ? "Fold" : "Show"} helpers of ${esc(n.title)}">${row.opened ? "−" : "+"}</button>` : ""}`;
 }
 function renderAgentRows() {
@@ -3787,7 +3813,7 @@ function drawAgentDetail(node, ready) {
       ${linTile(child, true)}<span class="room-truncate">${esc(child.title)}</span></a></td>
       <td>${statusText[child.status] || "Unknown"}</td><td class="num">${compact(child.subtree)}</td><td>${timeLabel(child.last_activity)}</td></tr>`).join("");
   const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(local(data.day_start));
-  const timeline = node.segs?.length ? `<div class="lin-tl" aria-label="Agent activity from midnight to midnight local time">
+  const timeline = node.segs?.length ? `<div class="lin-tl" role="img" aria-label="Agent activity from midnight to midnight local time">
       ${linTl(node.segs, data.day_start, data.day_end, data.now, () => linColor(node.provider))}</div>
       <div class="agent-axis num"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>` :
     '<p class="room-empty">No recorded activity today.</p>';
@@ -4173,6 +4199,15 @@ function agentKeys(event) {
     if (node) { event.preventDefault(); location.hash = agentHref(ROOM.family.root_id, node.id); }
     return;
   }
+  if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && event.target === agentList) {
+    const item = ROOM.items[ROOM.cursor];
+    if (!item?.fold || item.opened === (event.key === "ArrowRight")) return;
+    event.preventDefault();
+    if (item.opened) ROOM.foldedOpen.delete(item.node.id);
+    else ROOM.foldedOpen.add(item.node.id);
+    syncAgents();
+    return;
+  }
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
   event.preventDefault();
   const fromSearch = event.target === $("agentSearch");
@@ -4213,6 +4248,91 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     (event.shiftKey ? controls.at(-1) : controls[0]).focus();
   }
+});
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+function scrollStop(el, box = el) {
+  const over = box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;
+  const reachable = [...el.querySelectorAll(TABBABLE)].some((item) => item.getClientRects().length);
+  if (over && !reachable) el.tabIndex = 0;
+  else if (el.hasAttribute("tabindex") && document.activeElement !== el) el.removeAttribute("tabindex");
+}
+function syncScrollStops() {
+  scrollStop($("feed"));
+  scrollStop($("prsGroups"));
+  for (const box of document.querySelectorAll(".cmpwrap")) scrollStop(box);
+  for (const panel of spendPanels) if (!panel.hidden) scrollStop(panel, $("spendBody"));
+}
+let scrollStopsQueued = 0;
+function queueScrollStops() {
+  if (!scrollStopsQueued) scrollStopsQueued = requestAnimationFrame(() => { scrollStopsQueued = 0; syncScrollStops(); });
+}
+const scrollStopWatch = new MutationObserver(queueScrollStops);
+for (const id of ["feed", "prsGroups", "spendBody"]) scrollStopWatch.observe($(id), { childList: true, subtree: true, attributeFilter: ["hidden"] });
+window.addEventListener("resize", queueScrollStops);
+
+// Tabs: one stop, arrow keys select. The Show toolbar: one stop, arrow keys move.
+function syncTabStops(list) {
+  const items = [...list.querySelectorAll(":scope > button")];
+  if (list.getAttribute("role") !== "tablist") {
+    if (!items.some((item) => item.tabIndex === 0)) items[0].tabIndex = 0;
+    return;
+  }
+  const on = items.find((item) => item.getAttribute("aria-selected") === "true") || items[0];
+  const panel = list.dataset.panel && $(list.dataset.panel);
+  items.forEach((item, i) => {
+    item.tabIndex = item === on ? 0 : -1;
+    if (!panel) return;
+    item.id ||= list.id + "-" + i;
+    item.setAttribute("aria-controls", panel.id);
+  });
+  if (panel && on) panel.setAttribute("aria-labelledby", on.id);
+}
+// Day tabs are redrawn on every pick and refresh; keep keyboard focus on the same day.
+const tabLists = [...document.querySelectorAll('[role="tablist"][data-panel], [data-arrows]')];
+const forgetTab = (event) => { for (const list of tabLists) if (!list.contains(event.target)) list._focused = null; };
+document.addEventListener("focusin", forgetTab);
+document.addEventListener("pointerdown", forgetTab);
+for (const list of tabLists) {
+  syncTabStops(list);
+  list.addEventListener("focusin", (event) => { list._focused = event.target; });
+  new MutationObserver((records) => {
+    syncTabStops(list);
+    const lost = list._focused;
+    if (!lost || lost.isConnected || !records.some((record) => [...record.removedNodes].includes(lost))) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    list.querySelector(`:scope > button[data-i="${lost.dataset.i}"]`)?.focus({ preventScroll: true });
+  }).observe(list, { childList: true, subtree: true, attributeFilter: ["aria-selected"] });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const list = event.target.parentElement;
+  if (!list?.matches('[role="tablist"], [data-arrows]') || event.target.tagName !== "BUTTON") return;
+  const items = [...list.querySelectorAll(":scope > button")];
+  const i = items.indexOf(event.target);
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+    : (i + (event.key === "ArrowRight" ? 1 : -1) + items.length) % items.length;
+  if (list.getAttribute("role") === "tablist") {
+    items[next].click();
+    syncTabStops(list);
+    list.querySelectorAll(":scope > button")[next]?.focus();
+  } else {
+    items.forEach((item, k) => { item.tabIndex = k === next ? 0 : -1; });
+    items[next].focus();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const menu = event.target.closest?.("details.attention-menu[open]");
+  if (!menu) return;
+  event.preventDefault();
+  menu.open = false;
+  menu.querySelector("summary").focus();
+});
+$("skipLink").addEventListener("click", (event) => {
+  event.preventDefault();
+  $(PAGE_TITLES[ROOM.route.name]).focus();
 });
 SHEET.addEventListener("change", () => {
   if (ROOM.route?.name === "agents") syncSheet(Boolean(ROOM.route.agent));
