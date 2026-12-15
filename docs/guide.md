@@ -114,7 +114,7 @@ Open Now at `#/now`.
 
 Needs you holds cards for agents that are waiting on you, and for errors up to six hours old. A card stays until the thread succeeds or you dismiss it. Dismissals are saved in this browser only.
 
-Each card shows the agent title, why it needs you, and how long it has waited. Click a card to open that agent in Agents. The small menu on a card can open the thread in T3, when a T3 link is available, or dismiss the card. At most four cards show at first. Use the more button to see the rest.
+Each card shows the agent title, what kind of request it is, and how long it has waited. A question has a speech bubble, an approval has a tick and an error has a warning sign, a red label and a dashed outline. Click a card to open that agent in Agents. Open in T3 on the card jumps to the thread, to answer a request or to retry after an error. When WAMT has no T3 link for the card, as in demo mode, the button stays greyed out and pointing at it says why. The three dots button on a card opens a small menu with Show in Agents and Dismiss. At most four cards show at first. Use the more button to see the rest.
 
 Running now groups live work by project and by lead. A lead is the thread that launched the work. Helpers launched by that lead sit under it.
 
@@ -122,7 +122,7 @@ Each row shows the title, a state such as Working, Waiting for you or Idle, and 
 
 A project picker sits at the top of Now. It filters Running now only. Needs you, Recent and the totals still cover all projects.
 
-Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser.
+Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser. Click an agent name in Recent to open that agent in Agents. On a phone width screen Recent shows twelve rows; Show more lists the rest.
 
 Today sits at the bottom of Now. It totals tokens today by the provider on each thread. A provider is the service behind the agent, such as Claude, Codex, OpenCode or Antigravity.
 
@@ -323,6 +323,7 @@ These shortcuts are built into the page:
 - Escape closes the drill-down sheet. Escape also closes agent details on a phone width screen.
 - Left and Right arrows on focused Spend tab links move between tabs. Home goes to the first tab. End goes to the last tab.
 - Enter in a calibration box sets the value. Escape cancels it.
+- Enter, Space or Down arrow on a Needs you card's three dots button opens its menu with the first item focused. Up arrow opens it on the last item. Up and Down arrows, Home and End move inside the menu. Escape closes it and returns to the button, and Tab closes it and moves on.
 
 Tab keeps focus inside the drill-down sheet and inside the phone width agent sheet while they are open.
 
@@ -340,7 +341,7 @@ The server listens on this computer only by default. That address reaches the pr
 
 Click Notify me at the top to turn on desktop notifications. Your browser will ask for permission first. Click again to turn notifications off. The choice is saved in this browser.
 
-Notifications are off until you opt in. The button appears only when your browser supports notifications in a secure page context. On a phone width screen the button is hidden.
+Notifications are off until you opt in. The button appears only when your browser supports notifications in a secure page context. On a phone width screen it shrinks to a bell icon. If the browser blocks notifications, a short message under the button says how to allow them.
 
 Once on, WAMT can notify you when:
 
