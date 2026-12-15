@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accessibility: a "Skip to main content" link, landmarks and a heading for every view, focus that moves to the page heading when the view changes, real tabs with arrow keys for the Spend sections, Running and History and the day pickers, arrow keys on the Board's Show buttons, Escape that closes ticket menus, visible focus rings in both themes (one ring on the selected Agents row), darker small grey text that reads at 4.5:1 or better, and no animation when the system asks for reduced motion. axe reports no serious or critical problems on any view, theme or size.
 - A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
 
 ## 0.1.2 (16 Dec 2026)
