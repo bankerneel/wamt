@@ -438,7 +438,7 @@ async function run(cdp, outputDir) {
       const right = Math.max(...sections.map((el) => el.getBoundingClientRect().right));
       const candidates = [
         [selector, page], ['#agentList', q('#agentList')], ['#agentDetail', q('#agentDetail')],
-        ...all('#roomRail .room-projects, #spendPage .tablewrap, #spendPage .when-scroll, ' +
+        ...all('#roomRail .room-projects, #spendPage .tablewrap, #spendPage .cmpwrap, #spendPage .when-scroll, ' +
           '#prsPage .tablewrap, #boardLanes, #boardLanes [data-board-lane]').map((el, index) =>
           [`scroll region ${index}`, el]),
       ];
@@ -1101,6 +1101,223 @@ async function run(cdp, outputDir) {
       if (await findSpendControl(selector, spend, true)) {
         await click(selector, () => visible('#drillTitle'), 'Spend thread opens a drill-down');
         await click('#drillClose', async () => !(await visible('#drill')), 'Spend thread closes');
+      }
+    }
+  });
+
+  await check('Totals that claim the same scope agree and say which scope they count', async () => {
+    await size(...sizes[0]);
+    await load('demo');
+    const t3 = await evaluate(`(() => {
+      const sum = Object.values(ROOM.summary.today).reduce((a, b) => a + b, 0);
+      const strip = [...document.querySelectorAll('.today-provider')]
+        .reduce((a, el) => a + Number(el.getAttribute('title').replace(/\\D/g, '')), 0);
+      return { sum, strip, compactSum: compact(sum), header: document.querySelector('#topTokens b').textContent,
+        scope: document.querySelector('#topTokenScope').textContent, tip: document.querySelector('#topTokens').dataset.tip,
+        stripTip: document.querySelector('#todayTitle').dataset.tip };
+    })()`);
+    assert.equal(t3.strip, t3.sum, 'The Now Today strip adds up to the header total');
+    assert.equal(t3.header, t3.compactSum, 'The header shows the T3 total');
+    assert.equal(t3.scope.trim(), 'T3 tokens today');
+    assert.match(t3.tip, /T3's own turn records/);
+    assert.match(t3.stripTip, /same scope as the header total/);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    await waitVisible('#todayApps .apps-total');
+    const tx = await evaluate(`(() => {
+      const tok = (t) => t.reduce((a, b) => a + b, 0), d = S.days.days[0];
+      return { live: S.live.today.tokens, liveOut: S.live.today.output, calls: S.live.today.calls,
+        day: tok(d.total.t), dayOut: d.total.t[1], n: d.total.n, dayW: d.total.w,
+        apps: Object.values(d.apps).reduce((a, u) => a + tok(u.t), 0),
+        weekTok: tok(S.days.week.at(-1).total.t), weekW: S.days.week.at(-1).total.w, monthW: S.days.month.at(-1).w,
+        readout: document.querySelector('#readout .din').textContent, readoutTip: document.querySelector('#readout [data-tip]').dataset.tip,
+        appsTotal: document.querySelector('#todayApps .apps-total b').textContent, compactDay: compact(tok(d.total.t)) };
+    })()`);
+    assert.equal(tx.live, tx.day, 'The readout and Days count the same transcript tokens');
+    assert.equal(tx.liveOut, tx.dayOut, 'The readout and Days count the same output tokens');
+    assert.equal(tx.calls, tx.n, 'The readout and Days count the same requests');
+    assert.equal(tx.apps, tx.day, 'Today by app adds up to the day');
+    assert.equal(tx.weekTok, tx.day, 'The week strip today matches the day');
+    assert.equal(tx.weekW, tx.dayW, 'The week strip weight today matches the day');
+    assert.equal(tx.monthW, tx.dayW, 'The 30-day strip today matches the day');
+    assert.equal(tx.readout, tx.compactDay);
+    assert.equal(tx.appsTotal, tx.compactDay);
+    assert.match(tx.readoutTip, /including sessions outside T3/);
+    await openSpendTab('#/spend/days');
+    const daysCell = await dom(() => {
+      const row = all('#days .cmpt tbody tr').find((tr) => tr.cells[0].textContent.startsWith('All tokens'));
+      return { value: row.cells[1].firstChild.textContent, tip: row.cells[0].dataset.tip, scope: q('#days .scope')?.textContent || '' };
+    });
+    assert.equal(daysCell.value, tx.compactDay, 'Days All tokens matches the readout');
+    assert.match(daysCell.tip, /same scope as the Overview total and the Ledger/);
+    assert.match(daysCell.scope, /Token rows count Claude Code and Codex transcripts/);
+    await openSpendTab('#/spend/ledger');
+    const ledger = await dom(() => [...q('#ledger tfoot tr').cells].map((cell) => cell.textContent.trim()));
+    assert.equal(ledger[1], tx.n.toLocaleString('en-US'), 'Ledger requests match');
+    assert.equal(ledger[5], await evaluate(`compact(${tx.dayOut})`), 'Ledger output matches');
+  });
+
+  await check('Unknown views, Spend tabs, PR filters and projects say what is shown', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/nope');
+    assert.equal(await text('#routeNoticeText'), 'Unknown Spend tab "nope", showing Overview.');
+    assert.equal(await evaluate('location.hash'), '#/spend/overview');
+    assert.equal(await attr('#spend-tab-overview', 'aria-selected'), 'true');
+    assert.equal(await evaluate('document.documentElement.scrollHeight'), 900, 'Spend with the notice still fits');
+    await openSpendTab('#/spend/live');
+    assert.ok(!(await visible('#routeNotice')), 'A real route clears the notice');
+    for (const [hash, route, notice, canonical] of [
+      ['#/nope', 'now', 'Unknown view "nope", showing Now.', '#/now'],
+      ['#/prs?state=nope', 'prs', 'Unknown pull request filter "nope", showing all.', '#/prs'],
+    ]) {
+      await evaluate(`location.hash = ${JSON.stringify(hash)}`);
+      await routeIs(route);
+      await until(async () => (await text('#routeNoticeText')) === notice, `${hash} notice`);
+      assert.equal(await evaluate('location.hash'), canonical);
+    }
+    await click('#routeNoticeClose', async () => !(await visible('#routeNotice')), 'route notice dismisses');
+    await evaluate(`location.hash = '#/now?project=nope'`);
+    await routeIs('now');
+    await until(async () => /Unknown project "nope"/.test(await text('#runningProjects')), 'unknown project message');
+    assert.ok(!/No agents are working/.test(await text('#runningProjects')));
+  });
+
+  await check('Spend Live keeps context, today and last active at phone width', async () => {
+    await size(...sizes[2]);
+    await load('demo', 'spend/live');
+    await spendReady();
+    const id = await evaluate('S.live.threads.find((t) => t.ctx && t.ctx.max > 0 && t.today.n).id');
+    const meta = `#board [data-thread=${JSON.stringify(id)}] .rowmeta`;
+    await waitVisible(meta);
+    assert.match(await text(meta), /^[\d.]+[KMB]? output today, [\d.]+[KMB]? in all, ctx \d+%, last active .+/);
+    assert.match(await text('#outsideChip'), /^\+\d+ outside T3, [\d.]+[KMB]? output today$/);
+    await click('#outsideChip', async () => (await evaluate('document.activeElement?.id')) === 'outsideLabel',
+      'the outside chip jumps to sessions outside T3');
+    await size(...sizes[0]);
+    await frames();
+    assert.ok(!(await visible(meta)), 'Wide rows keep their own columns');
+    assert.equal(await dom(() => all('.board-head span').at(-1).textContent), 'Last active');
+  });
+
+  await check('Days comparison stacks into cards at phone width', async () => {
+    await size(...sizes[2]);
+    await load('demo', 'spend/days');
+    await spendReady();
+    await waitVisible('#days .cmpt tbody tr');
+    const layout = await dom(() => {
+      const wrap = q('#days .cmpwrap'), row = q('#days .cmpt tbody tr');
+      return { over: wrap.scrollWidth - wrap.clientWidth, display: getComputedStyle(row).display,
+        label: getComputedStyle(row.cells[1], '::before').content, right: row.cells[3].getBoundingClientRect().right,
+        bodyRight: q('#spendBody').getBoundingClientRect().right };
+    });
+    assert.ok(layout.over <= 1, `Days comparison overflows by ${layout.over}px`);
+    assert.equal(layout.display, 'grid');
+    assert.match(layout.label, /Today/);
+    assert.ok(layout.right <= layout.bodyRight + 1, 'The third day stays inside the panel');
+    assert.match(await text('#days .mixkey'), /Opus/);
+  });
+
+  await check('Diet tip names open the thread drill-down', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/diet');
+    await spendReady();
+    const name = '#diet .tipthread';
+    await waitVisible(name);
+    const title = await text(name);
+    assert.equal(await attr(name, 'tabindex'), '0');
+    await click(name, async () => (await text('#drillTitle')) === title, 'Diet thread name opens its drill-down');
+    await click('#drillClose', async () => !(await visible('#drill')), 'drill-down closes');
+    await dom((selector) => q(selector).focus(), name);
+    await key('Enter', 13);
+    await until(async () => (await text('#drillTitle')) === title, 'Enter on a thread name opens its drill-down');
+    await key('Escape', 27);
+    await until(async () => !(await visible('#drill')), 'Escape closes the drill-down');
+  });
+
+  await check('PR state filters, the external link and the missing state', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'prs');
+    await routeReady('prs');
+    const rows = () => count('#prsPage .prs-row');
+    const total = await rows();
+    let sum = 0;
+    for (const state of ['open', 'merged', 'closed', 'unavailable']) {
+      const chip = `#prsFilter [data-pr-filter="${state}"]`;
+      const n = Number(await text(`${chip} .num`));
+      sum += n;
+      await click(chip, async () => (await attr(chip, 'aria-pressed')) === 'true' && (await rows()) === n, `${state} PR filter`);
+      assert.equal(await evaluate('location.hash'), `#/prs?state=${state}`);
+    }
+    assert.equal(sum, total, 'The four state filters cover every demo PR');
+    const unavailable = '#prsPage .prs-state[data-tip]';
+    assert.equal(await text(unavailable), 'State unavailable');
+    assert.match(await attr(unavailable, 'data-tip'), /without an open, merged or closed state/);
+    await click('#prsFilter [data-pr-filter="all"]', async () => (await rows()) === total, 'all PRs again');
+    const looks = await dom(() => {
+      const ext = q('#prsPage a.pr-ext[data-pr-url]'), agent = q('#prsPage a[data-pr-agent]');
+      return { extBorder: getComputedStyle(ext).borderTopStyle, agentBorder: getComputedStyle(agent).borderTopStyle,
+        mark: !!ext.querySelector('svg'), name: ext.textContent.replace(/\s+/g, ' ').trim() };
+    });
+    assert.equal(looks.extBorder, 'solid');
+    assert.equal(looks.agentBorder, 'none');
+    assert.ok(looks.mark, 'The PR link carries an external-link mark');
+    assert.match(looks.name, /^Open PR #\d+, opens in a new tab$/);
+    assert.ok((await count('#prsPage .prs-agent')) > 0, 'Rows say what the linked agent is doing, with its clock');
+  });
+
+  await check('The theme button names its action and states the current theme', async () => {
+    await size(...sizes[0]);
+    await load('demo', '', 'dark');
+    assert.equal(await text('#themeBtn'), 'Switch to light');
+    assert.equal(await text('#themeState'), 'The dark theme is on.');
+    assert.equal(await attr('#themeBtn', 'aria-describedby'), 'themeState');
+    await click('#themeBtn', async () => (await attr('html', 'data-theme')) === 'light' &&
+      (await text('#themeBtn')) === 'Switch to dark', 'the theme switches and the button relabels');
+    assert.equal(await text('#themeState'), 'The light theme is on.');
+    await click('#themeBtn', async () => (await attr('html', 'data-theme')) === 'dark', 'back to dark');
+    await size(...sizes[2]);
+    await frames();
+    assert.notEqual(await dom(() => getComputedStyle(q('#themeBtn .theme-txt')).clipPath), 'none', 'Phones show the icon only');
+    assert.equal(await text('#themeBtn'), 'Switch to light', 'The accessible name stays');
+  });
+
+  await check('Copy today explains a failure and offers the text, selected', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/days');
+    await spendReady();
+    await evaluate(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } }); document.execCommand = () => false; true`);
+    await click('[data-copy="0"]', () => visible('#copyFail textarea'), 'copy failure shows the text');
+    assert.match(await text('#copyFail [role="status"]'), /blocked clipboard access.*Ctrl\+C/);
+    assert.equal(await evaluate(`(() => { const ta = document.querySelector('#copyFail textarea');
+      return document.activeElement === ta && ta.selectionStart === 0 && ta.selectionEnd === ta.value.length && ta.value === standupText(0); })()`), true);
+    await click('#copyFail [data-copy-close]', async () => !(await visible('#copyFail')), 'the copy fallback closes');
+  });
+
+  await check('The 5-hour plate notes when rounded shares miss 100%', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    const note = await evaluate(`(() => {
+      const live = S.live;
+      try {
+        S.live = { ...live, window: { ...live.window, by_family: [74e6, 32e6, 12e6, 6e6], used: 124e6 } };
+        renderWindow();
+        return document.querySelector('#window .legend .muted')?.textContent || '';
+      } finally { S.live = live; renderWindow(); }
+    })()`);
+    assert.equal(note, 'rounded, adds up to 101%');
+  });
+
+  await check('Spend keeps the read-only and health line on every tab', async () => {
+    for (const viewport of [sizes[0], sizes[2]]) {
+      await size(...viewport);
+      await load('demo', 'spend');
+      await spendReady();
+      for (const hash of await spendTabs()) {
+        await openSpendTab(hash);
+        assert.ok(await visible('#foot'), `${hash} shows the health line`);
+        assert.match(await text('#foot'), /^Read-only\./);
       }
     }
   });
