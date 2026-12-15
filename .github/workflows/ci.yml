@@ -21,3 +21,65 @@ jobs:
         run: cargo test --verbose
       - name: Release build
         run: cargo build --release --verbose
+
+  ui-acceptance:
+    name: UI acceptance (demo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      WAMT_CHECK_URL: http://127.0.0.1:17421
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Release build
+        run: cargo build --release
+      - name: Start WAMT with empty data folders
+        # Every source points inside an empty temp folder, so nothing real is read.
+        run: |
+          root="$RUNNER_TEMP/wamt"
+          mkdir -p "$root/home" "$root/state" "$root/t3" "$root/claude/projects" "$root/codex/sessions" "$root/report"
+          echo "WAMT_CHECK_ROOT=$root" >> "$GITHUB_ENV"
+          HOME="$root/home" \
+          WAMT_BIND=127.0.0.1:17421 \
+          WAMT_STATE="$root/state" \
+          WAMT_T3_DB="$root/t3/statev2.sqlite" \
+          WAMT_CLAUDE_ROOT="$root/claude/projects" \
+          WAMT_CODEX_ROOT="$root/codex/sessions" \
+            nohup target/release/wamt > "$root/report/server.log" 2>&1 &
+          echo $! > "$root/server.pid"
+      - name: Wait for /healthz
+        run: |
+          if ! timeout 30 sh -c 'until curl -fsS --max-time 2 "$WAMT_CHECK_URL/healthz"; do sleep 0.5; done'; then
+            echo "::error title=UI acceptance::WAMT did not answer $WAMT_CHECK_URL/healthz within 30 s"
+            cat "$WAMT_CHECK_ROOT/report/server.log"
+            exit 1
+          fi
+      - name: Control room checks at 1440x900 and 390x844
+        timeout-minutes: 8
+        run: >-
+          node tools/check-control-room.mjs --demo
+          --viewport 1440x900 --viewport 390x844
+          --out "$WAMT_CHECK_ROOT/report"
+      - name: Stop WAMT
+        if: always()
+        run: |
+          pidfile="$WAMT_CHECK_ROOT/server.pid"
+          [ -n "$WAMT_CHECK_ROOT" ] && [ -f "$pidfile" ] || exit 0
+          pid="$(cat "$pidfile")"
+          kill "$pid" 2>/dev/null || true
+          timeout 10 tail --pid="$pid" -f /dev/null
+          echo "WAMT $pid stopped"
+      - name: Upload the report and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-acceptance-report
+          path: ${{ runner.temp }}/wamt/report
+          if-no-files-found: ignore
+          retention-days: 14
