@@ -1650,7 +1650,7 @@ async function main() {
   const appPort = Number(base.port);
   assert.ok(base.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(base.hostname),
     'The base URL must be http on 127.0.0.1 or localhost');
-  assert.ok(appPort === 17317 || appPort >= 17410, 'Pass the preview port 17317 or an isolated port starting at 17410');
+  assert.ok(appPort === 17317 || appPort >= 17400, 'Pass the preview port 17317 or an isolated port from 17400 up');
   origin = base.origin;
   if (values.viewport) {
     viewports = values.viewport.map((size) => {

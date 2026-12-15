@@ -95,7 +95,7 @@ kill %1
 
 ### Real data
 
-Without `--demo` the harness also checks the dashboard against the data the server reads, and saves screenshots of it. Run it against a WAMT on port 17317 or on an isolated port from 17410 up; it refuses other ports, so it cannot drive the everyday dashboard on 7317. Following the rule above, serve real data from the container:
+Without `--demo` the harness also checks the dashboard against the data the server reads, and saves screenshots of it. Run it against a WAMT on port 17317 or on an isolated port from 17400 up; it refuses other ports, so it cannot drive the everyday dashboard on 7317. Following the rule above, serve real data from the container:
 
 ```sh
 SB_PORT=17317 scripts/drun.sh
