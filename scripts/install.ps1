@@ -86,25 +86,50 @@ function Write-Record([hashtable]$Record) {
     Move-Item -Force -LiteralPath $tmp -Destination $RecordPath
 }
 
+# The user PATH is read and written through the registry, unexpanded.
+# [Environment]::GetEnvironmentVariable expands %VAR% entries, so writing its
+# result back would freeze them and drop the REG_EXPAND_SZ type.
+function Get-UserPathRaw {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+    if ($null -eq $key) { return '' }
+    try {
+        return [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    } finally { $key.Close() }
+}
+
+function Set-UserPathRaw([string]$Value) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    try {
+        if ($Value) {
+            $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+            if ($key.GetValueNames() -contains 'Path') { $kind = $key.GetValueKind('Path') }
+            $key.SetValue('Path', $Value, $kind)
+        } else {
+            $key.DeleteValue('Path', $false)
+        }
+    } finally { $key.Close() }
+    # Removing a variable that does not exist changes nothing, but it tells
+    # running programs that the environment changed.
+    [Environment]::SetEnvironmentVariable('WAMT_PATH_REFRESH', $null, 'User')
+}
+
 function Get-UserPathSegments {
-    $raw = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if ($null -eq $raw) { return @() }
-    return @($raw -split ';')
+    return @((Get-UserPathRaw) -split ';')
 }
 
 function Same-Segment([string]$A, [string]$B) {
-    $a = $A.Trim().Trim('"').TrimEnd('\')
-    $b = $B.Trim().Trim('"').TrimEnd('\')
+    $a = [Environment]::ExpandEnvironmentVariables($A).Trim().Trim('"').TrimEnd('\')
+    $b = [Environment]::ExpandEnvironmentVariables($B).Trim().Trim('"').TrimEnd('\')
     return $a.Equals($b, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
 function Add-ToUserPath([string]$Dir) {
     $segments = Get-UserPathSegments
     foreach ($s in $segments) { if (Same-Segment $s $Dir) { return $false } }
-    $raw = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $raw = Get-UserPathRaw
     $new = if ([string]::IsNullOrEmpty($raw)) { $Dir } else { $raw.TrimEnd(';') + ';' + $Dir }
     if ($new.Length -gt 32767) { Fail 'The user PATH is too long to extend safely; add the folder by hand.' }
-    [Environment]::SetEnvironmentVariable('Path', $new, 'User')
+    Set-UserPathRaw $new
     return $true
 }
 
@@ -114,7 +139,7 @@ function Remove-FromUserPath([string]$Dir) {
     if ($hits.Count -eq 0) { return 'absent' }
     if ($hits.Count -gt 1) { return 'multiple' }
     $kept = @($segments | Where-Object { -not (Same-Segment $_ $Dir) })
-    [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
+    Set-UserPathRaw ($kept -join ';')
     return 'removed'
 }
 
@@ -148,7 +173,9 @@ function Uninstall {
 if ($Uninstall) { Uninstall; return }
 
 if (-not $Version) {
-    if ($ScriptVersion -ne '__WAMT_VERSION__') { $Version = $ScriptVersion }
+    # Do not spell the placeholder out here: the release replaces every
+    # occurrence of it, which would compare the version with itself.
+    if ($ScriptVersion -match '^\d') { $Version = $ScriptVersion }
     elseif ($env:WAMT_VERSION) { $Version = $env:WAMT_VERSION }
     else { Fail 'No version given. Pass -Version, set WAMT_VERSION, or use the install.ps1 attached to a release.' }
 }
@@ -216,10 +243,10 @@ try {
 
     $segmentAdded = $false
     if (-not $NoPath) { $segmentAdded = Add-ToUserPath $InstallDir }
-    # A pre-existing PATH segment or -NoPath keeps any earlier record honest:
-    # only a segment this run added is ours to remove.
+    # Only a segment the installer added is ours to remove. One added by an
+    # earlier run stays recorded, even when this run was given -NoPath.
     $pathWasAdded = $segmentAdded
-    if ($null -ne $record -and $record.pathSegmentAdded -and -not $NoPath) { $pathWasAdded = $true }
+    if ($null -ne $record -and $record.pathSegmentAdded) { $pathWasAdded = $true }
 
     Write-Record @{
         version         = $Version
