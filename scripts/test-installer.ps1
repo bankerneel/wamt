@@ -47,6 +47,18 @@ try {
     & $installer -Version '9.9.9-test' -Source $release -InstallDir $installDir -NoPath
     Assert (Test-Path -LiteralPath (Join-Path $installDir 'wamt.exe')) 'reinstall over recorded file works'
 
+    # The release attaches a copy with the version filled in: release.yml
+    # replaces every occurrence of the placeholder. That copy needs no -Version.
+    $stamped = Join-Path $scratch 'install.ps1'
+    (Get-Content -LiteralPath $installer -Raw).Replace('__WAMT_VERSION__', '9.9.9-test') |
+        Set-Content -NoNewline -LiteralPath $stamped
+    $installDir3 = Join-Path $scratch 'Programs3\wamt'
+    $savedVersion = $env:WAMT_VERSION
+    $env:WAMT_VERSION = ''
+    try { & $stamped -Source $release -InstallDir $installDir3 -NoPath }
+    finally { $env:WAMT_VERSION = $savedVersion }
+    Assert (Test-Path -LiteralPath (Join-Path $installDir3 'wamt.exe')) 'released copy installs without -Version'
+
     # Tampered checksum: nothing is installed into a fresh folder.
     $installDir2 = Join-Path $scratch 'Programs2\wamt'
     Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS') -Value ('0' * 64 + "  $zipName") -Encoding UTF8
