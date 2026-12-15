@@ -1696,7 +1696,9 @@ async function main() {
         if (!['ENOENT', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
         return undefined;
       }
-    }, 'browser DevTools port', 15_000);
+    }, 'browser DevTools port', 15_000).catch((error) => {
+      throw new Error(`${error.message}. Browser output: ${browserLog.trim() || 'none'}`);
+    });
     assert.ok(port >= 1024 && port <= 65535 && ![7317, 17317, appPort].includes(port), 'Unexpected DevTools port');
     // The browser session reports the real process IDs, which can differ from the spawned one.
     const version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) });
@@ -1727,6 +1729,8 @@ async function main() {
     }
     for (const socket of [cdp?.socket, session?.socket]) socket?.close();
     browser.stderr.destroy();
+    // Windows can take minutes to release a killed process's handle; Node need not wait.
+    browser.unref();
     assert.equal(dirname(profile), output);
     try {
       // Windows can hold the folder for a while after the processes end.
