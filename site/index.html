@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who Ate My Tokens? Your agents, caught snacking live</title>
-<meta name="description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, one page, and nothing leaves your machine.">
+<meta name="description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
 <link rel="canonical" href="https://whoatemytokens.neelbanker.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://whoatemytokens.neelbanker.com/">
 <meta property="og:title" content="Who Ate My Tokens? Your agents, caught snacking live">
-<meta property="og:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, one page, and nothing leaves your machine.">
+<meta property="og:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
 <meta property="og:image" content="https://whoatemytokens.neelbanker.com/img/social-preview.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Who Ate My Tokens? Your agents, caught snacking live">
-<meta name="twitter:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, one page, and nothing leaves your machine.">
+<meta name="twitter:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
 <meta name="twitter:image" content="https://whoatemytokens.neelbanker.com/img/social-preview.jpg">
 <meta name="twitter:image:alt" content="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex">
 <script type="application/ld+json">
@@ -52,10 +52,10 @@
     <button type="button" class="iconbtn theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false" hidden><span class="theme-moon" aria-hidden="true">&#9789;</span><span class="theme-sun" aria-hidden="true">&#9728;&#65038;</span></button>
     <button type="button" class="iconbtn menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="main-nav" hidden>Menu</button>
     <nav id="main-nav" class="main-nav" data-menu aria-label="Main navigation">
-      <a class="ticket t-sky" href="#live">Live &#8594;</a>
-      <a class="ticket t-butter" href="#limits">Limits &#8594;</a>
-      <a class="ticket t-lilac" href="#history">History &#8594;</a>
-      <a class="ticket t-sage" href="#saving">Saving &#8594;</a>
+      <a class="ticket t-sky" href="#live">Now &#8594;</a>
+      <a class="ticket t-butter" href="#limits">Spend &#8594;</a>
+      <a class="ticket t-lilac" href="#history">Agents &#8594;</a>
+      <a class="ticket t-sage" href="#saving">Board &#8594;</a>
       <a class="ticket t-rose" href="#alerts">Alerts &#8594;</a>
       <a class="ticket" href="#evidence">Evidence &#8594;</a>
       <a class="ticket ticket-secondary" href="https://github.com/bankerneel/wamt">GitHub &#8599;</a>
@@ -77,7 +77,7 @@
         </h1>
         <p class="tagline">your agents, caught snacking live</p>
         <div class="hero-detail">
-        <p class="hero-sub">A local, read-only token observation layer for T3 Code, Claude Code and Codex. It shows live threads and subagents with the model behind each one, the 5-hour and weekly limits, a 30-day history and API-equivalent cost by project. One Rust binary, one page, and nothing leaves your machine.</p>
+        <p class="hero-sub">A local, read-only token observation layer for T3 Code, Claude Code and Codex. It puts live work in one control room with five views: Now for what needs you and what is running, Agents for families and helpers, Spend for limits and cost, PRs for recorded pull requests, and Board for work by project. One Rust binary, five views, and nothing leaves your machine.</p>
         <div class="hero-actions">
           <a class="ticket ticket-secondary" href="#live">See the screenshots &#8595;</a>
           <a class="ticket ticket-primary" href="https://github.com/bankerneel/wamt">Get wamt on GitHub &#8599;</a>
@@ -135,7 +135,7 @@
         <h2 class="beat-title" id="h-facts">Receipts, not adjectives</h2>
         <ul class="fact-tickets">
           <li class="ticket t-butter">One Rust binary</li>
-          <li class="ticket t-sky">One page</li>
+          <li class="ticket t-sky">Five views</li>
           <li class="ticket t-lilac">Nothing leaves your machine</li>
           <li class="ticket t-sage">Free and MIT</li>
         </ul>
@@ -143,63 +143,64 @@
       </section>
 
       <section class="beat beat-live" id="live" data-beat="2" aria-labelledby="h-live">
-        <h2 class="beat-title" id="h-live">Live view</h2>
-        <p>Every active T3 Code thread with its subagents, model, current step, context fill and tokens so far. Click a row, or press Enter, for that thread's runs, tool counts and a 10-minute token timeline.</p>
-        <p>Claude Code and Codex sessions outside T3 appear as their own lanes. Press <kbd>/</kbd> to filter by title, project, branch or model. The tab title and favicon show the plate and anything waiting on you.</p>
+        <h2 class="beat-title" id="h-live">Now</h2>
+        <p>Now opens first. It groups running work by project and lead, keeps waiting requests and errors up to six hours old under Needs you, and lists recent milestones beside it.</p>
+        <p>The header totals cover every project, and the tab title shows how many agents need you. On a phone the same panels stack and the main tabs move to the bottom.</p>
         <figure class="shot shot-wide">
-          <a class="shot-link" href="/img/screenshots/overview-light-full.webp" data-exhibit data-exhibit-title="Exhibit A: the live view" aria-label="Open Exhibit A: the live view at full size">
+          <a class="shot-link" href="/img/screenshots/now-light.webp" data-exhibit data-exhibit-title="Exhibit A: Now" aria-label="Open Exhibit A: Now at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/overview-light.webp" srcset="/img/screenshots/overview-light.webp 640w, /img/screenshots/overview-light-full.webp 1400w" sizes="(max-width: 760px) 90vw, 60vw" width="1400" height="700" alt="The wamt overview in the light theme" loading="lazy" decoding="async">
+            <img src="/img/screenshots/now-light.webp" width="2880" height="1160" alt="Now showing Needs you, Running now and Recent, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit A: the live view</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit A: Now</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
       </section>
 
       <section class="beat beat-limits" id="limits" data-beat="3" aria-labelledby="h-limits">
-        <h2 class="beat-title" id="h-limits">Limits</h2>
-        <p>A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.</p>
-        <p>A weekly meter. When Claude Code's status line reports <code>rate_limits</code>, those numbers become the hero percentage and reset time, and the local estimate is shown alongside. A manual "Calibrate from /usage" fallback is kept only in this browser.</p>
-        <figure class="shot shot-tall">
-          <a class="shot-link" href="/img/screenshots/plate.webp" data-exhibit data-exhibit-title="Exhibit C: the plate" aria-label="Open Exhibit C: the plate at full size">
+        <h2 class="beat-title" id="h-limits">Spend</h2>
+        <p>Spend opens on Overview. A 5-hour plate with a run-out forecast from the last 30 minutes sits beside the last six hours, plus Codex's own limit line and a weekly meter.</p>
+        <p>When Claude Code's status line reports <code>rate_limits</code>, those numbers become the hero percentage and reset time, and the local estimate is shown alongside. A manual "Calibrate from /usage" fallback is kept only in this browser. Today's tokens, requests and API-equivalent dollars are summarised at the top, with Live, Days, When, Diet, Projects and Ledger tabs beside Overview.</p>
+        <figure class="shot shot-wide">
+          <a class="shot-link" href="/img/screenshots/spend-light.webp" data-exhibit data-exhibit-title="Exhibit C: Spend" aria-label="Open Exhibit C: Spend at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/plate.webp" width="425" height="610" alt="The 5-hour plate with its forecast" loading="lazy" decoding="async">
+            <img src="/img/screenshots/spend-light.webp" width="2880" height="1644" alt="Spend Overview with the 5-hour plate and forecast, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit C: the plate</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit C: Spend</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
       </section>
 
       <section class="beat beat-history" id="history" data-beat="4" aria-labelledby="h-history">
-        <h2 class="beat-title" id="h-history">History and cost</h2>
-        <p>Today against yesterday and the day before, then the week so far and a compact 30-day strip stacked by model family.</p>
-        <p>PRs with CI checks and review states, spoiled leftovers (requests that rebuilt over 50K tokens of expired cache) and API-equivalent dollars at list prices. "Who ate it, by project" rolls 30 days up by T3 project title, or by working-folder name outside T3. Copy yesterday, copy today and download CSV.</p>
+        <h2 class="beat-title" id="h-history">Agents and PRs</h2>
+        <p>Agents opens on a family. Pick a family, search titles or switch between Running and History, then select a row for ancestry, today's timeline, lifetime tokens and helpers. Agent links carry the family and agent IDs, so they work with browser Back.</p>
+        <p>PRs groups locally recorded pull requests by project, with the recorded state and a link to the first thread that linked each PR. Spend keeps the history beside them: today against yesterday, the week so far, a 30-day strip by model family, and cost by project.</p>
         <p class="aside">Dollars are list-price equivalents, an estimate. Plans are not billed this way.</p>
         <div class="shot-pair">
           <figure class="shot shot-wide">
-            <a class="shot-link" href="/img/screenshots/timeline-full.webp" data-exhibit data-exhibit-title="Exhibit D: the timeline" aria-label="Open Exhibit D: the timeline at full size">
+            <a class="shot-link" href="/img/screenshots/agents-light.webp" data-exhibit data-exhibit-title="Exhibit D: Agents" aria-label="Open Exhibit D: Agents at full size">
               <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/timeline.webp" srcset="/img/screenshots/timeline.webp 640w, /img/screenshots/timeline-full.webp 1370w" sizes="(max-width: 760px) 90vw, 44vw" width="1370" height="520" alt="The day timeline with busy-at-once lanes" loading="lazy" decoding="async">
+              <img src="/img/screenshots/agents-light.webp" width="2880" height="1800" alt="Agents in the Running view with an agent selected, using demo data" loading="lazy" decoding="async">
             </a>
-            <figcaption><span class="exhibit-tag">Exhibit D: the timeline</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+            <figcaption><span class="exhibit-tag">Exhibit D: Agents</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
           </figure>
           <figure class="shot shot-wide">
-            <a class="shot-link" href="/img/screenshots/projects-full.webp" data-exhibit data-exhibit-title="Exhibit E: cost by project" aria-label="Open Exhibit E: cost by project at full size">
+            <a class="shot-link" href="/img/screenshots/prs-light.webp" data-exhibit data-exhibit-title="Exhibit E: PRs" aria-label="Open Exhibit E: PRs at full size">
               <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/projects.webp" srcset="/img/screenshots/projects.webp 640w, /img/screenshots/projects-full.webp 1370w" sizes="(max-width: 760px) 90vw, 44vw" width="1370" height="450" alt="Cost by project over 30 days" loading="lazy" decoding="async">
+              <img src="/img/screenshots/prs-light.webp" width="2880" height="1100" alt="Pull requests grouped by project, using demo data" loading="lazy" decoding="async">
             </a>
-            <figcaption><span class="exhibit-tag">Exhibit E: cost by project</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+            <figcaption><span class="exhibit-tag">Exhibit E: PRs</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
           </figure>
         </div>
       </section>
 
       <section class="beat beat-saving" id="saving" data-beat="5" aria-labelledby="h-saving">
-        <h2 class="beat-title" id="h-saving">Saving tokens</h2>
-        <p>Diet tips for today and yesterday: heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip names the threads behind it. No message content is read.</p>
-        <figure class="shot shot-tall">
-          <a class="shot-link" href="/img/screenshots/drill.webp" data-exhibit data-exhibit-title="Exhibit F: the thread drill-down" aria-label="Open Exhibit F: the thread drill-down at full size">
+        <h2 class="beat-title" id="h-saving">Board</h2>
+        <p>Board groups working agents, waits, reviews, completed work and errors into lanes by project. It is read only, moves by itself as your agents work, and opens agent details from its cards.</p>
+        <p>Saving tokens still lives in Spend. Diet tips for today and yesterday name heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share, with the threads behind each tip. No message content is read.</p>
+        <figure class="shot shot-wide">
+          <a class="shot-link" href="/img/screenshots/board-light.webp" data-exhibit data-exhibit-title="Exhibit F: Board" aria-label="Open Exhibit F: Board at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/drill.webp" width="605" height="1150" alt="A thread drill-down with runs and a token timeline" loading="lazy" decoding="async">
+            <img src="/img/screenshots/board-light.webp" width="2880" height="1628" alt="Board with lanes by project, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit F: the thread drill-down</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit F: Board</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
       </section>
 
@@ -214,11 +215,11 @@
           <p class="aside">Runs on macOS, Linux and Windows. One Rust binary everywhere.</p>
           <p class="disclaimer">Not affiliated with Anthropic, OpenAI or the T3 Code project.</p>
           <figure class="shot shot-phone">
-            <a class="shot-link" href="/img/screenshots/phone.webp" data-exhibit data-exhibit-title="Exhibit G: the page on a phone" aria-label="Open Exhibit G: the page on a phone at full size">
+            <a class="shot-link" href="/img/screenshots/now-mobile-light.webp" data-exhibit data-exhibit-title="Exhibit G: Now on a phone" aria-label="Open Exhibit G: Now on a phone at full size">
               <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/phone.webp" width="390" height="1900" alt="The page on a phone" loading="lazy" decoding="async">
+              <img src="/img/screenshots/now-mobile-light.webp" width="840" height="1300" alt="Now at companion width on a phone, using demo data" loading="lazy" decoding="async">
             </a>
-            <figcaption><span class="exhibit-tag">Exhibit G: the page on a phone</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+            <figcaption><span class="exhibit-tag">Exhibit G: Now on a phone</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
           </figure>
         </div>
       </section>
@@ -233,59 +234,59 @@
       <div class="board-pins">
 
         <figure class="exhibit ex-a">
-          <a class="exhibit-link" href="/img/screenshots/overview-light-full.webp" data-exhibit data-exhibit-title="Exhibit A: the live view" aria-label="Open Exhibit A: the live view at full size">
+          <a class="exhibit-link" href="/img/screenshots/now-light.webp" data-exhibit data-exhibit-title="Exhibit A: Now" aria-label="Open Exhibit A: Now at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/overview-light.webp" srcset="/img/screenshots/overview-light.webp 640w, /img/screenshots/overview-light-full.webp 1400w" sizes="(max-width: 760px) 88vw, 40vw" width="1400" height="700" alt="The wamt overview in the light theme" loading="lazy" decoding="async">
+            <img src="/img/screenshots/now-light.webp" width="2880" height="1160" alt="Now showing Needs you, Running now and Recent, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit A: the live view</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit A: Now</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-b">
-          <a class="exhibit-link" href="/img/screenshots/overview-dark-full.webp" data-exhibit data-exhibit-title="Exhibit B: the live view after dark" aria-label="Open Exhibit B: the live view after dark at full size">
+          <a class="exhibit-link" href="/img/screenshots/now-dark.webp" data-exhibit data-exhibit-title="Exhibit B: Now after dark" aria-label="Open Exhibit B: Now after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/overview-dark.webp" srcset="/img/screenshots/overview-dark.webp 640w, /img/screenshots/overview-dark-full.webp 1400w" sizes="(max-width: 760px) 88vw, 40vw" width="1400" height="700" alt="The wamt overview in the dark theme" loading="lazy" decoding="async">
+            <img src="/img/screenshots/now-dark.webp" width="2880" height="1160" alt="Now showing Needs you, Running now and Recent in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit B: the live view after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit B: Now after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-c">
-          <a class="exhibit-link" href="/img/screenshots/plate.webp" data-exhibit data-exhibit-title="Exhibit C: the plate" aria-label="Open Exhibit C: the plate at full size">
+          <a class="exhibit-link" href="/img/screenshots/spend-dark.webp" data-exhibit data-exhibit-title="Exhibit C: Spend after dark" aria-label="Open Exhibit C: Spend after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/plate.webp" width="425" height="610" alt="The 5-hour plate with its forecast" loading="lazy" decoding="async">
+            <img src="/img/screenshots/spend-dark.webp" width="2880" height="1644" alt="Spend Overview with the 5-hour plate in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit C: the plate</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit C: Spend after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-d">
-          <a class="exhibit-link" href="/img/screenshots/timeline-full.webp" data-exhibit data-exhibit-title="Exhibit D: the timeline" aria-label="Open Exhibit D: the timeline at full size">
+          <a class="exhibit-link" href="/img/screenshots/agents-dark.webp" data-exhibit data-exhibit-title="Exhibit D: Agents after dark" aria-label="Open Exhibit D: Agents after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/timeline.webp" srcset="/img/screenshots/timeline.webp 640w, /img/screenshots/timeline-full.webp 1370w" sizes="(max-width: 760px) 88vw, 48vw" width="1370" height="520" alt="The day timeline with busy-at-once lanes" loading="lazy" decoding="async">
+            <img src="/img/screenshots/agents-dark.webp" width="2880" height="1800" alt="Agents in the Running view with an agent selected in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit D: the timeline</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit D: Agents after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-e">
-          <a class="exhibit-link" href="/img/screenshots/projects-full.webp" data-exhibit data-exhibit-title="Exhibit E: cost by project" aria-label="Open Exhibit E: cost by project at full size">
+          <a class="exhibit-link" href="/img/screenshots/prs-dark.webp" data-exhibit data-exhibit-title="Exhibit E: PRs after dark" aria-label="Open Exhibit E: PRs after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/projects.webp" srcset="/img/screenshots/projects.webp 640w, /img/screenshots/projects-full.webp 1370w" sizes="(max-width: 760px) 88vw, 48vw" width="1370" height="450" alt="Cost by project over 30 days" loading="lazy" decoding="async">
+            <img src="/img/screenshots/prs-dark.webp" width="2880" height="1100" alt="Pull requests grouped by project in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit E: cost by project</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit E: PRs after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-f">
-          <a class="exhibit-link" href="/img/screenshots/drill.webp" data-exhibit data-exhibit-title="Exhibit F: the thread drill-down" aria-label="Open Exhibit F: the thread drill-down at full size">
+          <a class="exhibit-link" href="/img/screenshots/board-dark.webp" data-exhibit data-exhibit-title="Exhibit F: Board after dark" aria-label="Open Exhibit F: Board after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/drill.webp" width="605" height="1150" alt="A thread drill-down with runs and a token timeline" loading="lazy" decoding="async">
+            <img src="/img/screenshots/board-dark.webp" width="2880" height="1628" alt="Board with lanes by project in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit F: the thread drill-down</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit F: Board after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
         <figure class="exhibit ex-g">
-          <a class="exhibit-link" href="/img/screenshots/phone.webp" data-exhibit data-exhibit-title="Exhibit G: the page on a phone" aria-label="Open Exhibit G: the page on a phone at full size">
+          <a class="exhibit-link" href="/img/screenshots/now-mobile-dark.webp" data-exhibit data-exhibit-title="Exhibit G: Now on a phone after dark" aria-label="Open Exhibit G: Now on a phone after dark at full size">
             <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/phone.webp" width="390" height="1900" alt="The page on a phone" loading="lazy" decoding="async">
+            <img src="/img/screenshots/now-mobile-dark.webp" width="840" height="1300" alt="Now at companion width on a phone in the dark theme, using demo data" loading="lazy" decoding="async">
           </a>
-          <figcaption><span class="exhibit-tag">Exhibit G: the page on a phone</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
+          <figcaption><span class="exhibit-tag">Exhibit G: Now on a phone after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
         </figure>
 
       </div>
@@ -368,7 +369,7 @@
       </div>
       <div class="install-copy">
         <h2 class="caught-title" id="h-install">caught in the act</h2>
-        <p class="install-note">Open it at http://127.0.0.1:7317 once it is running. On macOS: <code>brew install bankerneel/tap/wamt</code>. On Windows (PowerShell): <code>irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex</code> then run <code>wamt</code>. Or build from source:</p>
+        <p class="install-note">Open it at http://127.0.0.1:7317 once it is running. On macOS: <code>brew install bankerneel/tap/wamt</code> (prebuilt bottle on Apple Silicon macOS 26, source build elsewhere). On Windows (PowerShell): <code>irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex</code> then run <code>wamt</code>. Release downloads at v0.1.1, or build from source:</p>
         <div class="quickstart">
           <div class="quickstart-bar"><span class="quickstart-label" id="quickstart-label">Quick start</span><button type="button" class="ticket copy-btn" data-copy hidden>Copy</button></div>
           <pre aria-labelledby="quickstart-label"><code data-command>cargo build --release
@@ -393,7 +394,7 @@ scripts/wamt statusline on   # optional: show the plate in Claude Code</code></p
   <div class="page-wrap footer-grid">
     <div class="footer-lead">
       <p class="footer-headline">Building systems with staying power</p>
-      <p class="footer-position">A local, read-only token observation layer. One Rust binary, one page, nothing leaves your machine.</p>
+      <p class="footer-position">A local, read-only token observation layer. One Rust binary, five views, nothing leaves your machine.</p>
     </div>
     <nav class="footer-col" aria-label="Wander around">
       <h2>Wander around</h2>
@@ -421,7 +422,7 @@ scripts/wamt statusline on   # optional: show the plate in Claude Code</code></p
     <button type="button" class="ticket dialog-close" data-exhibit-close autofocus aria-label="Close exhibit">Close</button>
   </div>
   <figure class="dialog-figure">
-    <img data-exhibit-image src="/img/screenshots/overview-light.webp" alt="" width="1400" height="700" loading="lazy">
+    <img data-exhibit-image src="/img/screenshots/now-light.webp" alt="" width="2880" height="1160" loading="lazy">
     <figcaption>From built-in demo mode, so it contains no real data</figcaption>
   </figure>
 </dialog>

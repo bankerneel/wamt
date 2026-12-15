@@ -22,14 +22,16 @@ Open it at <http://127.0.0.1:7317> once it is running.
 
 ## Screenshots
 
-These demo screenshots show the token panels available in Spend.
+The dashboard is one control room with five views: Now, Agents, Spend, PRs and Board. These demo screenshots use built-in demo data only, with fictional projects such as acme-api, acme-web, docs-site and infra.
 
 | | |
 |---|---|
-| ![Overview in the light theme](docs/screenshots/overview-light.png) | ![Overview in the dark theme](docs/screenshots/overview-dark.png) |
-| ![The 5-hour plate](docs/screenshots/plate.png) | ![The day timeline](docs/screenshots/timeline.png) |
-| ![Cost by project](docs/screenshots/projects.png) | ![Thread drill-down](docs/screenshots/drill.png) |
-| ![The page on a phone](docs/screenshots/phone.png) | |
+| ![Now in the light theme](docs/screenshots/now-light.webp)<br>**Now** answers what needs you, what is running, and what happened recently. | ![Now in the dark theme](docs/screenshots/now-dark.webp)<br>**Now** after dark answers the same questions in the dark theme. |
+| ![Agents with a running agent selected](docs/screenshots/agents-light.webp)<br>**Agents** answers who is in a family, what each agent is doing, and what it used. | ![Agents in the dark theme](docs/screenshots/agents-dark.webp)<br>**Agents** after dark shows the same family and selected agent. |
+| ![Board grouped by project](docs/screenshots/board-light.webp)<br>**Board** answers where work sits by project: working, waiting, in review, done or error. | ![Board in the dark theme](docs/screenshots/board-dark.webp)<br>**Board** after dark shows the same project lanes. |
+| ![Pull requests grouped by project](docs/screenshots/prs-light.webp)<br>**PRs** answers which pull requests were recorded, by project and state. | ![Pull requests in the dark theme](docs/screenshots/prs-dark.webp)<br>**PRs** after dark shows the same recorded pull requests. |
+| ![Spend Overview with the 5-hour plate](docs/screenshots/spend-light.webp)<br>**Spend** answers what tokens were used, what the plate and forecast say, and what it cost. | ![Spend Overview in the dark theme](docs/screenshots/spend-dark.webp)<br>**Spend** after dark shows the same plate and forecast. |
+| ![Now on a phone in the light theme](docs/screenshots/now-mobile-light.webp)<br>**Now** at companion width stacks the same panels and moves the tabs to the bottom. | ![Now on a phone in the dark theme](docs/screenshots/now-mobile-dark.webp)<br>**Now** at companion width after dark keeps the same stack. |
 
 ## Features
 
@@ -83,7 +85,7 @@ scripts/wamt login on        # optional: start at login, low priority
 scripts/wamt statusline on   # optional: show the plate in Claude Code
 ```
 
-On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Release binaries for all three platforms are on the GitHub releases page.
+On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle on Apple Silicon macOS 26 and builds from source elsewhere, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Release downloads at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1) cover all three platforms.
 
 Other commands:
 
@@ -105,7 +107,7 @@ With the login item on, `start`, `stop` and `restart` go through launchd; `stop`
 ## Requirements
 
 - macOS, Linux and Windows all run the server. The launcher extras differ: launchd login item and menu-bar plugin are macOS-only, the status line wrapper is a shell script, and Windows gets `scripts/install.ps1` from each release (no admin, user PATH only).
-- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle), the Windows installer, a release binary from the GitHub releases page, or build from source with Rust stable.
+- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle on Apple Silicon macOS 26 and a source build elsewhere), the Windows installer `install.ps1`, a release binary at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1), or build from source with Rust stable.
 - T3 Code and/or Claude Code and/or Codex installed. Any one of them is enough; the dashboard shows what is present and says so when a source is unavailable.
 
 ## Configuration
