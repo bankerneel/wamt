@@ -1240,6 +1240,91 @@ async function run(cdp, outputDir) {
     await click(ancestor, async () => /release train/.test(await text('#agentSelectedTitle')), 'breadcrumb selects the main thread');
   });
 
+  await check('Agents landing shows who needs you without moving the page', async () => {
+    const order = (node) => [node, ...(node.kids || []).flatMap(order)];
+    const nodes = order(demo.tree);
+    const expected = nodes.find((node) => node.status === 'waiting') || nodes.find((node) => node.status === 'live');
+    await size(...sizes[0]);
+    await load('demo');
+    await openRoute('agents', () => agentsReady('demo'));
+    await until(async () => (await text('#agentSelectedTitle')) === expected.title, 'the landing shows the agent that needs you');
+    assert.equal(await evaluate('location.hash'), '#/agents', 'The landing keeps its URL');
+    assert.equal(await evaluate('scrollY'), 0, 'The page does not scroll');
+    assert.equal(await dom(() => q('#agentList').scrollTop), 0, 'The list does not scroll');
+    assert.notEqual(await evaluate('document.activeElement.id'), 'agentSelectedTitle', 'Focus stays put');
+    assert.equal(await attr(`${agentRows}[aria-selected="true"]`, 'data-agent-row'), expected.id);
+    assert.ok(await visible('.agent-legend'), 'The cookie legend and keyboard hint are shown');
+    assert.match(await text('#agentFamilyHelp'), /launched/);
+    await size(...sizes[2]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    assert.ok(!(await visible('#closeAgent')), 'Phones keep the list as the landing');
+    assert.equal(await count(`${agentRows}[aria-selected="true"]`), 0);
+  });
+
+  await check('Opening an agent keeps the chosen tab and offers the other one', async () => {
+    const failed = demo.tree.kids.find((node) => node.status === 'failed');
+    const helperHref = '#/agents?' + new URLSearchParams({ family: demo.root_id, agent: failed.id });
+    await size(...sizes[0]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await switchView('history');
+    await switchView('running');
+    await click(`${agentRows}[data-agent-row="${demo.tree.id}"]`,
+      async () => (await text('#agentSelectedTitle')) === demo.tree.title, 'main thread detail');
+    await click(`#agentDetail ${hrefSelector(helperHref)}`,
+      async () => (await text('#agentSelectedTitle')) === failed.title, 'errored helper detail');
+    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true', 'Running stays selected');
+    assert.match(await text('#agentTabNote'), /in History, not Running/);
+    await click('#agentTabNote button', async () => (await attr(viewButton('history'), 'aria-pressed')) === 'true' &&
+      (await attr(`${agentRows}[aria-selected="true"]`, 'data-agent-row')) === failed.id, 'History shows the errored agent on request');
+    assert.ok(!(await visible('#agentTabNote')), 'The note goes once the agent is listed');
+  });
+
+  await check('Board filter takes / and matches title, project and lead', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'board');
+    await routeReady('board');
+    const titles = () => dom((selector) => all(selector).filter(visible).map((card) => card.title), boardCards);
+    const lanes = () => dom(() => all('#boardLanes [data-board-lane]').filter(visible).map((lane) => lane.dataset.project));
+    const before = (await titles()).length;
+    const type = async (query) => {
+      await key('a', 65, 2);
+      await send('Input.insertText', { text: query });
+    };
+    await key('/', 191);
+    await until(() => evaluate('document.activeElement.id === "boardSearch"'), '"/" focuses the Board filter');
+    assert.equal(await value('#boardSearch'), '', '"/" is not typed into the filter');
+    await type('check');
+    await until(async () => {
+      const shown = await titles();
+      return shown.length && shown.length < before && shown.every((title) => /check/i.test(title));
+    }, 'cards filtered by title');
+    const project = demo.cards.find((card) => card.status === 'done' && card.activity >= demo.day_start).project;
+    await type(project);
+    await until(async () => JSON.stringify(await lanes()) === JSON.stringify([project]), 'lanes filtered by project');
+    const led = demo.cards.find((card) => card.lead && card.status === 'working' &&
+      !card.title.toLowerCase().includes(card.lead.toLowerCase()) && !card.project.includes(card.lead));
+    await type(led.lead);
+    await until(async () => (await titles()).includes(led.title), 'cards filtered by lead');
+    await key('Escape', 27);
+    await until(async () => (await value('#boardSearch')) === '' && (await titles()).length === before, 'Escape clears the filter');
+    assert.ok(await dom(() => {
+      const leads = all('#boardLanes .board-lane').map((lane) => [lane, lane.querySelector('.board-lane-lead').textContent.replace(/^mostly under /, '')]);
+      return leads.some(([, lead]) => lead) && leads.every(([lane, lead]) => !lead ||
+        [...lane.querySelectorAll('.board-lead')].every((el) => el.textContent !== lead));
+    }), 'A lane names its main lead once and its cards drop that line');
+    const older = demo.cards.find((card) => card.status === 'done' && card.activity < demo.day_start);
+    const week = '#boardPage [data-board-window="week"]';
+    await click(week, async () => (await attr(week, 'aria-pressed')) === 'true' &&
+      (await dom(() => all('#boardLanes .board-week').filter(visible).map((el) => el.closest('[data-board-card]').title)))
+        .includes(older.title), 'Seven days marks cards from before today');
+    const beforeToday = (card) => (card.status === 'done' ? card.activity : card.status === 'error' ? card.error_at ?? card.activity : Infinity) < demo.day_start;
+    const olderTitles = demo.cards.filter(beforeToday).map((card) => card.title);
+    const marks = await dom(() => all('#boardLanes [data-board-card]').filter(visible).map((card) => [card.title, !!card.querySelector('.board-week')]));
+    assert.ok(marks.every(([title, marked]) => marked === olderTitles.includes(title)), 'Only cards from before today carry the mark');
+  });
+
   await check('Spend ledger, diet and timeline controls', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend');
@@ -1300,8 +1385,8 @@ async function run(cdp, outputDir) {
     await evaluate(`Object.defineProperty(navigator, 'clipboard', {value: {
       writeText: async (text) => { document.body.dataset.testClipboard = text; }
     }})`);
-    await findSpendControl('#boardFilter', spend);
-    await click('#boardFilter', async () => (await value('#boardFilter')) === 'no-control-room-match' &&
+    await findSpendControl('#liveFilter', spend);
+    await click('#liveFilter', async () => (await value('#liveFilter')) === 'no-control-room-match' &&
       await count('#board [data-thread]') === 0, 'live usage filters by title', {
       afterInput: () => send('Input.insertText', { text: 'no-control-room-match' }),
     });
@@ -1530,7 +1615,7 @@ async function run(cdp, outputDir) {
     }
   });
 
-  await check('Board separators and empty cells stay aligned while scrolling', async () => {
+  await check('Board separators stay aligned and empty cells stay quiet while scrolling', async () => {
     fixture = syntheticBody;
     try {
       for (const viewport of sizes) {
@@ -1548,18 +1633,19 @@ async function run(cdp, outputDir) {
           const near = (a, b) => Math.abs(a - b) <= 0.5;
           const edges = cells.every((cell, i) => {
             const rect = cell.getBoundingClientRect(), head = rects[i];
-            const empty = cell.querySelector('.board-cell-empty');
-            const inset = (el) => parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).borderLeftWidth);
             return near(rect.left, head.left) && near(rect.width, head.width) &&
-              near(rect.bottom, lane.getBoundingClientRect().bottom) &&
-              (!empty || near(empty.getBoundingClientRect().left, head.left + inset(header.children[i])));
+              near(rect.bottom, lane.getBoundingClientRect().bottom);
           });
+          // Desktop empty cells carry no text; the column heading already names them.
+          const empties = cells.filter((cell) => cell.hasAttribute('data-empty'));
+          const quiet = empties.length > 0 && empties.every((cell) => !cell.textContent.trim() &&
+            getComputedStyle(cell, '::before').content === 'none');
           const mobile = cells.length === 1 && !visible(header);
           return mobile ? {
             mobile, aligned: near(cells[0].getBoundingClientRect().width, lane.clientWidth),
             separators: getComputedStyle(lane).borderTopWidth === '2px' && getComputedStyle(cells[0]).borderLeftWidth === '0px',
           } : {
-            mobile, aligned: edges, sticky: scroller.scrollTop > 0 && near(header.getBoundingClientRect().top, scrollerTop),
+            mobile, aligned: edges && quiet, sticky: scroller.scrollTop > 0 && near(header.getBoundingClientRect().top, scrollerTop),
             separators: cells.slice(1).every((cell) => getComputedStyle(cell).borderLeftWidth === '2px'),
           };
         });
