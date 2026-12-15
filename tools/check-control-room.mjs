@@ -1684,6 +1684,7 @@ async function main() {
   let session;
   let timer;
   try {
+    // A first start on a fresh CI machine can take well over ten seconds.
     const port = await until(async () => {
       if (spawnError) throw spawnError;
       if (exited()) throw new Error(`Browser exited during startup (${browser.exitCode}): ${browserLog.trim()}`);
@@ -1696,7 +1697,7 @@ async function main() {
         if (!['ENOENT', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
         return undefined;
       }
-    }, 'browser DevTools port', 15_000).catch((error) => {
+    }, 'browser DevTools port', 30_000).catch((error) => {
       throw new Error(`${error.message}. Browser output: ${browserLog.trim() || 'none'}`);
     });
     assert.ok(port >= 1024 && port <= 65535 && ![7317, 17317, appPort].includes(port), 'Unexpected DevTools port');
