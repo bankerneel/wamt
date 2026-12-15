@@ -553,20 +553,69 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-heading .ticket { margin: 0; padding: 5px 7px 4px; font-size: 11px; border-width: 1px; box-shadow: 2px 2px 0 var(--shadow); }
 .room-heading .iconbtn { box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
 .room-empty { margin: 6px 0 1px; color: var(--ink-soft); font-size: 13px; }
-.attention-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 228px; overflow: auto; scrollbar-width: thin; padding: 2px; }
+/* Needs you: one card per request. The body opens the agent, the labelled
+   button opens the thread in T3 and the more button holds the secondary actions.
+   The list never clips, so the menu and the reason tip can overhang a card. */
+.attention-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 2px; }
 .attention-list:empty { display: none; }
-.attention-card { display: flex; align-items: flex-start; min-width: 0; border: 1px solid var(--rule); border-left: 2px solid var(--need); border-radius: 3px; background: var(--panel-2); }
+.attention-card { position: relative; display: flex; align-items: center; gap: 3px; min-width: 0; padding-inline-end: 4px; border: 1px solid var(--rule); border-left: 3px solid var(--need); border-radius: 3px; background: var(--panel-2); }
 .attention-card:hover { border-color: var(--need); }
-.attention-ticket { display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 5px 7px; text-align: left; text-decoration: none; color: var(--ink); }
-.attention-menu { flex: none; align-self: center; margin-right: 4px; }
-.attention-menu summary { display: grid; place-items: center; padding: 1px 5px; border-radius: 3px; cursor: pointer; list-style: none; }
-.attention-menu summary:hover, .attention-menu[open] { background: var(--panel); }
-.attention-menu a, .attention-menu button { display: block; padding: 4px; color: var(--ink); font: inherit; font-size: 11px; }
-.attention-menu button { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.attention-menu button:hover { text-decoration: underline; }
-.attention-copy { min-width: 0; display: grid; font-size: 11px; color: var(--ink-soft); }
+.attention-card[data-kind="error"] { border-style: dashed; border-left: 4px solid var(--need); background: color-mix(in srgb, var(--need) 9%, var(--panel-2)); }
+.attention-ticket { display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 6px 3px 6px 7px; text-align: left; text-decoration: none; color: var(--ink); }
+.attention-ticket:hover .attention-name { text-decoration: underline; text-underline-offset: 2px; }
+.attention-copy { min-width: 0; display: grid; gap: 2px; font-size: 11px; color: var(--ink-soft); }
 .attention-name { color: var(--ink); font-weight: 800; font-size: 12px; }
-.attention-notice { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.attention-meta { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.attention-meta > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.attention-kind { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 0 5px 0 3px; border: 1px solid var(--border); border-radius: 2px; background: var(--c0); color: var(--chip-ink); font-size: 10px; font-weight: 850; line-height: 15px; }
+.attention-kind svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.attention-kind[data-kind="approval"] { background: var(--c3); }
+.attention-kind[data-kind="waiting"] { background: var(--c2); }
+.attention-kind[data-kind="error"] { background: var(--need); color: var(--on-need); }
+.attention-actions { position: relative; flex: none; display: flex; align-items: center; gap: 2px; }
+.attention-open { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; font-size: 11px; font-weight: 850; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
+.attention-open svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.attention-open:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+.attention-card[data-kind="error"] .attention-open:not([aria-disabled="true"]) { background: var(--need); border-color: var(--need); color: var(--on-need); }
+.attention-open[aria-disabled="true"] { border-style: dashed; border-color: var(--muted); background: transparent; color: var(--ink-soft); box-shadow: none; cursor: not-allowed; }
+.attention-open[aria-disabled="true"]:hover { transform: none; }
+.attention-tip { position: absolute; z-index: 6; right: 0; top: calc(100% + 7px); width: max-content; max-width: min(230px, 70vw); padding: 6px 8px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); font-size: 11px; font-weight: 600; line-height: 1.35; white-space: normal; pointer-events: none; visibility: hidden; }
+.attention-open[aria-disabled="true"]:is(:hover, :focus-visible) + .attention-tip:not([data-dismissed]) { visibility: visible; }
+.attention-more { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.attention-more:hover, .attention-more[aria-expanded="true"] { border-color: var(--rule); background: var(--panel); color: var(--ink); }
+.attention-more svg { width: 16px; height: 16px; fill: currentColor; }
+.attention-pop { position: absolute; z-index: 7; top: calc(100% + 4px); right: 0; display: grid; gap: 2px; min-width: 178px; padding: 4px; border: 2px solid var(--border); border-radius: 3px; background: var(--panel); box-shadow: 4px 4px 0 var(--shadow); }
+.attention-pop[data-up] { top: auto; bottom: calc(100% + 4px); }
+.attention-pop [role="menuitem"] { display: grid; align-content: center; min-height: 32px; width: 100%; padding: 3px 9px; border: 0; border-radius: 2px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; font-weight: 750; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; }
+.attention-pop [role="menuitem"] small { color: var(--ink-soft); font-size: 10px; font-weight: 500; }
+.attention-pop [role="menuitem"]:is(:hover, :focus) { background: var(--panel-2); outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.attention-pop [role="menuitem"]:hover:not(:focus) { outline: 0; }
+.attention-notice, .room-sr { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Loading: static placeholders in the page itself, replaced by the first render. */
+.skel { display: block; height: 9px; border-radius: 3px; background: var(--rule); opacity: .75; }
+.skel-tile { flex: none; width: 22px; height: 22px; border-radius: 2px; }
+.skel-lines { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.skel-button { flex: none; width: 74px; height: 26px; margin-inline-end: 4px; }
+.attention-skel { display: flex; align-items: center; gap: 8px; padding: 9px 7px; border: 1px solid var(--rule); border-left: 3px solid var(--rule); border-radius: 3px; }
+.work-skel { display: flex; align-items: center; gap: 8px; min-height: 23px; margin-block: 3px; }
+.work-skel .skel-tile { width: 17px; height: 17px; border-radius: 50%; }
+#feed .feed-skel { display: flex; gap: 10px; align-items: center; padding: 8px 2px; }
+.today-skel { width: 92px; height: 14px; }
+.room-top[data-loading] .room-summary b { display: inline-block; vertical-align: -2px; width: 22px; height: 12px; border-radius: 3px; background: var(--rule); color: transparent; overflow: hidden; }
+#nowPage[data-loading] #attentionEmpty { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Notify: an icon and a label; the label hides on a phone but stays the button's name. */
+#notifyBtn { display: inline-flex; align-items: center; gap: 5px; }
+#notifyBtn svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#notifyBtn[aria-pressed="true"] .notify-wave { display: inline; }
+.notify-wave { display: none; }
+.room-actions { position: relative; }
+.notify-note { position: absolute; z-index: 12; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(300px, calc(100vw - 20px)); display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 10px; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 4px 4px 0 var(--shadow); font-size: 12px; line-height: 1.4; }
+.notify-note p { margin: 0; }
+.notify-note b { display: block; font-weight: 850; }
+.notify-note button { flex: none; width: 28px; height: 28px; border: 1px solid var(--rule); border-radius: 2px; background: var(--panel-2); color: var(--ink); cursor: pointer; font-size: 14px; line-height: 1; }
+.feed-agent { color: inherit; text-decoration: none; }
+.feed-more { display: none; }
+.feed-agent:hover b, .feed-agent:focus-visible b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .project-lanes { display: grid; gap: 0; max-height: min(50vh, 520px); overflow: auto; scrollbar-width: thin; padding-inline-end: 4px; }
 .project-lane { min-width: 0; padding-block: 3px; border-bottom: 1px solid var(--rule); }
 .project-lane:last-child { border-bottom: 0; }
@@ -765,7 +814,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-summary span { font-size: 10px; }
   .room-summary b { font-size: 12px; }
   .room-actions .iconbtn { font-size: 10px; padding: 5px; }
-  .room-top #notifyBtn { display: none; }
+  .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
+  #notifyBtn .notify-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #notifyBtn svg { width: 15px; height: 15px; }
   .spend-page .board-head { display: none; }
   .spend-page .board-plate .row { grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 8px; row-gap: 4px; }
   .spend-page .board-plate .row .who { grid-column: 2 / -1; }
@@ -780,9 +831,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .room-page h1 { font-size: 22px; }
   .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .now-stack { gap: 10px; }
-  .room-recent ol { max-height: 155px; padding-inline-end: 9px; scrollbar-gutter: stable; }
+  /* One scroll on a phone: lists take their natural height inside the page. */
+  .room-recent ol, .project-lanes, .quiet-projects ul { max-height: none; overflow: visible; padding-inline-end: 0; }
+  .room-recent:not([data-all]) #feed > li:nth-child(n+13) { display: none; }
+  .feed-more { display: block; margin: 8px 0 0 auto; }
   .now-panel, .room-today { padding: 8px 9px; }
-  .attention-list { grid-template-columns: minmax(0, 1fr); max-height: 170px; }
+  .attention-list { grid-template-columns: minmax(0, 1fr); }
   .work-path { margin-block: 4px; }
   .work-path a { flex-wrap: wrap; }
   .work-path .work-meta { flex: 0 1 auto; max-width: 100%; }
@@ -911,7 +965,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   </aside>
 
   <main class="room-main">
-    <header class="room-top" id="roomTop">
+    <header class="room-top" id="roomTop" data-loading>
       <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
         <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
         <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
@@ -923,12 +977,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       </div>
       <div class="room-actions">
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
-        <button class="iconbtn" id="notifyBtn" type="button" hidden>Notify me</button>
+        <button class="iconbtn" id="notifyBtn" type="button" aria-pressed="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/><path class="notify-wave" d="M1.6 4.6A5.5 5.5 0 0 1 3.4 2.3m11 2.3a5.5 5.5 0 0 0-1.8-2.3"/></svg><span class="notify-label">Notify me</span></button>
         <button class="iconbtn" id="themeBtn" type="button">Dark</button>
+        <div class="notify-note" id="notifyNote" hidden><p><b id="notifyNoteTitle"></b><span id="notifyNoteText"></span></p><button type="button" id="notifyNoteClose" aria-label="Close this message">×</button></div>
       </div>
     </header>
 
-    <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle">
+    <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle" data-loading>
       <div class="now-head">
         <h1 id="nowTitle">Now</h1>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
@@ -944,14 +999,14 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
               <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
             </div>
             <p class="room-empty" id="attentionEmpty" tabindex="-1">Checking for requests</p>
-            <div class="attention-list" id="attentionTickets"></div>
+            <div class="attention-list" id="attentionTickets"><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:62%"></i><i class="skel" style="width:38%"></i></span><i class="skel skel-button"></i></div><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:54%"></i><i class="skel" style="width:44%"></i></span><i class="skel skel-button"></i></div></div>
           </section>
           <section class="room-panel now-panel" aria-labelledby="runningTitle">
             <div class="room-heading">
               <h2 id="runningTitle">Running now</h2>
               <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
             </div>
-            <div id="runningProjects"><p class="room-empty">Reading T3 projects</p></div>
+            <div id="runningProjects"><p class="room-sr">Reading T3 projects</p><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:34%"></i><i class="skel" style="width:18%"></i></div><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:46%"></i><i class="skel" style="width:14%"></i></div><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:28%"></i><i class="skel" style="width:20%"></i></div></div>
           </section>
         </div>
         <section class="room-panel now-panel feed room-recent" aria-labelledby="h-feed">
@@ -962,12 +1017,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
               <button type="button" data-f="all" aria-pressed="false">All</button>
             </div>
           </div>
-          <ol id="feed" aria-live="off"></ol>
+          <ol id="feed" aria-live="off" tabindex="-1" data-phone-limit="12"><li class="feed-skel" data-key="skel-64" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:64%"></i></li><li class="feed-skel" data-key="skel-48" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:48%"></i></li><li class="feed-skel" data-key="skel-70" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:70%"></i></li><li class="feed-skel" data-key="skel-56" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:56%"></i></li><li class="feed-skel" data-key="skel-42" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:42%"></i></li></ol>
+          <button type="button" class="iconbtn feed-more" id="feedMore" aria-expanded="false" aria-controls="feed" hidden></button>
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
         <h2 id="todayTitle">Today</h2>
-        <div class="today-providers" id="todayProviders"></div>
+        <div class="today-providers" id="todayProviders"><i class="skel today-skel" aria-hidden="true"></i><i class="skel today-skel" aria-hidden="true"></i></div>
       </section>
     </section>
 
@@ -1133,7 +1189,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 <script>
 "use strict";
 // ------------------------------------------------------------------ state
-const S = { live: null, days: null, feed: new Map(), skew: 0, connected: false,
+const S = { live: null, days: null, feed: new Map(), skew: 0, connected: false, loaded: false,
             feedFilter: readPreference("wamt.recent") === "all" ? "all" : "key",
             ledgerDay: 0, dietDay: 0, whenDay: 0, rawDays: "", sparkKey: "" };
 function readPreference(key) {
@@ -1747,9 +1803,14 @@ function renderWindow() {
 
 // ------------------------------------------------------------------ feed
 const KEY_KINDS = new Set(["run_start", "run_end", "waiting", "sub_start", "sub_end", "approval", "pr", "thread_new", "handoff", "limit", "session", "settled"]);
-function feedText(f) {
+// With roots, the agent's name links to it in Agents (the Recent list). Without,
+// the name is plain text (an agent's own milestones).
+function feedText(f, roots = null) {
   const short = (s) => (s.length > 38 ? s.slice(0, 36).trimEnd() + "…" : s);
-  const who = f.tt ? `<b title="${esc(f.tt)}">${esc(short(f.tt))}</b>` : "<b>A thread</b>";
+  const href = roots && f.th ? feedAgentHref(f.th, roots) : "";
+  const name = f.tt ? esc(short(f.tt)) : "A thread";
+  const who = href ? `<a class="feed-agent" href="${esc(href)}"${f.tt ? ` title="${esc(f.tt)}"` : ""}><b>${name}</b></a>`
+    : f.tt ? `<b title="${esc(f.tt)}">${name}</b>` : "<b>A thread</b>";
   const m = f.model ? ` on ${sw(family(f.model))}${esc(modelName(f.model))}` : "";
   switch (f.k) {
     case "run_start": return { k: "start", t: `${who} started run ${f.n ?? ""}${m}` };
@@ -1777,8 +1838,25 @@ function feedText(f) {
     default: return { k: "other", t: esc(f.k) };
   }
 }
+// The family of each agent the page already knows, so a Recent name can open
+// the agent inside its own family.
+function agentRoots() {
+  const roots = new Map();
+  for (const card of ROOM.board?.cards || []) if (card.root_id) roots.set(card.id, card.root_id);
+  if (ROOM.family) for (const id of ROOM.nodes.keys()) roots.set(id, ROOM.family.root_id);
+  for (const node of ROOM.summary?.attention || []) if (node.root_id) roots.set(node.id, node.root_id);
+  return roots;
+}
+// A T3 thread is its own agent id. Live data can open an agent the page has
+// not seen yet as its own family; demo data only links agents it contains.
+function feedAgentHref(thread, roots) {
+  const root = roots.get(thread);
+  return root ? agentHref(root, thread) : DEMO ? "" : agentHref(thread, thread);
+}
 function renderFeed() {
+  if (!S.loaded) return;
   const list = $("feed");
+  const roots = agentRoots();
   let items = [...S.feed.values()];
   if (S.feedFilter === "key") items = items.filter((f) => KEY_KINDS.has(f.k));
   items.sort((a, b) => b.ts - a.ts);
@@ -1789,7 +1867,7 @@ function renderFeed() {
   const seen = new Set();
   for (const f of items) {
     seen.add(f.id);
-    const { k, t } = feedText(f);
+    const { k, t } = feedText(f, roots);
     const html = `<span class="time num">${hhmm(f.ts)}</span><span class="k ${k}" aria-hidden="true"></span><span class="what">${t}</span>`;
     let el = existing.get(f.id);
     if (!el) {
@@ -1802,7 +1880,22 @@ function renderFeed() {
   }
   for (const [k, el] of existing) if (!seen.has(k)) el.remove();
   if (!items.length) list.innerHTML = '<li class="muted" data-key="none"><span></span><span></span><span>No crumbs yet. Events show up here as your agents work.</span></li>';
+  syncFeedMore();
 }
+// On a phone Recent shows twelve rows in the page and the rest on request,
+// so the one page scroll stays short.
+function syncFeedMore() {
+  const all = $("feed").closest(".room-recent").hasAttribute("data-all");
+  const extra = $("feed").children.length - Number($("feed").dataset.phoneLimit);
+  const more = $("feedMore");
+  more.hidden = extra <= 0;
+  more.setAttribute("aria-expanded", String(all));
+  setRoomText(more, all ? "Show fewer" : `Show ${extra} more`);
+}
+$("feedMore").addEventListener("click", () => {
+  $("feed").closest(".room-recent").toggleAttribute("data-all");
+  syncFeedMore();
+});
 const feedFilters = $("feedFilters").querySelectorAll("button");
 for (const b of feedFilters) {
   b.setAttribute("aria-pressed", String(b.dataset.f === S.feedFilter));
@@ -2712,14 +2805,29 @@ const A = { icon: null, key: "", seen: new Set(), primed: false, on: false };
   if (!("Notification" in window) || !window.isSecureContext) return;
   try { A.on = localStorage.getItem("wamt-notify") === "1" && Notification.permission === "granted"; } catch (_) {}
   const label = () => {
-    btn.textContent = A.on ? "Notifying" : "Notify me";
+    setRoomText(btn.querySelector(".notify-label"), A.on ? "Notifying" : "Notify me");
     btn.setAttribute("aria-pressed", A.on ? "true" : "false");
     btn.title = A.on ? "Desktop notifications are on: a thread waits on you, the plate passes 80%, or it will run out before the reset. Click to turn off." : "Get a desktop notification when a thread waits on you or the plate is running out";
   };
+  // A refused permission prompt would otherwise look like a dead button.
+  const note = $("notifyNote");
+  const tell = (title, text) => {
+    setRoomText($("notifyNoteTitle"), title);
+    setRoomText($("notifyNoteText"), text);
+    note.hidden = false;
+    setRoomText($("attentionNotice"), title + ". " + text);
+  };
+  $("notifyNoteClose").addEventListener("click", () => { note.hidden = true; btn.focus({ preventScroll: true }); });
   btn.hidden = false; label();
   btn.addEventListener("click", async () => {
+    note.hidden = true;
     if (A.on) A.on = false;
-    else A.on = (await Notification.requestPermission()) === "granted";
+    else {
+      const permission = await Notification.requestPermission();
+      A.on = permission === "granted";
+      if (permission === "denied") tell("Notifications are blocked", "Allow notifications for this page in your browser's site settings, then press Notify again.");
+      else if (!A.on) tell("Notifications are still off", "Press Notify again and choose Allow when your browser asks.");
+    }
     try { localStorage.setItem("wamt-notify", A.on ? "1" : "0"); } catch (_) {}
     label();
   });
@@ -3025,6 +3133,7 @@ const PARAMS = new URLSearchParams(location.search);
 function connect() {
   function initial(state) {
     S.connected = true;
+    S.loaded = true;
     onLive(state.live);
     onDays(JSON.stringify(state.days));
     onFeed(state.feed);
@@ -3038,7 +3147,14 @@ function connect() {
         return response.json();
       })
       .then(initial)
-      .catch(() => setRoomText($("status"), "Dashboard unavailable"));
+      .catch(() => {
+        setRoomText($("status"), "Dashboard unavailable");
+        if (S.loaded) return;
+        S.loaded = true;
+        ROOM.lineageError = true;
+        drawShell();
+        renderFeed();
+      });
     return;
   }
   const es = new EventSource("/events");
@@ -3373,6 +3489,7 @@ function drawShell() {
     setRoomText($(id).firstElementChild, value ?? "-");
   }
   $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
+  if (S.loaded || summary) $("roomTop").removeAttribute("data-loading");
   setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " transcript tokens today");
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
@@ -3425,45 +3542,156 @@ function drawNow(attention = null, providers = providerToday()) {
     setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
     syncAttentionCards(list, ROOM.queueOpen ? attention : attention.slice(0, 4));
     drawRunning(summary, scope);
+    $("nowPage").removeAttribute("data-loading");
+    renderFeed();
   } else if (ROOM.lineageError) {
+    $("attentionEmpty").hidden = false;
     setRoomText($("attentionEmpty"), "Could not read agent requests");
+    syncAttentionCards($("attentionTickets"), []);
     setRoomHtml($("runningProjects"), '<p class="room-empty">T3 project activity is unavailable.</p>');
+    $("nowPage").removeAttribute("data-loading");
   }
-  setRoomHtml($("todayProviders"), providers.map((entry) =>
+  if (S.loaded || summary) setRoomHtml($("todayProviders"), providers.map((entry) =>
     `<span class="today-provider" title="${full(entry.tokens)} tokens">${linTile(entry, true)} ${esc(entry.label)} <b class="num">${compact(entry.tokens)}</b></span>`
   ).join("") || '<span class="room-empty">No tokens recorded today</span>');
 }
+// Each request kind gets its own small icon and word, so a question, an
+// approval and an error read differently at a glance.
+const ATTENTION_KINDS = {
+  question: ["Question", '<path d="M2.5 2h7a1 1 0 0 1 1 1v4.3a1 1 0 0 1-1 1H5.6L3 10.5V8.3h-.5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M4.9 4.1a1.15 1.15 0 1 1 1.6 1.05c-.35.15-.5.4-.5.75"/><path d="M6 7.05v.01"/>'],
+  approval: ["Approval", '<circle cx="6" cy="6" r="4.6"/><path d="M3.9 6.1l1.4 1.4 2.8-2.9"/>'],
+  waiting: ["Waiting", '<circle cx="6" cy="6" r="4.6"/><path d="M6 3.5V6l1.7 1.1"/>'],
+  error: ["Error", '<path d="M6 1.3l4.9 8.9H1.1z"/><path d="M6 4.5v2.6"/><path d="M6 8.6v.01"/>'],
+};
+const OPEN_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2.2H2.2v7.6h7.6V7"/><path d="M7 1.6h3.4V5M10.2 1.8L5.6 6.4"/></svg>';
+const MORE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.4" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.6" cy="8" r="1.5"/></svg>';
+let attentionSequence = 0;
+function attentionKind(node) {
+  if (node.status === "failed") return "error";
+  const kind = String(node.waiting_kind || "").toLowerCase();
+  if (/approv|permission/.test(kind)) return "approval";
+  if (/question|input|elicit/.test(kind)) return "question";
+  return "waiting";
+}
+// Open in T3 goes to the agent's own thread, or to its nearest ancestor with a
+// thread for a helper that has none. A T3 thread is its own agent id; only
+// native subagents have no thread. Without a link the button stays, disabled,
+// and says why.
+function attentionOpen(node, kind) {
+  const threadOf = (entry) => entry.thread || (entry.edge && entry.edge !== "native" ? entry.id : null)
+    || ROOM.nodes.get(entry.id)?.node.thread;
+  const parent = node.thread ? null : node.path?.findLast(threadOf);
+  const thread = node.thread || parent && threadOf(parent);
+  const href = thread ? t3Href(thread) : "";
+  const goal = kind === "error" ? " to retry" : " to answer";
+  if (href) return { href, title: parent ? `Open the parent thread, ${parent.title}, in T3${goal}` : `Open this thread in T3${goal}` };
+  return { href: "", why: DEMO ? "Demo data has no real T3 threads to open."
+    : !thread ? "This agent has no T3 thread to open."
+    : "WAMT has not found T3's environment ID yet, so it cannot link to this thread." };
+}
+function syncAttentionOpen(card, node, kind) {
+  const actions = card.querySelector(".attention-actions");
+  const tip = actions.querySelector(".attention-tip");
+  const open = attentionOpen(node, kind);
+  let button = actions.querySelector(".attention-open");
+  if (!button || (button.tagName === "A") !== Boolean(open.href)) {
+    const next = document.createElement(open.href ? "a" : "button");
+    next.className = "attention-open";
+    next.innerHTML = OPEN_ICON + "<span>Open in T3</span>";
+    if (!open.href) {
+      next.type = "button";
+      next.setAttribute("aria-disabled", "true");
+      next.setAttribute("aria-describedby", tip.id);
+    }
+    const focused = button && document.activeElement === button;
+    if (button) button.replaceWith(next);
+    else actions.prepend(next);
+    if (focused) next.focus({ preventScroll: true });
+    button = next;
+  }
+  if (open.href) {
+    if (button.getAttribute("href") !== open.href) button.href = open.href;
+    if (button.title !== open.title) button.title = open.title;
+  } else setRoomText(tip, open.why);
+}
 function syncAttentionCards(list, attention) {
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  for (const child of [...list.children]) if (!child.dataset.attentionId) child.remove();
   const old = new Map([...list.children].map((card) => [card.dataset.attentionId, card]));
   let before = list.firstElementChild;
   for (const node of attention) {
     let card = old.get(node.id);
     old.delete(node.id);
     if (!card) {
+      const id = "attention" + (++attentionSequence);
       card = document.createElement("div");
       card.className = "attention-card";
       card.dataset.attentionId = node.id;
-      card.innerHTML = `<a class="attention-ticket"></a><details class="attention-menu"><summary>⋯</summary>
-        <a hidden>Open in T3</a><button type="button" data-dismiss-attention="${esc(node.id)}">Dismiss</button></details>`;
+      card.innerHTML = `<a class="attention-ticket"></a><div class="attention-actions">
+        <span class="attention-tip" role="tooltip" id="${id}-tip"></span>
+        <button type="button" class="attention-more" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}-menu">${MORE_ICON}</button>
+        <div class="attention-pop" role="menu" id="${id}-menu" hidden>
+          <a role="menuitem" tabindex="-1" data-attention-agent>Show in Agents<small>Ancestry, timeline and helpers</small></a>
+          <button role="menuitem" tabindex="-1" type="button" data-dismiss-attention="${esc(node.id)}">Dismiss<small>Hidden until this request changes</small></button>
+        </div></div>`;
     }
+    const kind = attentionKind(node);
+    const [label, icon] = ATTENTION_KINDS[kind];
+    card.dataset.kind = kind;
     const ticket = card.firstElementChild;
-    ticket.href = agentHref(node.root_id, node.id);
+    const agent = agentHref(node.root_id, node.id);
+    if (ticket.getAttribute("href") !== agent) ticket.href = agent;
     ticket.title = node.title;
-    const reason = attentionReason(node);
+    const detail = kind === "error" || kind === "waiting" ? attentionReason(node) : "";
     setRoomHtml(ticket, `${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
-      <span class="room-truncate">${statusText[node.status]}${reason ? " · " + esc(reason) : ""} · ${timeLabel(node.since)}</span></span>`);
-    card.querySelector("summary").setAttribute("aria-label", "More actions for " + node.title);
-    const openInT3 = card.querySelector("details a");
-    const href = t3Href(node.thread);
-    openInT3.hidden = !href;
-    if (href) openInT3.href = href;
-    else openInT3.removeAttribute("href");
+      <span class="attention-meta"><span class="attention-kind" data-kind="${kind}"><svg viewBox="0 0 12 12" aria-hidden="true">${icon}</svg>${label}</span>
+      <span>${detail ? esc(detail) + " · " : ""}${timeLabel(node.since)}</span></span></span>`);
+    syncAttentionOpen(card, node, kind);
+    const more = card.querySelector(".attention-more");
+    const name = "More actions for " + node.title;
+    if (more.getAttribute("aria-label") !== name) {
+      more.setAttribute("aria-label", name);
+      card.querySelector(".attention-pop").setAttribute("aria-label", "Actions for " + node.title);
+    }
+    const show = card.querySelector("[data-attention-agent]");
+    if (show.getAttribute("href") !== agent) show.href = agent;
     if (card !== before) list.insertBefore(card, before);
     before = card.nextElementSibling;
   }
   for (const card of old.values()) card.remove();
+  if (MENU.open && !MENU.open.isConnected) MENU.open = null;
   if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+}
+// The more button opens a small menu over the card. Focus moves into it;
+// Escape, Tab, a click outside or choosing an item closes it.
+const MENU = { open: null };
+function openAttentionMenu(trigger, focus = "first") {
+  if (MENU.open && MENU.open !== trigger) closeAttentionMenu(false);
+  const pop = $(trigger.getAttribute("aria-controls"));
+  pop.hidden = false;
+  pop.removeAttribute("data-up");
+  trigger.setAttribute("aria-expanded", "true");
+  MENU.open = trigger;
+  // Open upward when the menu would pass the bottom of what is visible: the
+  // window, a scrolling panel or the phone tab bar.
+  let bottom = innerHeight;
+  for (let el = trigger.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (/auto|scroll|hidden/.test(getComputedStyle(el).overflowY)) bottom = Math.min(bottom, el.getBoundingClientRect().bottom);
+  }
+  if (SHEET.matches) bottom = Math.min(bottom, $("roomRail").getBoundingClientRect().top);
+  const height = pop.getBoundingClientRect().height;
+  if (pop.getBoundingClientRect().bottom > bottom && trigger.getBoundingClientRect().top - height - 4 > 0) pop.setAttribute("data-up", "");
+  const items = pop.querySelectorAll('[role="menuitem"]');
+  (focus === "last" ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
+}
+function closeAttentionMenu(restore = true) {
+  const trigger = MENU.open;
+  if (!trigger) return;
+  MENU.open = null;
+  trigger.setAttribute("aria-expanded", "false");
+  const pop = $(trigger.getAttribute("aria-controls"));
+  if (pop) pop.hidden = true;
+  if (restore && trigger.isConnected) trigger.focus({ preventScroll: true });
 }
 function workingLead(node) {
   if (node.edge === "launched") return node;
@@ -4134,15 +4362,78 @@ $("nowProject").addEventListener("change", (event) => {
 });
 $("attentionMore").addEventListener("click", () => { ROOM.queueOpen = !ROOM.queueOpen; drawNow(); });
 $("attentionTickets").addEventListener("click", (event) => {
+  const more = event.target.closest(".attention-more");
+  if (more) {
+    if (MENU.open === more) closeAttentionMenu();
+    else openAttentionMenu(more);
+    return;
+  }
+  if (event.target.closest('.attention-open[aria-disabled="true"]')) { event.preventDefault(); return; }
+  if (event.target.closest("[data-attention-agent]")) { closeAttentionMenu(false); return; }
   const button = event.target.closest("[data-dismiss-attention]");
   if (!button || !ROOM.summary) return;
+  const list = $("attentionTickets");
+  const card = button.closest(".attention-card");
+  const index = [...list.children].indexOf(card);
   const node = ROOM.summary.attention.find((item) => item.id === button.dataset.dismissAttention);
+  closeAttentionMenu(false);
   if (!node) return;
   dismissedAttention.set(node.id, attentionState(node));
   savePreference(dismissKey, JSON.stringify([...dismissedAttention]));
   drawShell();
-  const next = $("attentionTickets").querySelector("summary");
-  (next || $("attentionEmpty")).focus({ preventScroll: true });
+  const next = list.children[index] || list.children[index - 1];
+  (next?.querySelector(".attention-ticket") || $("attentionEmpty")).focus({ preventScroll: true });
+});
+$("attentionTickets").addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const more = event.target.closest(".attention-more");
+  if (more && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    openAttentionMenu(more, event.key === "ArrowUp" ? "last" : "first");
+    return;
+  }
+  const disabled = event.target.closest('.attention-open[aria-disabled="true"]');
+  if (disabled && event.key === "Escape") {
+    disabled.nextElementSibling?.toggleAttribute("data-dismissed", true);
+    return;
+  }
+  const pop = event.target.closest(".attention-pop");
+  if (!pop) return;
+  const items = [...pop.querySelectorAll('[role="menuitem"]')];
+  const at = items.indexOf(document.activeElement);
+  if (event.key === "Tab") closeAttentionMenu();
+  else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+  } else if (event.key === "Home" || event.key === "End") {
+    event.preventDefault();
+    (event.key === "Home" ? items[0] : items[items.length - 1]).focus();
+  }
+});
+for (const type of ["pointerleave", "focusout"]) {
+  $("attentionTickets").addEventListener(type, (event) => {
+    if (event.target.matches?.('.attention-open[aria-disabled="true"]')) event.target.nextElementSibling?.removeAttribute("data-dismissed");
+  }, true);
+}
+$("attentionTickets").addEventListener("focusout", (event) => {
+  const actions = MENU.open?.parentElement;
+  if (actions?.contains(event.target) && event.relatedTarget && !actions.contains(event.relatedTarget)) closeAttentionMenu(false);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (MENU.open && !MENU.open.parentElement.contains(event.target)) closeAttentionMenu(false);
+  const note = $("notifyNote");
+  if (!note.hidden && !note.contains(event.target) && !$("notifyBtn").contains(event.target)) note.hidden = true;
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (MENU.open) { event.preventDefault(); closeAttentionMenu(); return; }
+  const note = $("notifyNote");
+  if (!note.hidden) {
+    event.preventDefault();
+    const inside = note.contains(document.activeElement);
+    note.hidden = true;
+    if (inside) $("notifyBtn").focus({ preventScroll: true });
+  }
 });
 $("agentFamily").addEventListener("change", (event) => { location.hash = agentHref(event.target.value); });
 $("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM.cursor = -1; syncAgents(); });
