@@ -3819,7 +3819,7 @@ function drawAgentDetail(node, ready) {
         ${prExternalLink(pr)}</li>`).join("")}</ul>` : '<p class="room-empty">No pull requests linked to this agent.</p>'}</section>
     <section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${agentMilestones(node.thread)}</div></section>
     ${node.thread ? `<div class="agent-actions">
-      <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
+      <button type="button" class="iconbtn agent-drill" id="openAgentDrillCanary" data-thread="${esc(node.thread)}">Open drill-down</button>
       ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
 }
 
