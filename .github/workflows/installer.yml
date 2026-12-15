@@ -1,0 +1,541 @@
+name: Windows installer
+
+# Proves scripts/install.ps1 works for a user with no administrator rights.
+# Pull requests build and package this commit as the release Windows leg
+# does. workflow_dispatch and a published release install the assets of a
+# published GitHub release.
+
+on:
+  pull_request:
+    paths:
+      - scripts/install.ps1
+      - scripts/test-installer.ps1
+      - .github/workflows/release.yml
+      - .github/workflows/installer.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published release to install, such as 0.1.1. Empty means the latest release.'
+        required: false
+        default: ''
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install and uninstall as a standard user
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Installer tests in scratch folders (Windows PowerShell)
+        shell: powershell
+        run: ./scripts/test-installer.ps1
+
+      - name: Installer tests in scratch folders (PowerShell 7)
+        shell: pwsh
+        run: ./scripts/test-installer.ps1
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: github.event_name == 'pull_request'
+      - uses: Swatinem/rust-cache@v2
+        if: github.event_name == 'pull_request'
+
+      - name: Build and package this commit as the release Windows leg does
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+
+          # Same commands as the Windows leg of release.yml.
+          $stage = "dist/wamt-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target/release/wamt.exe "$stage/wamt.exe"
+          Copy-Item LICENSE "$stage/LICENSE"
+          Compress-Archive -Path "$stage/*" -DestinationPath "wamt-$version-windows-x64.zip"
+          (Get-Content scripts/install.ps1 -Raw).Replace('__WAMT_VERSION__', $version) |
+            Set-Content -NoNewline install.ps1
+
+          # SHA256SUMS as the release publishes it: "<sha256>  <name>" lines,
+          # sorted by name, LF endings.
+          $work = Join-Path $env:RUNNER_TEMP 'installer-ci'
+          $release = Join-Path $work 'release'
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "wamt-$version-windows-x64.zip", install.ps1 $release
+          $sums = Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          }
+          [System.IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS'), (($sums -join "`n") + "`n"))
+          Get-Content (Join-Path $release 'SHA256SUMS')
+
+          # The packaged installer carries its version, so it takes only -Source.
+          $cases = @(@{
+            name         = 'installer packaged from this commit, local files'
+            installer    = Join-Path $release 'install.ps1'
+            oneLiner     = ''
+            arguments    = @('-Source', $release)
+            version      = $version
+            exeSha256    = (Get-FileHash target/release/wamt.exe -Algorithm SHA256).Hash
+            strict       = $true
+            needsVersion = $false
+          })
+          ConvertTo-Json -InputObject $cases -Depth 4 | Set-Content (Join-Path $work 'cases.json')
+
+      - name: Fetch the published release and check it against SHA256SUMS
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:EVENT_TAG) { $env:EVENT_TAG } elseif ($env:INPUT_VERSION) { $env:INPUT_VERSION } else {
+            gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+            if ($LASTEXITCODE -ne 0) { throw 'could not find the latest release' }
+          }
+          $version = ([string]$version).Trim() -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "not a version: $version" }
+          Write-Host "release: v$version"
+
+          $work = Join-Path $env:RUNNER_TEMP 'installer-ci'
+          $attached = Join-Path $work 'attached'
+          New-Item -ItemType Directory -Force -Path $attached | Out-Null
+          $zipName = "wamt-$version-windows-x64.zip"
+          gh release download "v$version" --repo $env:GITHUB_REPOSITORY -p install.ps1 -p SHA256SUMS -p $zipName --dir $attached
+          if ($LASTEXITCODE -ne 0) { throw "could not download release v$version" }
+
+          # The published SHA256SUMS has to vouch for both files the install uses.
+          $sums = Get-Content (Join-Path $attached 'SHA256SUMS')
+          foreach ($name in @('install.ps1', $zipName)) {
+            $line = @($sums | Where-Object { $_ -match ('\s\*?' + [regex]::Escape($name) + '$') })
+            if ($line.Count -ne 1) { throw "SHA256SUMS has no single entry for $name" }
+            $expected = ($line[0].Trim() -split '\s+')[0]
+            $actual = (Get-FileHash (Join-Path $attached $name) -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw "$name does not match SHA256SUMS" }
+            Write-Host "ok: $name matches SHA256SUMS ($($actual.ToLowerInvariant()))"
+          }
+          $unzipped = Join-Path $work 'unzipped'
+          Expand-Archive -LiteralPath (Join-Path $attached $zipName) -DestinationPath $unzipped
+          $exeSha256 = (Get-FileHash (Join-Path $unzipped 'wamt.exe') -Algorithm SHA256).Hash
+          Copy-Item scripts/install.ps1 (Join-Path $work 'install.ps1')
+
+          # install.ps1 as attached to 0.1.1 and earlier has known bugs, fixed
+          # in scripts/install.ps1: it asks for a version although its copy has
+          # one filled in, it rewrites the user PATH with %VAR% entries
+          # expanded, and a reinstall with -NoPath forgets the PATH entry it
+          # owns. Published files cannot change, so for those releases the
+          # first two points warn and the third is not exercised.
+          $legacy = [version]($version -replace '-.*$', '') -le [version]'0.1.1'
+          $attachedArguments = @()
+          if ($legacy) { $attachedArguments = @('-Version', $version) }
+          $cases = @(
+            @{
+              name         = "install.ps1 attached to v$version, run as the README says (irm | iex)"
+              installer    = Join-Path $attached 'install.ps1'
+              oneLiner     = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/install.ps1"
+              arguments    = $attachedArguments
+              version      = $version
+              exeSha256    = $exeSha256
+              strict       = -not $legacy
+              needsVersion = $legacy
+            },
+            @{
+              name         = "install.ps1 from this ref against the v$version assets"
+              installer    = Join-Path $work 'install.ps1'
+              oneLiner     = ''
+              arguments    = @('-Version', $version)
+              version      = $version
+              exeSha256    = $exeSha256
+              strict       = $true
+              needsVersion = $false
+            }
+          )
+          ConvertTo-Json -InputObject $cases -Depth 4 | Set-Content (Join-Path $work 'cases.json')
+
+      - name: Write the checks that run as the standard user
+        shell: pwsh
+        run: |
+          @'
+          param([string]$CasesFile)
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          function Assert([bool]$Cond, [string]$What) {
+              if (-not $Cond) { throw "FAIL: $What" }
+              Write-Host "ok: $What"
+          }
+
+          function Get-RawPath {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+              try {
+                  return [pscustomobject]@{
+                      Value = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                      Kind  = [string]$key.GetValueKind('Path')
+                  }
+              } finally { $key.Close() }
+          }
+
+          function Set-SeedPath([string]$Value) {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+              try { $key.SetValue('Path', $Value, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
+          }
+
+          function Count-Segment([string]$PathValue, [string]$Dir) {
+              $hits = @($PathValue -split ';' | Where-Object {
+                  [Environment]::ExpandEnvironmentVariables($_).Trim().TrimEnd('\') -eq $Dir
+              })
+              return $hits.Count
+          }
+
+          function Invoke-Installer([string]$Engine, [string]$Installer, [object[]]$Arguments) {
+              & $Engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
+              return $LASTEXITCODE
+          }
+
+          # The README install: download the script and pipe it to iex. The
+          # script reads WAMT_VERSION when it has no version of its own.
+          function Invoke-OneLiner([string]$Engine, [string]$Url, [string]$Version) {
+              $command = "irm '$Url' | iex"
+              if ($Version) { $command = "`$env:WAMT_VERSION = '$Version'; $command" }
+              & $Engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $command | Out-Host
+              return $LASTEXITCODE
+          }
+
+          $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+          Assert (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) "$($identity.Name) is not an administrator"
+          Assert (@($identity.Groups | Where-Object { $_.Value -eq 'S-1-5-32-544' }).Count -eq 0) 'token has no Administrators group'
+          Assert ((Split-Path -Leaf $env:USERPROFILE) -like "$env:USERNAME*") "the profile $env:USERPROFILE belongs to the test user"
+          $profilePrefix = $env:USERPROFILE.TrimEnd('\') + '\'
+          Assert ($env:LOCALAPPDATA.StartsWith($profilePrefix, [StringComparison]::OrdinalIgnoreCase)) "LOCALAPPDATA is inside the profile: $env:LOCALAPPDATA"
+          $temp = [System.IO.Path]::GetTempPath()
+          Assert ($temp.StartsWith($profilePrefix, [StringComparison]::OrdinalIgnoreCase)) "TEMP, where the installer stages its download, is inside the profile: $temp"
+
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\wamt'
+          $exe = Join-Path $installDir 'wamt.exe'
+          $recordPath = Join-Path $installDir 'install-record.json'
+          $seed = '%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;%USERPROFILE%\installer-ci-keep'
+          $cases = Get-Content -LiteralPath $CasesFile -Raw | ConvertFrom-Json
+
+          foreach ($engine in @('powershell.exe', 'pwsh.exe')) {
+              foreach ($case in @($cases)) {
+                  Write-Host ''
+                  Write-Host "=== $engine : $($case.name) ==="
+                  Assert (-not (Test-Path -LiteralPath $installDir)) 'no earlier install'
+                  Set-SeedPath $seed
+                  $arguments = @($case.arguments)
+
+                  if ($case.needsVersion) {
+                      if ($case.oneLiner) { $code = Invoke-OneLiner $engine $case.oneLiner '' }
+                      else { $code = Invoke-Installer $engine $case.installer @() }
+                      Assert (($code -ne 0) -and -not (Test-Path -LiteralPath $exe)) 'known bug confirmed: without a version given, nothing installs'
+                      Write-Host "::warning::$($case.name): stops with 'No version given', so the README one-line install fails for v$($case.version) unless WAMT_VERSION is set."
+                  }
+
+                  if ($case.oneLiner) {
+                      $given = ''
+                      if ($case.needsVersion) { $given = $case.version }
+                      $code = Invoke-OneLiner $engine $case.oneLiner $given
+                      Assert ($code -eq 0) "$engine exit code 0: irm $($case.oneLiner) | iex (WAMT_VERSION '$given')"
+                  } else {
+                      $code = Invoke-Installer $engine $case.installer $arguments
+                      Assert ($code -eq 0) "$engine exit code 0: install.ps1 $arguments"
+                  }
+                  Assert (Test-Path -LiteralPath $exe) "installed $exe"
+                  $printed = [string](& $exe --version)
+                  Assert ($printed -ceq "wamt $($case.version)") "wamt --version prints '$printed'"
+                  $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+                  Assert ($exeHash -eq $case.exeSha256) "wamt.exe is the one inside the checksummed zip ($($exeHash.ToLowerInvariant()))"
+
+                  Assert (Test-Path -LiteralPath $recordPath) "uninstall record exists: $recordPath"
+                  $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
+                  Assert ($record.version -eq $case.version -and $record.pathSegmentAdded) 'record has the version and owns the PATH entry'
+                  foreach ($file in @($record.files)) {
+                      $hash = (Get-FileHash -LiteralPath (Join-Path $installDir $file.path) -Algorithm SHA256).Hash
+                      Assert ($hash -eq $file.sha256) "record hash matches $($file.path)"
+                  }
+
+                  $after = Get-RawPath
+                  Assert ((Count-Segment $after.Value $installDir) -eq 1) "user PATH has the install folder once: $($after.Value)"
+                  $intact = ($after.Value -ceq "$seed;$installDir") -and ($after.Kind -eq 'ExpandString')
+                  if ($case.strict) {
+                      Assert $intact "user PATH keeps its %VAR% entries and type (got $($after.Kind): $($after.Value))"
+                  } elseif (-not $intact) {
+                      Write-Host "::warning::$($case.name): the user PATH was rewritten as $($after.Kind): $($after.Value)"
+                  }
+
+                  # A new terminal builds PATH from the registry; do the same.
+                  $saved = $env:Path
+                  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::ExpandEnvironmentVariables($after.Value)
+                  try { $byName = [string](& cmd.exe /d /c 'wamt --version') } finally { $env:Path = $saved }
+                  Assert ($byName -ceq "wamt $($case.version)") 'wamt runs by name from the new PATH'
+
+                  # Installing again, even with -NoPath, must not forget the PATH entry it owns.
+                  $again = $arguments
+                  if ($case.strict) { $again = $arguments + '-NoPath' }
+                  $code = Invoke-Installer $engine $case.installer $again
+                  Assert ($code -eq 0) "$engine exit code 0: reinstall with $again"
+
+                  $code = Invoke-Installer $engine $case.installer @('-Uninstall')
+                  Assert ($code -eq 0) "$engine exit code 0: install.ps1 -Uninstall"
+                  Assert (-not (Test-Path -LiteralPath $exe)) 'wamt.exe removed'
+                  Assert (-not (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE'))) 'LICENSE removed'
+                  Assert (-not (Test-Path -LiteralPath $recordPath)) 'uninstall record removed'
+                  Assert (-not (Test-Path -LiteralPath $installDir)) 'install folder removed'
+
+                  $end = Get-RawPath
+                  Assert ((Count-Segment $end.Value $installDir) -eq 0) 'PATH entry removed'
+                  Assert ((Count-Segment $end.Value (Join-Path $env:USERPROFILE 'installer-ci-keep')) -eq 1) 'other PATH entries kept'
+                  if ($case.strict) {
+                      Assert (($end.Value -ceq $seed) -and ($end.Kind -eq 'ExpandString')) "user PATH is back as it was (got $($end.Kind): $($end.Value))"
+                  }
+              }
+          }
+          Write-Host 'PASS: install and uninstall as a standard user'
+          '@ | Set-Content (Join-Path $env:RUNNER_TEMP 'installer-ci/checks.ps1')
+
+      - name: Install and uninstall as a new standard user
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'installer-ci'
+          $user = 'installci'
+          $plain = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          Write-Host "::add-mask::$plain"
+          $password = ConvertTo-SecureString $plain -AsPlainText -Force
+          New-LocalUser -Name $user -Password $password | Out-Null
+          Add-LocalGroupMember -Group 'Users' -Member $user
+          icacls $work /grant "${user}:(OI)(CI)RX" /T /Q
+          if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
+
+          function Invoke-AsTestUser([string]$File, [string]$Arguments) {
+            $start = New-Object System.Diagnostics.ProcessStartInfo
+            $start.FileName = $File
+            $start.Arguments = $Arguments
+            $start.UserName = $user
+            $start.Domain = $env:COMPUTERNAME
+            $start.Password = $password
+            $start.LoadUserProfile = $true
+            $start.UseShellExecute = $false
+            $start.WorkingDirectory = $work
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $process = [System.Diagnostics.Process]::Start($start)
+            $errors = $process.StandardError.ReadToEndAsync()
+            while ($null -ne ($line = $process.StandardOutput.ReadLine())) { Write-Host $line }
+            $process.WaitForExit()
+            if ($errors.Result) { Write-Host $errors.Result }
+            return $process.ExitCode
+          }
+
+          # fsutil runs through cmd so its error text stays plain output:
+          # Windows PowerShell turns redirected stderr into errors.
+          function Invoke-Fsutil([string]$Arguments) {
+            $lines = @(cmd.exe /d /c "fsutil $Arguments 2>&1")
+            return [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $lines }
+          }
+
+          $drives = @([System.IO.DriveInfo]::GetDrives() |
+            Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.DriveFormat -eq 'NTFS' } |
+            ForEach-Object { $_.Name.TrimEnd('\') })
+
+          function Get-Journal([string]$Drive) {
+            $result = Invoke-Fsutil "usn queryjournal $Drive"
+            if ($result.Code -ne 0) { return $null }
+            $state = @{}
+            foreach ($line in $result.Lines) {
+              if ($line -match '^\s*(Usn Journal ID|First Usn|Next Usn)\s*:\s*0x([0-9a-fA-F]+)') {
+                $state[$Matches[1]] = [Convert]::ToInt64($Matches[2], 16)
+              }
+            }
+            if ($state.Count -ne 3) { throw "unexpected fsutil output: $($result.Lines -join ' | ')" }
+            return $state
+          }
+
+          # The NTFS change journal records every file created, changed,
+          # renamed or deleted on a drive, by any process, even files that
+          # existed only for a moment. Start one where there is none.
+          foreach ($drive in $drives) {
+            if ($null -eq (Get-Journal $drive)) {
+              $created = Invoke-Fsutil "usn createjournal m=0x10000000 a=0x1000000 $drive"
+              $created.Lines | Write-Host
+              if ($null -eq (Get-Journal $drive)) { throw "no change journal on $drive" }
+              Write-Host "started a change journal on $drive"
+            }
+          }
+
+          function Get-JournalMarks {
+            $marks = @{}
+            foreach ($drive in $drives) { $marks[$drive] = Get-Journal $drive }
+            return $marks
+          }
+
+          # The path of a folder from its file ID: asked of the drive while it
+          # exists, else rebuilt from journal records of folders since deleted.
+          function Resolve-Folder([string]$Drive, [hashtable]$Items, [hashtable]$Known, [string]$Id, [int]$Depth) {
+            if ($Known.ContainsKey($Id)) { return $Known[$Id] }
+            $path = $null
+            $found = Invoke-Fsutil "file queryFileNameById $Drive\ 0x$Id"
+            $text = $found.Lines -join ' '
+            if ($found.Code -eq 0 -and $text -match ' is (\\\\\?\\)?([A-Za-z]:\\.*)$') {
+              $path = $Matches[2].Trim().TrimEnd('\')
+            } elseif ($Items.ContainsKey($Id) -and $Depth -lt 64) {
+              $parent = Resolve-Folder $Drive $Items $Known $Items[$Id].Parent ($Depth + 1)
+              if ($parent) { $path = $parent + '\' + $Items[$Id].Name }
+            }
+            $Known[$Id] = $path
+            return $path
+          }
+
+          # Every journaled change since the marks to a file or folder whose
+          # name is one the installer uses, with its full path.
+          function Get-WamtChanges([hashtable]$Marks) {
+            $changes = New-Object System.Collections.Generic.List[object]
+            foreach ($drive in $drives) {
+              $mark = $Marks[$drive]
+              $dump = Join-Path $env:RUNNER_TEMP ('usn-' + $drive.TrimEnd(':') + '.txt')
+              cmd.exe /d /c ("fsutil usn readjournal $drive startusn=0x{0:x} > `"$dump`" 2>&1" -f $mark['Next Usn'])
+              if ($LASTEXITCODE -ne 0) {
+                Get-Content -LiteralPath $dump -TotalCount 5 | Write-Host
+                throw "could not read the change journal on $drive"
+              }
+              $now = Get-Journal $drive
+              if ($now['Usn Journal ID'] -ne $mark['Usn Journal ID'] -or $now['First Usn'] -gt $mark['Next Usn']) {
+                throw "the change journal on $drive no longer reaches back to the mark, so it cannot vouch for the run"
+              }
+              $items = @{}
+              $hits = New-Object System.Collections.Generic.List[object]
+              $record = $null
+              $count = 0
+              foreach ($line in [System.IO.File]::ReadLines($dump)) {
+                $colon = $line.IndexOf(':')
+                if ($colon -lt 1) { continue }
+                $value = $line.Substring($colon + 1).Trim()
+                switch ($line.Substring(0, $colon).Trim()) {
+                  'Usn' { $record = @{ Name = ''; Reason = ''; Id = '' }; $count++ }
+                  'File name' { if ($record) { $record.Name = $value } }
+                  'Reason' { if ($record) { $record.Reason = $value } }
+                  'File ID' { if ($record) { $record.Id = ($value -replace '^0x', '').ToLowerInvariant() } }
+                  'Parent file ID' {
+                    if ($record) {
+                      $record.Parent = ($value -replace '^0x', '').ToLowerInvariant()
+                      $items[$record.Id] = @{ Name = $record.Name; Parent = $record.Parent }
+                      if ($record.Name -match 'wamt|install-record|^LICENSE') { $hits.Add($record) }
+                      $record = $null
+                    }
+                  }
+                }
+              }
+              Remove-Item -LiteralPath $dump
+              Write-Host ('{1} change journal records read on {0}, {2} of them name a wamt file' -f $drive, $count, $hits.Count)
+              $known = @{}
+              foreach ($hit in $hits) {
+                $folder = Resolve-Folder $drive $items $known $hit.Parent 0
+                if (-not $folder) { $folder = "<unknown folder 0x$($hit.Parent) on $drive>" }
+                $changes.Add([pscustomobject]@{ Path = $folder + '\' + $hit.Name; Reason = $hit.Reason })
+              }
+            }
+            return $changes
+          }
+
+          # Places outside a profile where a standard user could leave
+          # something without a wamt name, and the machine-wide settings an
+          # installer with admin rights would touch.
+          function Get-OutsideSnapshot {
+            $machine = [Microsoft.Win32.Registry]::LocalMachine
+            $key = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment')
+            foreach ($name in $key.GetValueNames()) {
+              'machine env: {0}={1}' -f $name, $key.GetValue($name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            }
+            foreach ($path in @(
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+                'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths',
+                'SOFTWARE\Microsoft\Windows\CurrentVersion\Run')) {
+              $key = $machine.OpenSubKey($path)
+              if ($null -eq $key) { continue }
+              $key.GetSubKeyNames() | ForEach-Object { "HKLM\$path key: $_" }
+              $key.GetValueNames() | ForEach-Object { "HKLM\$path value: $_" }
+            }
+            $folders = @($drives | ForEach-Object { "$_\" }) + @('C:\Users', 'C:\Program Files', 'C:\Program Files (x86)', 'C:\ProgramData')
+            foreach ($folder in $folders) {
+              Get-ChildItem -Force -LiteralPath $folder | ForEach-Object { "entry: $($_.FullName)" }
+            }
+            Get-ChildItem -Force -Recurse -LiteralPath 'C:\Users\Public' -ErrorAction SilentlyContinue |
+              ForEach-Object { "public: $($_.FullName)" }
+          }
+
+          try {
+            # The first logon creates the profile; look around after it.
+            if ((Invoke-AsTestUser 'cmd.exe' '/d /c exit 0') -ne 0) { throw 'could not start a process as the test user' }
+            $sid = (Get-LocalUser -Name $user).SID.Value
+            $profileDir = (Get-ItemProperty -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
+            $inside = $profileDir.TrimEnd('\') + '\'
+            Write-Host "test user profile: $profileDir; drives watched: $($drives -join ', ')"
+
+            $before = @(Get-OutsideSnapshot)
+            $marks = Get-JournalMarks
+
+            $checks = Join-Path $work 'checks.ps1'
+            $cases = Join-Path $work 'cases.json'
+            $code = Invoke-AsTestUser 'powershell.exe' "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$checks`" -CasesFile `"$cases`""
+            if ($code -ne 0) { throw "checks failed with exit code $code" }
+
+            $changes = @(Get-WamtChanges $marks)
+            $after = @(Get-OutsideSnapshot)
+            $ours = @($changes | Where-Object { $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
+            $outside = @($changes | Where-Object { -not $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
+
+            # The journal has to have seen the install itself, or it proves nothing.
+            $installed = Join-Path $profileDir 'AppData\Local\Programs\wamt\wamt.exe'
+            if (@($ours | Where-Object { $_.Path -eq $installed }).Count -eq 0) { throw "the change journal never saw $installed written" }
+            Write-Host "ok: the change journal saw $($ours.Count) changes to wamt files inside the profile, at:"
+            $ours | ForEach-Object { $_.Path -replace '[0-9a-f]{32}', '<guid>' } | Sort-Object -Unique | ForEach-Object { Write-Host "  $_" }
+            if ($outside.Count -gt 0) {
+              $outside | Format-Table -AutoSize -Wrap | Out-String -Width 300 | Write-Host
+              throw 'a wamt file changed outside the test user profile'
+            }
+            Write-Host "ok: no wamt file was created, changed or deleted outside the profile on $($drives -join ', ')"
+
+            $changed = @(Compare-Object $before $after)
+            if ($changed.Count -gt 0) {
+              $changed | Format-Table -AutoSize -Wrap | Out-String -Width 300 | Write-Host
+              throw 'something outside the test user profile changed'
+            }
+            Write-Host "ok: machine environment, HKLM install keys and shared folders unchanged ($($after.Count) entries compared)"
+
+            # Control: the snapshot has to notice a planted file.
+            Set-Content -LiteralPath 'C:\installer-ci-control.txt' -Value 'control'
+            try { $control = @(Compare-Object $before @(Get-OutsideSnapshot)) }
+            finally { Remove-Item -LiteralPath 'C:\installer-ci-control.txt' }
+            if ($control.Count -eq 0) { throw 'control: a planted file went unnoticed' }
+            Write-Host "ok: control: the snapshot notices a planted file ($($control.Count) differences)"
+
+            # Control: the journal has to notice a wamt file outside the
+            # profile on every drive, even one deleted at once with its folder.
+            $marks = Get-JournalMarks
+            $planted = @(foreach ($drive in $drives) {
+              $folder = Join-Path "$drive\" ('ci-control-' + [guid]::NewGuid().ToString('N'))
+              New-Item -ItemType Directory -Path $folder | Out-Null
+              $file = Join-Path $folder 'wamt-control.txt'
+              Set-Content -LiteralPath $file -Value 'control'
+              Remove-Item -Recurse -Force -LiteralPath $folder
+              $file
+            })
+            $seen = @(Get-WamtChanges $marks | ForEach-Object { $_.Path })
+            foreach ($file in $planted) {
+              if ($seen -notcontains $file) { throw "control: the change journal missed $file" }
+            }
+            Write-Host "ok: control: the change journal noticed $($planted -join ' and '), each deleted at once"
+          } finally {
+            Remove-LocalUser -Name $user
+          }
+          exit 0
