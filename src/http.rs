@@ -22,6 +22,8 @@ use crate::timeutil::now_ms;
 use std::sync::Mutex;
 
 const MAX_CONNECTIONS: usize = 24;
+/// The stack of each connection thread, which also renders lineage bodies.
+pub(crate) const CONN_STACK: usize = 256 * 1024;
 const HEARTBEAT: Duration = Duration::from_secs(15);
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 
@@ -141,7 +143,7 @@ impl Server {
             }
             OPEN.fetch_add(1, Ordering::SeqCst);
             let me = self.clone();
-            let spawned = std::thread::Builder::new().name("conn".into()).stack_size(256 * 1024).spawn(move || {
+            let spawned = std::thread::Builder::new().name("conn".into()).stack_size(CONN_STACK).spawn(move || {
                 me.handle(stream);
                 OPEN.fetch_sub(1, Ordering::SeqCst);
             });

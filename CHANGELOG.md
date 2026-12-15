@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
 - Release automation: the Homebrew bottle is uploaded under the file name Homebrew downloads (`wamt-<version>...`, from the bottle JSON), not the local `wamt--<version>...` name.
 
 ## 0.1.1 (10 Dec 2026)

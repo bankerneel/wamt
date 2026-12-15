@@ -44,44 +44,9 @@ struct Seg {
     k: &'static str,
 }
 
-#[derive(Clone, Debug, Serialize)]
-struct NodeOut<'a> {
-    id: String,
-    /// The T3 thread behind this node, when it has one (built-in subagent
-    /// leaves have none and cannot open a drill-down).
-    thread: Option<String>,
-    title: String,
-    provider: String,
-    instance: Option<String>,
-    model: Option<String>,
-    effort: Option<String>,
-    project: Option<String>,
-    branch: Option<String>,
-    /// lineage, launched, native (built-in subagent) or root.
-    edge: &'static str,
-    rel: Option<String>,
-    own: i64,
-    subtree: i64,
-    turns: i64,
-    unavailable: i64,
-    /// live, waiting, failed or done.
-    status: &'static str,
-    doing: String,
-    failure: Option<&'static str>,
-    waiting_kind: Option<String>,
-    /// The latest known activity in Unix milliseconds, or zero if unavailable.
-    last_activity: i64,
-    started: Option<i64>,
-    finished: Option<i64>,
-    segs: Vec<Seg>,
-    prs: &'a [Pr],
-    kids: Vec<NodeOut<'a>>,
-}
-
 /// One family node without its kids, which the tree writer appends after
 /// these fields.
 #[derive(Serialize)]
-#[cfg_attr(not(test), allow(dead_code))]
 struct NodeHead<'a> {
     id: &'a str,
     /// The T3 thread behind this node, when it has one (built-in subagent
@@ -115,7 +80,6 @@ struct NodeHead<'a> {
 }
 
 /// The tree a response carries when the graph has no roots.
-#[cfg_attr(not(test), allow(dead_code))]
 const EMPTY_NODE: NodeHead<'static> = NodeHead {
     id: "",
     thread: None,
@@ -217,23 +181,9 @@ struct WorkspacePr {
     provider: Option<String>,
 }
 
-#[derive(Serialize)]
-struct Body<'a> {
-    day_start: i64,
-    day_end: i64,
-    roots: &'a [RootOut],
-    root_id: &'a str,
-    totals: Totals,
-    providers: Vec<ProviderOut>,
-    tree: NodeOut<'a>,
-    #[serde(flatten)]
-    workspace: Workspace<'a>,
-}
-
 /// A family response up to its tree. The tree and then the workspace fields
 /// follow in the same object.
 #[derive(Serialize)]
-#[cfg_attr(not(test), allow(dead_code))]
 struct FamilyHead<'a> {
     day_start: i64,
     day_end: i64,
@@ -752,39 +702,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
         rank(a.status).cmp(&rank(b.status)).then(a.since.cmp(&b.since)).then(a.id.cmp(&b.id))
     });
 
-    // Subtree sums with a cycle guard: a node already on the stack adds
-    // only its own tokens, so a corrupt loop cannot spin forever.
-    fn subtree(id: &str, agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>, memo: &mut HashMap<String, i64>, stack: &mut HashSet<String>) -> i64 {
-        if let Some(v) = memo.get(id) {
-            return *v;
-        }
-        let Some(ag) = agents.get(id) else { return 0 };
-        if !stack.insert(id.to_string()) {
-            return 0;
-        }
-        let mut total = ag.own;
-        if let Some(ks) = kids.get(id) {
-            for k in ks {
-                total += subtree(k, agents, kids, memo, stack);
-            }
-        }
-        stack.remove(id);
-        memo.insert(id.to_string(), total);
-        total
-    }
-    let mut memo: HashMap<String, i64> = HashMap::new();
-    let mut stack: HashSet<String> = HashSet::new();
-    let mut sub_of: HashMap<String, i64> = HashMap::new();
-    for id in agents.keys() {
-        let v = subtree(id, &agents, &kids, &mut memo, &mut stack);
-        sub_of.insert(id.clone(), v);
-    }
-    fn count_nodes(id: &str, kids: &HashMap<String, Vec<String>>, seen: &mut HashSet<String>) -> usize {
-        if !seen.insert(id.to_string()) {
-            return 0;
-        }
-        1 + kids.get(id).map(|ks| ks.iter().map(|k| count_nodes(k, kids, seen)).sum::<usize>()).unwrap_or(0)
-    }
+    let sub_of = rollups(&agents, &kids);
     for ks in kids.values_mut() {
         ks.sort_by(|a, b| {
             sub_of.get(b).cmp(&sub_of.get(a)).then_with(|| {
@@ -818,37 +736,25 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
 
     let roots = roots.into_iter().map(|id| {
         let ag = &agents[&id];
-        let mut seen = HashSet::new();
         RootOut {
             title: ag.title.clone(),
             project: ag.project.clone(),
             provider: ag.provider.clone(),
             model: ag.model.clone(),
-            agents: count_nodes(&id, &kids, &mut seen),
+            agents: family_size(&id, &kids),
             tokens: sub_of.get(&id).copied().unwrap_or(0),
             id,
         }
     }).collect();
-    let prs = workspace_prs(threads, &agents);
+    let lines = ancestries(&agents);
+    let prs = workspace_prs(threads, &lines);
     let mut open_prs = BTreeMap::new();
     for row in prs.iter().filter(|row| row.pr.is_open()) {
-        if let Some((_, lead)) = row.thread.as_ref().and_then(|id| ancestry(&agents, id)) {
+        if let Some((_, lead)) = row.thread.as_deref().and_then(|id| lines.get(id)) {
             *open_prs.entry(lead.id.clone()).or_insert(0) += 1;
         }
     }
     Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs, open_prs }
-}
-
-fn ancestry<'a>(agents: &'a HashMap<String, Ag>, id: &str) -> Option<(&'a Ag, &'a Ag)> {
-    let mut root = agents.get(id)?;
-    let mut lead = (root.edge == "launched").then_some(root);
-    let mut seen = HashSet::new();
-    while let Some(parent) = root.parent.as_ref().and_then(|id| agents.get(id)) {
-        if !seen.insert(parent.id.as_str()) { return None; }
-        root = parent;
-        if lead.is_none() && root.edge == "launched" { lead = Some(root); }
-    }
-    Some((root, lead.unwrap_or(root)))
 }
 
 // Family walks keep their pending work on the heap. A chain thousands of
@@ -858,7 +764,6 @@ fn ancestry<'a>(agents: &'a HashMap<String, Ag>, id: &str) -> Option<(&'a Ag, &'
 /// Every agent's tokens plus those of everything under it. Walks start in
 /// `agents` order and a finished agent is not walked again. A kid already on
 /// the current path adds nothing, so a parent loop cannot spin forever.
-#[cfg_attr(not(test), allow(dead_code))]
 fn rollups(agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>) -> HashMap<String, i64> {
     let mut sums: HashMap<String, i64> = HashMap::with_capacity(agents.len());
     let mut on_path: HashSet<&str> = HashSet::new();
@@ -870,23 +775,24 @@ fn rollups(agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>) ->
         }
         on_path.insert(start.as_str());
         path.push((start.as_str(), ag.own, 0));
-        while let Some((id, total, next)) = path.last_mut() {
-            let Some(kid) = kids.get(*id).and_then(|ks| ks.get(*next)) else {
-                let (id, total, _) = path.pop().unwrap_or_default();
-                on_path.remove(id);
-                sums.insert(id.to_string(), total);
-                if let Some((_, parent_total, _)) = path.last_mut() {
-                    *parent_total += total;
+        while let Some(&mut (id, ref mut total, ref mut next)) = path.last_mut() {
+            if let Some(kid) = kids.get(id).and_then(|ks| ks.get(*next)) {
+                *next += 1;
+                if let Some(sum) = sums.get(kid) {
+                    *total += sum;
+                } else if let Some(ag) = agents.get(kid) {
+                    if on_path.insert(kid.as_str()) {
+                        path.push((kid.as_str(), ag.own, 0));
+                    }
                 }
                 continue;
-            };
-            *next += 1;
-            if let Some(sum) = sums.get(kid) {
-                *total += sum;
-            } else if let Some(ag) = agents.get(kid) {
-                if on_path.insert(kid.as_str()) {
-                    path.push((kid.as_str(), ag.own, 0));
-                }
+            }
+            let total = *total;
+            path.pop();
+            on_path.remove(id);
+            sums.insert(id.to_string(), total);
+            if let Some((_, parent_total, _)) = path.last_mut() {
+                *parent_total += total;
             }
         }
     }
@@ -894,7 +800,6 @@ fn rollups(agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>) ->
 }
 
 /// The number of agents in `root`'s family, counting each once.
-#[cfg_attr(not(test), allow(dead_code))]
 fn family_size(root: &str, kids: &HashMap<String, Vec<String>>) -> usize {
     let mut seen = HashSet::new();
     let mut pending = vec![root];
@@ -909,7 +814,6 @@ fn family_size(root: &str, kids: &HashMap<String, Vec<String>>) -> usize {
 /// Each agent's family root and lead: the nearest launched agent at or above
 /// it, else the root. One pass resolves the whole graph, reusing what earlier
 /// walks found. Agents on or under a parent loop have no root and are absent.
-#[cfg_attr(not(test), allow(dead_code))]
 fn ancestries(agents: &HashMap<String, Ag>) -> HashMap<&str, (&Ag, &Ag)> {
     // Root and nearest launched agent per resolved agent. None marks a loop,
     // and also marks an agent on the current walk until the walk resolves.
@@ -939,7 +843,6 @@ fn ancestries(agents: &HashMap<String, Ag>) -> HashMap<&str, (&Ag, &Ag)> {
 
 /// Serializes `value`, a struct, without its closing brace so that more
 /// fields can follow.
-#[cfg_attr(not(test), allow(dead_code))]
 fn open_object(out: &mut Vec<u8>, value: &impl Serialize) -> serde_json::Result<()> {
     serde_json::to_writer(&mut *out, value)?;
     let brace = out.pop();
@@ -947,7 +850,7 @@ fn open_object(out: &mut Vec<u8>, value: &impl Serialize) -> serde_json::Result<
     Ok(())
 }
 
-fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String, Ag>) -> Vec<WorkspacePr> {
+fn workspace_prs(threads: &HashMap<String, ThreadMeta>, lines: &HashMap<&str, (&Ag, &Ag)>) -> Vec<WorkspacePr> {
     let mut grouped: HashMap<_, Vec<_>> = HashMap::new();
     for thread in threads.values() {
         for pr in &thread.prs {
@@ -979,7 +882,7 @@ fn workspace_prs(threads: &HashMap<String, ThreadMeta>, agents: &HashMap<String,
             pr.url = freshest(true).and_then(|pr| pr.url.clone());
         }
 
-        let root_id = owner.and_then(|thread| ancestry(agents, &thread.id)).map(|(root, _)| root.id.clone());
+        let root_id = owner.and_then(|thread| lines.get(thread.id.as_str())).map(|(root, _)| root.id.clone());
         WorkspacePr {
             pr,
             thread: owner.map(|t| t.id.clone()),
@@ -1035,6 +938,7 @@ impl Prepared {
             }
         }
         let week_start = self.day_start - 6 * MS_PER_DAY;
+        let lines = ancestries(&self.agents);
         let mut cards = Vec::new();
         for ag in self.agents.values() {
             let prs = pr_by_thread.get(ag.id.as_str());
@@ -1053,7 +957,7 @@ impl Prepared {
                 _ if done.is_some_and(|at| at >= week_start) => "done",
                 _ => continue,
             };
-            let Some((root, lead)) = ancestry(&self.agents, &ag.id) else { continue };
+            let Some(&(root, lead)) = lines.get(ag.id.as_str()) else { continue };
             let project = ag.project.as_deref().unwrap_or("No project");
             let lead_title = (lead.id != ag.id && lead.title != project).then_some(lead.title.as_str())
                 .or_else(|| ag.parent.as_ref().and_then(|id| self.agents.get(id))
@@ -1092,55 +996,8 @@ impl Prepared {
         }
     }
 
-    fn build_out(
-        &self,
-        id: &str,
-        stack: &mut HashSet<String>,
-    ) -> Option<NodeOut<'_>> {
-        let ag = self.agents.get(id)?;
-        if !stack.insert(id.to_string()) {
-            return None;
-        }
-        let mut child_outs = Vec::new();
-        if let Some(ks) = self.kids.get(id) {
-            for k in ks {
-                if let Some(c) = self.build_out(k, stack) {
-                    child_outs.push(c);
-                }
-            }
-        }
-        stack.remove(id);
-        Some(NodeOut {
-            id: ag.id.clone(),
-            thread: ag.thread.clone(),
-            title: ag.title.clone(),
-            provider: ag.provider.clone(),
-            instance: ag.instance.clone(),
-            model: ag.model.clone(),
-            effort: ag.effort.clone(),
-            project: ag.project.clone(),
-            branch: ag.branch.clone(),
-            edge: ag.edge,
-            rel: ag.rel.clone(),
-            own: ag.own,
-            subtree: self.sub_of.get(id).copied().unwrap_or(ag.own),
-            turns: ag.turns,
-            unavailable: ag.unavailable,
-            status: ag.status,
-            doing: ag.doing.clone(),
-            failure: ag.failure,
-            waiting_kind: ag.waiting_kind.clone(),
-            last_activity: ag.last_activity,
-            started: ag.started,
-            finished: ag.finished,
-            segs: ag.segs.clone(),
-            prs: &ag.prs,
-            kids: child_outs,
-        })
-    }
     /// Serializes a selected family with the shared family and attention lists.
-    #[cfg_attr(not(test), allow(dead_code))]
-    fn render_iterative(&self, root: Option<&str>) -> Result<String, LineageErr> {
+    pub fn render(&self, root: Option<&str>) -> Result<String, LineageErr> {
         let root_id = self.root_id(root)?;
         let db = |_| LineageErr::Db;
         let mut tree = Vec::new();
@@ -1191,7 +1048,6 @@ impl Prepared {
     /// Writes `top`'s family as nested JSON, kids in their sorted order, and
     /// calls `each` for every agent written. Each agent is written once, which
     /// also ends a walk around a parent loop.
-    #[cfg_attr(not(test), allow(dead_code))]
     fn write_tree<'a>(&'a self, top: &'a Ag, out: &mut Vec<u8>, mut each: impl FnMut(&'a Ag)) -> serde_json::Result<()> {
         let kids_of = |ag: &Ag| self.kids.get(&ag.id).map_or(&[][..], Vec::as_slice);
         let mut written = HashSet::from([top.id.as_str()]);
@@ -1199,8 +1055,7 @@ impl Prepared {
         each(top);
         // Per open agent: its kids, the next kid to try and whether one was written.
         let mut open = vec![(kids_of(top), 0, false)];
-        while let Some((kids, next, wrote)) = open.last_mut() {
-            let kids: &'a [String] = *kids;
+        while let Some(&mut (kids, ref mut next, ref mut wrote)) = open.last_mut() {
             let Some(id) = kids.get(*next) else {
                 out.extend_from_slice(b"]}");
                 open.pop();
@@ -1222,7 +1077,6 @@ impl Prepared {
     }
 
     /// Writes one agent's fields and opens its kids list.
-    #[cfg_attr(not(test), allow(dead_code))]
     fn open_node(&self, ag: &Ag, out: &mut Vec<u8>) -> serde_json::Result<()> {
         open_object(out, &NodeHead {
             id: &ag.id,
@@ -1252,82 +1106,6 @@ impl Prepared {
         })?;
         out.extend_from_slice(b",\"kids\":[");
         Ok(())
-    }
-
-    /// Serializes a selected family with the shared family and attention lists.
-    pub fn render(&self, root: Option<&str>) -> Result<String, LineageErr> {
-        let root_id = self.root_id(root)?;
-        let mut flat = Vec::new();
-        let tree = if let Some(tree) = self.build_out(root_id, &mut HashSet::new()) {
-            tree
-        } else {
-            NodeOut {
-                id: String::new(),
-                thread: None,
-                title: String::new(),
-                provider: String::new(),
-                instance: None,
-                model: None,
-                effort: None,
-                project: None,
-                branch: None,
-                edge: "root",
-                rel: None,
-                own: 0,
-                subtree: 0,
-                turns: 0,
-                unavailable: 0,
-                status: "done",
-                doing: String::new(),
-                failure: None,
-                waiting_kind: None,
-                last_activity: 0,
-                started: None,
-                finished: None,
-                segs: Vec::new(),
-                prs: &[],
-                kids: Vec::new(),
-            }
-        };
-        fn flatten<'a>(n: &'a NodeOut<'a>, out: &mut Vec<&'a NodeOut<'a>>) {
-            out.push(n);
-            for k in &n.kids {
-                flatten(k, out);
-            }
-        }
-        // The response still carries an empty tree when the graph has no roots.
-        if !root_id.is_empty() {
-            flatten(&tree, &mut flat);
-        }
-        let mut prov_map: HashMap<(String, Option<String>), (i64, usize)> = HashMap::new();
-        for n in &flat {
-            let e = prov_map.entry((n.provider.clone(), n.instance.clone())).or_default();
-            e.0 += n.own;
-            e.1 += 1;
-        }
-        let mut providers: Vec<ProviderOut> = prov_map.into_iter()
-            .map(|((provider, instance), (tokens, agents))| ProviderOut { provider, instance, tokens, agents })
-            .collect();
-        providers.sort_by(|a, b| b.tokens.cmp(&a.tokens).then(a.provider.cmp(&b.provider)).then(a.instance.cmp(&b.instance)));
-
-        let totals = Totals {
-            agents: flat.len(),
-            tokens: tree.subtree,
-            live: flat.iter().filter(|n| n.status == "live").count(),
-            waiting: flat.iter().filter(|n| n.status == "waiting").count(),
-            failed: flat.iter().filter(|n| n.status == "failed").count(),
-        };
-        let body = Body {
-            day_start: self.day_start,
-            day_end: self.day_end,
-            roots: &self.roots,
-            root_id,
-            totals,
-            providers,
-            tree,
-            workspace: self.workspace(),
-        };
-        serde_json::to_string(&body).map_err(|_| LineageErr::Db)
     }
 }
 
@@ -2114,13 +1892,241 @@ mod tests {
         assert_eq!(family["attention"][0]["root_id"], "n0");
     }
 
+    /// The recursive walks used before, kept as the reference the iterative
+    /// walks must match. The code is unchanged apart from taking the graph as
+    /// parameters. It needs stack in proportion to a family's depth, so it
+    /// only sees small families.
+    mod recursive {
+        use super::super::*;
+
+        #[derive(Clone, Debug, Serialize)]
+        struct NodeOut<'a> {
+            id: String,
+            /// The T3 thread behind this node, when it has one (built-in subagent
+            /// leaves have none and cannot open a drill-down).
+            thread: Option<String>,
+            title: String,
+            provider: String,
+            instance: Option<String>,
+            model: Option<String>,
+            effort: Option<String>,
+            project: Option<String>,
+            branch: Option<String>,
+            /// lineage, launched, native (built-in subagent) or root.
+            edge: &'static str,
+            rel: Option<String>,
+            own: i64,
+            subtree: i64,
+            turns: i64,
+            unavailable: i64,
+            /// live, waiting, failed or done.
+            status: &'static str,
+            doing: String,
+            failure: Option<&'static str>,
+            waiting_kind: Option<String>,
+            /// The latest known activity in Unix milliseconds, or zero if unavailable.
+            last_activity: i64,
+            started: Option<i64>,
+            finished: Option<i64>,
+            segs: Vec<Seg>,
+            prs: &'a [Pr],
+            kids: Vec<NodeOut<'a>>,
+        }
+
+        #[derive(Serialize)]
+        struct Body<'a> {
+            day_start: i64,
+            day_end: i64,
+            roots: &'a [RootOut],
+            root_id: &'a str,
+            totals: Totals,
+            providers: Vec<ProviderOut>,
+            tree: NodeOut<'a>,
+            #[serde(flatten)]
+            workspace: Workspace<'a>,
+        }
+
+        pub(super) fn sub_of(agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>) -> HashMap<String, i64> {
+            // Subtree sums with a cycle guard: a node already on the stack adds
+            // nothing, so a corrupt loop cannot spin forever.
+            fn subtree(id: &str, agents: &HashMap<String, Ag>, kids: &HashMap<String, Vec<String>>, memo: &mut HashMap<String, i64>, stack: &mut HashSet<String>) -> i64 {
+                if let Some(v) = memo.get(id) {
+                    return *v;
+                }
+                let Some(ag) = agents.get(id) else { return 0 };
+                if !stack.insert(id.to_string()) {
+                    return 0;
+                }
+                let mut total = ag.own;
+                if let Some(ks) = kids.get(id) {
+                    for k in ks {
+                        total += subtree(k, agents, kids, memo, stack);
+                    }
+                }
+                stack.remove(id);
+                memo.insert(id.to_string(), total);
+                total
+            }
+            let mut memo: HashMap<String, i64> = HashMap::new();
+            let mut stack: HashSet<String> = HashSet::new();
+            let mut sub_of: HashMap<String, i64> = HashMap::new();
+            for id in agents.keys() {
+                let v = subtree(id, agents, kids, &mut memo, &mut stack);
+                sub_of.insert(id.clone(), v);
+            }
+            sub_of
+        }
+
+        pub(super) fn count_nodes(id: &str, kids: &HashMap<String, Vec<String>>, seen: &mut HashSet<String>) -> usize {
+            if !seen.insert(id.to_string()) {
+                return 0;
+            }
+            1 + kids.get(id).map(|ks| ks.iter().map(|k| count_nodes(k, kids, seen)).sum::<usize>()).unwrap_or(0)
+        }
+
+        pub(super) fn ancestry<'a>(agents: &'a HashMap<String, Ag>, id: &str) -> Option<(&'a Ag, &'a Ag)> {
+            let mut root = agents.get(id)?;
+            let mut lead = (root.edge == "launched").then_some(root);
+            let mut seen = HashSet::new();
+            while let Some(parent) = root.parent.as_ref().and_then(|id| agents.get(id)) {
+                if !seen.insert(parent.id.as_str()) { return None; }
+                root = parent;
+                if lead.is_none() && root.edge == "launched" { lead = Some(root); }
+            }
+            Some((root, lead.unwrap_or(root)))
+        }
+
+        fn build_out<'p>(
+            p: &'p Prepared,
+            id: &str,
+            stack: &mut HashSet<String>,
+        ) -> Option<NodeOut<'p>> {
+            let ag = p.agents.get(id)?;
+            if !stack.insert(id.to_string()) {
+                return None;
+            }
+            let mut child_outs = Vec::new();
+            if let Some(ks) = p.kids.get(id) {
+                for k in ks {
+                    if let Some(c) = build_out(p, k, stack) {
+                        child_outs.push(c);
+                    }
+                }
+            }
+            stack.remove(id);
+            Some(NodeOut {
+                id: ag.id.clone(),
+                thread: ag.thread.clone(),
+                title: ag.title.clone(),
+                provider: ag.provider.clone(),
+                instance: ag.instance.clone(),
+                model: ag.model.clone(),
+                effort: ag.effort.clone(),
+                project: ag.project.clone(),
+                branch: ag.branch.clone(),
+                edge: ag.edge,
+                rel: ag.rel.clone(),
+                own: ag.own,
+                subtree: p.sub_of.get(id).copied().unwrap_or(ag.own),
+                turns: ag.turns,
+                unavailable: ag.unavailable,
+                status: ag.status,
+                doing: ag.doing.clone(),
+                failure: ag.failure,
+                waiting_kind: ag.waiting_kind.clone(),
+                last_activity: ag.last_activity,
+                started: ag.started,
+                finished: ag.finished,
+                segs: ag.segs.clone(),
+                prs: &ag.prs,
+                kids: child_outs,
+            })
+        }
+
+        pub(super) fn render(p: &Prepared, root: Option<&str>) -> Result<String, LineageErr> {
+            let root_id = p.root_id(root)?;
+            let mut flat = Vec::new();
+            let tree = if let Some(tree) = build_out(p, root_id, &mut HashSet::new()) {
+                tree
+            } else {
+                NodeOut {
+                    id: String::new(),
+                    thread: None,
+                    title: String::new(),
+                    provider: String::new(),
+                    instance: None,
+                    model: None,
+                    effort: None,
+                    project: None,
+                    branch: None,
+                    edge: "root",
+                    rel: None,
+                    own: 0,
+                    subtree: 0,
+                    turns: 0,
+                    unavailable: 0,
+                    status: "done",
+                    doing: String::new(),
+                    failure: None,
+                    waiting_kind: None,
+                    last_activity: 0,
+                    started: None,
+                    finished: None,
+                    segs: Vec::new(),
+                    prs: &[],
+                    kids: Vec::new(),
+                }
+            };
+            fn flatten<'a>(n: &'a NodeOut<'a>, out: &mut Vec<&'a NodeOut<'a>>) {
+                out.push(n);
+                for k in &n.kids {
+                    flatten(k, out);
+                }
+            }
+            // The response still carries an empty tree when the graph has no roots.
+            if !root_id.is_empty() {
+                flatten(&tree, &mut flat);
+            }
+            let mut prov_map: HashMap<(String, Option<String>), (i64, usize)> = HashMap::new();
+            for n in &flat {
+                let e = prov_map.entry((n.provider.clone(), n.instance.clone())).or_default();
+                e.0 += n.own;
+                e.1 += 1;
+            }
+            let mut providers: Vec<ProviderOut> = prov_map.into_iter()
+                .map(|((provider, instance), (tokens, agents))| ProviderOut { provider, instance, tokens, agents })
+                .collect();
+            providers.sort_by(|a, b| b.tokens.cmp(&a.tokens).then(a.provider.cmp(&b.provider)).then(a.instance.cmp(&b.instance)));
+
+            let totals = Totals {
+                agents: flat.len(),
+                tokens: tree.subtree,
+                live: flat.iter().filter(|n| n.status == "live").count(),
+                waiting: flat.iter().filter(|n| n.status == "waiting").count(),
+                failed: flat.iter().filter(|n| n.status == "failed").count(),
+            };
+            let body = Body {
+                day_start: p.day_start,
+                day_end: p.day_end,
+                roots: &p.roots,
+                root_id,
+                totals,
+                providers,
+                tree,
+                workspace: p.workspace(),
+            };
+            serde_json::to_string(&body).map_err(|_| LineageErr::Db)
+        }
+    }
+
     /// A varied workspace: families one to six agents deep, lineage and
     /// launch links, built-in subagents, a parent loop with a branch under it,
     /// a self-launch, unknown links, tied rollups and every agent state.
     fn varied_graph() -> Prepared {
         const H: i64 = MS_PER_HOUR;
         // id, lineage parent, launcher, provider, project
-        let rows: &[(&str, Option<&str>, Option<&str>, &str, Option<&str>)] = &[
+        type Row = (&'static str, Option<&'static str>, Option<&'static str>, &'static str, Option<&'static str>);
+        let rows: &[Row] = &[
             ("one", None, None, "claudeAgent", Some("alpha")),
             ("two", None, None, "codex", Some("alpha")),
             ("two.a", None, Some("two"), "opencode", Some("alpha")),
@@ -2266,24 +2272,210 @@ mod tests {
             assert!(graph.agents.contains_key(id) && !lines.contains_key(id), "{id} is in or under a loop");
         }
 
-        assert_eq!(rollups(&graph.agents, &graph.kids), graph.sub_of);
+        assert_eq!(graph.sub_of, recursive::sub_of(&graph.agents, &graph.kids));
         for root in &graph.roots {
-            assert_eq!(family_size(&root.id, &graph.kids), root.agents, "{}", root.id);
+            assert_eq!(root.agents, recursive::count_nodes(&root.id, &graph.kids, &mut HashSet::new()), "{}", root.id);
         }
         for id in graph.agents.keys() {
             let ids = |(root, lead): (&Ag, &Ag)| (root.id.clone(), lead.id.clone());
-            assert_eq!(lines.get(id.as_str()).copied().map(ids), ancestry(&graph.agents, id).map(ids), "{id}");
+            assert_eq!(lines.get(id.as_str()).copied().map(ids), recursive::ancestry(&graph.agents, id).map(ids), "{id}");
         }
         let mut compared = 0;
         for root in std::iter::once(None).chain(graph.agents.keys().map(|id| Some(id.as_str()))) {
-            let old = graph.render(root).unwrap();
-            assert_eq!(graph.render_iterative(root).unwrap(), old, "{root:?}");
+            let old = recursive::render(&graph, root).unwrap();
+            assert_eq!(graph.render(root).unwrap(), old, "{root:?}");
             compared += old.len();
         }
         assert!(compared > 100_000, "compared {compared} bytes");
-        assert!(matches!(graph.render_iterative(Some("gone")), Err(LineageErr::NotFound)));
+        assert!(matches!(graph.render(Some("gone")), Err(LineageErr::NotFound)));
         let empty = prepared(&HashMap::new(), &HistoryRecords::default(), Vec::new(), Vec::new());
-        assert_eq!(empty.render_iterative(None).unwrap(), empty.render(None).unwrap());
+        assert_eq!(empty.render(None).unwrap(), recursive::render(&empty, None).unwrap());
+    }
+
+    /// A single chain `depth` agents deep, joined by lineage and launch links
+    /// in turn, every agent finished an hour ago.
+    fn chain(depth: usize) -> HashMap<String, ThreadMeta> {
+        (0..depth).map(|i| {
+            let up = i.checked_sub(1).map(|p| format!("n{p}"));
+            let up = up.as_deref();
+            let (id, mut m) = if i % 2 == 0 { meta(&format!("n{i}"), up, None) } else { meta(&format!("n{i}"), None, up) };
+            m.settled = Some(NOW - MS_PER_HOUR);
+            (id, m)
+        }).collect()
+    }
+
+    fn one_token_each(threads: &HashMap<String, ThreadMeta>) -> HistoryRecords {
+        HistoryRecords {
+            tokens: threads.keys().map(|id| (id.clone(), LineageUsage { total: 1, today: 1, ..Default::default() })).collect(),
+            ..Default::default()
+        }
+    }
+
+    /// Runs `work` on a thread with the stack of an HTTP connection thread.
+    fn on_connection_stack<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+        std::thread::Builder::new().stack_size(crate::http::CONN_STACK).spawn(work).unwrap().join().unwrap()
+    }
+
+    /// How deeply a JSON document nests, checked without recursion: serde_json
+    /// refuses documents over 128 levels deep. Brackets must pair up.
+    fn nesting(json: &str) -> usize {
+        let mut open = Vec::new();
+        let (mut deepest, mut in_string, mut escaped) = (0, false, false);
+        for byte in json.bytes() {
+            if in_string {
+                if escaped {
+                    escaped = false;
+                } else if byte == b'\\' {
+                    escaped = true;
+                } else if byte == b'"' {
+                    in_string = false;
+                }
+                continue;
+            }
+            match byte {
+                b'"' => in_string = true,
+                b'{' => open.push(b'}'),
+                b'[' => open.push(b']'),
+                b'}' | b']' => assert_eq!(open.pop(), Some(byte), "brackets pair up"),
+                _ => {}
+            }
+            deepest = deepest.max(open.len());
+        }
+        assert!(open.is_empty() && !in_string, "the document is complete");
+        deepest
+    }
+
+    #[test]
+    fn a_ten_thousand_deep_chain_prepares_and_renders_on_a_connection_stack() {
+        const DEPTH: usize = 10_000;
+        let deepest = format!("n{}", DEPTH - 1);
+        let ask = Waiting { thread: deepest.clone(), kind: "approval".into(), since: NOW - 1_000 };
+        let [family, half, summary, prs, board] = on_connection_stack(move || {
+            let mut threads = chain(DEPTH);
+            threads.get_mut(&ask.thread).unwrap().prs =
+                vec![Pr { n: 7, repo: "o/r".into(), state: Some("open".into()), ..Default::default() }];
+            let graph = prepared(&threads, &one_token_each(&threads), vec![running("n5000")], vec![ask]);
+            let cache = crate::lineage_cache::LineageCache::new(graph);
+            // The cache and its graph are dropped on this thread too.
+            [cache.render(None), cache.render(Some("n5000")), cache.summary(), cache.prs(), cache.board()]
+                .map(|body| body.unwrap().to_string())
+        });
+
+        // Each agent opens an object and a kids list inside its parent's list,
+        // and the deepest agent's pull request adds a list and an object.
+        assert_eq!(nesting(&family), 2 * DEPTH + 2);
+        assert_eq!(family.matches("\"kids\":[").count(), DEPTH);
+        assert!(family.contains("\"root_id\":\"n0\",\"totals\":{\"agents\":10000,\"tokens\":10000,\"live\":1,\"waiting\":1,\"failed\":0}"));
+        assert_eq!(nesting(&half), DEPTH + 2);
+        assert!(half.contains("\"root_id\":\"n5000\",\"totals\":{\"agents\":5000,\"tokens\":5000,"));
+
+        let summary = json(Ok(summary));
+        let attention = summary["attention"].as_array().unwrap();
+        assert_eq!((attention[0]["id"].as_str(), attention[0]["root_id"].as_str()), (Some(deepest.as_str()), Some("n0")));
+        assert_eq!(attention[0]["path"].as_array().unwrap().len(), DEPTH - 1);
+        assert_eq!(attention[1]["path"].as_array().unwrap().len(), 5_000);
+        let prs = json(Ok(prs));
+        assert_eq!(prs["prs"][0]["root_id"], "n0");
+        assert_eq!(prs["open_prs"], serde_json::json!({ deepest.as_str(): 1 }));
+        let board = json(Ok(board));
+        let cards = board["cards"].as_array().unwrap();
+        assert_eq!(cards.len(), DEPTH);
+        assert!(cards.iter().all(|card| card["root_id"] == "n0"));
+        let card = cards.iter().find(|card| card["id"] == "n9998").unwrap();
+        assert_eq!((card["status"].as_str(), card["lead"].as_str()), (Some("done"), Some("n9997")));
+    }
+
+    #[test]
+    fn a_ten_thousand_agent_loop_terminates_on_a_connection_stack() {
+        const LOOP: usize = 10_000;
+        let [default, looped, entered, summary, prs, board] = on_connection_stack(|| {
+            // The first agent of the chain is launched by the last, closing the
+            // loop. A branch hangs under it, and one family stays outside.
+            let mut threads = chain(LOOP);
+            threads.get_mut("n0").unwrap().launcher = Some(format!("n{}", LOOP - 1));
+            threads.extend([meta("branch", Some("n5000"), None), meta("solo", None, None)]);
+            threads.get_mut("n42").unwrap().prs =
+                vec![Pr { n: 9, repo: "o/r".into(), state: Some("open".into()), ..Default::default() }];
+            let graph = prepared(&threads, &one_token_each(&threads), vec![running("n42")], Vec::new());
+            [graph.render(None), graph.render(Some("n0")), graph.render(Some("n7000")), graph.render_summary(), graph.render_prs(), graph.render_board()]
+                .map(Result::unwrap)
+        });
+        let default = json(Ok(default));
+        assert_eq!(default["root_id"], "solo");
+        assert_eq!(default["roots"].as_array().unwrap().len(), 1);
+        // From any member, the walk covers the loop and its branch once each.
+        for body in [&looped, &entered] {
+            assert!(body.contains("\"totals\":{\"agents\":10001,"));
+            assert_eq!(body.matches("\"kids\":[").count(), LOOP + 1);
+            assert_eq!(nesting(body), 2 * LOOP + 1);
+        }
+        assert!(json(Ok(summary))["attention"].as_array().unwrap().is_empty());
+        let prs = json(Ok(prs));
+        assert!(prs["prs"][0]["root_id"].is_null());
+        assert_eq!(prs["open_prs"], serde_json::json!({}));
+        assert!(json(Ok(board))["cards"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_two_thousand_wide_family_prepares_and_renders_quickly() {
+        const NODES: usize = 2_000;
+        // One lead with 1,999 direct helpers, joined by lineage and launch links in turn.
+        let threads: HashMap<_, _> = (0..NODES).map(|i| {
+            let up = (i > 0).then_some("n0");
+            if i % 2 == 0 { meta(&format!("n{i}"), up, None) } else { meta(&format!("n{i}"), None, up) }
+        }).collect();
+        let records = one_token_each(&threads);
+        let started = Instant::now();
+        let graph = prepared(&threads, &records, vec![running("n1999")], Vec::new());
+        let [family, summary, board] = [graph.render(None), graph.render_summary(), graph.render_board()].map(Result::unwrap);
+        let elapsed = started.elapsed();
+        // The same generous bound as the two-thousand-node family above.
+        assert!(elapsed < Duration::from_secs(10), "preparing and rendering took {elapsed:?}");
+        let family = json(Ok(family));
+        assert_eq!(family["totals"]["agents"], NODES);
+        assert_eq!(family["tree"]["kids"].as_array().unwrap().len(), NODES - 1);
+        assert_eq!(json(Ok(summary))["attention"][0]["path"].as_array().unwrap().len(), 1);
+        assert_eq!(json(Ok(board))["cards"][0]["id"], "n1999");
+    }
+
+    #[test]
+    fn a_ten_thousand_deep_chain_is_served_by_connection_threads() {
+        use std::io::{Read, Write};
+        const DEPTH: usize = 10_000;
+        let threads = chain(DEPTH);
+        let records = one_token_each(&threads);
+        let hub = crate::hub::Hub::new();
+        hub.set_lineage(Some(crate::lineage_cache::LineageCache::new(prepared(&threads, &records, Vec::new(), Vec::new()))));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = Arc::new(crate::http::Server {
+            hub,
+            shared: Arc::new(Mutex::new(Shared::new(0))),
+            t3_db: std::path::PathBuf::new(),
+            ui: crate::http::Ui::Embedded(""),
+            assets: &[],
+            port,
+            extra_hosts: Vec::new(),
+        });
+        std::thread::spawn(move || server.run(listener));
+        // A second graph renders the expected bodies here; the served ones
+        // are rendered on the server's connection threads.
+        let expected = prepared(&threads, &records, Vec::new(), Vec::new());
+        for (query, body) in [
+            ("", expected.render(None)),
+            ("?root=n5000", expected.render(Some("n5000"))),
+            ("?summary=1", expected.render_summary()),
+            ("?prs=1", expected.render_prs()),
+            ("?board=1", expected.render_board()),
+        ] {
+            let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(stream, "GET /api/lineage{query} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").unwrap();
+            let mut response = String::new();
+            stream.read_to_string(&mut response).unwrap();
+            let (head, served) = response.split_once("\r\n\r\n").unwrap();
+            assert!(head.starts_with("HTTP/1.1 200"), "{query}: {head}");
+            assert!(served == body.unwrap(), "{query}: the served body differs");
+        }
     }
 
     #[test]
