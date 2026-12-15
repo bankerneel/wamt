@@ -364,15 +364,21 @@ def make_projects():
 def make_feed():
     kinds = ["run_start", "run_end", "tools", "waiting", "pr", "sub_start",
              "sub_end", "handoff", "thread_new", "settled"]
-    titles = ["Refactor auth middleware", "Add billing webhooks",
-              "Fix flaky e2e tests", "Tune cache headers", "Write launch notes",
-              "Migrate to Postgres 16"]
+    # Each title keeps the thread id it has in the lineage fixture, so a Recent
+    # name opens the same agent in Agents.
+    threads = {"Refactor auth middleware": DEMO_THREAD,
+               "Add billing webhooks": "thread:acme-api:billing-webhooks",
+               "Fix flaky e2e tests": "thread:acme-web:flaky-e2e",
+               "Tune cache headers": "thread:acme-web:cache-headers",
+               "Write launch notes": "thread:docs-site:launch-notes",
+               "Migrate to Postgres 16": "thread:infra:postgres-16"}
+    titles = list(threads)
     out = []
     for i in range(64):
         k = kinds[i % len(kinds)]
         title = titles[i % len(titles)]
         item = {"id": "demo:feed:%03d" % i, "ts": NOW - i * rng.randint(2, 9) * MIN,
-                "k": k, "th": "thread:acme:%02d" % (i % 6), "tt": title,
+                "k": k, "th": threads[title], "tt": title,
                 "up": "Acme release train 2.4", "dur": rng.randint(20_000, 900_000),
                 "tools": [["Bash", rng.randint(1, 12)], ["Read", rng.randint(1, 9)],
                           ["Edit", rng.randint(1, 6)]],

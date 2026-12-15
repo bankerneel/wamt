@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 
 let origin = 'http://127.0.0.1:17317';
 const lineagePath = '/assets/demo/lineage.json';
+const demoStatePath = '/assets/demo/state.json';
 const sizes = [[1440, 900], [1280, 800], [390, 844]];
 const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage', prs: '#prsPage', board: '#boardPage' };
 const agentRows = '#agentList [data-agent-row]';
@@ -145,9 +146,16 @@ async function run(cdp, outputDir) {
   let intercepted = 0;
   let interceptionError;
   let context = '';
+  // While set, the first data requests wait, so the loading state can be read.
+  let holdData = false;
+  const heldRequests = [];
 
   cdp.events.set('Fetch.requestPaused', ({ requestId, request }) => {
     const url = new URL(request.url);
+    if (holdData && url.origin === origin && [demoStatePath, lineagePath].includes(url.pathname)) {
+      heldRequests.push(requestId);
+      return;
+    }
     let body;
     let responseCode = 200;
     if (url.origin === origin) {
@@ -176,7 +184,7 @@ async function run(cdp, outputDir) {
   await send('Page.enable');
   await send('Network.enable');
   await send('Network.setCacheDisabled', { cacheDisabled: true });
-  await send('Fetch.enable', { patterns: [lineagePath, '/api/lineage', '/api/state'].map((path) =>
+  await send('Fetch.enable', { patterns: [demoStatePath, lineagePath, '/api/lineage', '/api/state'].map((path) =>
     ({ urlPattern: `${origin}${path}*` })) });
   await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'granted', origin });
 
@@ -386,6 +394,14 @@ async function run(cdp, outputDir) {
     for (const type of ['rawKeyDown', 'keyUp']) {
       await send('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode, modifiers });
     }
+  }
+
+  // A key that types a character, so the browser activates a focused button with it.
+  async function press(name) {
+    const keys = { Enter: ['Enter', 13, '\r'], Space: [' ', 32, ' '] };
+    const [keyName, windowsVirtualKeyCode, text] = keys[name];
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: keyName, code: name, windowsVirtualKeyCode, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code: name, windowsVirtualKeyCode });
   }
 
   async function search(query, matches) {
@@ -624,6 +640,92 @@ async function run(cdp, outputDir) {
     }
   });
 
+  await check('Needs-you menu opens with mouse and keyboard and closes with Escape, Tab and outside clicks', async () => {
+    const sample = demo.attention.find((node) => node.status === 'waiting');
+    const first = { ...sample, id: 'fixture-menu', title: 'Menu request', waiting_kind: 'approval', since: demo.now - 20_000 };
+    const second = { ...sample, id: 'fixture-other', title: 'Other request', waiting_kind: 'question', since: demo.now - 10_000 };
+    fixture = encode({ ...demo, attention: [first, second] });
+    try {
+      for (const viewport of [sizes[0], sizes[2]]) {
+        await size(...viewport);
+        await load('demo');
+        const card = '#attentionTickets .attention-card[data-attention-id="fixture-menu"]';
+        const trigger = `${card} .attention-more`;
+        const item = `${card} [role="menuitem"]`;
+        const dismiss = `${card} [data-dismiss-attention="fixture-menu"]`;
+        await waitVisible(trigger);
+        const shape = await dom((sel, cardSel) => {
+          const button = q(sel);
+          const menu = document.getElementById(button.getAttribute('aria-controls'));
+          const open = q(`${cardSel} .attention-open`).getBoundingClientRect();
+          const box = button.getBoundingClientRect();
+          return { popup: button.getAttribute('aria-haspopup'), expanded: button.getAttribute('aria-expanded'),
+            role: menu?.getAttribute('role'), inCard: !!menu?.closest(cardSel), position: menu && getComputedStyle(menu).position,
+            name: button.getAttribute('aria-label'), width: box.width, height: box.height, openHeight: open.height };
+        }, trigger, card);
+        assert.deepEqual([shape.popup, shape.expanded, shape.role, shape.inCard, shape.position],
+          ['menu', 'false', 'menu', true, 'absolute'], 'The more button controls an absolutely positioned menu');
+        assert.equal(shape.name, 'More actions for Menu request');
+        assert.ok(shape.width >= 32 && shape.height >= 32 && shape.openHeight >= 32, 'Menu and Open in T3 targets are at least 32px');
+        const focusedItem = () => dom((sel) => document.activeElement?.matches(sel) ? document.activeElement.textContent.trim() : null, item);
+        const isOpen = async () => await visible(dismiss) && (await attr(trigger, 'aria-expanded')) === 'true';
+        const isClosed = async () => !(await visible(dismiss)) && (await attr(trigger, 'aria-expanded')) === 'false';
+        const triggerFocused = () => dom((sel) => document.activeElement === q(sel), trigger);
+
+        await click(trigger, isOpen, 'a mouse click opens the menu');
+        assert.match(await focusedItem() || '', /^Show in Agents/, 'Opening moves focus to the first item');
+        assert.ok(await dom((sel) => {
+          const rect = q(sel).getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return q(sel).contains(hit);
+        }, dismiss), 'Dismiss is on top and not clipped');
+        await key('Escape', 27);
+        await until(isClosed, 'Escape closes the menu');
+        assert.ok(await triggerFocused(), 'Escape returns focus to the more button');
+
+        await press('Enter');
+        await until(isOpen, 'Enter opens the menu');
+        assert.match(await focusedItem() || '', /^Show in Agents/);
+        await key('ArrowDown', 40);
+        assert.match(await focusedItem() || '', /^Dismiss/, 'ArrowDown moves to Dismiss');
+        await key('ArrowDown', 40);
+        assert.match(await focusedItem() || '', /^Show in Agents/, 'ArrowDown wraps to the first item');
+        await key('End', 35);
+        assert.match(await focusedItem() || '', /^Dismiss/, 'End moves to the last item');
+        await key('Home', 36);
+        assert.match(await focusedItem() || '', /^Show in Agents/, 'Home moves to the first item');
+        await key('Escape', 27);
+        await until(isClosed, 'Escape closes the keyboard menu');
+        assert.ok(await triggerFocused());
+
+        await press('Space');
+        await until(isOpen, 'Space opens the menu');
+        await key('Escape', 27);
+        await until(isClosed, 'Escape closes the menu again');
+        await key('ArrowUp', 38);
+        await until(isOpen, 'ArrowUp on the more button opens the menu');
+        assert.match(await focusedItem() || '', /^Dismiss/, 'ArrowUp opens on the last item');
+        await key('Tab', 9);
+        await until(isClosed, 'Tab closes the menu');
+        assert.ok(!(await dom((sel) => q(sel).contains(document.activeElement), `${card} .attention-pop`)), 'Tab leaves the menu');
+
+        await click(trigger, isOpen, 'the menu opens for an outside click');
+        await click('#attentionTitle', isClosed, 'a click outside closes the menu');
+        // Side by side, the other card's button stays clear of the open menu.
+        if (viewport === sizes[0]) {
+          await click(trigger, isOpen, 'the menu opens for another card');
+          const other = '#attentionTickets .attention-card[data-attention-id="fixture-other"] .attention-more';
+          await click(other, async () => await isClosed() && (await attr(other, 'aria-expanded')) === 'true',
+            'opening a second menu closes the first');
+          await key('Escape', 27);
+          await until(async () => (await attr(other, 'aria-expanded')) === 'false', 'the second menu closes');
+        }
+      }
+    } finally {
+      fixture = undefined;
+    }
+  });
+
   await check('Dismissed attention persists until the request state changes', async () => {
     const sample = demo.attention.find((node) => node.status === 'waiting');
     const waiting = { ...sample, id: 'fixture-dismiss', title: 'Dismiss this request', waiting_kind: 'approval', since: demo.now - 10_000 };
@@ -636,17 +738,17 @@ async function run(cdp, outputDir) {
       await waitVisible(ticket);
       assert.equal(await text('#topAttention b'), '1');
       const dismiss = '#attentionTickets [data-dismiss-attention="fixture-dismiss"]';
-      await click('#attentionTickets .attention-menu summary', () => visible(dismiss), 'attention menu exposes Dismiss');
+      await click('#attentionTickets .attention-more', () => visible(dismiss), 'attention menu exposes Dismiss');
       assert.equal(await dom(() => {
-        const menu = q('.attention-menu');
-        const control = menu.querySelector('summary');
-        const previous = menu.parentElement.querySelector('time').textContent;
-        control.focus();
+        const control = q('.attention-more');
+        const menu = q('.attention-pop');
+        const item = document.activeElement;
+        const previous = q('.attention-card time').textContent;
         S.skew += 600_000;
         try { drawNow(); }
         finally { S.skew -= 600_000; }
-        return menu.open && menu.isConnected && document.activeElement === control &&
-          menu.parentElement.querySelector('time').textContent !== previous;
+        return !menu.hidden && menu.isConnected && control.getAttribute('aria-expanded') === 'true' &&
+          menu.contains(item) && document.activeElement === item && q('.attention-card time').textContent !== previous;
       }), true, 'Updating the ticket time preserves its open menu and focus');
       await click(dismiss, async () => !(await visible(ticket)) && await text('#topAttention b') === '0',
         'the dismissed request and summary count update');
@@ -663,6 +765,160 @@ async function run(cdp, outputDir) {
     } finally {
       fixture = undefined;
     }
+  });
+
+  await check('Needs-you cards name each kind and keep Open in T3 visible with its reason', async () => {
+    await size(...sizes[0]);
+    await load('demo');
+    if (await visible('#attentionMore')) {
+      await click('#attentionMore', async () => (await attr('#attentionMore', 'aria-expanded')) === 'true', 'every request shows');
+    }
+    const cards = await dom(() => all('#attentionTickets .attention-card').filter(visible).map((card) => {
+      const open = card.querySelector('.attention-open');
+      return {
+        kind: card.dataset.kind, chip: card.querySelector('.attention-kind')?.textContent.trim(),
+        icon: !!card.querySelector('.attention-kind svg'), open: open?.textContent.trim(), tag: open?.tagName,
+        disabled: open?.getAttribute('aria-disabled'), shown: visible(open),
+        reason: document.getElementById(open?.getAttribute('aria-describedby'))?.textContent.trim(),
+      };
+    }));
+    assert.equal(String(cards.length), await text('#topAttention b'), 'The header counts every card');
+    assert.deepEqual([...new Set(cards.map((card) => card.kind))].sort(), ['approval', 'error', 'question']);
+    const labels = { question: 'Question', approval: 'Approval', error: 'Error' };
+    for (const card of cards) {
+      assert.equal(card.chip, labels[card.kind]);
+      assert.ok(card.icon, `${card.kind} has an icon`);
+      assert.deepEqual([card.open, card.tag, card.disabled, card.shown], ['Open in T3', 'BUTTON', 'true', true],
+        'Demo keeps a visible, disabled Open in T3');
+      assert.equal(card.reason, 'Demo data has no real T3 threads to open.');
+    }
+    const kinds = cards.map((card) => card.kind);
+    assert.ok(kinds.lastIndexOf('question') < kinds.indexOf('error') && kinds.indexOf('approval') < kinds.indexOf('error'),
+      'Requests come before errors');
+    const disabled = '#attentionTickets .attention-card[data-kind="error"] .attention-open';
+    const tipShown = () => dom((sel) => getComputedStyle(q(sel).nextElementSibling).visibility === 'visible', disabled);
+    assert.ok(!(await tipShown()), 'The reason starts hidden');
+    const before = await evaluate('location.hash');
+    await click(disabled, async () => (await tipShown()) && (await evaluate('location.hash')) === before,
+      'hovering and clicking the disabled button shows its reason and goes nowhere');
+    await key('Escape', 27);
+    assert.ok(!(await tipShown()), 'Escape hides the reason');
+
+    const environment = 'check-control-room-environment';
+    const waiting = demo.attention.find((node) => node.status === 'waiting' && node.thread);
+    const failed = demo.attention.find((node) => node.status === 'failed' && node.thread);
+    const helper = demo.attention.find((node) => node.status === 'failed' && !node.thread);
+    snapshotFixture = {
+      state: encode({ ...state, live: { ...state.live, health: { ...state.live.health, t3_environment: environment } } }),
+      lineage: encode({ ...demo, attention: [waiting, failed, helper] }),
+    };
+    try {
+      await load('real');
+      const link = (id) => `#attentionTickets .attention-card[data-attention-id="${id}"] a.attention-open`;
+      const href = (thread) => `t3code://threads/${environment}/${encodeURIComponent(thread)}`;
+      await waitVisible(link(waiting.id));
+      assert.equal(await attr(link(waiting.id), 'href'), href(waiting.thread));
+      assert.equal(await attr(link(waiting.id), 'title'), 'Open this thread in T3 to answer');
+      assert.equal(await attr(link(failed.id), 'href'), href(failed.thread));
+      assert.equal(await attr(link(failed.id), 'title'), 'Open this thread in T3 to retry');
+      const parent = await dom((id) => ROOM.summary.attention.find((node) => node.id === id).path.at(-1), helper.id);
+      assert.equal(await attr(link(helper.id), 'href'), href(parent.thread || parent.id), 'A helper without a thread opens its parent');
+      assert.equal(await attr(link(helper.id), 'title'), `Open the parent thread, ${parent.title}, in T3 to retry`);
+      await dom(() => document.addEventListener('click', (event) => {
+        const anchor = event.target.closest('a[href^="t3code://"]');
+        if (!anchor) return;
+        event.preventDefault();
+        document.body.dataset.checkedTicketHref = anchor.getAttribute('href');
+      }, true));
+      await click(link(failed.id), async () => (await attr('body', 'data-checked-ticket-href')) === href(failed.thread),
+        'Open in T3 on an error targets its thread');
+    } finally {
+      snapshotFixture = undefined;
+    }
+  });
+
+  await check('Recent names open the agent in Agents', async () => {
+    await size(...sizes[0]);
+    await load('demo');
+    assert.equal(await attr('#feed', 'tabindex'), '-1', 'The Recent list itself is not a tab stop');
+    const link = '#feed a.feed-agent';
+    await until(() => count(link), 'Recent agent links');
+    const target = await dom((sel) => ({ name: q(sel).title, href: q(sel).getAttribute('href') }), link);
+    const query = new URLSearchParams(target.href.split('?')[1]);
+    assert.ok(target.href.startsWith('#/agents?') && query.get('family') && query.get('agent'));
+    await click(link, async () => (await text('#agentSelectedTitle')) === target.name, 'a Recent name selects that agent');
+    await routeIs('agents');
+    await backTo('');
+    assert.ok(await dom(() => document.activeElement?.matches('#feed a.feed-agent')), 'Back returns focus to the Recent name');
+  });
+
+  await check('Phone Now scrolls once and keeps an icon Notify button', async () => {
+    for (const width of [390, 420]) {
+      await size(width, 844);
+      await load('demo');
+      if (await visible('#attentionMore')) {
+        await click('#attentionMore', async () => (await attr('#attentionMore', 'aria-expanded')) === 'true', 'every request shows');
+      }
+      const nested = await dom(() => all('#nowPage *').filter(visible).filter((el) =>
+        /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).map((el) => el.id || el.className));
+      assert.deepEqual(nested, [], `Nothing inside Now scrolls on its own at ${width}px`);
+      assert.ok(await dom(() => q('#nowPage').scrollHeight > q('#nowPage').clientHeight), 'The page itself scrolls');
+      const rows = () => count('#feed > li');
+      assert.equal(await rows(), 12, 'Recent shows twelve rows on a phone');
+      await click('#feedMore', async () => (await rows()) > 12 && (await attr('#feedMore', 'aria-expanded')) === 'true',
+        'Show more reveals the rest of Recent');
+      await click('#feedMore', async () => (await rows()) === 12, 'Show fewer returns to twelve rows');
+      const notify = await dom(() => {
+        const button = q('#notifyBtn');
+        const box = button.getBoundingClientRect();
+        return { shown: visible(button), name: button.textContent.trim(), labelWidth: button.querySelector('.notify-label').getBoundingClientRect().width,
+          width: box.width, height: box.height, inside: box.right <= innerWidth };
+      });
+      assert.deepEqual([notify.shown, notify.name, notify.inside], [true, 'Notify me', true]);
+      assert.ok(notify.labelWidth <= 1 && notify.width >= 30 && notify.height >= 30, 'Notify is an icon with a hidden name');
+      await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'denied', origin });
+      try {
+        await click('#notifyBtn', () => visible('#notifyNote'), 'a refused permission shows a message');
+        assert.match(await text('#notifyNote'), /^Notifications are blocked/);
+        assert.equal(await attr('#notifyBtn', 'aria-pressed'), 'false');
+        assert.ok(await dom(() => {
+          const box = q('#notifyNote').getBoundingClientRect();
+          return box.left >= 0 && box.right <= innerWidth;
+        }), 'The message fits the phone width');
+        await click('#notifyNoteClose', async () => !(await visible('#notifyNote')), 'the message closes');
+      } finally {
+        await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'granted', origin });
+      }
+      await click('#notifyBtn', async () => (await attr('#notifyBtn', 'aria-pressed')) === 'true', 'phone notifications enabled');
+      assert.equal(await text('#notifyBtn'), 'Notifying');
+      await click('#notifyBtn', async () => (await attr('#notifyBtn', 'aria-pressed')) === 'false', 'phone notifications disabled');
+    }
+  });
+
+  await check('Now paints placeholders until the first data arrives', async () => {
+    await size(...sizes[0]);
+    holdData = true;
+    try {
+      await send('Page.navigate', { url: 'about:blank' });
+      await send('Page.navigate', { url: `${origin}/?demo` });
+      await until(async () => {
+        try { return await evaluate('document.readyState === "complete"'); }
+        catch { return false; }
+      }, 'the document with its data held');
+      assert.equal(await attr('#roomTop', 'data-loading'), '', 'The header totals start as placeholders');
+      assert.equal(await count('#attentionTickets .attention-skel'), 2);
+      assert.equal(await count('#runningProjects .work-skel'), 3);
+      assert.ok(await count('#feed .feed-skel') > 0);
+      assert.equal(await text('#attentionEmpty'), 'Checking for requests');
+      assert.ok(await dom(() => q('#attentionEmpty').getBoundingClientRect().width <= 1), 'The loading words are for screen readers');
+    } finally {
+      holdData = false;
+      for (const requestId of heldRequests.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {});
+    }
+    await until(async () => (await text('#topTokens b')) !== '-', 'the held data');
+    await until(async () => (await text('#attentionEmpty')) !== 'Checking for requests', 'Now data');
+    assert.equal(await attr('#roomTop', 'data-loading'), null);
+    assert.equal(await count('#nowPage .skel, #roomTop .skel'), 0, 'Every placeholder is replaced');
   });
 
   await check('Quiet rail starts collapsed and each distinct lead appears once per project', async () => {
@@ -746,21 +1002,21 @@ async function run(cdp, outputDir) {
     await click('#attentionMore', async () => (await expanded()) === 'false' && (await tickets()) === collapsed,
       'attention tickets collapse');
     const fourth = '#attentionTickets .attention-card:nth-child(4)';
-    await click(`${fourth} summary`, () => visible(`${fourth} button`), 'open the last visible ticket menu');
+    await click(`${fourth} .attention-more`, () => visible(`${fourth} [data-dismiss-attention]`), 'open the last visible ticket menu');
     assert.equal(await dom((selector) => {
-      const button = q(`${selector} button`);
-      const menu = button.closest('details');
+      const button = q(`${selector} [data-dismiss-attention]`);
+      const menu = button.closest('.attention-pop');
       const original = ROOM.summary.attention;
       const waiting = original.find((item) => item.status === 'waiting');
       button.focus();
       try {
         ROOM.summary.attention = [{ ...waiting, id: 'earlier-wait', since: 1 }, ...original];
         drawShell();
-        return menu.open && menu.isConnected && document.activeElement === button && ROOM.queueOpen;
+        return !menu.hidden && menu.isConnected && document.activeElement === button && ROOM.queueOpen;
       } finally {
         ROOM.summary.attention = original;
         ROOM.queueOpen = false;
-        menu.open = false;
+        closeAttentionMenu(false);
         drawShell();
       }
     }, fourth), true, 'A new request expands the queue to preserve the focused ticket action');
@@ -879,8 +1135,7 @@ async function run(cdp, outputDir) {
   await check('Open in T3 links target the installed thread route', async () => {
     await size(...sizes[0]);
     await load('real');
-    const pending = '.attention-menu:has(a[href^="t3code://"]) summary';
-    const selector = '.attention-menu[open] a[href^="t3code://"]';
+    const pending = '#attentionTickets a.attention-open[href^="t3code://"]';
     await evaluate(`document.addEventListener('click', (event) => {
       const link = event.target.closest('a[href^="t3code://"]');
       if (!link) return;
@@ -889,10 +1144,7 @@ async function run(cdp, outputDir) {
     }, true)`);
     const validate = async () => /^t3code:\/\/threads\/[^/]+\/[^/?#]+$/.test(
       await attr('body', 'data-checked-protocol'));
-    if (await visible(pending)) {
-      await click(pending, () => visible(selector), 'ticket menu exposes Open in T3');
-      await click(selector, validate, 'ticket targets the installed thread route');
-    }
+    if (await visible(pending)) await click(pending, validate, 'ticket targets the installed thread route');
     await openRoute('agents', () => agentsReady('real'));
     await openAgent();
     const link = '#agentDetail a[href^="t3code://"]';

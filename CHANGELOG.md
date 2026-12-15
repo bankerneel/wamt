@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
+- Now: each Needs you card names its kind (question, approval or error) with an icon, shows a labelled Open in T3 button (disabled with its reason when no link exists) and keeps Dismiss in a keyboard menu. Recent names open the agent in Agents, phones scroll the page once and keep an icon Notify button, a refused notification permission says so, and the first paint shows placeholders instead of empty panels.
 
 ## 0.1.2 (16 Dec 2026)
 
