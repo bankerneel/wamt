@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
+
 ## 0.1.2 (16 Dec 2026)
 
 - Windows installer: the release copy of `install.ps1` no longer stops with "No version given", so the README one-line install works again.
