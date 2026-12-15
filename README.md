@@ -19,6 +19,7 @@
 A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves five dashboard views and the data stays on your machine.
 
 Open it at <http://127.0.0.1:7317> once it is running.
+New to WAMT? Read the [user guide](docs/guide.md).
 
 ## Screenshots
 
