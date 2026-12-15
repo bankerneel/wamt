@@ -67,6 +67,45 @@ pub struct TailCache {
 /// way to attribute days 4 to 7, so those days are read once again.
 pub const CACHE_VERSION: u32 = 7;
 
+/// Whether a transcripts folder can be read. Health reports it, so a wrong
+/// or missing folder no longer looks like a fresh install with no sessions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RootState {
+    #[default]
+    Ok,
+    Missing,
+    NotDir,
+    Unreadable,
+}
+
+impl RootState {
+    pub fn check(root: &Path) -> RootState {
+        match fs::metadata(root) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => RootState::Missing,
+            Err(_) => RootState::Unreadable,
+            Ok(m) if !m.is_dir() => RootState::NotDir,
+            Ok(_) => match fs::read_dir(root) {
+                Ok(_) => RootState::Ok,
+                Err(_) => RootState::Unreadable,
+            },
+        }
+    }
+
+    pub fn is_ok(self) -> bool {
+        self == RootState::Ok
+    }
+
+    /// A short reason for the health payload (never the path).
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            RootState::Ok => None,
+            RootState::Missing => Some("missing"),
+            RootState::NotDir => Some("not a folder"),
+            RootState::Unreadable => Some("unreadable"),
+        }
+    }
+}
+
 #[derive(Default, Clone, Debug, Serialize)]
 pub struct TailStats {
     pub files: usize,
@@ -104,6 +143,9 @@ pub struct Tailer {
     quiet_before: i64,
     /// Files last written before this are left out of the cache (0 = keep all).
     keep_from: i64,
+    /// Folders the last full listing could not read: how many, and the first
+    /// one with its error (for the log, which may name paths).
+    pub list_error: Option<(usize, String)>,
 }
 
 /// What a path is, judged from where it sits under the root.
@@ -250,6 +292,7 @@ impl Tailer {
             dirs: HashMap::new(),
             quiet_before: 0,
             keep_from: 0,
+            list_error: None,
         }
     }
 
@@ -303,8 +346,8 @@ impl Tailer {
 
     /// Session transcripts in one project folder, plus the agent transcripts
     /// of its sessions. Records every folder visited with its mtime.
-    fn list_project(dir: &Path, files: &mut Vec<PathBuf>, dirs: &mut Vec<(PathBuf, i64)>) {
-        let Ok(entries) = fs::read_dir(dir) else { return };
+    fn list_project(dir: &Path, files: &mut Vec<PathBuf>, dirs: &mut Vec<(PathBuf, i64)>) -> std::io::Result<()> {
+        let entries = fs::read_dir(dir)?;
         if let Ok(m) = fs::metadata(dir) {
             dirs.push((dir.to_path_buf(), mtime_ms(&m)));
         }
@@ -321,21 +364,29 @@ impl Tailer {
                 }
             }
         }
+        Ok(())
     }
 
     fn list_files(&mut self) -> Vec<PathBuf> {
         let mut out = Vec::new();
         let mut dirs = Vec::new();
+        let mut failed: Vec<(PathBuf, std::io::Error)> = Vec::new();
         if let Ok(m) = fs::metadata(&self.root) {
             dirs.push((self.root.clone(), mtime_ms(&m)));
         }
-        if let Ok(projects) = fs::read_dir(&self.root) {
-            for p in projects.flatten() {
-                if p.file_type().is_ok_and(|ft| ft.is_dir()) {
-                    Self::list_project(&p.path(), &mut out, &mut dirs);
+        match fs::read_dir(&self.root) {
+            Ok(projects) => {
+                for p in projects.flatten() {
+                    if p.file_type().is_ok_and(|ft| ft.is_dir()) {
+                        if let Err(e) = Self::list_project(&p.path(), &mut out, &mut dirs) {
+                            failed.push((p.path(), e));
+                        }
+                    }
                 }
             }
+            Err(e) => failed.push((self.root.clone(), e)),
         }
+        self.list_error = failed.first().map(|(p, e)| (failed.len(), format!("{}: {e}", p.display())));
         self.dirs = dirs.into_iter().collect();
         out
     }
@@ -364,7 +415,9 @@ impl Tailer {
                 }
                 Self::list_subagents(&dir, &mut files);
             } else {
-                Self::list_project(&dir, &mut files, &mut dirs);
+                // A folder that cannot be read shows up in the next full
+                // listing's `list_error`.
+                let _ = Self::list_project(&dir, &mut files, &mut dirs);
             }
             for (d, mt) in dirs {
                 self.dirs.insert(d, mt);
@@ -639,6 +692,31 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(d.join("-Users-x-projects-demo")).unwrap();
         d
+    }
+
+    #[test]
+    fn root_state_tells_missing_file_and_folder_apart_and_listing_errors_are_kept() {
+        let dir = tmp("rootstate");
+        let file = dir.join("not-a-folder");
+        fs::write(&file, "x").unwrap();
+        assert_eq!(RootState::check(&dir), RootState::Ok);
+        assert_eq!(RootState::check(&dir.join("nope")), RootState::Missing);
+        assert_eq!(RootState::check(&file), RootState::NotDir);
+        assert_eq!(
+            [RootState::Ok, RootState::Missing, RootState::NotDir, RootState::Unreadable].map(RootState::reason),
+            [None, Some("missing"), Some("not a folder"), Some("unreadable")]
+        );
+        // A root that cannot be listed is kept for the log, with its path.
+        for bad in [file.clone(), dir.join("nope")] {
+            let mut t = Tailer::new(bad.clone(), 0);
+            t.full_scan(0, 1_000);
+            let (n, first) = t.list_error.clone().expect("listing error kept");
+            assert_eq!(n, 1);
+            assert!(first.starts_with(&bad.display().to_string()), "{first}");
+        }
+        let mut ok = Tailer::new(dir.clone(), 0);
+        ok.full_scan(0, 1_000);
+        assert!(ok.list_error.is_none());
     }
 
     fn line(id: &str, ts: &str, out: u64) -> String {

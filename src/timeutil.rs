@@ -146,11 +146,24 @@ pub fn iso_ms(ms: i64) -> String {
     )
 }
 
+/// Real UTC offsets run from -12 h to +14 h; an override is held to 14 h
+/// either way, so a typo cannot move every day by months.
+pub const MAX_OFFSET_MIN: i32 = 14 * 60;
+
+/// Reads a `WAMT_UTC_OFFSET_MIN` value: the offset to use and whether it was
+/// clamped. None for an empty or non-numeric value (the machine's offset
+/// applies then).
+pub fn offset_override(raw: &str) -> Option<(i32, bool)> {
+    let n: i32 = raw.trim().parse().ok()?;
+    let clamped = n.clamp(-MAX_OFFSET_MIN, MAX_OFFSET_MIN);
+    Some((clamped, clamped != n))
+}
+
 /// The machine's current UTC offset in minutes. `WAMT_UTC_OFFSET_MIN`
-/// overrides it (used in the test container).
+/// overrides it (used in the test container), within `MAX_OFFSET_MIN`.
 pub fn local_offset_min() -> i32 {
     if let Ok(v) = std::env::var("WAMT_UTC_OFFSET_MIN") {
-        if let Ok(n) = v.trim().parse::<i32>() {
+        if let Some((n, _)) = offset_override(&v) {
             return n;
         }
     }
@@ -197,6 +210,18 @@ pub fn path_base(p: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offset_override_is_clamped_to_fourteen_hours() {
+        assert_eq!(offset_override(" 330 "), Some((330, false)));
+        assert_eq!(offset_override("-720"), Some((-720, false)));
+        assert_eq!(offset_override("840"), Some((840, false)));
+        assert_eq!(offset_override("999999"), Some((840, true)));
+        assert_eq!(offset_override("-999999"), Some((-840, true)));
+        assert_eq!(offset_override("abc"), None);
+        assert_eq!(offset_override("330.5"), None);
+        assert_eq!(offset_override(""), None);
+    }
 
     #[test]
     fn parses_utc_and_fraction() {

@@ -253,11 +253,29 @@ fn has(line: &[u8], needle: &[u8]) -> bool {
     memmem::find(line, needle).is_some()
 }
 
+/// True when the line holds `key: value` as JSON tokens, with any JSON
+/// whitespace around the colon (`"type":"assistant"` and `"type": "assistant"`
+/// alike). Searches for the value, which is rarer than the key, and checks
+/// what precedes it. Escaped quotes inside strings never match: their bytes
+/// are `\"`, so neither needle can start or end there.
+fn has_pair(line: &[u8], key: &[u8], value: &[u8]) -> bool {
+    let ws = |b: &u8| matches!(b, b' ' | b'\t' | b'\n' | b'\r');
+    memmem::find_iter(line, value).any(|at| {
+        let before = &line[..at];
+        let Some(colon) = before.iter().rposition(|b| !ws(b)) else { return false };
+        if before[colon] != b':' {
+            return false;
+        }
+        let key_end = before[..colon].iter().rposition(|b| !ws(b)).map_or(0, |i| i + 1);
+        before[..key_end].ends_with(key)
+    })
+}
+
 /// Parses one transcript line. `want_meta` asks for cwd/entrypoint from a
 /// line that is otherwise uninteresting (used until a session's metadata is
 /// known). Returns `None` for lines we do not need.
 pub fn parse_line(line: &[u8], want_meta: bool) -> Option<Line> {
-    let usage_like = has(line, b"\"type\":\"assistant\"") && has(line, b"\"usage\"");
+    let usage_like = has(line, b"\"usage\"") && has_pair(line, b"\"type\"", b"\"assistant\"");
     let limit_like = has(line, b"\"rate_limit\"");
     let title_like = has(line, b"\"customTitle\"");
     let meta_like = want_meta && has(line, b"\"cwd\"");
@@ -414,6 +432,42 @@ mod tests {
         let l = parse_line(s.as_bytes(), true).unwrap();
         assert_eq!(l.kind, LineKind::Meta);
         assert_eq!(l.entrypoint.as_deref(), Some("claude-desktop"));
+    }
+
+    /// Usage lines spaced the way Python's `json.dumps` or a pretty printer
+    /// writes them count exactly like Claude Code's compact output.
+    #[test]
+    fn spaced_and_compact_json_count_the_same() {
+        let compact = [
+            r#"{"type":"assistant","timestamp":"2026-11-17T15:10:00Z","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":5,"output_tokens":10}}}"#,
+            r#"{"type":"assistant","timestamp":"2026-11-17T15:11:00Z","message":{"id":"m2","model":"claude-opus-5-5","usage":{"input_tokens":5,"output_tokens":20}}}"#,
+            r#"{"message":{"id":"m3","model":"claude-opus-5-5","usage":{"input_tokens":5,"output_tokens":30}},"timestamp":"2026-11-17T15:12:00Z","type":"assistant"}"#,
+        ];
+        let spaced = [
+            r#"{"type": "assistant", "timestamp": "2026-11-17T15:10:00Z", "message": {"id": "m1", "model": "claude-opus-5-5", "usage": {"input_tokens": 5, "output_tokens": 10}}}"#,
+            "{\"type\" :\t\"assistant\", \"timestamp\": \"2026-11-17T15:11:00Z\", \"message\": {\"id\": \"m2\", \"model\": \"claude-opus-5-5\", \"usage\": {\"input_tokens\": 5, \"output_tokens\": 20}}}",
+            r#"{"message": {"id": "m3", "model": "claude-opus-5-5", "usage": {"input_tokens": 5, "output_tokens": 30}}, "timestamp": "2026-11-17T15:12:00Z", "type"  :  "assistant"}"#,
+        ];
+        let count = |lines: &[&str]| {
+            let parsed: Vec<Line> = lines.iter().filter_map(|l| parse_line(l.as_bytes(), false)).collect();
+            assert!(parsed.iter().all(|l| l.kind == LineKind::Usage));
+            (parsed.len(), parsed.iter().map(|l| l.tokens.total()).sum::<u64>())
+        };
+        assert_eq!(count(&compact), (3, 75));
+        assert_eq!(count(&spaced), count(&compact));
+    }
+
+    #[test]
+    fn pair_prefilter_needs_the_key_and_real_tokens() {
+        assert!(has_pair(br#"{"type": "assistant"}"#, b"\"type\"", b"\"assistant\""));
+        assert!(has_pair(b"{\"type\"\r\n:\n\"assistant\"}", b"\"type\"", b"\"assistant\""));
+        // The role says assistant, but the line is a user line.
+        assert!(!has_pair(br#"{"type":"user","message":{"role":"assistant"}}"#, b"\"type\"", b"\"assistant\""));
+        // Escaped text inside a string is not a token.
+        assert!(!has_pair(br#"{"type":"user","text":"{\"type\": \"assistant\"}"}"#, b"\"type\"", b"\"assistant\""));
+        assert!(!has_pair(br#""assistant""#, b"\"type\"", b"\"assistant\""));
+        let spaced_user = r#"{"type": "user", "message": {"role": "assistant", "usage": {"input_tokens": 5, "output_tokens": 1}}}"#;
+        assert!(parse_line(spaced_user.as_bytes(), false).is_none());
     }
 
     #[test]
