@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (16 Dec 2026)
 
+- Windows installer: the release copy of `install.ps1` no longer stops with "No version given", so the README one-line install works again.
+- Windows installer: the user PATH keeps its `%VAR%` entries and registry type when wamt is added or removed, and a reinstall with `-NoPath` still removes the PATH entry an earlier install added.
+- CI proves the Windows installer installs, runs and uninstalls cleanly as a standard user, and each release starts that check against its own published files.
+- Clippy runs clean in CI, with more tests for lineage, attention, PR extraction, the CPU window and the lineage cache.
+- A plain-English user guide (`docs/guide.md`), and README and site screenshots of the five views from demo data.
 - Release automation: the Homebrew bottle is uploaded under the file name Homebrew downloads (`wamt-<version>...`, from the bottle JSON), not the local `wamt--<version>...` name.
 
 ## 0.1.1 (10 Dec 2026)

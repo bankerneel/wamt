@@ -156,6 +156,25 @@ jobs:
             gh release edit "$TAG" --draft=false
           fi
 
+  installer-check:
+    name: Start the Windows installer check
+    needs: publish
+    if: github.repository == 'bankerneel/wamt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch installer.yml for the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # Releases published with GITHUB_TOKEN do not fire the installer
+          # workflow's release trigger; workflow_dispatch is allowed.
+          gh workflow run installer.yml -R "$GITHUB_REPOSITORY" --ref main -f version="${TAG#v}"
+          echo "Started the Windows installer check for ${TAG#v}." >> "$GITHUB_STEP_SUMMARY"
+
   homebrew:
     name: Update Homebrew formula (source)
     needs: publish
