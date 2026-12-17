@@ -1018,7 +1018,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
             </div>
           </div>
           <ol id="feed" aria-live="off" tabindex="-1" data-phone-limit="12"><li class="feed-skel" data-key="skel-64" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:64%"></i></li><li class="feed-skel" data-key="skel-48" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:48%"></i></li><li class="feed-skel" data-key="skel-70" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:70%"></i></li><li class="feed-skel" data-key="skel-56" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:56%"></i></li><li class="feed-skel" data-key="skel-42" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:42%"></i></li></ol>
-          <button type="button" class="iconbtn feed-more" id="feedMore" aria-expanded="false" aria-controls="feed" hidden></button>
+          <button type="button" class="iconbtn feed-more" id="feedMoreCanary" aria-expanded="false" aria-controls="feed" hidden></button>
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
@@ -1887,12 +1887,12 @@ function renderFeed() {
 function syncFeedMore() {
   const all = $("feed").closest(".room-recent").hasAttribute("data-all");
   const extra = $("feed").children.length - Number($("feed").dataset.phoneLimit);
-  const more = $("feedMore");
+  const more = $("feedMoreCanary");
   more.hidden = extra <= 0;
   more.setAttribute("aria-expanded", String(all));
   setRoomText(more, all ? "Show fewer" : `Show ${extra} more`);
 }
-$("feedMore").addEventListener("click", () => {
+$("feedMoreCanary").addEventListener("click", () => {
   $("feed").closest(".room-recent").toggleAttribute("data-all");
   syncFeedMore();
 });
