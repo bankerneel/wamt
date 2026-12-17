@@ -38,7 +38,7 @@ The dashboard is one control room with five views: Now, Agents, Spend, PRs and B
 
 ### Now and Agents
 
-- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Dismissals and the Recent filter are saved in this browser.
+- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Each card names its kind (question, approval or error), and Open in T3 goes straight to the thread; Dismiss sits in the card's more menu. Dismissals and the Recent filter are saved in this browser.
 - **Agents** opens at `#/agents`. Pick a family, search titles or switch between Running and History. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and helpers. On a phone, details open as a bottom sheet.
 - Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
 - The tab title shows how many agents need attention. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
