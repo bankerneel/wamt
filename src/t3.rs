@@ -386,19 +386,45 @@ impl FileStamp {
     }
 }
 
-/// Opens one read-only connection. Errors are short reasons without the
-/// path; the worker logs the path itself.
-fn connect(db: &Path) -> Result<Connection, String> {
+/// Why the database could not be opened: a short reason without the path
+/// (the worker logs the path itself), and whether a writer's lock caused it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenError {
+    pub reason: String,
+    /// Another connection held the lock past the busy timeout; it passes.
+    pub busy: bool,
+}
+
+impl OpenError {
+    fn missing() -> OpenError {
+        OpenError { reason: "database file not found".into(), busy: false }
+    }
+}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(e: rusqlite::Error) -> Self {
+        OpenError { busy: is_busy(&e), reason: e.to_string() }
+    }
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.reason)
+    }
+}
+
+/// Opens one read-only connection. The first read of the schema happens
+/// here, so a held lock can surface here as well as in a later query.
+fn connect(db: &Path) -> Result<Connection, OpenError> {
     if !db.exists() {
-        return Err("database file not found".into());
+        return Err(OpenError::missing());
     }
     let uri = format!("file:{}?mode=ro", uri_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(&uri, flags).map_err(|e| e.to_string())?;
-    conn.busy_timeout(Duration::from_millis(2000)).map_err(|e| e.to_string())?;
+    let conn = Connection::open_with_flags(&uri, flags)?;
+    conn.busy_timeout(Duration::from_millis(2000))?;
     // Keep our own footprint small: 2 MB page cache, no mmap.
-    conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")
-        .map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")?;
     conn.set_prepared_statement_cache_capacity(48);
     Ok(conn)
 }
@@ -485,7 +511,7 @@ pub fn step_of(item_type: &str, tool: Option<&str>, status: &str) -> (String, &'
 }
 
 impl T3 {
-    pub fn open(db: &Path) -> Result<T3, String> {
+    pub fn open(db: &Path) -> Result<T3, OpenError> {
         let conn = connect(db)?;
         Ok(T3 {
             conn: Some(conn),
@@ -507,7 +533,7 @@ impl T3 {
     }
 
     /// Connects again after `close`; does nothing while connected.
-    pub fn reopen(&mut self) -> Result<(), String> {
+    pub fn reopen(&mut self) -> Result<(), OpenError> {
         if self.conn.is_none() {
             self.conn = Some(connect(&self.path)?);
         }
@@ -1453,7 +1479,7 @@ pub(crate) mod tests {
         assert!(t3.max_seq().is_err() && t3.begin().is_err(), "a closed reader reads nothing");
         // No handle is left: on Windows SQLite's own handles refuse this.
         std::fs::rename(&db, &moved).expect("rename while the reader is closed");
-        assert_eq!(t3.reopen(), Err("database file not found".to_string()));
+        assert_eq!(t3.reopen(), Err(OpenError::missing()));
         // A different file at the same path is what the next poll reads.
         std::fs::copy(&moved, &db).unwrap();
         Connection::open(&db).unwrap()

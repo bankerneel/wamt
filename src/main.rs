@@ -161,7 +161,7 @@ enum T3Stop {
     /// A read failed (a lock held too long, I/O, a changed schema).
     Db(rusqlite::Error),
     /// The database could not be opened again on a later poll.
-    Open(String),
+    Open(t3::OpenError),
     /// Another file now sits at the database path, or its event log went
     /// backwards: everything is reloaded from the new file.
     Replaced,
@@ -211,8 +211,8 @@ fn t3_session(db: &Path, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &A
             }
             {
                 let mut sh = shared.lock().unwrap();
-                sh.t3_error = Some(e);
-                sh.t3_busy = false;
+                sh.t3_busy = e.busy;
+                sh.t3_error = Some(e.reason);
                 sh.lineage_stale = false;
             }
             hub.set_lineage(None);
@@ -256,7 +256,7 @@ fn t3_session(db: &Path, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &A
         T3Stop::Open(e) => {
             log(format!("T3 database unavailable ({}): {e}", db.display()));
             *first_open = false;
-            t3_down(shared, hub, e, false);
+            t3_down(shared, hub, e.reason, e.busy);
             Duration::from_secs(3)
         }
         T3Stop::Db(e) => {
@@ -281,7 +281,7 @@ fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
 /// that lands after it moves the stamp again before the next poll, so no
 /// change is missed between the stat and the snapshot.
 fn t3_poll_open(t3: &mut t3::T3, identity: u64) -> Result<t3::FileStamp, T3Stop> {
-    let stamp = t3.stamp().ok_or_else(|| T3Stop::Open("database file not found".into()))?;
+    let stamp = t3.stamp().ok_or_else(|| T3Stop::Open(t3::OpenError { reason: "database file not found".into(), busy: false }))?;
     if identity != 0 && stamp.identity != 0 && stamp.identity != identity {
         return Err(T3Stop::Replaced);
     }
@@ -1157,7 +1157,7 @@ fn main() {
         Some(p) => http::Ui::Disk(p),
         None => http::Ui::Embedded(UI),
     };
-    let server = Arc::new(http::Server { hub, shared: shared.clone(), t3_db: cfg.t3_db.clone(), ui, assets: ASSETS, port, extra_hosts: cfg.extra_hosts, conns: Default::default() });
+    let server = Arc::new(http::Server { hub, shared: shared.clone(), t3_db: cfg.t3_db.clone(), ui, assets: ASSETS, port, extra_hosts: cfg.extra_hosts });
     server.run(listener);
 }
 
@@ -1231,5 +1231,40 @@ mod tests {
         add_thread(&db, "restored", 4);
         wait_for(&shared, "the new file", has("restored"));
         retry("deleting the old file", || std::fs::remove_file(&moved));
+    }
+
+    /// While another process holds the database lock, the worker and every
+    /// `/api/thread` read say busy, so the page gets one steady 503 and no
+    /// 500. A held lock now surfaces while connecting, since the worker
+    /// reopens on every poll.
+    #[test]
+    fn a_held_lock_reads_as_busy_from_the_worker_and_the_drill_down() {
+        let db = t3::tests::fixture("worker-lock", false);
+        let state = db.parent().unwrap().join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        let shared = Arc::new(Mutex::new(Shared::new(0)));
+        let hub = Hub::new();
+        {
+            let (s, h, d, sd) = (shared.clone(), hub.clone(), db.clone(), state.clone());
+            thread::spawn(move || t3_worker(d, sd, s, h));
+        }
+        let loaded = |sh: &Shared| sh.t3.as_ref().is_some_and(|p| p.threads.contains_key("kid"));
+        wait_for(&shared, "the first load", loaded);
+        let writer = rusqlite::Connection::open(&db).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        wait_for(&shared, "the worker to meet the lock", |sh| sh.t3.is_none());
+        let now = crate::timeutil::parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        // Long enough for the worker to fail a reopen and a fresh open.
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(8) {
+            {
+                let sh = shared.lock().unwrap();
+                assert!(sh.t3.is_some() || sh.t3_busy, "down for a held lock, but not busy: {:?}", sh.t3_error);
+            }
+            assert!(matches!(drill::build(&shared, &db, "kid", now, None), Err(drill::DrillErr::Busy)));
+        }
+        writer.execute_batch("COMMIT").unwrap();
+        wait_for(&shared, "the reload after the lock", loaded);
+        assert!(drill::build(&shared, &db, "kid", now, None).is_ok());
     }
 }

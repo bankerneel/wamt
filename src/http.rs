@@ -42,9 +42,9 @@ const MAX_HEAD: usize = 16 * 1024;
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 const HEARTBEAT: Duration = Duration::from_secs(15);
 
-/// Live connection counts, per server.
+/// Live connection counts, one set per listener `Server::run` serves.
 #[derive(Default)]
-pub struct Conns {
+struct Conns {
     requests: AtomicUsize,
     streams: AtomicUsize,
     refusals: AtomicUsize,
@@ -93,7 +93,6 @@ pub struct Server {
     pub port: u16,
     /// Extra Host values to accept (the test container publishes a port).
     pub extra_hosts: Vec<String>,
-    pub conns: Conns,
 }
 
 const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -236,31 +235,33 @@ impl Server {
     }
 
     pub fn run(self: Arc<Self>, listener: TcpListener) {
+        let conns = Arc::new(Conns::default());
         for stream in listener.incoming().flatten() {
             // The slot is taken here, so the count is right before the
             // thread starts; the thread gives it back.
-            let (pool, busy) = match take(&self.conns.requests, MAX_REQUESTS) {
+            let (pool, busy) = match take(&conns.requests, MAX_REQUESTS) {
                 Some(slot) => {
                     std::mem::forget(slot);
-                    (&self.conns.requests, false)
+                    (&conns.requests, false)
                 }
-                None => match take(&self.conns.refusals, MAX_REFUSALS) {
+                None => match take(&conns.refusals, MAX_REFUSALS) {
                     Some(slot) => {
                         std::mem::forget(slot);
-                        (&self.conns.refusals, true)
+                        (&conns.refusals, true)
                     }
                     // Past both caps: close unanswered.
                     None => continue,
                 },
             };
             let me = self.clone();
+            let mine = conns.clone();
             let spawned = std::thread::Builder::new().name("conn".into()).stack_size(CONN_STACK).spawn(move || {
-                let pool = if busy { &me.conns.refusals } else { &me.conns.requests };
+                let pool = if busy { &mine.refusals } else { &mine.requests };
                 let slot = Slot(pool);
                 if busy {
                     me.turn_away(stream);
                 } else {
-                    me.handle(stream, slot);
+                    me.handle(stream, &mine.streams, slot);
                 }
             });
             if spawned.is_err() {
@@ -278,7 +279,7 @@ impl Server {
         }
     }
 
-    fn handle(&self, mut s: TcpStream, slot: Slot<'_>) {
+    fn handle(&self, mut s: TcpStream, streams: &AtomicUsize, slot: Slot<'_>) {
         let _ = s.set_write_timeout(Some(Duration::from_secs(10)));
         let _ = s.set_nodelay(true);
         let req = match read_head(&mut s).and_then(|h| parse_head(&h)) {
@@ -401,7 +402,7 @@ impl Server {
                 };
             }
             "/events" if !head => {
-                let Some(_stream) = take(&self.conns.streams, MAX_STREAMS) else {
+                let Some(_stream) = take(streams, MAX_STREAMS) else {
                     return refuse(s, "503 Service Unavailable", b"too many open event streams");
                 };
                 // A stream lasts as long as the tab: it leaves the request
@@ -513,7 +514,6 @@ mod tests {
             assets: TEST_ASSETS,
             port,
             extra_hosts: vec![],
-            conns: Conns::default(),
         });
         std::thread::spawn(move || srv.run(l));
         (port, hub)

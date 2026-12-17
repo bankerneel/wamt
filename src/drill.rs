@@ -149,7 +149,7 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, id: &str, now: i64, day: Option<
     };
     let start = day_start_ms(target, off);
     let (detail, db_meta) = {
-        let t3 = T3::open(db).map_err(|_| DrillErr::Db)?;
+        let t3 = T3::open(db).map_err(|e| if e.busy { DrillErr::Busy } else { DrillErr::Db })?;
         t3.begin().map_err(db_err)?;
         // Metadata is read from SQLite, not from the live board: a thread
         // idle for hours may no longer be listed there.
@@ -275,6 +275,29 @@ mod tests {
         assert_eq!(id_from_query("id=%00"), None);
         assert_eq!(id_from_query("id="), None);
         assert_eq!(id_from_query("other=1"), None);
+    }
+
+    #[test]
+    fn a_held_lock_answers_busy_whether_it_hits_the_open_or_the_worker() {
+        let db = crate::t3::tests::fixture("drill-lock", false);
+        let writer = rusqlite::Connection::open(&db).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let now = crate::timeutil::parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        // The worker still has data: this request's own open meets the lock.
+        let mut sh = Shared::new(0);
+        sh.t3 = Some(crate::payload::T3Part::default());
+        let shared = Mutex::new(sh);
+        assert!(matches!(build(&shared, &db, "kid", now, None), Err(DrillErr::Busy)));
+        // The worker met the lock first and cleared its data.
+        {
+            let mut sh = shared.lock().unwrap();
+            sh.t3 = None;
+            sh.t3_busy = true;
+        }
+        assert!(matches!(build(&shared, &db, "kid", now, None), Err(DrillErr::Busy)));
+        writer.execute_batch("COMMIT").unwrap();
+        shared.lock().unwrap().t3 = Some(crate::payload::T3Part::default());
+        assert!(build(&shared, &db, "kid", now, None).is_ok(), "the same request works once the lock ends");
     }
 
     #[test]
