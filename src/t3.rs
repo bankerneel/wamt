@@ -6,12 +6,16 @@
 //! numbers, as well as recorded pull request metadata. Message text, tool
 //! inputs and outputs never leave SQLite.
 //! Each poll runs inside one short read transaction so T3's WAL checkpoints
-//! are never held back for long.
+//! are never held back for long. The worker also closes the connection
+//! between polls (`close`, then `reopen`): on Windows an open SQLite handle
+//! stops anyone from renaming or deleting the database, and a read-only
+//! observer must never stop T3 or a backup tool from replacing its file.
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::timeutil::{iso_ms, parse_ts_ms, MS_PER_MIN};
@@ -295,7 +299,9 @@ pub struct LineageUsage {
 }
 
 pub struct T3 {
-    conn: Connection,
+    /// None between polls of the worker (see `close` and `reopen`).
+    conn: Option<Connection>,
+    path: PathBuf,
     pub threads: HashMap<String, ThreadMeta>,
     /// launched thread -> launcher thread
     pub launch: HashMap<String, String>,
@@ -308,6 +314,119 @@ pub struct T3 {
 
 fn ts(s: Option<String>) -> Option<i64> {
     s.as_deref().and_then(parse_ts_ms)
+}
+
+/// The open connection, or SQLITE_MISUSE when `close` dropped it. Takes the
+/// field, not `self`, so a statement can borrow it while other fields change.
+fn live(conn: &Option<Connection>) -> rusqlite::Result<&Connection> {
+    conn.as_ref().ok_or_else(|| {
+        rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_MISUSE),
+            Some("T3 connection is closed".into()),
+        )
+    })
+}
+
+/// True for SQLite's "another connection holds the lock" errors, which pass
+/// once the writer finishes.
+pub fn is_busy(e: &rusqlite::Error) -> bool {
+    matches!(
+        e.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+    )
+}
+
+/// What the files of the database look like from outside, read without
+/// SQLite. `identity` names the file itself (it changes when another file is
+/// renamed over the path); `version` changes on every commit by any process.
+///
+/// `PRAGMA data_version` gives that signal only while one connection stays
+/// open, and the worker reopens its connection on every poll. So `version`
+/// hashes what a commit always moves: the sizes and modification times of
+/// the database and its WAL, the database header's change counter (bytes 24
+/// to 28, bumped by each commit without a WAL) and the WAL-index header at
+/// the start of the `-shm` file (frame count and checksum, rewritten by each
+/// WAL commit even when the WAL is reused in place). Both formats are fixed
+/// by SQLite's file format documents. Files are opened with full sharing for
+/// a few bytes, so a rename by T3 or a backup tool is never blocked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileStamp {
+    pub identity: u64,
+    pub version: u64,
+}
+
+/// The first bytes of a file, or None when it cannot be read.
+fn prefix(path: &Path, n: usize) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::with_capacity(n);
+    std::fs::File::open(path).ok()?.take(n as u64).read_to_end(&mut out).ok()?;
+    Some(out)
+}
+
+impl FileStamp {
+    /// None when the database is missing.
+    pub fn of(db: &Path) -> Option<FileStamp> {
+        let meta = std::fs::metadata(db).ok()?;
+        #[cfg(unix)]
+        let identity = crate::tail::ino(&meta);
+        #[cfg(windows)]
+        let identity = crate::tail::ino(db);
+        let beside = |suffix: &str| {
+            let mut p = db.as_os_str().to_owned();
+            p.push(suffix);
+            PathBuf::from(p)
+        };
+        let shape = |m: std::fs::Metadata| (m.len(), m.modified().ok());
+        let mut h = std::hash::DefaultHasher::new();
+        shape(meta).hash(&mut h);
+        prefix(db, 28).map(|b| b.get(24..).map(<[u8]>::to_vec)).hash(&mut h);
+        std::fs::metadata(beside("-wal")).ok().map(shape).hash(&mut h);
+        prefix(&beside("-shm"), 48).hash(&mut h);
+        Some(FileStamp { identity, version: h.finish() })
+    }
+}
+
+/// Why the database could not be opened: a short reason without the path
+/// (the worker logs the path itself), and whether a writer's lock caused it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenError {
+    pub reason: String,
+    /// Another connection held the lock past the busy timeout; it passes.
+    pub busy: bool,
+}
+
+impl OpenError {
+    fn missing() -> OpenError {
+        OpenError { reason: "database file not found".into(), busy: false }
+    }
+}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(e: rusqlite::Error) -> Self {
+        OpenError { busy: is_busy(&e), reason: e.to_string() }
+    }
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.reason)
+    }
+}
+
+/// Opens one read-only connection. The first read of the schema happens
+/// here, so a held lock can surface here as well as in a later query.
+fn connect(db: &Path) -> Result<Connection, OpenError> {
+    if !db.exists() {
+        return Err(OpenError::missing());
+    }
+    let uri = format!("file:{}?mode=ro", uri_path(db));
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = Connection::open_with_flags(&uri, flags)?;
+    conn.busy_timeout(Duration::from_millis(2000))?;
+    // Keep our own footprint small: 2 MB page cache, no mmap.
+    conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")?;
+    conn.set_prepared_statement_cache_capacity(48);
+    Ok(conn)
 }
 
 /// The desktop app uses this public identifier in its thread links.
@@ -392,20 +511,11 @@ pub fn step_of(item_type: &str, tool: Option<&str>, status: &str) -> (String, &'
 }
 
 impl T3 {
-    pub fn open(db: &Path) -> Result<T3, String> {
-        if !db.exists() {
-            return Err(format!("{} not found", db.display()));
-        }
-        let uri = format!("file:{}?mode=ro", uri_path(db));
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let conn = Connection::open_with_flags(&uri, flags).map_err(|e| e.to_string())?;
-        conn.busy_timeout(Duration::from_millis(2000)).map_err(|e| e.to_string())?;
-        // Keep our own footprint small: 2 MB page cache, no mmap.
-        conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")
-            .map_err(|e| e.to_string())?;
-        conn.set_prepared_statement_cache_capacity(48);
+    pub fn open(db: &Path) -> Result<T3, OpenError> {
+        let conn = connect(db)?;
         Ok(T3 {
-            conn,
+            conn: Some(conn),
+            path: db.to_path_buf(),
             threads: HashMap::new(),
             launch: HashMap::new(),
             launch_checked: HashSet::new(),
@@ -415,19 +525,45 @@ impl T3 {
         })
     }
 
+    /// Drops the connection and every file handle SQLite holds (database,
+    /// WAL and shared memory). The in-memory state stays; `reopen` connects
+    /// again. Queries in between fail with SQLITE_MISUSE.
+    pub fn close(&mut self) {
+        self.conn = None;
+    }
+
+    /// Connects again after `close`; does nothing while connected.
+    pub fn reopen(&mut self) -> Result<(), OpenError> {
+        if self.conn.is_none() {
+            self.conn = Some(connect(&self.path)?);
+        }
+        Ok(())
+    }
+
+    /// The database's file stamp, read without SQLite (see `FileStamp`).
+    pub fn stamp(&self) -> Option<FileStamp> {
+        FileStamp::of(&self.path)
+    }
+
     pub fn begin(&self) -> rusqlite::Result<()> {
-        self.conn.execute_batch("BEGIN")
+        live(&self.conn)?.execute_batch("BEGIN")
     }
 
     pub fn end(&self) {
-        let _ = self.conn.execute_batch("COMMIT");
+        if let Some(conn) = &self.conn {
+            let _ = conn.execute_batch("COMMIT");
+        }
     }
 
     /// Missing tables or columns, as readable strings. Empty means all good.
     pub fn schema_problems(&self) -> Vec<String> {
+        let conn = match live(&self.conn) {
+            Ok(conn) => conn,
+            Err(e) => return vec![e.to_string()],
+        };
         let mut out = Vec::new();
         for (table, cols) in REQUIRED {
-            let have: HashSet<String> = match self.conn.prepare("SELECT name FROM pragma_table_info(?1)") {
+            let have: HashSet<String> = match conn.prepare("SELECT name FROM pragma_table_info(?1)") {
                 Ok(mut st) => st
                     .query_map([table], |r| r.get::<_, String>(0))
                     .map(|rows| rows.flatten().collect())
@@ -462,13 +598,17 @@ impl T3 {
             ("orchestration_v2_projection_turn_items", "$.toolName", "type = 'dynamic_tool'"),
             ("orchestration_v2_projection_runs", "$.startedAt", "status = 'completed'"),
         ];
+        let conn = match live(&self.conn) {
+            Ok(conn) => conn,
+            Err(e) => return vec![e.to_string()],
+        };
         let mut out = Vec::new();
         for (table, key, filter) in PROBES {
             let sql = format!(
                 "SELECT count(*), count(json_extract(payload_json, '{key}'))
                  FROM (SELECT payload_json FROM {table} WHERE {filter} ORDER BY rowid DESC LIMIT 20)"
             );
-            match self.conn.query_row(&sql, [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
+            match conn.query_row(&sql, [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
                 Ok((rows, with_key)) if rows > 0 && with_key == 0 => out.push(format!("{table} rows no longer carry {key}")),
                 Ok(_) => {}
                 Err(e) => out.push(format!("{table}: {e}")),
@@ -478,14 +618,17 @@ impl T3 {
     }
 
     pub fn max_seq(&self) -> rusqlite::Result<i64> {
-        self.conn
+        live(&self.conn)?
             .prepare_cached("SELECT coalesce(max(sequence), 0) FROM orchestration_events")?
             .query_row([], |r| r.get(0))
     }
 
-    /// Changes when another connection commits, including projection-only writes.
+    /// Changes when another connection commits, including projection-only
+    /// writes, but only while this connection stays open. The worker
+    /// reopens on every poll and uses `FileStamp` instead.
+    #[cfg(test)]
     pub fn data_version(&self) -> rusqlite::Result<i64> {
-        self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))
+        live(&self.conn)?.query_row("PRAGMA data_version", [], |r| r.get(0))
     }
 
     /// Loads all threads, or one thread when `only` is set.
@@ -508,7 +651,7 @@ impl T3 {
             LEFT JOIN projection_projects p ON p.project_id = t.project_id
             WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1)";
         let rows: Vec<ThreadMeta> = {
-            let mut st = self.conn.prepare_cached(sql)?;
+            let mut st = live(&self.conn)?.prepare_cached(sql)?;
             let it = st.query_map(params![only], |r| {
                 Ok(ThreadMeta {
                     id: r.get(0)?,
@@ -552,7 +695,7 @@ impl T3 {
             WHERE t.deleted_at IS NULL AND (?1 IS NULL OR t.thread_id = ?1) AND p.type = 'object'";
         let mut prs: HashMap<String, Vec<Pr>> = HashMap::new();
         {
-            let mut st = self.conn.prepare_cached(prs_sql)?;
+            let mut st = live(&self.conn)?.prepare_cached(prs_sql)?;
             let it = st.query_map(params![only], |r| {
                 let linked = ts(r.get(3)?);
                 Ok((
@@ -616,7 +759,7 @@ impl T3 {
 
     /// Maps Claude session ids (transcript file names) to T3 threads.
     pub fn load_sessions(&mut self) -> rusqlite::Result<()> {
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT DISTINCT json_extract(payload_json,'$.nativeThreadId'), thread_id
              FROM orchestration_v2_projection_run_attempts
              WHERE json_extract(payload_json,'$.nativeThreadId') IS NOT NULL",
@@ -654,7 +797,7 @@ impl T3 {
         let (start, end) = (day_start / 1000, day_end / 1000);
         let mut bindings: Vec<&dyn rusqlite::ToSql> = vec![&start, &end];
         if thread.is_some() { bindings.push(&thread); }
-        let mut st = self.conn.prepare_cached(&sql)?;
+        let mut st = live(&self.conn)?.prepare_cached(&sql)?;
         // Keep only per-thread counters. SQLite does not need a temporary
         // GROUP BY table containing a row for every provider turn.
         let mut totals: HashMap<String, LineageUsage> = HashMap::new();
@@ -676,7 +819,7 @@ impl T3 {
     }
 
     pub fn project_names(&self) -> rusqlite::Result<Vec<String>> {
-        let mut st = self.conn.prepare_cached("SELECT DISTINCT title FROM projection_projects WHERE title IS NOT NULL ORDER BY title")?;
+        let mut st = live(&self.conn)?.prepare_cached("SELECT DISTINCT title FROM projection_projects WHERE title IS NOT NULL ORDER BY title")?;
         let rows = st.query_map([], |r| r.get(0))?;
         rows.collect()
     }
@@ -684,7 +827,7 @@ impl T3 {
     /// Returns only a known failure category. Provider messages can contain
     /// workspace paths or prompts and never leave the database.
     pub fn failure_class(&self, thread: &str, ordinal: i64) -> rusqlite::Result<Option<&'static str>> {
-        let value: Option<String> = self.conn.prepare_cached(
+        let value: Option<String> = live(&self.conn)?.prepare_cached(
             "SELECT json_extract(i.payload_json,'$.failure.class')
              FROM orchestration_v2_projection_turn_items i
              JOIN orchestration_v2_projection_runs r ON r.run_id=i.run_id
@@ -715,7 +858,7 @@ impl T3 {
                AND abs(julianday(li.updated_at) - julianday(t.created_at)) < 0.02
              ORDER BY li.updated_at"
         );
-        let mut st = self.conn.prepare(&sql)?;
+        let mut st = live(&self.conn)?.prepare(&sql)?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         let mut n = 0;
         for (launcher, child) in rows.flatten() {
@@ -755,9 +898,8 @@ impl T3 {
         let pending = std::mem::take(&mut self.pending_launch);
         let mut found = false;
         for (thread, seq, first) in pending {
-            let hit: Option<String> = self
-                .conn
-                .prepare_cached(&sql)
+            let hit: Option<String> = live(&self.conn)
+                .and_then(|conn| conn.prepare_cached(&sql))
                 .and_then(|mut st| st.query_row(params![seq - 500, thread], |r| r.get(0)).optional())
                 .unwrap_or(None);
             match hit {
@@ -797,7 +939,7 @@ impl T3 {
               CASE WHEN event_type = 'thread.pull-request-link-updated' THEN json_extract(payload_json,'$.number') END,
               CASE WHEN event_type = 'thread.pull-request-link-updated' THEN json_extract(payload_json,'$.repository') END
             FROM orchestration_events WHERE sequence > ?1 ORDER BY sequence LIMIT ?2";
-        let mut st = self.conn.prepare_cached(sql)?;
+        let mut st = live(&self.conn)?.prepare_cached(sql)?;
         let rows = st.query_map(params![from_seq, limit], |r| {
             Ok(Ev {
                 seq: r.get(0)?,
@@ -836,7 +978,7 @@ impl T3 {
              FROM orchestration_v2_projection_runs r WHERE r.status IN {LIVE_RUN_STATUSES}"
         );
         let mut runs: Vec<ActiveRun> = {
-            let mut st = self.conn.prepare_cached(&sql)?;
+            let mut st = live(&self.conn)?.prepare_cached(&sql)?;
             let it = st.query_map([], |r| {
                 Ok(ActiveRun {
                     run: r.get(0)?,
@@ -867,8 +1009,7 @@ impl T3 {
         let count_sql = "SELECT count(*) FROM orchestration_v2_projection_turn_items
              WHERE run_id = ?1 AND type IN ('command_execution','dynamic_tool','file_change','web_search','subagent')";
         for run in &mut runs {
-            let step = self
-                .conn
+            let step = live(&self.conn)?
                 .prepare_cached(&step_sql)?
                 .query_row([&run.run], |r| {
                     let ty: String = r.get(0)?;
@@ -884,14 +1025,14 @@ impl T3 {
                 let finished = matches!(status.as_str(), "completed" | "failed" | "interrupted" | "cancelled");
                 run.step = Some(Step { label, kind, since: if finished { updated } else { started } });
             }
-            run.tools = self.conn.prepare_cached(count_sql)?.query_row([&run.run], |r| r.get(0))?;
+            run.tools = live(&self.conn)?.prepare_cached(count_sql)?.query_row([&run.run], |r| r.get(0))?;
         }
         Ok(runs)
     }
 
     /// Subagents updated since `since_ms`, plus any still live.
     pub fn subagents(&self, since_ms: i64) -> rusqlite::Result<Vec<Subagent>> {
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT subagent_id, thread_id, run_id, child_thread_id, origin, status,
                     json_extract(payload_json,'$.model'), json_extract(payload_json,'$.title'),
                     started_at, completed_at, updated_at
@@ -923,7 +1064,7 @@ impl T3 {
     pub fn thread_detail(&self, thread: &str, from_ms: i64, to_ms: i64) -> rusqlite::Result<ThreadDetail> {
         let (from, to) = (iso_ms(from_ms), iso_ms(to_ms));
         let mut d = ThreadDetail::default();
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT ordinal, status, requested_at, json_extract(payload_json,'$.startedAt'), completed_at,
                     json_extract(payload_json,'$.modelSelection.model'),
                     json_extract(payload_json,'$.delegatedTaskId') IS NOT NULL
@@ -943,7 +1084,7 @@ impl T3 {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT type, CASE WHEN type = 'dynamic_tool' THEN json_extract(payload_json,'$.toolName') END, count(*)
              FROM orchestration_v2_projection_turn_items
              WHERE thread_id = ?1 AND updated_at >= ?2 AND updated_at < ?3 GROUP BY 1, 2",
@@ -965,7 +1106,7 @@ impl T3 {
         };
         d.tools = sorted(tools);
         d.items = sorted(items);
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT subagent_id, thread_id, run_id, child_thread_id, origin, status,
                     json_extract(payload_json,'$.model'), json_extract(payload_json,'$.title'),
                     started_at, completed_at, updated_at
@@ -998,7 +1139,7 @@ impl T3 {
     /// The drill-down uses this when the thread has gone off the live board:
     /// the id is bound, and no message text, tool input or output is selected.
     pub fn thread_meta(&self, thread: &str) -> rusqlite::Result<Option<ThreadHeading>> {
-        self.conn
+        live(&self.conn)?
             .prepare_cached(
                 "SELECT t.title, p.title, json_extract(t.payload_json,'$.modelSelection.model')
                  FROM orchestration_v2_projection_threads t
@@ -1017,7 +1158,7 @@ impl T3 {
 
     /// Latest context fill and prompt-cache expiry for a thread.
     pub fn ctx(&self, thread: &str) -> rusqlite::Result<Option<Ctx>> {
-        self.conn
+        live(&self.conn)?
             .prepare_cached(
                 "SELECT json_extract(payload_json,'$.tokenUsage.usedTokens'),
                         json_extract(payload_json,'$.tokenUsage.maxTokens'),
@@ -1046,7 +1187,7 @@ impl T3 {
     }
 
     pub fn waiting_since(&self, since: i64) -> rusqlite::Result<Vec<Waiting>> {
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT thread_id, kind, created_at FROM orchestration_v2_projection_runtime_requests
              WHERE status = 'pending' AND created_at >= ?1",
         )?;
@@ -1065,7 +1206,7 @@ impl T3 {
              FROM orchestration_v2_projection_runs
              WHERE status IN ('completed', 'failed') {filter}"
         );
-        let mut stmt = self.conn.prepare_cached(&sql)?;
+        let mut stmt = live(&self.conn)?.prepare_cached(&sql)?;
         let mut rows = stmt.query(rusqlite::params_from_iter(thread))?;
         let mut outcomes: HashMap<String, RunOutcome> = HashMap::new();
         while let Some(row) = rows.next()? {
@@ -1117,7 +1258,7 @@ impl T3 {
                        ORDER BY r.thread_id, r.ordinal");
         let mut lanes: HashMap<String, TimelineLane> = HashMap::new();
         {
-            let mut st = self.conn.prepare_cached(&run_sql)?;
+            let mut st = live(&self.conn)?.prepare_cached(&run_sql)?;
             let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -1163,7 +1304,7 @@ impl T3 {
                           AND updated_at >= ?1 AND updated_at < ?2{wait_filter}
                         ORDER BY thread_id, updated_at");
         {
-            let mut st = self.conn.prepare_cached(&wait_sql)?;
+            let mut st = live(&self.conn)?.prepare_cached(&wait_sql)?;
             let rows = st.query_map(bindings.as_slice(), |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))
             })?;
@@ -1196,7 +1337,7 @@ impl T3 {
 
     /// Runs requested since `since_ms` (for the three-day view).
     pub fn runs_since(&self, since_ms: i64) -> rusqlite::Result<Vec<RunRow>> {
-        let mut st = self.conn.prepare_cached(
+        let mut st = live(&self.conn)?.prepare_cached(
             "SELECT thread_id, status, requested_at, json_extract(payload_json,'$.startedAt'), completed_at,
                     json_extract(payload_json,'$.modelSelection.model'),
                     json_extract(payload_json,'$.delegatedTaskId') IS NOT NULL
@@ -1218,12 +1359,12 @@ impl T3 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Builds a tiny database with the subset of T3's schema we read. The
     /// rows are synthetic; no real data is copied.
-    fn fixture(name: &str, drop_col: bool) -> std::path::PathBuf {
+    pub(crate) fn fixture(name: &str, drop_col: bool) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("sb-t3-{}-{}", name, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -1316,6 +1457,80 @@ mod tests {
         writer.execute("UPDATE projection_projects SET title='Changed'", []).unwrap();
         assert_eq!(reader.max_seq().unwrap(), events);
         assert_ne!(reader.data_version().unwrap(), before);
+    }
+
+    /// Steps a statement to the end, for PRAGMAs that may or may not
+    /// return a row.
+    fn pragma(c: &Connection, sql: &str) {
+        let mut st = c.prepare(sql).unwrap();
+        let mut rows = st.query([]).unwrap();
+        while rows.next().unwrap().is_some() {}
+    }
+
+    #[test]
+    fn close_releases_the_file_and_reopen_follows_the_path() {
+        let db = fixture("reopen", false);
+        let moved = db.with_file_name("statev2.old");
+        let mut t3 = T3::open(&db).unwrap();
+        t3.begin().unwrap();
+        assert_eq!(t3.max_seq().unwrap(), 2);
+        t3.end();
+        t3.close();
+        assert!(t3.max_seq().is_err() && t3.begin().is_err(), "a closed reader reads nothing");
+        // No handle is left: on Windows SQLite's own handles refuse this.
+        std::fs::rename(&db, &moved).expect("rename while the reader is closed");
+        assert_eq!(t3.reopen(), Err(OpenError::missing()));
+        // A different file at the same path is what the next poll reads.
+        std::fs::copy(&moved, &db).unwrap();
+        Connection::open(&db).unwrap()
+            .execute("INSERT INTO orchestration_events VALUES (3,'thread.created','new1','2026-11-17T10:00:00.000Z','{}')", [])
+            .unwrap();
+        t3.reopen().unwrap();
+        t3.begin().unwrap();
+        assert_eq!(t3.max_seq().unwrap(), 3);
+        t3.end();
+        t3.close();
+        std::fs::remove_file(&moved).expect("delete while the reader is closed");
+        assert_ne!(FileStamp::of(&db).unwrap().identity, 0);
+    }
+
+    #[test]
+    fn file_stamp_moves_on_every_commit_but_not_on_our_reads() {
+        for wal in [false, true] {
+            let db = fixture(if wal { "stamp-wal" } else { "stamp-rollback" }, false);
+            let writer = Connection::open(&db).unwrap();
+            if wal {
+                pragma(&writer, "PRAGMA journal_mode=WAL");
+                // A running writer has committed before: until then the WAL
+                // index is empty and the first reader of any kind builds it.
+                writer.execute("UPDATE projection_projects SET title='w'", []).unwrap();
+            }
+            let start = FileStamp::of(&db).unwrap();
+            // Our own polls (open, read, close) leave the files as they were.
+            let mut reader = T3::open(&db).unwrap();
+            for _ in 0..3 {
+                reader.reopen().unwrap();
+                reader.begin().unwrap();
+                reader.max_seq().unwrap();
+                reader.load_threads(None).unwrap();
+                reader.end();
+                reader.close();
+            }
+            assert_eq!(FileStamp::of(&db).unwrap(), start, "wal {wal}");
+            // Every commit moves the version, back to back: no new event, no
+            // new size, and after a WAL restart the WAL is rewritten in place.
+            let mut seen = vec![start.version];
+            for i in 0..20 {
+                if wal && i == 10 {
+                    pragma(&writer, "PRAGMA wal_checkpoint(RESTART)");
+                }
+                writer.execute("UPDATE projection_projects SET title=?1", [format!("t{i}")]).unwrap();
+                let now = FileStamp::of(&db).unwrap();
+                assert_eq!(now.identity, start.identity);
+                assert!(!seen.contains(&now.version), "commit {i} (wal {wal}) left the stamp as it was");
+                seen.push(now.version);
+            }
+        }
     }
 
     #[test]

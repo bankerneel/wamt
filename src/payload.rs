@@ -52,6 +52,9 @@ pub struct TxPart {
     pub hits: Vec<i64>,
     /// Codex's own limit meter (the latest seen).
     pub codex_limit: Option<crate::codex::CodexLimit>,
+    /// Whether the Claude Code and Codex transcript folders can be read.
+    pub claude_root: crate::tail::RootState,
+    pub codex_root: crate::tail::RootState,
     pub ready: bool,
 }
 
@@ -350,6 +353,8 @@ pub struct Shared {
     pub t3: Option<T3Part>,
     pub t3_environment: Option<String>,
     pub t3_error: Option<String>,
+    /// The last T3 read failed because a writer held the lock; it passes.
+    pub t3_busy: bool,
     pub lineage_stale: bool,
     pub t3_problems: Vec<String>,
     /// Payload keys T3 seems to have renamed (numbers may be off).
@@ -370,6 +375,7 @@ impl Shared {
             t3: None,
             t3_environment: None,
             t3_error: None,
+            t3_busy: false,
             lineage_stale: false,
             t3_problems: Vec::new(),
             t3_warnings: Vec::new(),
@@ -576,6 +582,13 @@ struct Health<'a> {
     seq: i64,
     last_event: i64,
     tx_ready: bool,
+    /// The transcript folders exist and can be read. False with a short
+    /// reason ("missing", "not a folder", "unreadable"), so a wrong path is
+    /// not mistaken for a fresh install with no sessions yet.
+    claude_root_ok: bool,
+    claude_root_error: Option<&'static str>,
+    codex_root_ok: bool,
+    codex_root_error: Option<&'static str>,
     files: usize,
     bytes_read: u64,
     scan_ms: u64,
@@ -882,6 +895,10 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
             seq: t3.map(|t| t.seq).unwrap_or(0),
             last_event: t3.map(|t| t.last_event_ms).unwrap_or(0),
             tx_ready: sh.tx.ready,
+            claude_root_ok: sh.tx.claude_root.is_ok(),
+            claude_root_error: sh.tx.claude_root.reason(),
+            codex_root_ok: sh.tx.codex_root.is_ok(),
+            codex_root_error: sh.tx.codex_root.reason(),
             files: sh.tx.stats.files,
             bytes_read: sh.tx.stats.bytes_read,
             scan_ms: sh.tx.stats.scan_ms,
@@ -2096,6 +2113,22 @@ mod tests {
             sh.lineage_stale = stale;
             let v: serde_json::Value = serde_json::from_str(&compose_live(&mut sh, NOW)).unwrap();
             assert_eq!(v["health"]["lineage_stale"], stale);
+        }
+    }
+
+    #[test]
+    fn live_health_tells_a_missing_transcripts_folder_from_an_empty_one() {
+        use crate::tail::RootState;
+        let mut sh = Shared::new(0);
+        for (claude, codex) in [(RootState::Ok, RootState::Ok), (RootState::Missing, RootState::NotDir), (RootState::Unreadable, RootState::Ok)] {
+            sh.tx.claude_root = claude;
+            sh.tx.codex_root = codex;
+            let v: serde_json::Value = serde_json::from_str(&compose_live(&mut sh, NOW)).unwrap();
+            let h = &v["health"];
+            assert_eq!(h["claude_root_ok"], claude.is_ok());
+            assert_eq!(h["codex_root_ok"], codex.is_ok());
+            assert_eq!(h["claude_root_error"], serde_json::json!(claude.reason()));
+            assert_eq!(h["codex_root_error"], serde_json::json!(codex.reason()));
         }
     }
 }

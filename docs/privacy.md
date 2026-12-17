@@ -6,11 +6,11 @@ wamt is built to observe without interfering. It treats every local agent direct
 
 | Source | How it is read |
 |---|---|
-| `~/.t3/userdata/statev2.sqlite` | SQLite `mode=ro`, 2 MB page cache, short read transactions |
+| `~/.t3/userdata/statev2.sqlite` | SQLite `mode=ro`, 2 MB page cache, short read transactions, closed between polls |
 | `~/.claude/projects/**/*.jsonl` | Read-only, only new bytes after the first pass, without filling the page cache |
 | `~/.codex/sessions`, `~/.codex/archived_sessions` | Same append-only reader, recent files only, token counts and model names only |
 
-It never reads `~/.t3/userdata/secrets` or any other private T3 folder. In the Docker test container those folders are hidden behind empty tmpfs mounts. No source is written to, locked or copied.
+It never reads `~/.t3/userdata/secrets` or any other private T3 folder. In the Docker test container those folders are hidden behind empty tmpfs mounts. No source is written to, locked or copied. wamt holds no handle on the T3 database between polls, so it never stops T3 or a backup tool from renaming, replacing or deleting the file (Windows refuses those while any SQLite connection is open).
 
 ## What it keeps
 
@@ -22,7 +22,7 @@ The only files the binary writes are in `.state/`:
 - `t3.json`: which thread launched which, about 10 KB.
 - `history.json`: daily totals older than the live week, about 5 KB.
 - `cc-limits.json`: the two Claude Code percentages and their reset times.
-- `wamt.log`: startup timings and read errors.
+- `wamt.log`: startup timings and read errors. Paths appear here, never in the page: the health payload gives only short reasons such as `database file not found` or `missing`.
 
 `statusline on` additionally writes `settings.json.bak` and `statusline-orig.json` in the same directory so the original Claude Code `statusLine` can be restored exactly. Deleting `.state/` is always safe; the next start rebuilds what it needs.
 

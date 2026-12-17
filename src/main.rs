@@ -156,65 +156,113 @@ struct LaunchCache {
     scanned: bool,
 }
 
+/// Why one pass of `run_t3` ended.
+enum T3Stop {
+    /// A read failed (a lock held too long, I/O, a changed schema).
+    Db(rusqlite::Error),
+    /// The database could not be opened again on a later poll.
+    Open(t3::OpenError),
+    /// Another file now sits at the database path, or its event log went
+    /// backwards: everything is reloaded from the new file.
+    Replaced,
+}
+
+impl From<rusqlite::Error> for T3Stop {
+    fn from(e: rusqlite::Error) -> Self {
+        T3Stop::Db(e)
+    }
+}
+
 fn t3_worker(cfg_db: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hub: Arc<Hub>) {
     let cache_path = state_dir.join("t3.json");
     let mut first_open = true;
     loop {
-        let mut t3 = match t3::T3::open(&cfg_db) {
-            Ok(t) => t,
-            Err(e) => {
-                if first_open {
-                    log(format!("T3 database unavailable: {e}"));
-                    first_open = false;
-                }
-                {
-                    let mut sh = shared.lock().unwrap();
-                    sh.t3_error = Some(e);
-                    sh.lineage_stale = false;
-                }
-                hub.set_lineage(None);
-                publish_live(&shared, &hub);
-                thread::sleep(Duration::from_secs(10));
-                continue;
+        // The session owns the connection, so nothing is open while we wait.
+        let pause = t3_session(&cfg_db, &cache_path, &shared, &hub, &mut first_open);
+        thread::sleep(pause);
+    }
+}
+
+/// Marks T3 unavailable with a short reason (the log has the path).
+fn t3_down(shared: &Mutex<Shared>, hub: &Hub, reason: String, busy: bool) {
+    {
+        // Show "unavailable", never stale runs that look live.
+        let mut sh = shared.lock().unwrap();
+        sh.t3_error = Some(reason);
+        sh.t3_busy = busy;
+        sh.t3 = None;
+        sh.lineage_stale = false;
+    }
+    hub.set_lineage(None);
+    publish_live(shared, hub);
+    publish_days(shared, hub, true);
+}
+
+/// Opens the database, checks it and follows it until something stops the
+/// loop. Returns how long to wait before the next attempt; the connection is
+/// already dropped by then.
+fn t3_session(db: &Path, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>, first_open: &mut bool) -> Duration {
+    let mut t3 = match t3::T3::open(db) {
+        Ok(t) => t,
+        Err(e) => {
+            if *first_open {
+                log(format!("T3 database unavailable ({}): {e}", db.display()));
+                *first_open = false;
             }
-        };
-        first_open = true;
-        let problems = t3.schema_problems();
-        if !problems.is_empty() {
-            log(format!("T3 schema changed: {}", problems.join("; ")));
             {
                 let mut sh = shared.lock().unwrap();
-                sh.t3_problems = problems;
-                sh.t3 = None;
+                sh.t3_busy = e.busy;
+                sh.t3_error = Some(e.reason);
                 sh.lineage_stale = false;
             }
             hub.set_lineage(None);
-            publish_live(&shared, &hub);
-            publish_days(&shared, &hub, true);
-            thread::sleep(Duration::from_secs(60));
-            continue;
+            publish_live(shared, hub);
+            return Duration::from_secs(10);
         }
+    };
+    *first_open = true;
+    let problems = t3.schema_problems();
+    if !problems.is_empty() {
+        log(format!("T3 schema changed: {}", problems.join("; ")));
         {
             let mut sh = shared.lock().unwrap();
-            sh.t3_problems.clear();
-            sh.t3_warnings = t3.json_drift();
-            if !sh.t3_warnings.is_empty() {
-                log(format!("T3 payload keys changed: {}", sh.t3_warnings.join("; ")));
-            }
+            sh.t3_problems = problems;
+            sh.t3 = None;
+            sh.lineage_stale = false;
         }
-        if let Err(e) = run_t3(&mut t3, &cache_path, &shared, &hub) {
+        hub.set_lineage(None);
+        publish_live(shared, hub);
+        publish_days(shared, hub, true);
+        return Duration::from_secs(60);
+    }
+    {
+        let mut sh = shared.lock().unwrap();
+        sh.t3_problems.clear();
+        sh.t3_warnings = t3.json_drift();
+        if !sh.t3_warnings.is_empty() {
+            log(format!("T3 payload keys changed: {}", sh.t3_warnings.join("; ")));
+        }
+    }
+    let stop = match run_t3(&mut t3, cache_path, shared, hub) {
+        Ok(never) => match never {},
+        Err(stop) => stop,
+    };
+    drop(t3);
+    match stop {
+        T3Stop::Replaced => {
+            log("T3 database file was replaced; reloading it");
+            Duration::from_millis(500)
+        }
+        T3Stop::Open(e) => {
+            log(format!("T3 database unavailable ({}): {e}", db.display()));
+            *first_open = false;
+            t3_down(shared, hub, e.reason, e.busy);
+            Duration::from_secs(3)
+        }
+        T3Stop::Db(e) => {
             log(format!("T3 read error, reconnecting: {e}"));
-            {
-                // Show "unavailable", never stale runs that look live.
-                let mut sh = shared.lock().unwrap();
-                sh.t3_error = Some(e.to_string());
-                sh.t3 = None;
-                sh.lineage_stale = false;
-            }
-            hub.set_lineage(None);
-            publish_live(&shared, &hub);
-            publish_days(&shared, &hub, true);
-            thread::sleep(Duration::from_secs(3));
+            t3_down(shared, hub, e.to_string(), t3::is_busy(&e));
+            Duration::from_secs(3)
         }
     }
 }
@@ -229,7 +277,19 @@ fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
     }
 }
 
-fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>) -> rusqlite::Result<()> {
+/// Reopens the connection for one poll. The stamp is read first: a commit
+/// that lands after it moves the stamp again before the next poll, so no
+/// change is missed between the stat and the snapshot.
+fn t3_poll_open(t3: &mut t3::T3, identity: u64) -> Result<t3::FileStamp, T3Stop> {
+    let stamp = t3.stamp().ok_or_else(|| T3Stop::Open(t3::OpenError { reason: "database file not found".into(), busy: false }))?;
+    if identity != 0 && stamp.identity != 0 && stamp.identity != identity {
+        return Err(T3Stop::Replaced);
+    }
+    t3.reopen().map_err(T3Stop::Open)?;
+    Ok(stamp)
+}
+
+fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: &Arc<Hub>) -> Result<std::convert::Infallible, T3Stop> {
     let off = shared.lock().unwrap().off;
     let profile = std::env::var_os("WAMT_PROFILE_T3").is_some();
     let t0 = std::time::Instant::now();
@@ -242,8 +302,12 @@ fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: 
             scanned = c.scanned || !t3.launch.is_empty();
         }
     }
+    // The file stamp stands in for `PRAGMA data_version`, which is per
+    // connection and would restart on every reopen.
+    let first_stamp = t3_poll_open(t3, 0)?;
+    let identity = first_stamp.identity;
+    let mut reconciled_version = first_stamp.version;
     t3.begin()?;
-    let mut reconciled_version = t3.data_version()?;
     t3.load_threads(None)?;
     t3.load_sessions()?;
     t3.end();
@@ -311,14 +375,23 @@ fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: 
     let mut lineage_retry_at = None;
     let mut lineage_history = lineage::History::default();
     log(format!("T3 ready in {} ms: {} threads, {} sessions mapped", t0.elapsed().as_millis(), t3.threads.len(), t3.session_thread.len()));
+    // WAMT_PROFILE_T3: what reopening costs, and how long each poll holds the
+    // database files open, summed over a minute.
+    let (mut open_us, mut held_us, mut polls, mut profile_at) = (0u128, 0u128, 0u32, std::time::Instant::now());
 
     loop {
         let now = now_ms();
         let day = day_of(now, off);
         let window_start = day_start_ms(day - 2, off);
+        let poll_started = std::time::Instant::now();
+        let version = t3_poll_open(t3, identity)?.version;
+        open_us += poll_started.elapsed().as_micros();
         t3.begin()?;
         let seq = t3.max_seq()?;
-        let version = t3.data_version()?;
+        if seq < t3.last_seq {
+            // The event log went backwards: a different file at the same path.
+            return Err(T3Stop::Replaced);
+        }
         projection_pending |= seq == observed_source.0 && version != observed_source.1;
         observed_source = (seq, version);
         let mut live_dirty = force;
@@ -496,6 +569,20 @@ fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: 
             None
         };
         t3.end();
+        // Hold no file handle between polls (on Windows an open handle blocks
+        // a rename or delete of the database). Everything below is in memory.
+        t3.close();
+        held_us += poll_started.elapsed().as_micros();
+        polls += 1;
+        if profile && profile_at.elapsed() >= Duration::from_secs(60) {
+            log(format!(
+                "T3 profile {polls} polls: reopen {} us avg, files held {} us avg, {:.3}% of the time",
+                open_us / polls as u128,
+                held_us / polls as u128,
+                held_us as f64 / profile_at.elapsed().as_micros() as f64 * 100.0
+            ));
+            (open_us, held_us, polls, profile_at) = (0, 0, 0, std::time::Instant::now());
+        }
         let was_stale = lineage_retry_at.is_some();
         match lineage {
             Some(Ok(inputs)) => {
@@ -518,6 +605,7 @@ fn run_t3(t3: &mut t3::T3, cache_path: &Path, shared: &Arc<Mutex<Shared>>, hub: 
         {
             let mut sh = shared.lock().unwrap();
             sh.t3_error = None;
+            sh.t3_busy = false;
             sh.lineage_stale = lineage_stale;
             sh.t3 = Some(T3Part {
                 seq,
@@ -656,6 +744,27 @@ fn spawn_backfill(
     rx
 }
 
+/// Logs a transcripts folder that cannot be read, once per change (the log
+/// names the path; health carries only the short reason).
+fn note_root(what: &str, path: &Path, was: Option<tail::RootState>, now: tail::RootState) {
+    match (was, now.reason()) {
+        (_, Some(reason)) => log(format!("{what} folder {}: {reason}", path.display())),
+        (Some(w), None) if !w.is_ok() => log(format!("{what} folder {} can be read again", path.display())),
+        _ => {}
+    }
+}
+
+/// Starts reading Codex sessions, resuming from the cache when it fits.
+fn start_codex(codex_root: &Path, off: i32, cache: &Path) -> codex::CodexTail {
+    let mut c = codex::CodexTail::new(codex_root.to_path_buf(), off);
+    if let Some(saved) = state::load::<codex::CodexCache>(cache) {
+        if c.restore(saved) {
+            log("codex cache restored; reading only new bytes");
+        }
+    }
+    c
+}
+
 fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: Arc<Mutex<Shared>>, hub: Arc<Hub>) {
     let cache_path = state_dir.join("transcripts.json");
     let cc_path = state_dir.join("cc-limits.json");
@@ -671,16 +780,12 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
             log("transcript cache ignored (version or time zone changed)");
         }
     }
-    // Codex is optional: with no folder the feature is silently off.
+    // Codex is optional: with no folder the feature is off (health says so)
+    // until the folder appears. Both folders are checked on each full pass.
     let codex_path = state_dir.join("codex.json");
-    let mut cx = codex_root.is_dir().then(|| codex::CodexTail::new(codex_root.clone(), off));
-    if let Some(c) = cx.as_mut() {
-        if let Some(cache) = state::load::<codex::CodexCache>(&codex_path) {
-            if c.restore(cache) {
-                log("codex cache restored; reading only new bytes");
-            }
-        }
-    }
+    let mut cx: Option<codex::CodexTail> = None;
+    let (mut claude_state, mut codex_state): (Option<tail::RootState>, Option<tail::RootState>) = (None, None);
+    let mut last_list_error: Option<String> = None;
     let mut cx_saved = 0i64; // save right after the first scan, so a quick restart reuses it
     let mut today = day_of(now_ms(), off);
     let (mut last_full, mut last_pub, mut last_save, mut last_prune) = (0i64, 0i64, 0i64, 0i64);
@@ -790,6 +895,36 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
         } else {
             t.poll_hot(window_start, now)
         };
+        if tier == 2 {
+            let claude_now = tail::RootState::check(&root);
+            let codex_now = tail::RootState::check(&codex_root);
+            if claude_state != Some(claude_now) {
+                note_root("Claude Code transcripts", &root, claude_state, claude_now);
+                claude_state = Some(claude_now);
+                shared.lock().unwrap().tx.claude_root = claude_now;
+            }
+            if codex_state != Some(codex_now) {
+                note_root("Codex sessions", &codex_root, codex_state, codex_now);
+                codex_state = Some(codex_now);
+                shared.lock().unwrap().tx.codex_root = codex_now;
+            }
+            if cx.is_none() && codex_now.is_ok() {
+                if !first {
+                    log("Codex sessions folder found; reading it");
+                }
+                cx = Some(start_codex(&codex_root, off, &codex_path));
+            }
+            // Folders under a readable root that could not be listed: each
+            // distinct state is logged once.
+            let list_error = t.list_error.as_ref().filter(|_| claude_now.is_ok())
+                .map(|(n, first)| format!("cannot list {n} transcript folder(s); first {first}"));
+            if list_error != last_list_error {
+                if let Some(msg) = &list_error {
+                    log(msg);
+                }
+                last_list_error = list_error;
+            }
+        }
         let mut changed = changed;
         if let Some(c) = cx.as_mut() {
             changed |= match tier {
@@ -988,6 +1123,13 @@ fn main() {
         }
     };
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(7317);
+    if let Some(raw) = std::env::var("WAMT_UTC_OFFSET_MIN").ok().filter(|v| !v.trim().is_empty()) {
+        match timeutil::offset_override(&raw) {
+            Some((n, true)) => log(format!("WAMT_UTC_OFFSET_MIN={} is beyond 14 hours either way; using {n}", raw.trim())),
+            None => log(format!("WAMT_UTC_OFFSET_MIN={} is not a whole number of minutes; using the machine offset", raw.trim())),
+            Some(_) => {}
+        }
+    }
     log(format!(
         "who ate my tokens? on http://{} (utc offset {} min, T3 {}, transcripts {}, state {})",
         cfg.bind,
@@ -1017,4 +1159,112 @@ fn main() {
     };
     let server = Arc::new(http::Server { hub, shared: shared.clone(), t3_db: cfg.t3_db.clone(), ui, assets: ASSETS, port, extra_hosts: cfg.extra_hosts });
     server.run(listener);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn wait_for(shared: &Mutex<Shared>, what: &str, ok: impl Fn(&Shared) -> bool) {
+        let t0 = Instant::now();
+        while !ok(&shared.lock().unwrap()) {
+            assert!(t0.elapsed() < Duration::from_secs(40), "timed out waiting for {what}");
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// A poll holds the files for milliseconds, so a rename or delete may
+    /// need a short retry. Before the worker closed its connection between
+    /// polls, Windows refused these for as long as wamt ran.
+    fn retry(what: &str, f: impl Fn() -> std::io::Result<()>) {
+        let t0 = Instant::now();
+        while let Err(e) = f() {
+            assert!(t0.elapsed() < Duration::from_secs(3), "{what} refused while the T3 worker runs: {e}");
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn add_thread(db: &Path, id: &str, seq: i64) {
+        let c = rusqlite::Connection::open(db).unwrap();
+        c.execute(
+            "INSERT INTO orchestration_v2_projection_threads VALUES (?1,'p1',?1,'2026-11-17T10:00:00.000Z','2026-11-17T10:00:00.000Z',NULL,NULL,'{}','claudeAgent','claudeAgent')",
+            [id],
+        )
+        .unwrap();
+        c.execute("INSERT INTO orchestration_events VALUES (?1,'thread.created',?2,'2026-11-17T10:00:00.000Z','{}')", rusqlite::params![seq, id])
+            .unwrap();
+    }
+
+    /// The T3 worker, mid-loop, never stops the database from being replaced
+    /// or renamed, and follows whatever file sits at the path afterwards.
+    #[test]
+    fn t3_worker_lets_the_database_be_replaced_or_renamed_mid_loop() {
+        let db = t3::tests::fixture("worker-rename", false);
+        let dir = db.parent().unwrap().to_path_buf();
+        let state = dir.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        let shared = Arc::new(Mutex::new(Shared::new(0)));
+        let hub = Hub::new();
+        {
+            let (s, h, d, sd) = (shared.clone(), hub.clone(), db.clone(), state.clone());
+            thread::spawn(move || t3_worker(d, sd, s, h));
+        }
+        let has = |id: &'static str| move |sh: &Shared| sh.t3.as_ref().is_some_and(|p| p.threads.contains_key(id));
+        wait_for(&shared, "the first load", has("kid"));
+        thread::sleep(Duration::from_secs(2));
+
+        // An atomic replace, as an app or a backup tool swaps a file.
+        let next = dir.join("statev2.next");
+        std::fs::copy(&db, &next).unwrap();
+        add_thread(&next, "swapped", 3);
+        retry("replacing the database", || std::fs::rename(&next, &db));
+        wait_for(&shared, "the replaced file", has("swapped"));
+
+        // Renamed away: the worker says so, and lets go of it.
+        let moved = dir.join("statev2.old");
+        retry("renaming the database", || std::fs::rename(&db, &moved));
+        wait_for(&shared, "the worker to notice", |sh| sh.t3.is_none() && sh.t3_error.as_deref() == Some("database file not found"));
+
+        // A new file at the path is read from then on.
+        std::fs::copy(&moved, &db).unwrap();
+        add_thread(&db, "restored", 4);
+        wait_for(&shared, "the new file", has("restored"));
+        retry("deleting the old file", || std::fs::remove_file(&moved));
+    }
+
+    /// While another process holds the database lock, the worker and every
+    /// `/api/thread` read say busy, so the page gets one steady 503 and no
+    /// 500. A held lock now surfaces while connecting, since the worker
+    /// reopens on every poll.
+    #[test]
+    fn a_held_lock_reads_as_busy_from_the_worker_and_the_drill_down() {
+        let db = t3::tests::fixture("worker-lock", false);
+        let state = db.parent().unwrap().join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        let shared = Arc::new(Mutex::new(Shared::new(0)));
+        let hub = Hub::new();
+        {
+            let (s, h, d, sd) = (shared.clone(), hub.clone(), db.clone(), state.clone());
+            thread::spawn(move || t3_worker(d, sd, s, h));
+        }
+        let loaded = |sh: &Shared| sh.t3.as_ref().is_some_and(|p| p.threads.contains_key("kid"));
+        wait_for(&shared, "the first load", loaded);
+        let writer = rusqlite::Connection::open(&db).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        wait_for(&shared, "the worker to meet the lock", |sh| sh.t3.is_none());
+        let now = crate::timeutil::parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        // Long enough for the worker to fail a reopen and a fresh open.
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(8) {
+            {
+                let sh = shared.lock().unwrap();
+                assert!(sh.t3.is_some() || sh.t3_busy, "down for a held lock, but not busy: {:?}", sh.t3_error);
+            }
+            assert!(matches!(drill::build(&shared, &db, "kid", now, None), Err(drill::DrillErr::Busy)));
+        }
+        writer.execute_batch("COMMIT").unwrap();
+        wait_for(&shared, "the reload after the lock", loaded);
+        assert!(drill::build(&shared, &db, "kid", now, None).is_ok());
+    }
 }

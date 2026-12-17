@@ -6,13 +6,18 @@
 //! (Server-Sent Events), `/healthz`. GET and HEAD only. Requests whose Host
 //! header is not localhost are refused, which blocks DNS-rebinding pages
 //! from reading the dashboard.
+//!
+//! Event streams and request/response connections have separate caps, so
+//! open tabs never starve a health check or an API call. Every refusal is a
+//! real HTTP answer (400, 431 or 503): the head is read first and the socket
+//! is drained after the reply, so a client never sees a bare reset.
 
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::hub::{Hub, Seen};
 use crate::drill;
@@ -21,11 +26,49 @@ use crate::timeline;
 use crate::timeutil::now_ms;
 use std::sync::Mutex;
 
-const MAX_CONNECTIONS: usize = 24;
 /// The stack of each connection thread, which also renders lineage bodies.
 pub(crate) const CONN_STACK: usize = 256 * 1024;
+/// Request/response connections at once, including ones still sending
+/// their head. An event stream leaves this pool once it is recognised.
+const MAX_REQUESTS: usize = 24;
+/// Open `/events` streams (one per dashboard tab).
+const MAX_STREAMS: usize = 16;
+/// Connections past `MAX_REQUESTS` that still get a clean 503. Past this
+/// too, the socket is closed unanswered.
+const MAX_REFUSALS: usize = 8;
+/// Longest request head; past it the answer is 431.
+const MAX_HEAD: usize = 16 * 1024;
+/// The whole head must arrive within this time (a slow drip is cut off).
+const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 const HEARTBEAT: Duration = Duration::from_secs(15);
-static OPEN: AtomicUsize = AtomicUsize::new(0);
+
+/// Live connection counts, one set per listener `Server::run` serves.
+#[derive(Default)]
+struct Conns {
+    requests: AtomicUsize,
+    streams: AtomicUsize,
+    refusals: AtomicUsize,
+}
+
+/// One taken place in a pool, given back on drop.
+struct Slot<'a>(&'a AtomicUsize);
+
+impl Drop for Slot<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Takes a place in `pool` unless it already holds `cap`. Each caller judges
+/// by the count it saw itself, so racing callers never pass the cap.
+fn take(pool: &AtomicUsize, cap: usize) -> Option<Slot<'_>> {
+    if pool.fetch_add(1, Ordering::SeqCst) < cap {
+        Some(Slot(pool))
+    } else {
+        pool.fetch_sub(1, Ordering::SeqCst);
+        None
+    }
+}
 
 pub enum Ui {
     Embedded(&'static str),
@@ -77,6 +120,25 @@ fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8], head: bool
     respond_with(s, status, ctype, body, head, "no-store")
 }
 
+/// Answers a request this server will not serve, then closes without a
+/// reset: stop writing (the client sees the end of the reply), then read and
+/// drop whatever the client still sends, for a short while. Closing a socket
+/// with unread bytes would send a TCP reset, and the client could lose the
+/// reply.
+fn refuse(mut s: TcpStream, status: &str, body: &[u8]) {
+    let _ = respond(&mut s, status, "text/plain", body, false);
+    let _ = s.shutdown(Shutdown::Write);
+    let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
+    let mut buf = [0u8; 4096];
+    let mut left = 64 * 1024usize;
+    while left > 0 {
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => left = left.saturating_sub(n),
+        }
+    }
+}
+
 fn respond_with(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8], head: bool, cache: &str) -> std::io::Result<()> {
     let hdr = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n",
@@ -96,35 +158,73 @@ struct Req {
     host: String,
 }
 
-fn read_req(s: &mut TcpStream) -> Option<Req> {
+/// Why a request head was not read.
+#[derive(Debug, PartialEq)]
+enum HeadErr {
+    /// The client went away or stalled past `HEAD_TIMEOUT`: nobody to answer.
+    Gone,
+    /// The head passed `MAX_HEAD` (431).
+    TooLarge,
+    /// Not a request we can parse (400), with the reason sent back.
+    Bad(&'static str),
+}
+
+/// Reads the head within `HEAD_TIMEOUT` in total, however slowly it drips.
+fn read_head(s: &mut TcpStream) -> Result<Vec<u8>, HeadErr> {
+    let deadline = Instant::now() + HEAD_TIMEOUT;
     let mut buf = Vec::with_capacity(1024);
     let mut tmp = [0u8; 1024];
-    while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
-        let n = s.read(&mut tmp).ok()?;
+    loop {
+        // Only the new bytes (and three before them) can complete the end.
+        let from = buf.len().saturating_sub(3);
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() || s.set_read_timeout(Some(left)).is_err() {
+            return Err(HeadErr::Gone);
+        }
+        let n = s.read(&mut tmp).map_err(|_| HeadErr::Gone)?;
         if n == 0 {
-            return None;
+            return Err(HeadErr::Gone);
         }
         buf.extend_from_slice(&tmp[..n]);
-        if buf.len() > 16 * 1024 {
-            return None;
+        if let Some(end) = buf[from..].windows(4).position(|w| w == b"\r\n\r\n") {
+            buf.truncate(from + end);
+            return Ok(buf);
+        }
+        if buf.len() > MAX_HEAD {
+            return Err(HeadErr::TooLarge);
         }
     }
-    let text = String::from_utf8_lossy(&buf);
+}
+
+/// Parses a head (without its closing blank line). The request line must be
+/// `METHOD target HTTP/1.x`; a second Host header is refused rather than
+/// letting one value win, since a proxy in front could have checked the other.
+fn parse_head(head: &[u8]) -> Result<Req, HeadErr> {
+    let text = String::from_utf8_lossy(head);
     let mut lines = text.split("\r\n");
-    let mut first = lines.next()?.split(' ');
-    let method = first.next()?.to_string();
-    let target = first.next()?;
+    let line = lines.next().unwrap_or("");
+    let mut parts = line.split(' ');
+    let (Some(method), Some(target), Some(version), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+        return Err(HeadErr::Bad("bad request line"));
+    };
+    let token = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b));
+    if !token(method) || target.is_empty() || !version.starts_with("HTTP/1.") {
+        return Err(HeadErr::Bad("bad request line"));
+    }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let (path, query) = (path.to_string(), query.to_string());
-    let mut host = String::new();
+    let mut host = None;
     for l in lines {
-        if let Some((k, v)) = l.split_once(':') {
-            if k.trim().eq_ignore_ascii_case("host") {
-                host = v.trim().to_ascii_lowercase();
+        let Some((k, v)) = l.split_once(':') else {
+            return Err(HeadErr::Bad("bad header line"));
+        };
+        if k.trim().eq_ignore_ascii_case("host") {
+            if host.is_some() {
+                return Err(HeadErr::Bad("duplicate Host header"));
             }
+            host = Some(v.trim().to_ascii_lowercase());
         }
     }
-    Some(Req { method, path, query, host })
+    Ok(Req { method: method.to_string(), path: path.to_string(), query: query.to_string(), host: host.unwrap_or_default() })
 }
 
 impl Server {
@@ -135,45 +235,79 @@ impl Server {
     }
 
     pub fn run(self: Arc<Self>, listener: TcpListener) {
+        let conns = Arc::new(Conns::default());
         for stream in listener.incoming().flatten() {
-            if OPEN.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
-                let mut s = stream;
-                let _ = respond(&mut s, "503 Service Unavailable", "text/plain", b"busy", false);
-                continue;
-            }
-            OPEN.fetch_add(1, Ordering::SeqCst);
+            // The slot is taken here, so the count is right before the
+            // thread starts; the thread gives it back.
+            let (pool, busy) = match take(&conns.requests, MAX_REQUESTS) {
+                Some(slot) => {
+                    std::mem::forget(slot);
+                    (&conns.requests, false)
+                }
+                None => match take(&conns.refusals, MAX_REFUSALS) {
+                    Some(slot) => {
+                        std::mem::forget(slot);
+                        (&conns.refusals, true)
+                    }
+                    // Past both caps: close unanswered.
+                    None => continue,
+                },
+            };
             let me = self.clone();
+            let mine = conns.clone();
             let spawned = std::thread::Builder::new().name("conn".into()).stack_size(CONN_STACK).spawn(move || {
-                me.handle(stream);
-                OPEN.fetch_sub(1, Ordering::SeqCst);
+                let pool = if busy { &mine.refusals } else { &mine.requests };
+                let slot = Slot(pool);
+                if busy {
+                    me.turn_away(stream);
+                } else {
+                    me.handle(stream, &mine.streams, slot);
+                }
             });
             if spawned.is_err() {
-                OPEN.fetch_sub(1, Ordering::SeqCst);
+                pool.fetch_sub(1, Ordering::SeqCst);
             }
         }
     }
 
-    fn handle(&self, mut s: TcpStream) {
-        let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
+    /// Too many requests at once: read the head (so closing does not reset
+    /// the connection), then a clean 503.
+    fn turn_away(&self, mut s: TcpStream) {
+        let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
+        if !matches!(read_head(&mut s), Err(HeadErr::Gone)) {
+            refuse(s, "503 Service Unavailable", b"busy");
+        }
+    }
+
+    fn handle(&self, mut s: TcpStream, streams: &AtomicUsize, slot: Slot<'_>) {
         let _ = s.set_write_timeout(Some(Duration::from_secs(10)));
         let _ = s.set_nodelay(true);
-        let Some(req) = read_req(&mut s) else { return };
+        let req = match read_head(&mut s).and_then(|h| parse_head(&h)) {
+            Ok(req) => req,
+            Err(HeadErr::Gone) => return,
+            Err(HeadErr::TooLarge) => return refuse(s, "431 Request Header Fields Too Large", b"request head too large"),
+            Err(HeadErr::Bad(why)) => return refuse(s, "400 Bad Request", why.as_bytes()),
+        };
         if !self.host_ok(&req.host) {
-            let _ = respond(&mut s, "403 Forbidden", "text/plain", b"forbidden host", false);
-            return;
+            return refuse(s, "403 Forbidden", b"forbidden host");
         }
         let head = req.method == "HEAD";
         if req.method != "GET" && !head {
-            let _ = respond(&mut s, "405 Method Not Allowed", "text/plain", b"GET only", false);
-            return;
+            // A POST body may still be unread: refuse drains it.
+            return refuse(s, "405 Method Not Allowed", b"GET only");
         }
         match req.path.as_str() {
             "/" | "/index.html" => {
-                let page = match &self.ui {
-                    Ui::Embedded(p) => p.as_bytes().to_vec(),
-                    Ui::Disk(path) => std::fs::read(path).unwrap_or_else(|e| format!("cannot read UI: {e}").into_bytes()),
+                let _ = match &self.ui {
+                    Ui::Embedded(p) => respond(&mut s, "200 OK", "text/html; charset=utf-8", p.as_bytes(), head),
+                    Ui::Disk(path) => match std::fs::read(path) {
+                        Ok(page) => respond(&mut s, "200 OK", "text/html; charset=utf-8", &page, head),
+                        Err(e) => {
+                            crate::log(format!("cannot read WAMT_UI {}: {e}", path.display()));
+                            respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read the page (WAMT_UI)", head)
+                        }
+                    },
                 };
-                let _ = respond(&mut s, "200 OK", "text/html; charset=utf-8", &page, head);
             }
             "/api/state" => {
                 self.refresh_if_stale();
@@ -201,6 +335,7 @@ impl Server {
                     Err(drill::DrillErr::NotFound) => respond(&mut s, "404 Not Found", "text/plain", b"unknown thread", head),
                     Err(drill::DrillErr::BadDay) => respond(&mut s, "400 Bad Request", "text/plain", b"day outside the last seven days", head),
                     Err(drill::DrillErr::Unavailable) => respond(&mut s, "503 Service Unavailable", "text/plain", b"T3 data unavailable", head),
+                    Err(drill::DrillErr::Busy) => respond(&mut s, "503 Service Unavailable", "text/plain", b"busy, retry", head),
                     Err(drill::DrillErr::Db) => respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read thread", head),
                 };
             }
@@ -266,7 +401,15 @@ impl Server {
                     None => respond(&mut s, "404 Not Found", "text/plain", b"not found", head),
                 };
             }
-            "/events" if !head => self.sse(s),
+            "/events" if !head => {
+                let Some(_stream) = take(streams, MAX_STREAMS) else {
+                    return refuse(s, "503 Service Unavailable", b"too many open event streams");
+                };
+                // A stream lasts as long as the tab: it leaves the request
+                // pool so short requests keep their places.
+                drop(slot);
+                self.sse(s)
+            }
             _ => {
                 let _ = respond(&mut s, "404 Not Found", "text/plain", b"not found", head);
             }
@@ -354,6 +497,10 @@ mod tests {
     use std::io::BufRead;
 
     fn start() -> (u16, Arc<Hub>) {
+        start_with(Ui::Embedded("<!doctype html><title>t</title>"))
+    }
+
+    fn start_with(ui: Ui) -> (u16, Arc<Hub>) {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let hub = Hub::new();
@@ -363,13 +510,170 @@ mod tests {
             hub: hub.clone(),
             shared: Arc::new(Mutex::new(Shared::new(0))),
             t3_db: PathBuf::from("/nonexistent/statev2.sqlite"),
-            ui: Ui::Embedded("<!doctype html><title>t</title>"),
+            ui,
             assets: TEST_ASSETS,
             port,
             extra_hosts: vec![],
         });
         std::thread::spawn(move || srv.run(l));
         (port, hub)
+    }
+
+    /// Sends raw bytes and reads the whole answer. A reset instead of an
+    /// answer fails the test: every refusal must arrive as HTTP.
+    fn send(port: u16, req: &[u8]) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        s.write_all(req).unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).expect("an HTTP answer, not a reset");
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    /// Opens an event stream and waits for its first event, so the server
+    /// has counted it as a stream.
+    fn open_stream(port: u16) -> std::io::BufReader<TcpStream> {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        write!(s, "GET /events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").unwrap();
+        let mut r = std::io::BufReader::new(s);
+        let mut line = String::new();
+        while line != "event: hello\n" {
+            line.clear();
+            assert!(r.read_line(&mut line).unwrap() > 0, "stream closed before hello");
+        }
+        r
+    }
+
+    #[test]
+    fn bad_heads_get_400_or_431_not_a_reset() {
+        let (port, _) = start();
+        let h = format!("127.0.0.1:{port}");
+        for (req, want) in [
+            ("HELLO\r\n\r\n".to_string(), "HTTP/1.1 400"),
+            ("\r\n\r\n".to_string(), "HTTP/1.1 400"),
+            ("GET /healthz\r\nHost: x\r\n\r\n".to_string(), "HTTP/1.1 400"),
+            ("GET /healthz HTTP/1.1 extra\r\nHost: x\r\n\r\n".to_string(), "HTTP/1.1 400"),
+            (format!("GET /healthz HTTP/1.1\r\nHost: {h}\r\nno colon here\r\n\r\n"), "HTTP/1.1 400"),
+            (format!("GET /healthz HTTP/1.1\r\nHost: {h}\r\n\r\n"), "HTTP/1.1 200"),
+        ] {
+            let got = send(port, req.as_bytes());
+            assert!(got.starts_with(want), "{req:?} gave {got:?}");
+        }
+        // Past 16 KiB, in the target or in a header: 431, with the rest of
+        // the head still unread when the server answers.
+        let long_target = format!("GET /healthz?{} HTTP/1.1\r\nHost: {h}\r\n\r\n", "x".repeat(20_000));
+        let long_header = format!("GET /healthz HTTP/1.1\r\nHost: {h}\r\nX-Pad: {}\r\n\r\n", "A".repeat(20_000));
+        for req in [long_target, long_header] {
+            let got = send(port, req.as_bytes());
+            assert!(got.starts_with("HTTP/1.1 431"), "{}", &got[..got.len().min(80)]);
+        }
+        assert!(parse_head(b"GET / HTTP/1.1\r\nHost: a").is_ok());
+        assert_eq!(parse_head(b"GET / HTTP/2\r\nHost: a").err(), Some(HeadErr::Bad("bad request line")));
+        assert_eq!(parse_head(b"G(T / HTTP/1.1\r\nHost: a").err(), Some(HeadErr::Bad("bad request line")));
+    }
+
+    #[test]
+    fn duplicate_host_is_refused_in_either_order() {
+        let (port, _) = start();
+        let good = format!("127.0.0.1:{port}");
+        for hosts in [[good.as_str(), "evil.example:80"], ["evil.example:80", good.as_str()], [good.as_str(), good.as_str()]] {
+            let req = format!("GET /healthz HTTP/1.1\r\nHost: {}\r\nhost: {}\r\n\r\n", hosts[0], hosts[1]);
+            let got = send(port, req.as_bytes());
+            assert!(got.starts_with("HTTP/1.1 400") && got.ends_with("duplicate Host header"), "{hosts:?}: {got}");
+        }
+    }
+
+    #[test]
+    fn a_dripping_head_is_cut_off_after_five_seconds_in_total() {
+        let (port, _) = start();
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(400))).unwrap();
+        let t0 = Instant::now();
+        let mut closed = None;
+        // One byte every 400 ms never trips a per-read timeout; only a
+        // deadline for the whole head ends it.
+        for b in b"GET /healthz HTTP/1.1\r\nX-Slow: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+            if s.write_all(&[*b]).is_err() {
+                closed = Some(t0.elapsed());
+                break;
+            }
+            let mut buf = [0u8; 64];
+            match s.read(&mut buf) {
+                Ok(0) | Err(_) if t0.elapsed() >= HEAD_TIMEOUT => {
+                    closed = Some(t0.elapsed());
+                    break;
+                }
+                Ok(n) if n > 0 => panic!("unexpected answer {:?}", &buf[..n]),
+                _ => {}
+            }
+        }
+        let closed = closed.expect("the server kept a dripping head open");
+        assert!(closed >= HEAD_TIMEOUT && closed < HEAD_TIMEOUT + Duration::from_secs(3), "{closed:?}");
+    }
+
+    #[test]
+    fn open_streams_do_not_starve_short_requests_and_excess_gets_503() {
+        let (port, hub) = start();
+        let h = format!("127.0.0.1:{port}");
+        let mut streams: Vec<_> = (0..MAX_STREAMS).map(|_| open_stream(port)).collect();
+        // The stream pool is full; health checks and API calls still answer.
+        for _ in 0..(MAX_REQUESTS * 2) {
+            assert!(get(port, "/healthz", &h).starts_with("HTTP/1.1 200"));
+        }
+        assert!(get(port, "/api/brief", &h).starts_with("HTTP/1.1 200"));
+        // One stream too many: a clean 503, never a reset.
+        for _ in 0..5 {
+            let got = send(port, format!("GET /events HTTP/1.1\r\nHost: {h}\r\n\r\n").as_bytes());
+            assert!(got.starts_with("HTTP/1.1 503") && got.ends_with("too many open event streams"), "{got}");
+        }
+        // Closing a tab frees its place once the server's next writes to it
+        // fail; live updates make those writes happen now rather than at
+        // the next heartbeats.
+        drop(streams.pop());
+        let t0 = Instant::now();
+        for n in 0.. {
+            hub.set_live(format!("{{\"n\":{n}}}"));
+            std::thread::sleep(Duration::from_millis(100));
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            write!(s, "GET /events HTTP/1.1\r\nHost: {h}\r\n\r\n").unwrap();
+            let mut first = String::new();
+            std::io::BufReader::new(s).read_line(&mut first).unwrap();
+            if first.starts_with("HTTP/1.1 200") {
+                break;
+            }
+            assert!(t0.elapsed() < Duration::from_secs(20), "the freed stream place never came back");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    #[test]
+    fn a_full_request_pool_answers_503_cleanly() {
+        let (port, _) = start();
+        let h = format!("127.0.0.1:{port}");
+        // Connections that never send a head hold request places until the
+        // head deadline.
+        let idle: Vec<TcpStream> = (0..MAX_REQUESTS).map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap()).collect();
+        std::thread::sleep(Duration::from_millis(300));
+        for _ in 0..3 {
+            let got = send(port, format!("GET /healthz HTTP/1.1\r\nHost: {h}\r\n\r\n").as_bytes());
+            assert!(got.starts_with("HTTP/1.1 503") && got.ends_with("busy"), "{got}");
+        }
+        drop(idle);
+        let t0 = Instant::now();
+        while !get(port, "/healthz", &h).starts_with("HTTP/1.1 200") {
+            assert!(t0.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn a_missing_disk_ui_is_a_500() {
+        let (port, _) = start_with(Ui::Disk(PathBuf::from("/nonexistent/wamt-ui/index.html")));
+        let got = get(port, "/", &format!("127.0.0.1:{port}"));
+        assert!(got.starts_with("HTTP/1.1 500"), "{got}");
+        assert!(!got.contains("nonexistent"), "the path stays in the log: {got}");
     }
 
     fn get(port: u16, path: &str, host: &str) -> String {
