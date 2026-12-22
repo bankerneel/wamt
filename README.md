@@ -38,14 +38,14 @@ The dashboard is one control room with five views: Now, Agents, Spend, PRs and B
 
 ### Now and Agents
 
-- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Dismissals and the Recent filter are saved in this browser.
-- **Agents** opens at `#/agents`. Pick a family, search titles or switch between Running and History. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and helpers. On a phone, details open as a bottom sheet.
+- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Each card names its kind (question, approval or error), and Open in T3 goes straight to the thread; Dismiss sits in the card's more menu. Dismissals and the Recent filter are saved in this browser.
+- **Agents** opens at `#/agents`. On a desktop it first shows the agent that needs you, or else the first working agent. Pick a family, search titles or switch between Running and History. Opening an agent keeps your tab and offers the other one when the agent is listed there. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and, when there are any, helpers, pull requests and milestones. On a phone, details open as a bottom sheet.
 - Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
 - The tab title shows how many agents need attention. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
 
 ### Spend
 
-Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Overview, Live, Days, When, Diet, Projects and Ledger have their own `#/spend/<tab>` links. Press `/` to jump to the Live filter. The Overview footer reports WAMT CPU as a percentage of the whole machine, with a one-minute average and recent peak.
+Open `#/spend` for token usage and costs from Claude Code and Codex transcripts, including sessions outside T3. Overview, Live, Days, When, Diet, Projects and Ledger have their own `#/spend/<tab>` links. Press `/` to jump to the Live filter. A status line under every Spend tab says WAMT is read-only and reports its memory and its CPU as a percentage of the whole machine, with a one-minute average and recent peak. Every total names its scope: the header counts T3's own turn records, while Spend counts Claude Code and Codex transcripts, including cache reads and sessions outside T3. An unknown view or tab shows a one-line notice and opens the nearest real page.
 
 - A 5-hour plate with a run-out forecast from the last 30 minutes, plus Codex's own limit line.
 - A weekly meter. When Claude Code's status line reports `rate_limits`, those numbers become the hero percentage and reset time; the local estimate is shown alongside.
@@ -53,8 +53,8 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 
 ### PRs and Board
 
-- **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state and link to the first known thread to link the PR. The browser link appears when T3 recorded a usable URL.
-- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days. The board is read only and opens agent details from its cards.
+- **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state, link to the first known thread to link the PR and say what that agent is doing now. Chips filter by Open, Merged, Closed or State unavailable, and `#/prs?state=open` links straight to a filter. The browser link appears when T3 recorded a usable URL.
+- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days, and Seven days marks the cards from before today. Filter cards by title, project or lead; press `/` to jump to the filter. The board is read only and opens agent details from its cards.
 
 ### History and cost
 
@@ -65,7 +65,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 
 ### Saving tokens
 
-- Diet tips for today and yesterday: heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip names the threads behind it. No message content is read.
+- Diet tips for today and yesterday: heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip names the threads behind it, and a T3 thread's name opens its day. No message content is read.
 
 ### Alerts
 

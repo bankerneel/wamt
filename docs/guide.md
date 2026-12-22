@@ -102,7 +102,7 @@ Colors are hints, not rules. The words next to each item say what is happening.
 
 The left side lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled.
 
-The top bar shows three totals across all projects: how many agents need you, how many are working, and tokens today. The browser tab title also shows the needs you count in brackets.
+The top bar shows three totals across all projects: how many agents need you, how many are working, and tokens today. The token total counts T3's own records; hover over it to see what is in it. The Spend page counts Claude Code and Codex transcripts instead, so its total differs. The browser tab title also shows the needs you count in brackets.
 
 ### Now
 
@@ -114,7 +114,7 @@ Open Now at `#/now`.
 
 Needs you holds cards for agents that are waiting on you, and for errors up to six hours old. A card stays until the thread succeeds or you dismiss it. Dismissals are saved in this browser only.
 
-Each card shows the agent title, why it needs you, and how long it has waited. Click a card to open that agent in Agents. The small menu on a card can open the thread in T3, when a T3 link is available, or dismiss the card. At most four cards show at first. Use the more button to see the rest.
+Each card shows the agent title, what kind of request it is, and how long it has waited. A question has a speech bubble, an approval has a tick and an error has a warning sign, a red label and a dashed outline. Click a card to open that agent in Agents. Open in T3 on the card jumps to the thread, to answer a request or to retry after an error. When WAMT has no T3 link for the card, as in demo mode, the button stays greyed out and pointing at it says why. The three dots button on a card opens a small menu with Show in Agents and Dismiss. At most four cards show at first. Use the more button to see the rest.
 
 Running now groups live work by project and by lead. A lead is the thread that launched the work. Helpers launched by that lead sit under it.
 
@@ -122,7 +122,7 @@ Each row shows the title, a state such as Working, Waiting for you or Idle, and 
 
 A project picker sits at the top of Now. It filters Running now only. Needs you, Recent and the totals still cover all projects.
 
-Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser.
+Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser. Click an agent name in Recent to open that agent in Agents. On a phone width screen Recent shows twelve rows; Show more lists the rest.
 
 Today sits at the bottom of Now. It totals tokens today by the provider on each thread. A provider is the service behind the agent, such as Claude, Codex, OpenCode or Antigravity.
 
@@ -134,9 +134,13 @@ Agents answers who is in a family, what each agent is doing, and what it used.
 
 ![Agents view in the light theme](screenshots/agents-light.webp)
 
-A family is a main thread plus the threads and helpers launched under it, directly or through other threads. Pick a family from the Family menu. Search by title to narrow the list. Running shows live and waiting agents, with their ancestors kept in view so the chain stays readable. History shows agents that are not live or waiting, newest activity first.
+A family is a main thread plus the threads and helpers launched under it, directly or through other threads. Pick a family from the Family menu. Search by title to narrow the list. Running shows live and waiting agents, with their parent threads kept in view so the chain stays readable. Those rows say Parent thread. History shows agents that are not live or waiting, newest activity first.
 
-Each row shows a provider tile, the title, a state, and when the agent was last active. A cookie means working now. Use the plus and minus buttons to fold or show helpers under a lead. Select a row with the mouse, or with the keyboard keys listed below.
+On a computer screen, Agents opens with an agent already shown: the first one waiting for you, or else the first one working. The address and the page stay where they are until you pick another row.
+
+Each row shows a provider tile, the title, a state, and when the agent was last active. A cookie means working right now; the line under the list says so. Use the plus and minus buttons to fold or show helpers under a lead. Select a row with the mouse, or with the keyboard keys listed below.
+
+Opening an agent keeps the tab you are on. If the agent is listed under the other tab, such as an errored agent opened from Running, a note above the list says so and offers a button to show that tab.
 
 The details pane on the right explains the selected agent:
 
@@ -144,11 +148,12 @@ The details pane on the right explains the selected agent:
 - Role and provider. Roles include Main thread, Lead, Subagent and Reviewer.
 - A plain sentence about what the agent is doing, under which lead, and in which project.
 - Run start, last activity and total run time today.
-- Lifetime tokens. Itself shows tokens this agent used. With helpers shows this agent plus its helpers together. A bar splits the two parts.
+- Lifetime tokens. Itself shows tokens this agent used. When the agent has helpers, With helpers shows this agent plus its helpers together, and a bar splits the two parts with a key, each share in percent and the total.
 - Today timeline. A strip from midnight to midnight showing when the agent worked or waited today.
 - Helpers. A table of direct helpers with name, status, tokens and last seen time. Use Show more helpers for longer lists. Click a helper to open it.
 - Pull requests linked to this agent.
 - Recent milestones for this agent.
+- Helpers, pull requests and milestones show only when there are some. One short line lists the ones that are empty.
 - Open drill-down and Open in T3 buttons, when available.
 
 The drill-down opens a sheet for one thread day. It shows runs, tool counts, subagents and a token timeline in 10 minute steps. Press Escape to close it.
@@ -169,6 +174,8 @@ Spend has seven tabs. Each tab has its own link, such as `#/spend/live`. A tab i
 
 Overview opens at `#/spend/overview`. The sentence at the top reads like a short report. It covers tokens today, output tokens, requests, busy hours, how today compares with your usual pace, the API list price estimate, runs and PRs from T3, and what is live right now.
 
+Today by app splits the same total by app, so use outside T3 is easy to see.
+
 Last six hours is a chart. Each column is five minutes. Colors show model families. The line marks when the current five hour window opened.
 
 The 5-hour plate shows a large percent. That percent is how much of the window you have eaten. The bar splits the percent by model family. A cap line marks the level at which you last hit the limit. The striped part is a forecast: where the plate lands at reset if you keep the current pace.
@@ -179,7 +186,7 @@ A note-taker is a helper that writes memory notes after sessions. Its share show
 
 Below the plate, the week box shows the week so far. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you set the percent from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
 
-The footer reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
+The line at the bottom of every Spend tab says WAMT is read-only and reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
 
 Claude Code can report its own limit numbers through its status line. When those numbers are fresh, they become the hero percent. Your local estimate still shows next to them. You can also set the percent by hand with Calibrate from /usage. That setting is kept in this browser only.
 
@@ -189,13 +196,13 @@ Codex has its own limit line under the plate. Codex use does not count toward th
 
 Live opens at `#/spend/live`. It answers who is eating right now.
 
-The panel heading in the page is Who is eating right now. Columns are Thread, Model, Doing, Context, Today and Last. Context means how full the thread memory window is. Today means tokens today. Last means how long since the last activity.
+The panel heading in the page is Who is eating right now. Columns are Thread, Model, Doing, Context, Today and Last active. Context means how full the thread memory window is. Today means tokens today. Last active means how long since the last activity. On narrow screens these numbers move to one line under each row.
 
 Rows nest helpers under their parent thread. Click a row to open the drill-down for that thread.
 
 The filter box searches by title, project, branch or model. Press `/` to jump to this filter from anywhere in Spend. Press Escape in the filter to clear it.
 
-Work outside T3 appears in a group at the bottom. It covers recent Claude Code and Codex sessions outside T3, plus the note-taker when present.
+Work outside T3 appears in a group at the bottom, and a button at the top counts it and jumps there. It covers recent Claude Code and Codex sessions outside T3, plus the note-taker when present.
 
 #### Days
 
@@ -225,7 +232,7 @@ Solid segments are runs. Hatched segments are waits on you. Click a thread lane 
 
 Diet opens at `#/spend/diet`. It gives tips for today and yesterday to trim waste.
 
-Tips cover heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker share. Each tip names the threads behind it.
+Tips cover heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker share. Each tip names the threads behind it. Click a T3 thread name to open that thread's day.
 
 Plain meanings:
 
@@ -265,9 +272,9 @@ PRs answers which pull requests were recorded, by project and state.
 
 A pull request, or PR, is a proposed code change that teammates can review and merge.
 
-Projects with open PRs come first. Inside a project, rows sort by state, then by newest link time. States include Open, Merged, Closed and Draft. State unavailable means no state was recorded.
+Projects with open PRs come first. Inside a project, rows sort by state, then by newest link time. States include Open, Merged, Closed and Draft. State unavailable means no state was recorded. The buttons at the top show one state at a time.
 
-Each row shows the PR number, title, repository name, state, link time, a link to the first thread that linked the PR, an Open in T3 link when available, and an Open PR link when T3 recorded a usable web address.
+Each row shows the PR number, title, repository name, state, link time, a link to the first thread that linked the PR, an Open in T3 link when available, and an Open PR link when T3 recorded a usable web address. When the linked agent is working, waiting for you or stopped with an error, the row says so.
 
 PRs in this view come from T3 records. If none are recorded, the view says so.
 
@@ -279,16 +286,18 @@ Board answers where work sits, by project, at a glance.
 
 Columns are Working, Waiting for you, In review, Done and Error. Each project is a lane across the columns. The lane header shows counts by column. Lanes open or close by clicking the header. Your open or closed choice is saved in this browser.
 
-Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. Error cards can show a short reason. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
+Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. When most cards in a lane share one lead, the lane header names it once and those cards leave it out. Error cards can show a short reason. Empty cells stay blank. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
+
+The filter box keeps cards whose title, project or lead contains what you type. Lanes without a match hide while you filter. Press `/` to jump to it, and Escape to clear it.
 
 Use Show to pick the window:
 
 - Today shows Done and Error items from today only.
-- Seven days widens Done and Error to today plus the six previous calendar days.
+- Seven days widens Done and Error to today plus the six previous calendar days. Cards from before today carry an Earlier this week mark.
 
 Working, Waiting and In review show current work. The window does not hide current cards.
 
-On a phone width screen, the board shows one column at a time. Buttons above the lanes pick which column shows.
+On a phone width screen, the board shows one column at a time. Buttons above the lanes pick which column shows, and an empty column says Nothing here.
 
 ## What token and dollar numbers mean
 
@@ -317,12 +326,16 @@ These shortcuts are built into the page:
 
 - `/` in Spend jumps to the Live filter. If you are on another Spend tab, it also opens Live first. It does nothing while you type in a text box.
 - Escape in the Live filter clears the filter and leaves the box.
+- `/` in Board jumps to the Board filter. Escape there clears it.
 - Up and Down arrows in the Agents list or search box move the selection.
 - Enter in the Agents list opens the selected agent.
 - Enter or Space on a focused thread row opens the drill-down sheet.
 - Escape closes the drill-down sheet. Escape also closes agent details on a phone width screen.
-- Left and Right arrows on focused Spend tab links move between tabs. Home goes to the first tab. End goes to the last tab.
+- Tab from the top of the page shows a "Skip to main content" link. Enter on it moves to the page heading. Opening another view moves there too.
+- Left and Right arrows on focused tabs move between them: the Spend sections, Running and History, the Board's Today and Seven days, and the day pickers on When, Diet and Ledger. Home goes to the first tab. End goes to the last tab.
+- Right arrow on a lead in the Agents list shows its helpers. Left arrow folds them.
 - Enter in a calibration box sets the value. Escape cancels it.
+- Enter, Space or Down arrow on a Needs you card's three dots button opens its menu with the first item focused. Up arrow opens it on the last item. Up and Down arrows, Home and End move inside the menu. Escape closes it and returns to the button, and Tab closes it and moves on.
 
 Tab keeps focus inside the drill-down sheet and inside the phone width agent sheet while they are open.
 
@@ -340,7 +353,7 @@ The server listens on this computer only by default. That address reaches the pr
 
 Click Notify me at the top to turn on desktop notifications. Your browser will ask for permission first. Click again to turn notifications off. The choice is saved in this browser.
 
-Notifications are off until you opt in. The button appears only when your browser supports notifications in a secure page context. On a phone width screen the button is hidden.
+Notifications are off until you opt in. The button appears only when your browser supports notifications in a secure page context. On a phone width screen it shrinks to a bell icon. If the browser blocks notifications, a short message under the button says how to allow them.
 
 Once on, WAMT can notify you when:
 
@@ -421,7 +434,7 @@ Check the status word at the top right and any banner first. They say whether a 
 
 ### High CPU
 
-CPU means processor use. Open Spend Overview and read the footer. It shows WAMT CPU as a percent of the whole machine, with a one minute average and a recent peak. It also shows memory use and uptime.
+CPU means processor use. Open Spend and read the line at the bottom. It shows WAMT CPU as a percent of the whole machine, with a one minute average and a recent peak. It also shows memory use and uptime.
 
 Idle use should be well under 1% CPU. Memory use is small, around 11 to 18 MB in the README FAQ. With no page open, WAMT skips building page data.
 

@@ -28,7 +28,7 @@ WAMT ("Who Ate My Tokens") is a local, read-only Rust dashboard that sits beside
 - `cargo test` green.
 - `cargo clippy --all-targets -- -D warnings` clean.
 - For UI changes:
-  - `node tools/check-control-room.mjs` against your own demo build passes, with failures explained.
+  - `node tools/check-control-room.mjs --demo --url http://127.0.0.1:<your port>` against your own build passes, with failures explained. CI runs the same checks in the `ui-acceptance` job.
   - Before and after screenshots from demo mode at 1440, 420 and 390 px wide, in light and dark, saved outside the repo; describe them in the PR.
 - Efficiency stays where it is: the release build idles at or below 0.2% of the whole machine's CPU with no tabs, with memory flat over time. If your change could affect this, measure it.
 - The dash scan with its planted control.
