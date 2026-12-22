@@ -34,13 +34,13 @@ Records are bucketed three ways:
 - Hourly cells for each of the last seven days.
 - Daily totals for days 8 to 31, moved to `.state/history.json` as they age out.
 
-A "cold leftover" is a request that rebuilt more than 50K tokens of cache after a gap of over five minutes (or 60 minutes for 1-hour caching). Diet tips in `src/payload.rs` are derived from the same aggregates: heavy contexts, peak concurrency, long sessions, Opus subagents, cold cache and the note-taker's share. No message text feeds these calculations.
+A "cold leftover" is a request that rebuilt more than 50K tokens of cache after a gap of over five minutes (or 60 minutes for 1-hour caching). Diet tips in `src/payload.rs` are derived from the same aggregates: heavy contexts, peak concurrency, long sessions, Opus subagents, cold cache and the note-taker's share. Each carries advice, the threads behind it and, where one can be worked out, a projected weekly saving with its explanation: the day's saving as a share of the last seven days, capped at seven times the day. `compose_tips` holds the rules, its tests pin each figure on synthetic data, and `tools/make-demo.py` repeats them for the demo. No message text feeds these calculations.
 
 ## Payloads
 
 `src/payload.rs` composes three JSON documents:
 
-- **`live`**: clock, offset, source health, today's totals, the 5-hour window, the six-hour spark, active threads and subagents, outside sessions, note-taker state, Codex limit and Claude limits.
+- **`live`**: clock, offset, source health, today's totals, the 5-hour window, the six-hour spark, active threads and subagents, outside sessions, note-taker state, Codex limit and Claude limits. For the alert rules it adds `projects_today` (tokens per project today, from the same transcripts and project names as Spend) and `failing` (agents whose latest runs failed two or more times in a row in the last six hours, unless a new run has started).
 - **`days`**: three detailed days, a seven-day week, week info, a 30-day strip, project rollups and model prices.
 - **`feed`**: the last few hundred activity events (run start and end, tool batches, waiting, PRs, subagents, handoffs).
 
@@ -55,6 +55,8 @@ The worker coalesces lineage refreshes over 2.5 seconds and projection-only reco
 ## Frontend
 
 The embedded page uses hash routes for Now, Agents, Spend, PRs and Board. Now groups work by project and lead. The latest terminal run outcome is maintained independently of today's timeline. A failed thread stays marked in history after the six-hour attention cutoff, and a newer successful run clears the error. Waiting stays in attention until resolved. The browser stores ticket dismissals keyed by state and the Recent filter preference.
+
+Alert rules are evaluated in the page, from the `live` payload alone, so they also work while the tab is hidden. They live in `localStorage` because what they build on does: the Notify choice, dismissals and the plate calibration are per browser, and a server-side rule could disagree with the plate on screen. It also keeps the server read-only: it has no route that accepts a write. The evaluation (`matchRules` and `stepRules` in `ui/index.html`) is a pure block without DOM, storage or clock, tested by `tools/check-alert-rules.mjs`. Each match has a key that names one event (a wait and its start, a losing streak, a context until it empties, a 5-hour window, a project and day), and a key alerts once. Matches found the first time a source can be read, or right after a rule changes, are recorded without an alert.
 
 Agents indexes the chosen family once per revision and mounts the visible rows plus a buffer. Spend keeps all plates in seven linked tabs and renders the active tab. PRs and Board use views of the same cached lineage revision. They serialize only when requested, and contain PR metadata, agent states, and activity times. PR attribution uses the earliest available link. Board groups by project and defers mounting cards in folded lanes and beyond the first page of a column. Done uses the completion time and Error uses the failed run time for the selected date range. The dashboard bundles the landing site's wordmark for both themes.
 

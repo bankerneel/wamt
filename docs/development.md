@@ -81,6 +81,10 @@ In the container, `drun.sh` sets `WAMT_UI=/ui/index.html` and mounts `ui/` read-
 
 The accessibility checks visit every view in light and dark at 1440 and 390 px wide. They read names from the browser's accessibility tree, measure text contrast, target size and scroll boxes that keys cannot reach, and check headings, tabs and ID references. They also walk each view with Tab, print the focus order, and fail when a stop has no visible ring. They are not a full audit: run axe-core as well before a large UI change, and keep it outside the repo.
 
+### Alert rules
+
+`node --test tools/check-alert-rules.mjs` lifts the rule evaluation out of `ui/index.html` and checks thresholds, event keys, re-arming and first reads with plain facts. It needs no browser or server, and runs first in the `ui-acceptance` job.
+
 ### Demo data
 
 `--demo` runs only the checks that hold for the demo fixtures. Pages load with `?demo`, and the harness answers any `/api/` request from the same fixtures, so the run never depends on what the server has read. Checks that need real T3 or transcript history are listed as `SKIP`. This is what CI runs. Point every source at an empty folder and use an isolated port:

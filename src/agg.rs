@@ -48,6 +48,9 @@ pub struct SessionDay {
     pub models: BTreeMap<String, Use>,
     /// The part of this session's usage that came from its subagent files.
     pub sub: Use,
+    /// The part of `sub` that ran on Opus models.
+    #[serde(default)]
+    pub sub_opus: Use,
     pub first: i64,
     pub last: i64,
     /// Cold restarts: big cache rebuilds after the cache had expired.
@@ -78,6 +81,9 @@ pub struct ColdUse {
     pub tok: u64,
     /// Weight of just those cache-write tokens.
     pub w: f64,
+    /// How many of them mostly wrote 1-hour cache, not 5-minute cache.
+    #[serde(default)]
+    pub n_1h: u32,
 }
 
 impl ColdUse {
@@ -85,6 +91,7 @@ impl ColdUse {
         self.n += o.n;
         self.tok += o.tok;
         self.w += o.w;
+        self.n_1h += o.n_1h;
     }
 }
 
@@ -330,6 +337,9 @@ impl Agg {
         s.models.entry(u.model.to_string()).or_default().add(u.tokens, w);
         if u.sub {
             s.sub.add(u.tokens, w);
+            if fam == 0 {
+                s.sub_opus.add(u.tokens, w);
+            }
         }
         // Timeline buckets are kept for the current local day only.
         if day == day_of(now, off) {
@@ -343,6 +353,7 @@ impl Agg {
             s.cold.n += 1;
             s.cold.tok += writes.total();
             s.cold.w += weight(u.model, &writes, u.fast);
+            s.cold.n_1h += u32::from(writes.cache_w1h > writes.cache_w5m);
         }
         if s.first == 0 || u.ts_ms < s.first {
             s.first = u.ts_ms;
@@ -746,6 +757,35 @@ mod tests {
         let c = a.days.values().next().unwrap().sessions["s1"].cold;
         assert_eq!((c.n, c.tok), (1, 80_000));
         assert!((c.w - 80_000.0 * 4.0 * 1.25).abs() < 1e-6, "{}", c.w);
+        assert_eq!(c.n_1h, 0);
+        // A rebuild of 1-hour cache is told apart.
+        static H: Tokens = Tokens { input: 0, output: 5, cache_read: 0, cache_w5m: 1_000, cache_w1h: 80_000 };
+        assert!(a.add_usage_at(mk("2026-11-17T11:40:00Z", "c3", prev + 22 * MS_PER_MIN, &H), OFF, fixed_now()));
+        let c = a.days.values().next().unwrap().sessions["s1"].cold;
+        assert_eq!((c.n, c.n_1h), (2, 1));
+    }
+
+    /// Only subagent requests on Opus count as Opus subagent usage, whatever
+    /// the lead runs on, and a state file from before the field still loads.
+    #[test]
+    fn opus_subagent_usage_is_kept_apart() {
+        let mut a = Agg::default();
+        let t = Tokens { output: 1_000, ..Default::default() };
+        for (id, model, sub) in [("m1", "claude-opus-5-5", false), ("m2", "claude-haiku-5-5", true), ("m3", "claude-opus-5-5", true)] {
+            let u = UsageIn {
+                session: "s1", sub, observer: false, ts_ms: fixed_now(), model, tokens: &t, fast: false,
+                msg_id: Some(id), prev_ms: 0, codex: false,
+            };
+            assert!(a.add_usage_at(u, OFF, fixed_now()));
+        }
+        let s = &a.days.values().next().unwrap().sessions["s1"];
+        assert_eq!((s.sub.n, s.sub_opus.n), (2, 1));
+        assert!((s.sub_opus.w - 1_000.0 * 20.0).abs() < 1e-6, "{}", s.sub_opus.w);
+        let mut old = serde_json::to_value(s).unwrap();
+        old.as_object_mut().unwrap().remove("sub_opus");
+        old["cold"].as_object_mut().unwrap().remove("n_1h");
+        let back: SessionDay = serde_json::from_value(old).unwrap();
+        assert_eq!((back.sub.n, back.sub_opus.n), (2, 0));
     }
 
     fn at(a: &mut Agg, ts_ms: i64, model: &str, out: u64, id: &str) {
