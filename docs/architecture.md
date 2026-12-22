@@ -73,7 +73,7 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 | `/api/brief` | A tiny summary for a status line or menu-bar plugin |
 | `/api/thread?id=...` | One thread's day: runs, tools, items, subagents, token timeline |
 | `/api/lineage?root=...` | Selected family, recorded tokens and today segments, plus workspace projects and attention. Defaults to the family with the most live or waiting agents. |
-| `/api/lineage?summary=1` | Workspace project activity, cross-family attention and today's T3 provider totals |
+| `/api/lineage?summary=1` | Workspace project activity, cross-family attention and today's T3 provider totals. Each attention row's `path` lists at most 12 ancestors, root first: a longer path keeps the root, the nearest launched ancestor and the ancestors nearest the agent, and `skipped` on an entry counts the levels left out just before it. The other lineage responses carry the same rows. |
 | `/api/lineage?prs=1` | Workspace summary and deduplicated pull request metadata recorded by T3, with `checks` and `review` as T3 last saved them (null when it saved none) |
 | `/api/lineage?board=1` | Workspace summary and flat Board cards with agent links. A card in review lists its open pull requests in `prs`, each with its `checks` and `review` |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |

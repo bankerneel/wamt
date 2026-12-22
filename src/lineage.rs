@@ -150,8 +150,13 @@ struct Attention {
     since: i64,
     edge: &'static str,
     project: Option<String>,
+    /// From the family root down to the parent. See `attention_path`.
     path: Vec<PathEntry>,
 }
+
+/// The most ancestors one attention row lists. A family no deeper than this
+/// sends its whole path.
+const MAX_PATH: usize = 12;
 
 #[derive(Serialize)]
 struct PathEntry {
@@ -161,6 +166,13 @@ struct PathEntry {
     doing: String,
     edge: &'static str,
     provider: String,
+    /// Levels left out between the previous entry and this one.
+    #[serde(skip_serializing_if = "is_zero")]
+    skipped: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 #[derive(Default, Serialize)]
@@ -676,20 +688,16 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             _ => false,
         })
         .filter_map(|ag| {
-            let mut path = Vec::new();
+            let mut above: Vec<&Ag> = Vec::new();
             let mut seen = HashSet::new();
             let mut ancestor = ag;
             while let Some(parent) = ancestor.parent.as_deref().and_then(|id| agents.get(id)) {
                 if !seen.insert(parent.id.as_str()) {
                     return None;
                 }
-                path.push(PathEntry {
-                    id: parent.id.clone(), title: parent.title.clone(), status: parent.status,
-                    doing: parent.doing.clone(), edge: parent.edge, provider: parent.provider.clone(),
-                });
+                above.push(parent);
                 ancestor = parent;
             }
-            path.reverse();
             Some(Attention {
                 id: ag.id.clone(),
                 thread: ag.thread.clone(),
@@ -704,7 +712,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
                 since: ag.since,
                 edge: ag.edge,
                 project: ag.project.clone(),
-                path,
+                path: attention_path(&above),
             })
         })
         .collect();
@@ -829,6 +837,30 @@ fn family_size(root: &str, kids: &HashMap<String, Vec<String>>) -> usize {
         }
     }
     seen.len()
+}
+
+/// The path of an attention row, root first, from its ancestors, nearest first.
+/// A path over `MAX_PATH` keeps the root, the lead (the nearest launched
+/// ancestor, which groups the row on Now) and the ancestors nearest the agent.
+/// The entry after each gap counts the levels left out there.
+fn attention_path(above: &[&Ag]) -> Vec<PathEntry> {
+    let whole = above.len() <= MAX_PATH;
+    let mut kept: Vec<usize> = (0..if whole { above.len() } else { MAX_PATH - 2 }).collect();
+    if !whole {
+        kept.extend(above.iter().position(|ag| ag.edge == "launched").filter(|at| *at >= MAX_PATH - 2));
+        kept.push(above.len() - 1);
+        kept.dedup();
+    }
+    let mut next = above.len();
+    kept.into_iter().rev().map(|at| {
+        let ag = above[at];
+        let skipped = next - at - 1;
+        next = at;
+        PathEntry {
+            id: ag.id.clone(), title: ag.title.clone(), status: ag.status,
+            doing: ag.doing.clone(), edge: ag.edge, provider: ag.provider.clone(), skipped,
+        }
+    }).collect()
 }
 
 /// Each agent's family root and lead: the nearest launched agent at or above
@@ -2454,8 +2486,8 @@ mod tests {
         let summary = json(Ok(summary));
         let attention = summary["attention"].as_array().unwrap();
         assert_eq!((attention[0]["id"].as_str(), attention[0]["root_id"].as_str()), (Some(deepest.as_str()), Some("n0")));
-        assert_eq!(attention[0]["path"].as_array().unwrap().len(), DEPTH - 1);
-        assert_eq!(attention[1]["path"].as_array().unwrap().len(), 5_000);
+        assert_eq!(levels(&attention[0]), DEPTH - 1);
+        assert_eq!(levels(&attention[1]), 5_000);
         let prs = json(Ok(prs));
         assert_eq!(prs["prs"][0]["root_id"], "n0");
         assert_eq!(prs["open_prs"], serde_json::json!({ deepest.as_str(): 1 }));
@@ -2465,6 +2497,88 @@ mod tests {
         assert!(cards.iter().all(|card| card["root_id"] == "n0"));
         let card = cards.iter().find(|card| card["id"] == "n9998").unwrap();
         assert_eq!((card["status"].as_str(), card["lead"].as_str()), (Some("done"), Some("n9997")));
+    }
+
+    /// How many ancestors an attention row stands for, listed or counted.
+    fn levels(row: &serde_json::Value) -> usize {
+        row["path"].as_array().unwrap().iter().map(|entry| 1 + entry["skipped"].as_u64().unwrap_or(0) as usize).sum()
+    }
+
+    #[test]
+    fn waiting_agents_deep_in_a_family_keep_every_workspace_body_small() {
+        const DEPTH: usize = 10_000;
+        const WAITING: usize = 100;
+        /// The stated bound, with ids as long as T3's and 64-character titles.
+        /// Whole paths made this same summary 187 MB.
+        const BOUND: usize = 384 * 1024;
+        let id = |i: usize| format!("00000000-0000-4000-8000-{i:012}");
+        let threads: HashMap<_, _> = (0..DEPTH).map(|i| {
+            let up = i.checked_sub(1).map(id);
+            let (id, mut m) = meta(&id(i), up.as_deref(), None);
+            m.title = format!("{i:0>64}");
+            m.settled = Some(NOW - MS_PER_HOUR);
+            (id, m)
+        }).collect();
+        let waiting = (DEPTH - WAITING..DEPTH)
+            .map(|i| Waiting { thread: id(i), kind: "approval".into(), since: NOW - 1_000 })
+            .collect();
+        let graph = prepared(&threads, &one_token_each(&threads), Vec::new(), waiting);
+        let summary = graph.render_summary().unwrap();
+        assert!(summary.len() < BOUND, "the summary is {} bytes", summary.len());
+        // The family, PRs and Board bodies carry the same rows.
+        let shared = serde_json::to_string(&graph.attention).unwrap();
+        for body in [&summary, &graph.render(None).unwrap(), &graph.render_prs().unwrap(), &graph.render_board().unwrap()] {
+            assert!(body.contains(&shared));
+        }
+        let summary = json(Ok(summary));
+        let rows = summary["attention"].as_array().unwrap();
+        assert_eq!(rows.len(), WAITING);
+        for (row, i) in rows.iter().zip(DEPTH - WAITING..) {
+            assert_eq!(row["id"], id(i));
+            assert!(row["path"].as_array().unwrap().len() <= MAX_PATH);
+            assert_eq!(levels(row), i);
+        }
+    }
+
+    #[test]
+    fn a_long_path_keeps_the_root_the_lead_and_the_nearest_ancestors() {
+        // A chain where only `launched` was launched by its parent.
+        let path = |depth: usize, launched: Option<usize>| {
+            let threads: HashMap<_, _> = (0..=depth).map(|i| {
+                let up = i.checked_sub(1).map(|p| format!("n{p}"));
+                if launched == Some(i) { meta(&format!("n{i}"), None, up.as_deref()) } else { meta(&format!("n{i}"), up.as_deref(), None) }
+            }).collect();
+            let graph = prepared(&threads, &HistoryRecords::default(), vec![running(&format!("n{depth}"))], Vec::new());
+            let summary = json(graph.render_summary());
+            assert_eq!(levels(&summary["attention"][0]), depth);
+            summary["attention"][0]["path"].as_array().unwrap().iter()
+                .map(|e| (e["id"].as_str().unwrap()[1..].parse::<usize>().unwrap(), e.get("skipped").map(|n| n.as_u64().unwrap())))
+                .collect::<Vec<_>>()
+        };
+        let whole = |from: usize, to: usize| (from..to).map(|i| (i, None));
+        assert_eq!(path(0, None), []);
+        // Up to the cap the whole path is sent, with no new field.
+        assert_eq!(path(MAX_PATH, Some(3)), whole(0, MAX_PATH).collect::<Vec<_>>());
+        // One level over: without a lead, the root and the ten nearest stay.
+        assert_eq!(path(13, None), [(0, None), (3, Some(2))].into_iter().chain(whole(4, 13)).collect::<Vec<_>>());
+        // A lead between the root and the nearest ancestors sits between two gaps.
+        assert_eq!(path(30, Some(7)), [(0, None), (7, Some(6)), (20, Some(12))].into_iter().chain(whole(21, 30)).collect::<Vec<_>>());
+        // A lead next to the root or next to the nearest ancestors leaves one gap.
+        assert_eq!(path(30, Some(1)), [(0, None), (1, None), (20, Some(18))].into_iter().chain(whole(21, 30)).collect::<Vec<_>>());
+        assert_eq!(path(30, Some(19)), [(0, None), (19, Some(18)), (20, None)].into_iter().chain(whole(21, 30)).collect::<Vec<_>>());
+        // A lead among the nearest ancestors needs no place of its own.
+        assert_eq!(path(30, Some(25)), [(0, None), (20, Some(19))].into_iter().chain(whole(21, 30)).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn an_ordinary_path_is_sent_exactly_as_before() {
+        let threads = HashMap::from([meta("a", None, None), meta("b", None, Some("a")), meta("c", Some("b"), None)]);
+        let graph = prepared(&threads, &HistoryRecords::default(), vec![running("c")], Vec::new());
+        let body = graph.render_summary().unwrap();
+        assert!(body.contains(concat!(
+            r#""path":[{"id":"a","title":"a","status":"done","doing":"done","edge":"root","provider":"codex"},"#,
+            r#"{"id":"b","title":"b","status":"done","doing":"done","edge":"launched","provider":"codex"}]}]"#,
+        )), "{body}");
     }
 
     #[test]
