@@ -102,7 +102,7 @@ Colors are hints, not rules. The words next to each item say what is happening.
 
 The left side lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled.
 
-The top bar shows three totals across all projects: how many agents need you, how many are working, and tokens today. The browser tab title also shows the needs you count in brackets.
+The top bar shows three totals across all projects: how many agents need you, how many are working, and tokens today. The token total counts T3's own records; hover over it to see what is in it. The Spend page counts Claude Code and Codex transcripts instead, so its total differs. The browser tab title also shows the needs you count in brackets.
 
 ### Now
 
@@ -174,6 +174,8 @@ Spend has seven tabs. Each tab has its own link, such as `#/spend/live`. A tab i
 
 Overview opens at `#/spend/overview`. The sentence at the top reads like a short report. It covers tokens today, output tokens, requests, busy hours, how today compares with your usual pace, the API list price estimate, runs and PRs from T3, and what is live right now.
 
+Today by app splits the same total by app, so use outside T3 is easy to see.
+
 Last six hours is a chart. Each column is five minutes. Colors show model families. The line marks when the current five hour window opened.
 
 The 5-hour plate shows a large percent. That percent is how much of the window you have eaten. The bar splits the percent by model family. A cap line marks the level at which you last hit the limit. The striped part is a forecast: where the plate lands at reset if you keep the current pace.
@@ -184,7 +186,7 @@ A note-taker is a helper that writes memory notes after sessions. Its share show
 
 Below the plate, the week box shows the week so far. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you set the percent from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
 
-The footer reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
+The line at the bottom of every Spend tab says WAMT is read-only and reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
 
 Claude Code can report its own limit numbers through its status line. When those numbers are fresh, they become the hero percent. Your local estimate still shows next to them. You can also set the percent by hand with Calibrate from /usage. That setting is kept in this browser only.
 
@@ -194,13 +196,13 @@ Codex has its own limit line under the plate. Codex use does not count toward th
 
 Live opens at `#/spend/live`. It answers who is eating right now.
 
-The panel heading in the page is Who is eating right now. Columns are Thread, Model, Doing, Context, Today and Last. Context means how full the thread memory window is. Today means tokens today. Last means how long since the last activity.
+The panel heading in the page is Who is eating right now. Columns are Thread, Model, Doing, Context, Today and Last active. Context means how full the thread memory window is. Today means tokens today. Last active means how long since the last activity. On narrow screens these numbers move to one line under each row.
 
 Rows nest helpers under their parent thread. Click a row to open the drill-down for that thread.
 
 The filter box searches by title, project, branch or model. Press `/` to jump to this filter from anywhere in Spend. Press Escape in the filter to clear it.
 
-Work outside T3 appears in a group at the bottom. It covers recent Claude Code and Codex sessions outside T3, plus the note-taker when present.
+Work outside T3 appears in a group at the bottom, and a button at the top counts it and jumps there. It covers recent Claude Code and Codex sessions outside T3, plus the note-taker when present.
 
 #### Days
 
@@ -230,7 +232,7 @@ Solid segments are runs. Hatched segments are waits on you. Click a thread lane 
 
 Diet opens at `#/spend/diet`. It gives tips for today and yesterday to trim waste.
 
-Tips cover heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker share. Each tip names the threads behind it.
+Tips cover heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker share. Each tip names the threads behind it. Click a T3 thread name to open that thread's day.
 
 Plain meanings:
 
@@ -270,9 +272,9 @@ PRs answers which pull requests were recorded, by project and state.
 
 A pull request, or PR, is a proposed code change that teammates can review and merge.
 
-Projects with open PRs come first. Inside a project, rows sort by state, then by newest link time. States include Open, Merged, Closed and Draft. State unavailable means no state was recorded.
+Projects with open PRs come first. Inside a project, rows sort by state, then by newest link time. States include Open, Merged, Closed and Draft. State unavailable means no state was recorded. The buttons at the top show one state at a time.
 
-Each row shows the PR number, title, repository name, state, link time, a link to the first thread that linked the PR, an Open in T3 link when available, and an Open PR link when T3 recorded a usable web address.
+Each row shows the PR number, title, repository name, state, link time, a link to the first thread that linked the PR, an Open in T3 link when available, and an Open PR link when T3 recorded a usable web address. When the linked agent is working, waiting for you or stopped with an error, the row says so.
 
 PRs in this view come from T3 records. If none are recorded, the view says so.
 
@@ -430,7 +432,7 @@ Check the status word at the top right and any banner first. They say whether a 
 
 ### High CPU
 
-CPU means processor use. Open Spend Overview and read the footer. It shows WAMT CPU as a percent of the whole machine, with a one minute average and a recent peak. It also shows memory use and uptime.
+CPU means processor use. Open Spend and read the line at the bottom. It shows WAMT CPU as a percent of the whole machine, with a one minute average and a recent peak. It also shows memory use and uptime.
 
 Idle use should be well under 1% CPU. Memory use is small, around 11 to 18 MB in the README FAQ. With no page open, WAMT skips building page data.
 

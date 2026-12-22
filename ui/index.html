@@ -40,6 +40,7 @@
   --chip-ink: #3a2f3d;
   --cord: rgba(58, 47, 61, .34);
   --meter-track: #f1e6d6;
+  --marker-line: #d9a441;
   --w-top: #3f7fc2; --w-mid: #8d5fc0; --w-bot: #d4645a; --w-shadow: #3a2f3d;
 }
 @media (prefers-color-scheme: dark) {
@@ -51,7 +52,7 @@
     --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
     --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
     --c0: #5a8a9c; --c1: #bd786b; --c2: #9a7a9f; --c3: #c9a24a; --c4: #7d9064; --chip-ink: #1a141f;
-    --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234;
+    --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234; --marker-line: #c98a4e;
     --w-top: #a9c2dc; --w-mid: #c3aad0; --w-bot: #e0a08f; --w-shadow: #000;
   }
 }
@@ -63,7 +64,7 @@
   --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
   --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
   --c0: #5a8a9c; --c1: #bd786b; --c2: #9a7a9f; --c3: #c9a24a; --c4: #7d9064; --chip-ink: #1a141f;
-  --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234;
+  --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234; --marker-line: #c98a4e;
   --w-top: #a9c2dc; --w-mid: #c3aad0; --w-bot: #e0a08f; --w-shadow: #000;
 }
 
@@ -119,9 +120,11 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 
 /* Readout */
 .readout { font-size: 17px; line-height: 1.8; color: var(--ink-soft); padding: 16px 20px; }
-.readout .din { font-size: 22px; color: var(--ink); margin: 0 1px; padding-inline: .12em; background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); }
+/* Figures carry a thin marker underline, never a filled box that reads as a text selection. */
+.readout .din { font-size: 22px; color: var(--ink); margin: 0 1px; text-decoration: underline 2px var(--marker-line); text-underline-offset: 5px; text-decoration-skip-ink: none; }
 .readout .live-n { color: var(--ink); font-weight: 800; }
-.readout .pace { color: var(--ink); font-weight: 800; padding-inline: .12em; background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); }
+.readout .pace { color: var(--ink); font-weight: 800; text-decoration: underline 2px var(--marker-line); text-underline-offset: 5px; text-decoration-skip-ink: none; }
+.readout [data-tip] { cursor: help; }
 
 /* Main grid */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 410px); gap: 30px; align-items: start; }
@@ -130,7 +133,7 @@ h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; line-hei
 /* Board */
 .board-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .filter { font: inherit; font-size: 13px; padding: 5px 9px; width: 220px; max-width: 100%; margin: -38px 6px 0 0; border: 2px solid var(--border); border-radius: 2px; background: var(--panel); color: var(--ink); box-shadow: 3px 3px 0 var(--shadow); }
-.board-head, .row { display: grid; grid-template-columns: 14px minmax(200px, 1fr) 150px 170px 96px 84px 54px; gap: 10px; align-items: center; }
+.board-head, .row { display: grid; grid-template-columns: 14px minmax(200px, 1fr) 150px 170px 96px 84px 66px; gap: 10px; align-items: center; }
 .board-head { font-size: 11px; font-weight: 800; color: var(--muted); padding: 0 6px 8px; border-bottom: 2px solid var(--border); }
 .board-head span:nth-child(6), .board-head span:nth-child(7), .row .tok, .row .ago { text-align: right; }
 .rows { display: grid; }
@@ -741,6 +744,31 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .prs-state[data-state="open"] { color: var(--accent-ink); font-weight: 750; }
 .prs-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .prs-actions a, .agent-prs a { color: var(--accent-ink); }
+.prs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.prs-filter button { display: inline-flex; align-items: baseline; gap: 5px; }
+.prs-filter button .num { font-size: 11px; font-weight: 600; color: var(--muted); }
+.prs-filter button[aria-pressed="true"] .num { color: var(--chip-ink); }
+.prs-state[data-tip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
+.prs-by { color: var(--ink-soft); }
+.prs-actions a[data-pr-agent] { font-weight: 700; text-decoration: none; border-bottom: 1px solid currentColor; }
+.prs-agent { display: block; width: 100%; font-size: 11.5px; color: var(--ink-soft); }
+.prs-agent.waiting, .prs-agent.failed { color: var(--need); }
+/* The recorded PR opens on the web: a bordered chip with an external mark, unlike the in-app agent link. */
+.prs-actions a.pr-ext, .agent-prs a.pr-ext { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 750; text-decoration: none; white-space: nowrap; }
+a.pr-ext:hover { background: var(--c0); color: var(--chip-ink); }
+a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.prs-empty { padding: 4px 2px; }
+/* Theme control: the icon and words name the action, the hidden line states the current theme. */
+.themebtn { display: inline-flex; align-items: center; gap: 5px; }
+.themebtn svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Visually hidden, pinned to its own box so it can never stretch a scrolling panel. */
+.vh { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.room-actions, a.pr-ext { position: relative; }
+.route-notice { height: 32px; display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 20px; border-bottom: 1px solid var(--rule); background: var(--c3); color: var(--chip-ink); font-size: 12.5px; font-weight: 650; }
+.route-notice span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-notice button { margin-left: auto; flex: none; font: inherit; font-size: 11px; font-weight: 750; background: var(--panel); color: var(--ink); border: 1px solid var(--border); border-radius: 2px; padding: 2px 7px; cursor: pointer; }
+/* While the notice shows, every page gives up exactly its height. */
+.room-main:has(.route-notice:not([hidden])) .room-page { max-height: calc(100dvh - var(--top) - var(--tabs) - 32px); min-height: calc(100dvh - var(--top) - var(--tabs) - 32px); }
 .agent-prs { list-style: none; margin: 5px 0 0; padding: 0; }
 .agent-prs li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rule); padding: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
 .room-pr-badge { color: var(--accent-ink); font-size: 11px; font-weight: 750; white-space: nowrap; }
@@ -771,6 +799,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .spend-page .when-inner { min-width: 0; }
 .spend-page .when-row { grid-template-columns: minmax(78px, min(24%, 168px)) minmax(0, 1fr); }
 .spend-page .projects table { min-width: 0; }
+.spend-page .cmpt td { white-space: normal; }
+.spend-page .tablewrap .prb { white-space: normal; }
 .spend-page .projects th:first-child { width: 22%; }
 .spend-page .projects .spark { max-width: 100%; }
 .spend-page .bill th:first-child { width: 29%; }
@@ -780,6 +810,49 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .spend-page .chart-head, .spend-page .chart-head > * { min-width: 0; }
 .spend-page .readout strong { color: var(--ink); }
 .spend-page :is(.empty, footer, #banner) { overflow-wrap: anywhere; }
+/* Overview: today's transcript tokens by app sit under the six-hour chart. */
+.spend-page .window { grid-row: 1 / span 2; }
+.spend-page .apps-plate { grid-column: 2; grid-row: 2; }
+.apps-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 9px; }
+.apps-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; font-size: 13px; }
+.apps-list .nm { font-weight: 750; min-width: 0; overflow-wrap: anywhere; }
+.apps-list .v { text-align: right; color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.apps-list .v b { color: var(--ink); font-size: 13px; }
+.apps-list .bar { grid-column: 1 / -1; height: 8px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--meter-track); overflow: hidden; }
+.apps-list .bar i { display: block; height: 100%; background: var(--c0); }
+.apps-list li.outside .bar i { background: var(--c1); }
+.apps-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-top: 12px; padding-top: 8px; border-top: 2px solid var(--border); font-size: 13px; }
+.apps-total b { font-size: 18px; }
+.scope { font-size: 11.5px; color: var(--ink-soft); margin: 6px 0 0; }
+/* Spend status bar: read-only notice and dashboard health, outside the scrolling body. */
+.spend-foot { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: -3px 0 -6px; padding: 6px 2px 0; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-soft); }
+.spend-foot span { white-space: normal; }
+.spend-foot b { color: var(--ink); font-weight: 800; }
+/* Live: who is eating outside T3, and the stacked numbers line at narrow widths. */
+.live-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -2px 0 10px; font-size: 12px; color: var(--ink-soft); }
+.outchip { font: inherit; font-size: 12px; font-weight: 750; color: var(--chip-ink); background: var(--c1); border: 1.5px solid var(--border); border-radius: 2px; padding: 2px 8px 1px; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
+.outchip:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+.rowmeta { display: none; font-size: 12px; color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; }
+.rowmeta b { color: var(--ink); font-weight: 750; }
+.board-head span[data-tip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
+.now .clock { color: var(--muted); }
+.group-label:focus-visible { outline-offset: -2px; }
+/* Days: the model-mix key and the scope line under the comparison. */
+.mixkey { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; font-size: 10.5px; font-weight: 600; color: var(--ink-soft); }
+.mixkey .sw { width: 8px; height: 8px; margin-right: 3px; }
+.copyfail { margin: 8px 0 4px; padding: 8px 10px; border: 2px dashed var(--border); border-radius: 2px; font-size: 12px; color: var(--ink-soft); display: grid; gap: 6px; }
+.copyfail textarea { width: 100%; min-height: 120px; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); background: var(--panel-2); border: 1.5px solid var(--border); border-radius: 2px; padding: 6px; resize: vertical; }
+.copyfail .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Diet: a named thread opens its drill-down. */
+.tipthread { color: var(--ink); font-weight: 700; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; border-radius: 2px; }
+.tipthread:hover { text-decoration-style: solid; }
+/* Who ate when: what the bar colours mean. */
+.when-key { margin: 0 0 4px; }
+.when-key i { display: inline-block; width: 14px; height: 10px; border: 1.5px solid var(--border); border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.when-key .k-done { background: var(--c4); } .when-key .k-run { background: var(--lamp-on); } .when-key .k-ask { background: var(--c2); }
+.when-key .k-fail { background: var(--c1); } .when-key .k-cli { width: 4px; background: var(--m1); }
+.when-key .k-wait { border-style: dashed; background: repeating-linear-gradient(45deg, transparent 0 3px, var(--ink-soft) 3px 4px); opacity: .7; }
+.when-key .k-stripe { background: linear-gradient(var(--m0) 0 3px, var(--panel) 3px); }
 @media (max-width: 1190px) {
   .now-grid { grid-template-columns: minmax(0, 1.46fr) minmax(245px, 1fr); }
 }
@@ -798,20 +871,27 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 @media (max-width: 850px) {
   .spend-head { flex-wrap: wrap; }
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
-  .spend-page .spark-plate, .spend-page .window { grid-column: 1; grid-row: auto; }
+  .spend-page .spark-plate, .spend-page .window, .spend-page .apps-plate { grid-column: 1; grid-row: auto; }
   .spend-page .window { order: -2; }
   .spend-page .spark-plate { order: -1; }
   .agent-split { grid-template-columns: minmax(245px, .85fr) minmax(0, 1fr); gap: 8px; }
   .agent-row .agent-time { display: none; }
-  .spend-page .tablewrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .spend-page .tablewrap :is(table, tbody, tfoot) { display: block; }
-  .spend-page .tablewrap tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
-  .spend-page .tablewrap td { display: block; padding: 3px 4px; border: 0; min-width: 0; text-align: left; }
-  .spend-page .tablewrap td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
-  .spend-page .tablewrap td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
+  .spend-page :is(.tablewrap, .cmpwrap) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .spend-page :is(.tablewrap, .cmpwrap) :is(table, tbody, tfoot) { display: block; }
+  .spend-page :is(.tablewrap, .cmpwrap) tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .spend-page :is(.tablewrap, .cmpwrap) td { display: block; padding: 3px 4px; border: 0; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .spend-page :is(.tablewrap, .cmpwrap) td:first-child { grid-column: 1 / -1; max-width: none; font-weight: 750; }
+  .spend-page :is(.tablewrap, .cmpwrap) td[data-column]::before { content: attr(data-column); display: block; color: var(--ink-soft); font-size: 10px; }
+  .spend-page .cmpwrap { overflow: visible; }
+  .spend-page .cmpt td:first-child { color: var(--ink); font-size: 13px; }
+  .spend-page .cmpt td small { display: block; margin-left: 0; }
+  .spend-page .cmpt .split { width: 100%; max-width: 120px; }
   .spend-page .when-axis .a-ticks span:not(:first-child):not(:last-child):nth-child(even) { display: none; }
   .spend-page :is(.board-head, .board-plate .row) { grid-template-columns: 12px minmax(0, 1fr) 84px 92px; }
+  /* Context, today's tokens and the last-active time move to one stacked line. */
   .spend-page .board-head span:nth-child(n+5), .spend-page .board-plate .row :is(.ctx, .tok, .ago) { display: none; }
+  .spend-page .board-plate .row .rowmeta { display: block; grid-column: 2 / -1; margin-top: -2px; }
+  .spend-page .board-plate .row { row-gap: 2px; }
 }
 @media (max-width: 690px) {
   body { --rail: 0px; --top: 46px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
@@ -860,6 +940,13 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .agent-helpers a .room-truncate { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   .spend-page { padding-inline: 11px; }
   .spend-tabs a { padding: 5px 8px; font-size: 11px; }
+  .spend-foot { font-size: 10.5px; gap: 0 10px; margin-bottom: -4px; }
+  .spend-foot :is(.foot-t3, .foot-detail) { display: none; }
+  .themebtn { position: relative; }
+  .themebtn .theme-txt { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .route-notice { padding: 6px 9px; font-size: 11.5px; }
+  .prs-filter { flex-wrap: wrap; }
+  .prs-filter button { padding: 3px 7px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
   .agent-row .agent-time { display: inline; }
@@ -993,7 +1080,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
         <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
       </a>
-      <div class="room-summary" aria-label="Totals across all projects" title="Totals across all projects">
+      <div class="room-summary" aria-label="Totals across all projects">
         <span id="topAttention"><b>-</b> needs you</span>
         <span id="topWorking"><b>-</b> working</span>
         <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
@@ -1001,10 +1088,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <div class="room-actions">
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
         <button class="iconbtn" id="notifyBtn" type="button" aria-pressed="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/><path class="notify-wave" d="M1.6 4.6A5.5 5.5 0 0 1 3.4 2.3m11 2.3a5.5 5.5 0 0 0-1.8-2.3"/></svg><span class="notify-label">Notify me</span></button>
-        <button class="iconbtn" id="themeBtn" type="button">Dark</button>
+        <button class="iconbtn themebtn" id="themeBtn" type="button" aria-describedby="themeState"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span class="theme-txt">Switch theme</span></button>
+        <span class="vh" id="themeState"></span>
         <div class="notify-note" id="notifyNote" hidden><p><b id="notifyNoteTitle"></b><span id="notifyNoteText"></span></p><button type="button" id="notifyNoteClose" aria-label="Close this message">×</button></div>
       </div>
     </header>
+    <p class="route-notice" id="routeNotice" role="status" hidden><span id="routeNoticeText"></span><button type="button" id="routeNoticeClose">Dismiss</button></p>
 
     <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle" data-loading>
       <div class="now-head">
@@ -1045,7 +1134,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
-        <h2 id="todayTitle">Today</h2>
+        <h2 id="todayTitle" data-tip="<b>Tokens today by provider</b>, the same scope as the header total: input and output from T3's own turn records, or Claude Code and Codex transcripts while T3 cannot be read. Spend always counts transcripts.">Today</h2>
         <div class="today-providers" id="todayProviders"><i class="skel today-skel" aria-hidden="true"></i><i class="skel today-skel" aria-hidden="true"></i></div>
       </section>
     </section>
@@ -1080,7 +1169,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
     </section>
 
     <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
-      <header class="now-head"><h1 id="prsHeading">Pull requests</h1></header>
+      <header class="now-head prs-head"><h1 id="prsHeading">Pull requests</h1>
+        <div class="seg prs-filter" id="prsFilter" role="group" aria-label="Show pull requests by state"></div></header>
       <div class="prs-groups" id="prsGroups" tabindex="0" aria-label="Pull requests by project">
         <p class="room-empty">Reading recorded pull requests</p>
       </div>
@@ -1135,18 +1225,22 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
                 <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
                 <div class="chart" id="spark"></div>
               </section>
+              <section class="plate apps-plate" aria-labelledby="h-apps">
+                <div class="chart-head"><h2 class="ticket t-sage" id="h-apps">Today by app</h2></div>
+                <div id="todayApps"></div>
+              </section>
             </div>
             <aside class="side">
               <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
             </aside>
           </div>
           <section class="weekbox" id="weekBox" aria-label="The week so far"></section>
-          <footer id="foot"></footer>
         </div>
         <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
           <section class="plate big board-plate" aria-labelledby="h-board">
             <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="liveFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
-            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
+            <p class="live-sum" id="liveSum"></p>
+            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span data-tip="Output tokens today from this thread's Claude Code or Codex transcript, with the total including cache reads underneath">Today</span><span data-tip="Last active: the thread's latest request or step">Last active</span></div>
             <div class="rows" id="board" role="list"></div>
             <div class="rows" id="outside" role="list"></div>
           </section>
@@ -1155,6 +1249,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           <section class="plate big" aria-labelledby="h-days">
             <div class="chart-head"><h2 class="ticket t-lilac" id="h-days">Three days</h2><div class="legend" id="daysLegend"></div>
               <div class="copybar"><span class="muted">for standup:</span><button class="iconbtn" type="button" data-copy="1">Copy yesterday</button><button class="iconbtn" type="button" data-copy="0">Copy today</button></div></div>
+            <div class="copyfail" id="copyFail" hidden></div>
             <div id="days"></div>
           </section>
         </div>
@@ -1183,6 +1278,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
           </section>
         </div>
       </div>
+      <footer class="spend-foot" id="foot" aria-label="Dashboard health"></footer>
     </section>
   </main>
 </div>
@@ -1378,7 +1474,17 @@ document.addEventListener("pointerleave", () => tip.classList.remove("show"));
   if (forced === "dark" || forced === "light") saved = forced;
   if (saved) document.documentElement.setAttribute("data-theme", saved);
   const isDark = () => { const t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
-  const label = () => { btn.textContent = isDark() ? "Light" : "Dark"; btn.setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); };
+  // The button names the action ("Switch to light") with the matching icon,
+  // and a hidden line tells assistive tech which theme is on now.
+  const SUN = '<circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/>';
+  const MOON = '<path d="M13.6 10.1A6 6 0 0 1 5.9 2.4a6 6 0 1 0 7.7 7.7Z"/>';
+  const label = () => {
+    const dark = isDark(), next = dark ? "light" : "dark";
+    btn.querySelector("svg").innerHTML = dark ? SUN : MOON;
+    btn.querySelector(".theme-txt").textContent = "Switch to " + next;
+    btn.title = `Switch to the ${next} theme. The ${dark ? "dark" : "light"} theme is on.`;
+    $("themeState").textContent = `The ${dark ? "dark" : "light"} theme is on.`;
+  };
   label();
   btn.addEventListener("click", () => {
     const next = isDark() ? "light" : "dark";
@@ -1419,7 +1525,8 @@ function renderReadout() {
   const n = (v) => `<span class="din num">${compact(v)}</span>`;
   const parts = [];
   const estimate = S.days?.days?.[0]?.total?.w;
-  let first = `Claude Code and Codex transcripts recorded ${n(t.tokens)} tokens today, including ${n(t.output)} output tokens, across ${n(t.calls)} requests and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  const scopeTip = `<b>${full(t.tokens)} transcript tokens today</b><br>Input, output, cache reads and cache writes from Claude Code and Codex transcripts, including sessions outside T3 and the note-taker. The same total as Today by app, Days and the Ledger. The header counts T3's own turn records instead.`;
+  let first = `Claude Code and Codex transcripts recorded <span data-tip="${esc(scopeTip)}">${n(t.tokens)} tokens</span> today, including ${n(t.output)} output tokens, across ${n(t.calls)} requests and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
   const ps = S.days ? paceStats(S.days.week, paceHourFrac(now(), off())) : null;
   if (ps) {
     const hh = esc(hhmm(now()));
@@ -1442,6 +1549,30 @@ function renderReadout() {
   if (t.waiting) live.push(`<span class="live-n" style="color:var(--need)">${t.waiting} waiting on you</span>`);
   parts.push(live.length ? "Right now: " + live.join(", ") + "." : "Nobody is eating right now.");
   setRoomHtml($("readout"), parts.join(" "));
+}
+
+// Today's transcript tokens by app: the same total as the readout, Days and
+// the Ledger, split so usage outside T3 sits in plain view next to T3's.
+const APP_LABEL = { t3: "T3 threads", cli: "Claude CLI, outside T3", desktop: "Claude Desktop, outside T3", sdk: "SDK, outside T3",
+  notetaker: "Note-taker (claude-mem)", codex: "Codex, outside T3", other: "Other, outside T3" };
+function renderTodayApps() {
+  const d = S.days?.days?.[0], box = $("todayApps");
+  if (!d) { setRoomHtml(box, '<p class="muted">Reading today.</p>'); return; }
+  const apps = Object.entries(d.apps || {}).filter(([, u]) => u.n || tokTotal(u.t));
+  if (!apps.length) { setRoomHtml(box, '<p class="tipempty">Nothing eaten yet today.</p>'); return; }
+  apps.sort((a, b) => tokTotal(b[1].t) - tokTotal(a[1].t));
+  const total = tokTotal(d.total.t);
+  const max = Math.max(1, ...apps.map(([, u]) => tokTotal(u.t)));
+  const rows = apps.map(([app, u]) => {
+    const tok = tokTotal(u.t);
+    const money = u.w > 0 ? esc(usd(u.w)) : '<span data-tip="Codex has no list price here, so it counts tokens only">no price</span>';
+    const tip = `<b>${esc(APP_LABEL[app] || APPS[app] || app)}</b><br>${full(tok)} tokens: ${full(u.t[1])} output, ${full(u.t[2])} cache read<br>${full(u.n)} requests`;
+    return `<li class="${app === "t3" ? "" : "outside"}" data-tip="${esc(tip)}"><span class="nm">${esc(APP_LABEL[app] || APPS[app] || app)}</span>` +
+      `<span class="v"><b class="num">${esc(compact(tok))}</b> tokens, ${money}</span><span class="bar"><i style="width:${(tok / max * 100).toFixed(1)}%"></i></span></li>`;
+  }).join("");
+  setRoomHtml(box, `<ol class="apps-list">${rows}</ol>
+    <div class="apps-total"><span>All transcripts today</span><span><b class="num" data-tip="${esc(full(total) + " tokens")}">${esc(compact(total))}</b> tokens, ${esc(usd(d.total.w))} at API list prices</span></div>
+    <p class="scope">Claude Code and Codex transcripts, including cache reads. The same total as the line above, Days and the Ledger.</p>`);
 }
 
 // ------------------------------------------------------------------ board
@@ -1509,41 +1640,58 @@ function threadRow(n, depth, trail, last, L) {
     const pr = t.pr, st = pr ? [pr.draft ? "draft" : pr.state, ...prStatus(pr).map(([i, w]) => i + " " + w)].filter(Boolean).join(" ") : "";
     subBits.push((t.prs === 1 ? "PR" : `${t.prs} PRs, latest`) + (pr ? ` #${pr.n} ${st}` : ""));
   }
+  // Each clock says what it measures: how long it has waited, how long the
+  // step or run has gone on, or when the thread was last active.
+  const failed = !waiting && !run ? sharedAttention(t.id, "failed") : null;
   let nowHtml;
   if (waiting) {
     const since = (t.waiting && t.waiting.since) || (run && run.step && run.step.since) || t.updated;
-    nowHtml = `<span class="need">Needs you</span> <span data-since="${since}"></span><span class="line2">${esc(t.waiting ? t.waiting.kind.replace("_", " ") : "waiting")}${t.ctx && t.ctx.cache_exp > now() ? `, cache warm <span data-until="${t.ctx.cache_exp}"></span>` : ""}</span>`;
+    const kind = t.waiting ? t.waiting.kind.replace(/[_-]/g, " ") : "a";
+    nowHtml = `<span class="need">Needs you</span> <span class="clock">for <span data-since="${since}"></span></span><span class="line2">${esc(kind)} request since ${esc(hhmm(since))}${t.ctx && t.ctx.cache_exp > now() ? `, cache warm <span data-until="${t.ctx.cache_exp}"></span>` : ""}</span>`;
   } else if (run) {
     const st = run.step;
     const label = st ? st.label : run.status;
     const since = st ? st.since : run.started || run.requested;
-    const runFor = run.started ? `run ${run.ordinal}, <span data-since="${run.started}"></span>` : `run ${run.ordinal} ${esc(run.status)}`;
-    nowHtml = `<span class="step">${esc(label)}</span> <span class="muted" data-since="${since}"></span><span class="line2">${runFor}, ${run.tools} tool calls</span>`;
+    const runFor = run.started ? `run ${run.ordinal} for <span data-since="${run.started}"></span>` : `run ${run.ordinal} ${esc(run.status)}`;
+    nowHtml = `<span class="step">${esc(label)}</span> <span class="clock">for <span data-since="${since}"></span></span><span class="line2">${runFor}, ${run.tools} tool calls</span>`;
+  } else if (failed) {
+    nowHtml = `<span class="need">Error</span> <span class="clock">at ${esc(hhmm(failed.since))}</span><span class="line2">${esc(attentionReason(failed))}</span>`;
   } else {
     const last = Math.max(t.updated, t.last_req || 0);
     const warm = t.ctx && t.ctx.cache_exp && t.ctx.cache_exp > now();
     nowHtml = `<span class="ink2">${t.settled ? "Settled" : "Idle"}</span> <span class="muted" data-ago="${last}"></span>` +
       (warm ? `<span class="line2" data-tip="Resuming before the prompt cache expires reuses it, which is far cheaper.">cache warm <span data-until="${t.ctx.cache_exp}"></span></span>` : `<span class="line2">${t.reset_at && t.reset_at > now() ? "resumes after limit reset" : ""}</span>`);
   }
-  let ctxHtml = "";
+  let ctxHtml = "", ctxPct = null;
   if (t.ctx && t.ctx.max > 0) {
     const p = Math.min(100, (t.ctx.used / t.ctx.max) * 100);
     const cls = p > 90 ? "crit" : p > 70 ? "warn" : "";
-    ctxHtml = `<div class="ctx" data-tip="Context in use: <b>${full(t.ctx.used)}</b> of ${full(t.ctx.max)} tokens"><span class="meter"><b class="${cls}" style="width:${p.toFixed(1)}%"></b></span><span class="num">${Math.round(p)}%</span></div>`;
+    ctxPct = Math.round(p);
+    ctxHtml = `<div class="ctx" data-tip="Context in use: <b>${full(t.ctx.used)}</b> of ${full(t.ctx.max)} tokens"><span class="meter"><b class="${cls}" style="width:${p.toFixed(1)}%"></b></span><span class="num">${ctxPct}%</span></div>`;
   } else ctxHtml = '<div class="ctx"></div>';
   const td = t.today;
   const tokHtml = td && td.n
     ? `<div class="tok num" data-tip="Today: <b>${full(td.t[1])}</b> output, ${full(td.t[0])} input, ${full(td.t[2])} cache read, ${full(td.t[3] + td.t[4])} cache write, ${full(td.n)} requests">${compact(td.t[1])}<small>${compact(tokTotal(td.t))} total</small></div>`
     : '<div class="tok muted">none</div>';
   const lastTs = Math.max(t.updated, t.last_req || 0, run && run.step ? run.step.since : 0);
+  const meta = [td && td.n ? `<b class="num">${compact(td.t[1])}</b> output today, ${compact(tokTotal(td.t))} in all` : "no transcript today"];
+  if (ctxPct != null) meta.push(`ctx ${ctxPct}%`);
+  meta.push(`last active <span data-ago="${lastTs}"></span>`);
   return {
     key: t.id, thread: t.id, depth, live: !!run,
-    html: `<span class="lamp ${lamp}" aria-hidden="true"></span>
+    html: `<span class="lamp ${failed ? "need" : lamp}" aria-hidden="true"></span>
       <div class="who">${cordsHtml(depth, trail, last, fam)}<div class="names"><div class="t" title="${esc(t.title)}">${esc(t.title)}</div><div class="sub">${esc(subBits.join(", "))}</div></div></div>
       <div class="model">${chip(model)}${eff ? `<span class="eff">${esc(eff)}</span>` : ""}${t.fast ? '<span class="eff">fast</span>' : ""}</div>
       <div class="now">${nowHtml}</div>${ctxHtml}${tokHtml}
-      <div class="ago num" data-ago="${lastTs}"></div>`,
+      <div class="ago num" data-ago="${lastTs}"></div>
+      <div class="rowmeta">${meta.join(", ")}</div>`,
   };
+}
+// The workspace summary (T3 lineage) knows a run's outcome; the live board
+// payload does not. Reading it here keeps one status per thread on every view.
+function sharedAttention(id, status) {
+  const node = ROOM.summary?.attention.find((item) => item.id === id && item.status === status);
+  return node && (status !== "failed" || now() - node.since <= ERROR_AGE) ? node : null;
 }
 
 function subRow(n, depth, trail, last) {
@@ -1552,7 +1700,7 @@ function subRow(n, depth, trail, last) {
   const live = s.status === "running";
   const lamp = live ? "on" : s.status === "failed" ? "need" : "done";
   let nowHtml;
-  if (live) nowHtml = `<span class="step">Working</span> <span class="muted" data-since="${s.started || s.updated}"></span><span class="line2">${s.origin === "provider_native" ? "built-in subagent" : "T3 subagent"}</span>`;
+  if (live) nowHtml = `<span class="step">Working</span> <span class="clock">for <span data-since="${s.started || s.updated}"></span></span><span class="line2">${s.origin === "provider_native" ? "built-in subagent" : "T3 subagent"}</span>`;
   else {
     const took = s.started && s.completed ? dur(s.completed - s.started) : "";
     const word = esc(s.status === "completed" ? "Done" : s.status.charAt(0).toUpperCase() + s.status.slice(1));
@@ -1564,7 +1712,8 @@ function subRow(n, depth, trail, last) {
       <div class="who">${cordsHtml(depth, trail, last, fam)}<div class="names"><div class="t">${esc(s.title || "Subagent")}</div><div class="sub">subagent</div></div></div>
       <div class="model">${chip(s.model)}</div>
       <div class="now">${nowHtml}</div><div class="ctx"></div><div class="tok muted"></div>
-      <div class="ago num" data-ago="${s.updated}"></div>`,
+      <div class="ago num" data-ago="${s.updated}"></div>
+      <div class="rowmeta">no transcript of its own, last active <span data-ago="${s.updated}"></span></div>`,
   };
 }
 
@@ -1648,7 +1797,8 @@ function renderBoard() {
       <div class="now">${o.active ? '<span class="step">Working</span>' : '<span class="ink2">Idle</span>'} <span class="muted" data-ago="${o.last}"></span></div>
       <div class="ctx"></div>
       <div class="tok num">${compact(o.today.t[1])}<small>${compact(tokTotal(o.today.t))} total</small></div>
-      <div class="ago num" data-ago="${o.last}"></div>` });
+      <div class="ago num" data-ago="${o.last}"></div>
+      <div class="rowmeta"><b class="num">${compact(o.today.t[1])}</b> output today, ${compact(tokTotal(o.today.t))} in all, last active <span data-ago="${o.last}"></span></div>` });
   }
   if (L.notetaker) {
     const nt = L.notetaker;
@@ -1658,15 +1808,39 @@ function renderBoard() {
       <div class="now">${nt.active ? '<span class="step">Writing notes</span>' : '<span class="ink2">Idle</span>'} <span class="muted" data-ago="${nt.last}"></span></div>
       <div class="ctx"></div>
       <div class="tok num">${compact(nt.today.t[1])}<small>${compact(tokTotal(nt.today.t))} total</small></div>
-      <div class="ago num" data-ago="${nt.last}"></div>` });
+      <div class="ago num" data-ago="${nt.last}"></div>
+      <div class="rowmeta"><b class="num">${compact(nt.today.t[1])}</b> output today, ${compact(tokTotal(nt.today.t))} in all, last active <span data-ago="${nt.last}"></span></div>` });
   }
+  renderLiveSum(L);
   const outside = $("outside");
   if (out.length) {
-    if (!outside.querySelector(".group-label")) { outside.innerHTML = '<div class="group-label" data-key="label">eating outside T3, last 30 minutes</div>'; }
+    if (!outside.querySelector(".group-label")) { outside.innerHTML = '<div class="group-label" data-key="label" id="outsideLabel" tabindex="-1">eating outside T3, last 30 minutes</div>'; }
     const box = outside.querySelector(".rowsbox") || (() => { const d = document.createElement("div"); d.className = "rowsbox"; outside.appendChild(d); return d; })();
     keyed(box, out);
   } else outside.innerHTML = "";
 }
+
+// Sessions outside T3 and the note-taker are listed under the T3 threads; the
+// chip says how many there are and what they ate today, and jumps to them.
+function renderLiveSum(L) {
+  const outs = L.outside.map((o) => ({ label: o.label, u: o.today }))
+    .concat(L.notetaker ? [{ label: "claude-mem note-taker", u: L.notetaker.today }] : []);
+  const scope = '<span>Today columns count Claude Code and Codex transcripts.</span>';
+  if (!outs.length) { setRoomHtml($("liveSum"), scope); return; }
+  const out = outs.reduce((a, o) => a + o.u.t[1], 0);
+  const all = outs.reduce((a, o) => a + tokTotal(o.u.t), 0);
+  const w = outs.reduce((a, o) => a + (o.u.w || 0), 0);
+  const tip = "<b>Outside T3 today</b><br>" + outs.map((o) => `${o.label}: ${compact(o.u.t[1])} output, ${compact(tokTotal(o.u.t))} in all`).join("<br>") +
+    `<br>Together ${compact(all)} tokens, about ${usd(w)} at Claude API list prices. Codex has no list price here.`;
+  setRoomHtml($("liveSum"), `<button type="button" class="outchip" id="outsideChip" aria-controls="outside" data-tip="${esc(tip)}">+${outs.length} outside T3, ${compact(out)} output today</button>${scope}`);
+}
+$("liveSum").addEventListener("click", (e) => {
+  if (!e.target.closest("#outsideChip")) return;
+  const label = $("outsideLabel");
+  if (!label) return;
+  label.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  label.focus({ preventScroll: true });
+});
 
 // ------------------------------------------------------------------ window
 // ------------------------------------------------------------------ calibration
@@ -1763,7 +1937,12 @@ function renderWindow() {
   if (!w) { el.innerHTML = "<h2>5-hour window</h2><p class='muted'>Reading usage.</p>"; return; }
   const cap = w.cap;
   const share = (v, total) => { const p = (v / total) * 100; return p > 0 && p < 1 ? "<1%" : Math.round(p) + "%"; };
-  const famRow = (vals, total) => vals.map((v, i) => v > 0 ? `<span>${sw(i)}${FAM[i]} ${share(v, total)}</span>` : "").join("");
+  // Whole-percent shares can add up to 99% or 101%; say so when they do.
+  const rounding = (vals, total) => {
+    const sum = vals.reduce((a, v) => a + (v > 0 ? Math.round((v / total) * 100) : 0), 0);
+    return total > 0 && sum !== 100 ? `<span class="muted" data-tip="Each share is rounded to a whole percent, so together they show ${sum}% instead of 100%.">rounded, adds up to ${sum}%</span>` : "";
+  };
+  const famRow = (vals, total) => vals.map((v, i) => v > 0 ? `<span>${sw(i)}${FAM[i]} ${share(v, total)}</span>` : "").join("") + rounding(vals, total);
   let h = '<h2 class="ticket t-rose">The 5-hour plate</h2>';
   // A handwritten aside that changes with how much of the plate is gone.
   const note = (p) => (p < 0.5 ? "plenty left" : p < 0.8 ? "pace yourself" : p < 1 ? "nearly licked clean" : "past last time's limit");
@@ -2403,12 +2582,19 @@ function renderDays(force) {
     }],
     ["Limit reached", (d) => cell(d.hits.length ? d.hits.map(hhmm).join(", ") : "no", !d.hits.length)],
   ];
+  // Token rows say which records they count; the model mix carries its own key.
+  const fromTranscripts = "From Claude Code and Codex transcripts, including sessions outside T3: the same scope as the Overview total and the Ledger.";
+  const rowTips = { "Output tokens": "<b>Output tokens</b><br>" + fromTranscripts,
+    "All tokens": "<b>All tokens</b>: input, output, cache reads and cache writes.<br>" + fromTranscripts };
+  const mixKey = `<span class="mixkey" aria-hidden="true">${allFams.filter((f) => f < 4).map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("")}</span>`;
   h += `<div class="cmpwrap"><table class="cmpt"><thead><tr><th></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
     rows.map(([label, fn, fromT3]) => {
       // T3 rows say "unavailable" while T3 can't be read, never a false zero.
       const t3Down = fromT3 && S.live && S.live.health.t3 !== "ok";
-      return `<tr><td>${esc(label)}</td>${days.map((d, i) => (t3Down ? `<td class="zero">unavailable</td>` : fn(d, i))).join("")}</tr>`;
-    }).join("") + "</tbody></table></div>";
+      const tip = rowTips[label] ? ` data-tip="${esc(rowTips[label])}"` : "";
+      return `<tr><td${tip}>${esc(label)}${label === "Model mix" ? mixKey : ""}</td>${days.map((d, i) => (t3Down ? `<td class="zero">unavailable</td>` : fn(d, i))).join("")}</tr>`;
+    }).join("") + "</tbody></table></div>" +
+    `<p class="scope">Token rows count Claude Code and Codex transcripts, including cache reads and sessions outside T3, the same totals as Overview and the Ledger. T3 rows count T3's own records.</p>`;
 
   // Where the usage went, per day.
   h += `<div class="dcols">` + days.map((d, i) => {
@@ -2471,9 +2657,35 @@ function renderDiet() {
   const d = D.days[S.dietDay];
   const tips = (d && d.tips) || [];
   if (!tips.length) { $("diet").innerHTML = '<p class="tipempty">Nothing to trim today.</p>'; return; }
+  // Thread names in a tip open that thread's day, like the Ledger rows.
+  // A title that two threads share stays plain text: the tip cannot say which.
+  const byLabel = new Map();
+  for (const s of d.sources || []) {
+    if (s.app !== "t3" || !s.thread || !s.label) continue;
+    byLabel.set(s.label, byLabel.has(s.label) && byLabel.get(s.label) !== s.thread ? null : s.thread);
+  }
+  const refs = [...byLabel].filter(([, thread]) => thread);
   $("diet").innerHTML = '<ol class="tiplist">' + tips.map((t) =>
-    `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}"><div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${esc(t.who)}</div></li>`
+    `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}"><div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${linkThreads(t.who, refs, d.day)}</div></li>`
   ).join("") + "</ol>";
+}
+// Escapes a tip's names line and wraps each known thread title, longest first,
+// where it stands as a whole name (start or after ", ", and before ":", "," or a space).
+function linkThreads(text, refs, day) {
+  text = String(text ?? "");
+  const sorted = refs.slice().sort((a, b) => b[0].length - a[0].length);
+  const startsName = (i) => i === 0 || text.slice(i - 2, i) === ", ";
+  const endsName = (j) => j === text.length || /^[:, ]/.test(text[j]);
+  let html = "", plain = "", i = 0;
+  while (i < text.length) {
+    const hit = startsName(i) && sorted.find(([label]) => text.startsWith(label, i) && endsName(i + label.length));
+    if (hit) {
+      html += esc(plain); plain = "";
+      html += `<span class="tipthread" data-thread="${esc(hit[1])}" data-day="${esc(day)}" tabindex="0" role="button" title="Open this thread's day">${esc(hit[0])}</span>`;
+      i += hit[0].length;
+    } else plain += text[i++];
+  }
+  return html + esc(plain);
 }
 
 // ------------------------------------------------------------------ by project
@@ -2490,7 +2702,8 @@ function projectSpark(days) {
     return px.toFixed(1) + "," + py.toFixed(1);
   }).join(" ");
   const last = v.length ? v[v.length - 1] : 0;
-  const tip = "<b>Last 30 days</b><br>" + full(max * 1e6) + " weighted units on the biggest day<br>" + full(last * 1e6) + " on the latest day";
+  // Day values are weighted units (list-price micro-dollars), oldest first.
+  const tip = "<b>Last 30 days</b>, oldest on the left<br>Busiest day: about " + usd(max > 1e-9 ? max : 0) + " at API list prices<br>Latest day (the dot): about " + usd(last);
   const end = pts ? pts.split(" ").pop().split(",") : [String(pad), String(h - pad)];
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day trend" data-tip="${esc(tip)}"><polyline points="${esc(pts)}"/><circle cx="${esc(end[0])}" cy="${esc(end[1])}" r="1.8"/></svg>`;
 }
@@ -2518,7 +2731,7 @@ function renderProjects() {
     '<th data-tip="<b>PRs linked</b><br>From T3 threads in the last 30 days">PRs</th>' +
     '<th data-tip="<b>Merged</b><br>Linked PRs whose state is merged">Merged</th>' +
     '<th data-tip="<b>Rough dollars per merged PR</b><br>The 30-day cost divided by merged PRs">rough $/merged</th>' +
-    '<th data-tip="<b>Last 30 days</b><br>One weighted point per day, oldest to newest">Trend</th>' +
+    '<th data-tip="<b>Last 30 days</b><br>One point per day, oldest on the left; the dot is the latest day. Each line is scaled to that project\'s own busiest day.">30-day trend</th>' +
     '</tr></thead><tbody>';
   for (const p of rows) {
     const w30 = Number(p.w30) || 0;
@@ -2538,7 +2751,7 @@ function renderProjects() {
       `<td class="num rough">${rough}</td>` +
       `<td>${projectSpark(p.days)}</td></tr>`;
   }
-  h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs.</p>';
+  h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs. Each 30-day trend runs oldest to newest, with a dot on the latest day, scaled to that project\'s busiest day.</p>';
   $("projects").innerHTML = h;
   labelSpendCells($("projects"));
 }
@@ -2598,7 +2811,7 @@ function renderLedger() {
     : `<th data-tip="Share of the day's estimated Claude API cost">Claude cost share</th>`;
   const head = `<thead><tr><th></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
-  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
+  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
     <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace("<th></th>", "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
@@ -2669,7 +2882,14 @@ function whenHtml(t) {
     const tip = `<b>${slotTime(i)}</b><br>${v} lane${v === 1 ? "" : "s"} at once`;
     peakBars += `<i class="f" style="height:${h.toFixed(0)}%" data-tip="${esc(tip)}"></i>`;
   }
-  let h = `<div class="when-row when-peak"><div class="p-label">busiest<br><b class="big num">${esc(t.peak_max)}</b> at once</div><div class="p-bars">${peakBars}${nowLine}</div></div>`;
+  // What the colours mean: bar fill is the run's outcome, the thin top stripe its model family.
+  const famKey = [...new Set(t.lanes.map((l) => Number(l.fam)).filter((f) => f >= 0 && f <= 4))].sort()
+    .map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
+  let h = `<div class="legend when-key"><span><i class="k-done"></i>run finished</span><span><i class="k-run"></i>running</span>` +
+    `<span><i class="k-ask"></i>stopped to ask you</span><span><i class="k-fail"></i>failed or stopped</span>` +
+    `<span><i class="k-wait"></i>waiting on you</span><span><i class="k-cli"></i>active outside T3</span>` +
+    `<span><i class="k-stripe"></i>top stripe: model</span>${famKey}</div>`;
+  h += `<div class="when-row when-peak"><div class="p-label" data-tip="The most lanes, T3 threads and sessions outside T3, active in one 10-minute slot">busiest<br><b class="big num">${esc(t.peak_max)}</b> at once</div><div class="p-bars">${peakBars}${nowLine}</div></div>`;
 
   let ticks = "";
   for (let hr = 0; hr <= 24; hr += 3) ticks += `<span style="left:${(hr / 24 * 100).toFixed(3)}%">${String(hr).padStart(2, "0")}:00</span>`;
@@ -2727,12 +2947,14 @@ function whenHtml(t) {
 }
 
 // ------------------------------------------------------------------ footer
+// Pinned under every Spend tab, outside the scrolling body, so the read-only
+// promise and the dashboard's own cost are always one glance away.
 function renderFoot() {
   const L = S.live; if (!L) return;
   const h = L.health;
-  $("foot").innerHTML = `<span>Reads T3, Claude Code and Codex files read-only.</span>
-    <span>T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
-    <span title="${h.cpu}% of one core in the last sample">Dashboard: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}.</span>`;
+  setRoomHtml($("foot"), `<span><b>Read-only.</b> Reads T3, Claude Code and Codex files and never writes them.</span>
+    <span class="foot-t3">T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
+    <span title="${h.cpu}% of one core in the last sample">WAMT itself: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC<span class="foot-detail"> (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}</span>.</span>`);
 }
 
 // ------------------------------------------------------------------ ticking
@@ -2811,20 +3033,53 @@ function endOfDay() {
   const body = `${compact(d.total.t[1])} output tokens over ${full(d.total.n)} requests` + (t3.runs ? `; ${t3.runs} runs in ${t3.threads_touched || 0} threads` : "") + (prs ? `, ${prs} PRs` : "") + `; about $${(d.total.w / 1e6).toFixed(0)} at API prices. Copy it for standup from Three days.`;
   try { new Notification("Today, so far", { body, tag: "eod:" + d.day, icon: "/assets/favicon.png" }); } catch (_) {}
 }
+// When the browser refuses the clipboard, say why and show the text, selected,
+// so Ctrl+C (or Cmd+C) still works.
+function showCopyFallback(day, text, reason) {
+  const box = $("copyFail");
+  box.hidden = false;
+  if (!text) {
+    box.innerHTML = `<div role="status">Nothing to copy for ${esc(day)} yet: no activity has been recorded.</div><div class="row"><button class="iconbtn" type="button" data-copy-close>Close</button></div>`;
+    box.querySelector("[data-copy-close]").focus();
+    return;
+  }
+  box.innerHTML = `<div role="status">Could not copy ${esc(day)}: ${esc(reason)}. The text is selected below, so press Ctrl+C (Cmd+C on a Mac) to copy it.</div>
+    <textarea readonly aria-label="Standup text for ${esc(day)}"></textarea><div class="row"><button class="iconbtn" type="button" data-copy-close>Close</button></div>`;
+  const ta = box.querySelector("textarea");
+  ta.value = text;
+  ta.focus();
+  ta.select();
+}
+$("copyFail").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-copy-close]")) return;
+  const box = $("copyFail");
+  box.hidden = true;
+  box.innerHTML = "";
+  document.querySelector(`[data-copy="${box.dataset.day}"]`)?.focus({ preventScroll: true });
+});
 document.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", async () => {
-  const text = standupText(Number(btn.dataset.copy));
+  const i = Number(btn.dataset.copy);
+  const day = ["today", "yesterday"][i];
+  const text = standupText(i);
   const was = btn.textContent;
-  let ok = false;
+  let ok = false, reason = "";
   if (text) {
     try { await navigator.clipboard.writeText(text); ok = true; }
-    catch (_) {
+    catch (error) {
+      reason = !navigator.clipboard ? "this page has no clipboard access (it needs a secure context)"
+        : error && error.name === "NotAllowedError" ? "the browser blocked clipboard access" : "the clipboard was not available";
       const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
       try { ok = document.execCommand("copy"); } catch (_) {}
       ta.remove();
     }
   }
-  btn.textContent = ok ? "Copied" : text ? "Copy failed" : "Nothing yet";
+  if (ok) { $("copyFail").hidden = true; $("copyFail").innerHTML = ""; }
+  else {
+    $("copyFail").dataset.day = i;
+    showCopyFallback(day, text, reason);
+  }
+  btn.textContent = ok ? "Copied" : text ? "Not copied" : "Nothing yet";
   setTimeout(() => (btn.textContent = was), 1500);
 }));
 
@@ -2960,7 +3215,11 @@ function loadDrill(id, first, day) {
     if (r.status === 404) throw new Error("T3 no longer lists this thread.");
     if (!r.ok) throw new Error("The thread details could not be read (" + r.status + ").");
     return r.json();
-  }).then((d) => { if (seq === D.seq && D.id === id) drillBody.innerHTML = drillHtml(d); })
+  }).then((d) => {
+    // Demo mode serves one file that maps each demo thread id to its day.
+    if (DEMO) d = d[id] || (() => { throw new Error("This demo thread has no recorded day."); })();
+    if (seq === D.seq && D.id === id) drillBody.innerHTML = drillHtml(d);
+  })
     .catch((e) => { if (seq === D.seq && (first || !drillBody.querySelector("#drillTitle"))) drillBody.innerHTML = `<span class="ticket t-sky">Thread</span><p class="none">${esc(e.message)}</p>`; });
 }
 
@@ -3083,15 +3342,17 @@ function drawSpend(force = false) {
       if (force || sparkKey !== S.spendSparkKey) { S.spendSparkKey = sparkKey; renderSpark(); }
       renderReadout();
       renderWindow();
-      renderFoot();
+      renderTodayApps();
       if (S.days && (force || S.rawWeekRendered !== S.rawDays)) {
         S.rawWeekRendered = S.rawDays;
         renderWeekBox();
       }
     } else if (tab === "live") {
-      const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker]);
+      const boardKey = JSON.stringify([live.threads, live.subs, live.outside, live.notetaker,
+        ROOM.summary?.attention.filter((node) => node.status === "failed").map((node) => node.id)]);
       if (force || boardKey !== S.spendBoardKey) { S.spendBoardKey = boardKey; renderBoard(); }
     }
+    renderFoot();
     tick();
   }
   if (!S.days) return;
@@ -3323,17 +3584,37 @@ const statusText = { live: "Working", waiting: "Waiting for you", failed: "Error
 const activeAgent = (node) => node.status === "live" || node.status === "waiting";
 const byActivity = (a, b) => (b.last_activity || 0) - (a.last_activity || 0) || a.id.localeCompare(b.id);
 
+// An unknown view, Spend tab or PR filter falls back to a real page, says so
+// in a one-line notice, and swaps the address for the page actually shown.
 function readRoute() {
-  const [name, query = ""] = location.hash.slice(2).split("?", 2);
+  const [name, query = ""] = location.hash.replace(/^#\/?/, "").split("?", 2);
   const params = new URLSearchParams(query);
   if (name === "agents") return { name, family: params.get("family"), agent: params.get("agent") };
-  if (name === "prs" || name === "board") return { name };
+  if (name === "board") return { name };
+  if (name === "prs") {
+    const state = params.get("state");
+    if (state && !PR_FILTERS.some(([key]) => key === state)) {
+      return { name, state: "all", unknown: `Unknown pull request filter "${state}", showing all.`, canonical: "#/prs" };
+    }
+    return { name, state: state || "all" };
+  }
   if (name === "spend" || name.startsWith("spend/")) {
     const tab = name.slice(6);
-    return { name: "spend", tab: SPEND_TABS.includes(tab) ? tab : "overview" };
+    if (tab && !SPEND_TABS.includes(tab)) {
+      return { name: "spend", tab: "overview", unknown: `Unknown Spend tab "${tab}", showing Overview.`, canonical: "#/spend/overview" };
+    }
+    return { name: "spend", tab: tab || "overview" };
   }
+  if (name && name !== "now") return { name: "now", project: null, unknown: `Unknown view "${name}", showing Now.`, canonical: "#/now" };
   return { name: "now", project: params.get("project") };
 }
+function syncRouteNotice(route) {
+  const notice = $("routeNotice");
+  notice.hidden = !route.unknown;
+  setRoomText($("routeNoticeText"), route.unknown || "");
+  if (route.unknown && route.canonical) history.replaceState(null, "", route.canonical);
+}
+$("routeNoticeClose").addEventListener("click", () => { $("routeNotice").hidden = true; });
 function agentHref(familyId, agentId) {
   const params = new URLSearchParams();
   if (familyId) params.set("family", familyId);
@@ -3361,6 +3642,7 @@ function changeRoute() {
   const route = readRoute();
   const previous = ROOM.route;
   ROOM.route = route;
+  syncRouteNotice(route);
   document.body.dataset.route = route.name;
   for (const name of ["now", "agents", "spend", "prs", "board"]) $(name + "Page").hidden = name !== route.name;
   if (previous && !drillEl.hidden) closeDrill();
@@ -3487,6 +3769,7 @@ function populateSummary(data) {
   ROOM.summary = { attention, projects: data.projects ?? fallbackProjects,
     today: data.today_by_provider ?? {}, openPrs: data.open_prs ?? {} };
   if (!document.hidden) drawShell();
+  if (!document.hidden && ROOM.route?.name === "spend") drawSpend();
 }
 function providerToday() {
   const providers = new Map();
@@ -3522,7 +3805,12 @@ function drawShell() {
   }
   $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
   if (S.loaded || summary) $("roomTop").removeAttribute("data-loading");
-  setRoomText($("topTokenScope"), summary && Object.keys(summary.projects).length ? " T3 tokens today" : " transcript tokens today");
+  const t3Scope = Boolean(summary && Object.keys(summary.projects).length);
+  setRoomText($("topTokenScope"), t3Scope ? " T3 tokens today" : " transcript tokens today");
+  // The caption names the scope; the tooltip says what is in it and why Spend differs.
+  $("topTokens").dataset.tip = tokens == null ? "" : t3Scope
+    ? `<b>${full(tokens)} T3 tokens today</b><br>Input and output tokens from T3's own turn records, across ${providers.map((p) => p.label).join(", ") || "every provider"}. The Today strip on Now splits this by provider.<br>Spend counts Claude Code and Codex transcripts instead, including cache reads and sessions outside T3, so its total differs.`
+    : `<b>${full(tokens)} transcript tokens today</b><br>From Claude Code and Codex transcripts, including cache reads and sessions outside T3. T3's own records are not available yet.`;
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
     const at = now();
@@ -3764,6 +4052,11 @@ function drawRunning(summary, scope) {
     `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
   const box = $("runningProjects");
   const expanded = box.querySelector("details")?.open;
+  // With no projects at all T3 may simply be unreadable, so do not call it unknown.
+  if (scope && Object.keys(summary.projects).length && !Object.hasOwn(summary.projects, scope)) {
+    setRoomHtml(box, `<p class="room-empty">Unknown project "${esc(scope)}": T3 has no project by that name. <a href="#/now">Show all projects</a></p>`);
+    return;
+  }
   setRoomHtml(box, (lanes ? `<div class="project-lanes">${lanes}</div>` :
     quiet.length && scope ? "" : '<p class="room-empty">No agents are working right now.</p>') + quietHtml);
   if (expanded && box.querySelector("details")) box.querySelector("details").open = true;
@@ -3996,18 +4289,59 @@ function prUrl(pr) {
   } catch (_) { /* No recorded URL. */ }
   return "";
 }
+// The recorded PR opens on the web, so it looks like an outward link: a bordered
+// chip with an external mark, unlike the in-app link to the agent.
 function prExternalLink(pr) {
   const url = prUrl(pr);
-  return url ? `<a data-pr-url href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open PR</a>` : "";
+  return url ? `<a class="pr-ext" data-pr-url href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(new URL(url).host)} in a new tab">Open PR<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2H2v8h8V7M7 2h3v3M10 2 5.5 6.5"/></svg><span class="vh"> #${esc(pr.n)}, opens in a new tab</span></a>` : "";
 }
+const PR_FILTERS = [["all", "All"], ["open", "Open"], ["merged", "Merged"], ["closed", "Closed"], ["unavailable", "State unavailable"]];
+const PR_UNAVAILABLE_TIP = "T3 recorded this pull request without an open, merged or closed state, so WAMT cannot say which it is. Open the PR to check.";
+const prBucket = (pr) => ["open", "merged", "closed"].includes(prState(pr)) ? prState(pr) : prState(pr) ? "other" : "unavailable";
+// The linked agent's state now, with the clock it is measured by.
+function prAgentState(pr) {
+  const node = ROOM.summary?.attention.find((item) => item.thread === pr.thread || item.id === pr.thread);
+  if (!node) return "";
+  if (node.status === "waiting") {
+    const reason = attentionReason(node);
+    return `<span class="prs-agent waiting">Agent waiting for you since ${esc(hhmm(node.since))}${reason ? ", " + esc(reason) : ""} (${timeLabel(node.since)})</span>`;
+  }
+  if (node.status === "live") return `<span class="prs-agent">Agent working, current run started ${esc(hhmm(node.since))} (${timeLabel(node.since)})</span>`;
+  if (node.status === "failed" && now() - node.since <= ERROR_AGE) {
+    return `<span class="prs-agent failed">Agent stopped with an error at ${esc(hhmm(node.since))} (${timeLabel(node.since)})</span>`;
+  }
+  return "";
+}
+$("prsPage").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-pr-filter]");
+  if (!button || ROOM.route?.name !== "prs") return;
+  const state = button.dataset.prFilter;
+  history.replaceState(null, "", state === "all" ? "#/prs" : "#/prs?state=" + state);
+  ROOM.route = { name: "prs", state };
+  syncRouteNotice(ROOM.route);
+  drawPullRequests();
+  // Show all removes itself with the empty message, so focus moves to its chip.
+  if (!button.isConnected) $("prsFilter-" + state)?.focus({ preventScroll: true });
+});
 function drawPullRequests() {
   const host = $("prsGroups");
   if (!ROOM.prs) {
     setRoomHtml(host, `<p class="room-empty">${ROOM.lineageError ? "Could not read pull requests." : "Reading recorded pull requests"}</p>`);
     return;
   }
+  const filter = ROOM.route?.state || "all";
+  const counts = { all: ROOM.prs.length, open: 0, merged: 0, closed: 0, unavailable: 0 };
+  for (const pr of ROOM.prs) if (counts[prBucket(pr)] != null) counts[prBucket(pr)]++;
+  setRoomHtml($("prsFilter"), PR_FILTERS.map(([key, label]) =>
+    `<button type="button" id="prsFilter-${key}" data-pr-filter="${key}" aria-pressed="${filter === key}"${key === "unavailable" ? ` data-tip="${esc(PR_UNAVAILABLE_TIP)}"` : ""}>${label}<span class="num">${counts[key]}</span></button>`).join(""));
+  const shown = filter === "all" ? ROOM.prs : ROOM.prs.filter((pr) => prBucket(pr) === filter);
+  if (ROOM.prs.length && !shown.length) {
+    const label = PR_FILTERS.find(([key]) => key === filter)[1].toLowerCase();
+    setRoomHtml(host, `<p class="room-empty prs-empty">No pull requests with state ${esc(label)}. <button class="iconbtn" type="button" data-pr-filter="all">Show all</button></p>`);
+    return;
+  }
   const byProject = new Map();
-  for (const pr of ROOM.prs) {
+  for (const pr of shown) {
     const project = pr.project || UNFILED;
     if (!byProject.has(project)) byProject.set(project, []);
     byProject.get(project).push(pr);
@@ -4019,12 +4353,12 @@ function drawPullRequests() {
       const t3 = t3Href(pr.thread);
       return `<article class="prs-row">
         <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span></div>
-        <span class="prs-state" data-state="${esc(prState(pr))}">${esc(prStateLabel(pr))}</span>
+        <span class="prs-state" data-state="${esc(prState(pr))}"${prState(pr) ? "" : ` data-tip="${esc(PR_UNAVAILABLE_TIP)}"`}>${esc(prStateLabel(pr))}</span>
         ${pr.linked ? `<span class="prs-state" title="${esc(new Date(pr.linked).toLocaleString())}">Linked ${timeLabel(pr.linked)}</span>` : '<span class="prs-state">Link time unavailable</span>'}
         <div class="prs-actions">${pr.root_id && pr.thread
-          ? `<a data-pr-agent href="${esc(agentHref(pr.root_id, pr.thread))}" title="First thread that linked this PR">${esc(pr.thread_title || "View agent")}</a>`
+          ? `<span class="prs-by">by <a data-pr-agent href="${esc(agentHref(pr.root_id, pr.thread))}" title="First thread that linked this PR">${esc(pr.thread_title || "View agent")}</a></span>`
           : '<span class="prs-state">Thread unavailable</span>'}
-        ${t3 ? `<a data-pr-t3 href="${esc(t3)}">Open in T3</a>` : ""}${prExternalLink(pr)}</div>
+        ${t3 ? `<a data-pr-t3 href="${esc(t3)}">Open in T3</a>` : ""}${prExternalLink(pr)}${prAgentState(pr)}</div>
       </article>`;
     }).join("")}</section>`).join("") || '<p class="room-empty">No pull requests recorded by T3.</p>');
 }
