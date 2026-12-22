@@ -1777,6 +1777,76 @@ async function run(cdp, outputDir) {
     assert.ok((await count('#prsPage .prs-agent')) > 0, 'Rows say what the linked agent is doing, with its clock');
   });
 
+  await check('PR rows, Agent details and Board cards show recorded checks and review state', async () => {
+    const marks = (selector) => dom((sel) => all(sel).filter(visible).map((el) =>
+      [...el.querySelectorAll('.prb')].map((mark) => mark.textContent.trim().replace(/^\S+\s+/, ''))), selector);
+    const tips = (selector) => dom((sel) => all(`${sel} .prb`).filter(visible).every((mark) => /T3 (last looked|found|recorded)/.test(mark.title)), selector);
+    await size(...sizes[0]);
+    await load('demo', 'prs');
+    await routeReady('prs');
+    const shown = await dom(() => Object.fromEntries(all('#prsPage .prs-row').map((row) => [row.querySelector('strong').textContent.split(' ')[0],
+      [...row.querySelectorAll('.pr-marks .prb')].map((mark) => mark.textContent.trim().replace(/^\S+\s+/, ''))])));
+    assert.deepEqual(shown['#60'], ['checks fail', 'changes asked']);
+    assert.deepEqual(shown['#57'], ['checks running', 'needs review']);
+    assert.deepEqual(shown['#61'], ['checks pass', 'needs review']);
+    assert.deepEqual(shown['#39'], ['checks fail'], 'A state T3 did not record is left out');
+    assert.deepEqual(shown['#42'], [], 'A pull request without a state promises nothing about its checks');
+    assert.ok(await tips('#prsPage .prs-row'), 'Each badge explains itself');
+    for (const [filter, numbers] of [['failing', ['#60']], ['review', ['#57', '#61']]]) {
+      const chip = `#prsFilter-${filter}`;
+      await click(chip, async () => (await attr(chip, 'aria-pressed')) === 'true' && (await count('#prsPage .prs-row')) === numbers.length, `${filter} PR filter`);
+      assert.equal(await evaluate('location.hash'), `#/prs?state=${filter}`);
+      assert.equal(await text(`${chip} .num`), String(numbers.length));
+      assert.deepEqual(await dom(() => all('#prsPage .prs-row strong').map((el) => el.textContent.split(' ')[0]).sort()), numbers);
+    }
+    const agent = demo.cards.find((card) => card.prs?.some((pr) => pr.n === 60));
+    await load('demo', `agents?${new URLSearchParams({ family: agent.root_id, agent: agent.id })}`);
+    await waitVisible('#agentDetail [data-agent-pr-list]');
+    assert.deepEqual(await marks('#agentDetail .agent-prs li'), [['checks fail', 'changes asked'], ['checks pass', 'approved']]);
+    assert.ok(await tips('#agentDetail .agent-prs'));
+
+    await load('demo', 'board');
+    await routeReady('board');
+    const card = `#boardLanes [data-board-card=${JSON.stringify(agent.id)}]`;
+    assert.deepEqual(await marks(`${card} .board-marks`), [['checks fail', 'changes asked']]);
+    assert.match(await attr(card, 'aria-label'), /, In review, .*checks fail, changes asked$/);
+    assert.ok(await dom(() => all('#boardLanes .board-marks').every((el) => el.closest('[data-board-card]').dataset.status === 'review')),
+      'Only cards in review carry the states');
+
+    // Several open pull requests, words WAMT does not know and markup in a state.
+    const api = 'acme/acme-api', web = 'acme/acme-web';
+    const prs = [{ n: 70, repo: web, checks: null, review: null }, { n: 71, repo: api, checks: 'SUCCESS', review: null },
+      { n: 72, repo: api, checks: 'constructor', review: '<b>odd</b>' }, { n: 73, repo: api, checks: null, review: 'APPROVED' },
+      { n: 74, repo: api, checks: 'PENDING', review: 'REVIEW_REQUIRED' }, { n: 71, repo: web, checks: 'failure', review: null }];
+    const other = demo.cards.find((item) => item.prs && item.id !== agent.id);
+    fixture = encode({ ...demo, cards: demo.cards.map((item) => item.id === agent.id ? { ...item, prs }
+      : item.id === other.id ? { ...item, prs: [{ n: 80, repo: api, checks: null, review: null }, { n: 81, repo: api, checks: 'passing', review: null }] } : item),
+      prs: demo.prs.map((pr) => ({ ...pr, checks: 'passing', review: null })) });
+    try {
+      await load('demo', 'board');
+      await routeReady('board');
+      const read = (id) => dom((sel) => all(`${sel} .board-marks`).map((el) => el.textContent.replace(/\s+/g, ' ').trim()),
+        `#boardLanes [data-board-card=${JSON.stringify(id)}]`);
+      const lines = await read(agent.id);
+      assert.equal(lines.length, 4);
+      assert.match(lines[0], /^acme-web#71\W+checks fail$/, 'Failing checks come first, and the repository tells two #71 apart');
+      assert.match(lines[1], /^acme-api#71\W+checks pass$/);
+      assert.match(lines[2], /^acme-api#72\W+checks constructor\W+<b>odd<\/b>$/, 'An unknown state shows its own words, as text');
+      assert.equal(lines[3], '2 more');
+      assert.match(await attr(card, 'aria-label'), /PR acme-web#71 checks fail, PR acme-api#71 checks pass, .*2 more PRs$/);
+      const partly = await read(other.id);
+      assert.equal(partly.length, 1);
+      assert.match(partly[0], /^#81\W+checks pass$/, 'With two open and one recorded, the card says which one');
+      await load('demo', 'prs?state=failing');
+      await waitVisible('#prsPage .prs-empty');
+      assert.match(await text('#prsPage .prs-empty'), /^No open pull requests with failing checks\./);
+      await click('#prsPage .prs-empty button', async () => (await count('#prsPage .prs-row')) === demo.prs.length, 'Show all from an empty filter');
+      assert.equal(await evaluate('document.activeElement?.id'), 'prsFilter-all');
+    } finally {
+      fixture = undefined;
+    }
+  });
+
   await check('The theme button names its action and states the current theme', async () => {
     await size(...sizes[0]);
     await load('demo', '', 'dark');
@@ -2542,6 +2612,9 @@ async function run(cdp, outputDir) {
     ['1440x900-dark-agents-history', sizes[0], { route: 'agents', view: 'history' }],
     ['1440x900-dark-spend', sizes[0], { route: 'spend' }],
     ['1440x900-dark-prs', sizes[0], { route: 'prs' }],
+    ['1440x900-light-prs', sizes[0], { route: 'prs', theme: 'light' }],
+    ...[['420x844', [420, 844]], ['390x844', sizes[2]]].flatMap(([name, viewport]) => ['dark', 'light'].map((theme) =>
+      [`${name}-${theme}-prs`, viewport, { route: 'prs', theme }])),
     ['1440x900-dark-board', sizes[0], { route: 'board' }],
     ['420x844-dark-now', [420, 844], {}],
     ['390x844-dark-agents-sheet', sizes[2], { route: 'agents', detail: true }],

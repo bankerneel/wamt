@@ -153,7 +153,7 @@ The details pane on the right explains the selected agent:
 - Lifetime tokens. Itself shows tokens this agent used. When the agent has helpers, With helpers shows this agent plus its helpers together, and a bar splits the two parts with a key, each share in percent and the total.
 - Today timeline. A strip from midnight to midnight showing when the agent worked or waited today.
 - Helpers. A table of direct helpers with name, status, tokens and last seen time. Use Show more helpers for longer lists. Click a helper to open it.
-- Pull requests linked to this agent.
+- Pull requests linked to this agent, with their recorded checks and review state.
 - Recent milestones for this agent.
 - Helpers, pull requests and milestones show only when there are some. One short line lists the ones that are empty.
 - Open drill-down and Open in T3 buttons, when available.
@@ -276,6 +276,13 @@ A pull request, or PR, is a proposed code change that teammates can review and m
 
 Projects with open PRs come first. Inside a project, rows sort by state, then by newest link time. States include Open, Merged, Closed and Draft. State unavailable means no state was recorded. The buttons at the top show one state at a time.
 
+Under the title, small badges show what T3 last recorded:
+
+- Checks are the automated tests that run on a pull request: checks pass, checks fail or checks running.
+- Review says where people stand: approved, changes asked or needs review.
+
+Point at a badge to read what it means. Failing checks and Needs review at the top list only open pull requests with that badge. WAMT never asks GitHub, so a badge can be older than the page it describes. A state that T3 did not record is left out.
+
 Each row shows the PR number, title, repository name, state, link time, a link to the first thread that linked the PR, an Open in T3 link when available, and an Open PR link when T3 recorded a usable web address. When the linked agent is working, waiting for you or stopped with an error, the row says so.
 
 PRs in this view come from T3 records. If none are recorded, the view says so.
@@ -288,7 +295,7 @@ Board answers where work sits, by project, at a glance.
 
 Columns are Working, Waiting for you, In review, Done and Error. Each project is a lane across the columns. The lane header shows counts by column. Lanes open or close by clicking the header. Your open or closed choice is saved in this browser.
 
-Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. When most cards in a lane share one lead, the lane header names it once and those cards leave it out. Error cards can show a short reason. Empty cells stay blank. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
+Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. When most cards in a lane share one lead, the lane header names it once and those cards leave it out. Error cards can show a short reason. Cards in review show the recorded checks and review state of up to three open pull requests, those with failing checks or requested changes first. Empty cells stay blank. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
 
 The filter box keeps cards whose title, project or lead contains what you type. Lanes without a match hide while you filter. Press `/` to jump to it, and Escape to clear it.
 
