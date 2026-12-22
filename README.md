@@ -86,7 +86,7 @@ scripts/wamt login on        # optional: start at login, low priority
 scripts/wamt statusline on   # optional: show the plate in Claude Code
 ```
 
-On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle on Apple Silicon macOS 26 and builds from source elsewhere, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Release downloads at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1) cover all three platforms.
+On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle on Apple Silicon with macOS 15 or newer (from v0.1.3) and builds from source elsewhere, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Release downloads at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1) cover all three platforms.
 
 Other commands:
 
@@ -108,7 +108,7 @@ With the login item on, `start`, `stop` and `restart` go through launchd; `stop`
 ## Requirements
 
 - macOS, Linux and Windows all run the server. The launcher extras differ: launchd login item and menu-bar plugin are macOS-only, the status line wrapper is a shell script, and Windows gets `scripts/install.ps1` from each release (no admin, user PATH only).
-- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle on Apple Silicon macOS 26 and a source build elsewhere), the Windows installer `install.ps1`, a release binary at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1), or build from source with Rust stable.
+- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle on Apple Silicon with macOS 15 or newer from v0.1.3, and a source build elsewhere), the Windows installer `install.ps1`, a release binary at [v0.1.1](https://github.com/bankerneel/wamt/releases/tag/v0.1.1), or build from source with Rust stable.
 - T3 Code and/or Claude Code and/or Codex installed. Any one of them is enough; the dashboard shows what is present and says so when a source is unavailable.
 
 ## Configuration
