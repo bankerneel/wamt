@@ -4086,7 +4086,10 @@ function workRow(node, root, helper = false, open = 0) {
   const live = node.status === "live";
   const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
   const step = live && stepText(node);
-  const title = node.path?.length ? node.path.map((entry) => entry.title).concat(node.title).join(" / ") : node.title;
+  // A very deep path arrives with the levels in its middle counted, not listed.
+  const title = (node.path || []).flatMap((entry) => entry.skipped
+    ? [`(${full(entry.skipped)} more ${entry.skipped === 1 ? "level" : "levels"})`, entry.title] : entry.title)
+    .concat(node.title).join(" / ");
   return `<div class="work-path${helper ? " work-helper" : " work-lead"}"${helper ? "" : ` data-work-lead="${esc(node.id)}"`}>
     <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
       ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
