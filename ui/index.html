@@ -766,6 +766,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .prs-filter button[aria-pressed="true"] .num { color: var(--chip-ink); }
 .prs-state[data-tip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 .prs-by { color: var(--ink-soft); }
+/* The gap draws the dividers, so they also show between wrapped rows. */
+.prs-filter { flex-wrap: wrap; gap: 2px; background: var(--border); }
+.prs-filter button { flex: 1 0 auto; justify-content: center; }
+.prs-filter button + button { border-left: 0; }
+.pr-marks { display: block; }
+.pr-marks:empty { display: none; }
 .prs-actions a[data-pr-agent] { font-weight: 700; text-decoration: none; border-bottom: 1px solid currentColor; }
 .prs-agent { display: block; width: 100%; font-size: 11.5px; color: var(--ink-soft); }
 .prs-agent.waiting, .prs-agent.failed { color: var(--need); }
@@ -961,8 +967,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .themebtn { position: relative; }
   .themebtn .theme-txt { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .route-notice { padding: 6px 9px; font-size: 11.5px; }
-  .prs-filter { flex-wrap: wrap; }
-  .prs-filter button { padding: 3px 7px; font-size: 11px; }
+  .prs-filter button { padding: 6px 7px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
   .agent-row .agent-time { display: inline; }
@@ -1027,6 +1032,11 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-tokens { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
 .board-pr { border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; background: var(--panel); color: var(--accent-ink); white-space: nowrap; }
+/* On the panel colour, where the green still reads at 4.5:1. */
+.board-prs { display: grid; justify-items: start; gap: 3px; }
+.board-marks { display: flex; flex-wrap: wrap; gap: 0 7px; max-width: 100%; padding: 0 4px; border: 1px solid var(--rule); border-radius: 2px; background: var(--panel); color: var(--ink-soft); font-size: 10.5px; }
+.board-marks > b { min-width: 0; overflow-wrap: anywhere; }
+.board-marks .prb { margin: 0; font-size: inherit; }
 .board-ago { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .board-more { justify-self: start; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); color: var(--ink-soft); font: inherit; font-size: 11px; padding: 3px 7px; cursor: pointer; }
 .board-more:hover { border-color: var(--ink-soft); }
@@ -1189,7 +1199,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
     <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
       <header class="now-head prs-head"><h1 id="prsHeading" tabindex="-1">Pull requests</h1>
-        <div class="seg prs-filter" id="prsFilter" role="group" aria-label="Show pull requests by state"></div></header>
+        <div class="seg prs-filter" id="prsFilter" role="group" aria-label="Filter pull requests"></div></header>
       <div class="prs-groups" id="prsGroups" role="region" aria-label="Pull requests by project">
         <p class="room-empty">Reading recorded pull requests</p>
       </div>
@@ -2269,16 +2279,27 @@ function stripSvg(d, isToday, maxW, width) {
 }
 
 // PR status from T3's snapshot: an icon and a word for each, colour only as a hint.
-const PR_CHECKS = { passing: ["\u2713", "checks pass", "good"], success: ["\u2713", "checks pass", "good"], failing: ["\u2717", "checks fail", "bad"], failure: ["\u2717", "checks fail", "bad"], error: ["\u2717", "checks error", "bad"], pending: ["\u25d4", "checks running", "wait"], running: ["\u25d4", "checks running", "wait"], none: ["\u00b7", "no checks", ""] };
-const PR_REVIEW = { approved: ["\u2713", "approved", "good"], changes_requested: ["\u270e", "changes asked", "bad"], review_required: ["\u25d4", "needs review", "wait"], commented: ["\u2026", "commented", ""] };
-function prStatus(pr) {
-  const norm = (v) => String(v).toLowerCase().replace(/[\s-]+/g, "_");
-  const out = [];
-  if (pr.checks) out.push(PR_CHECKS[norm(pr.checks)] || ["\u00b7", "checks " + norm(pr.checks).replace(/_/g, " "), ""]);
-  if (pr.review) out.push(PR_REVIEW[norm(pr.review)] || ["\u00b7", norm(pr.review).replace(/_/g, " "), ""]);
-  return out;
+// Each entry: icon, words, colour hint, and the tooltip in plain words.
+const PR_PASSED = ["\u2713", "checks pass", "good", "The automated checks had passed when T3 last looked at this pull request."];
+const PR_FAILED = ["\u2717", "checks fail", "bad", "At least one automated check had failed when T3 last looked at this pull request."];
+const PR_RUNNING = ["\u25d4", "checks running", "wait", "The automated checks had not finished when T3 last looked at this pull request."];
+const PR_CHECKS = { passing: PR_PASSED, success: PR_PASSED, failing: PR_FAILED, failure: PR_FAILED,
+  error: ["\u2717", "checks error", "bad", "The automated checks had stopped with an error when T3 last looked at this pull request."],
+  pending: PR_RUNNING, running: PR_RUNNING, expected: PR_RUNNING,
+  none: ["\u00b7", "no checks", "", "T3 found no automated checks on this pull request."] };
+const PR_REVIEW = { approved: ["\u2713", "approved", "good", "A reviewer had approved it when T3 last looked at this pull request."],
+  changes_requested: ["\u270e", "changes asked", "bad", "A reviewer had asked for changes when T3 last looked at this pull request."],
+  review_required: ["\u25d4", "needs review", "wait", "It still needed a review when T3 last looked at this pull request."],
+  commented: ["\u2026", "commented", "", "A reviewer had commented without approving when T3 last looked at this pull request."] };
+function prMark(known, value, prefix = "") {
+  if (!value) return null;
+  const key = String(value).toLowerCase().replace(/[\s-]+/g, "_");
+  return Object.hasOwn(known, key) ? known[key]
+    : ["\u00b7", prefix + key.replace(/_/g, " "), "", "T3 recorded this state in its own words."];
 }
-const prBadges = (pr) => prStatus(pr).map(([i, w, k]) => `<span class="prb ${k}"><span aria-hidden="true">${i}</span> ${esc(w)}</span>`).join("") || '<span class="muted">not recorded</span>';
+const prStatus = (pr) => [prMark(PR_CHECKS, pr.checks, "checks "), prMark(PR_REVIEW, pr.review)].filter(Boolean);
+const prMarks = (pr) => prStatus(pr).map(([i, w, k, tip]) => `<span class="prb ${k}" title="${esc(tip)}"><span aria-hidden="true">${i}</span> ${esc(w)}</span>`).join("");
+const prBadges = (pr) => prMarks(pr) || '<span class="muted">not recorded</span>';
 
 function dedupePrs(days) {
   const m = new Map();
@@ -4345,9 +4366,23 @@ function prExternalLink(pr) {
   const url = prUrl(pr);
   return url ? `<a class="pr-ext" data-pr-url href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(new URL(url).host)} in a new tab">Open PR<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2H2v8h8V7M7 2h3v3M10 2 5.5 6.5"/></svg><span class="vh"> #${esc(pr.n)}, opens in a new tab</span></a>` : "";
 }
-const PR_FILTERS = [["all", "All"], ["open", "Open"], ["merged", "Merged"], ["closed", "Closed"], ["unavailable", "State unavailable"]];
+const PR_FILTERS = [["all", "All"], ["open", "Open"], ["merged", "Merged"], ["closed", "Closed"], ["unavailable", "State unavailable"],
+  ["failing", "Failing checks"], ["review", "Needs review"]];
 const PR_UNAVAILABLE_TIP = "T3 recorded this pull request without an open, merged or closed state, so WAMT cannot say which it is. Open the PR to check.";
+const PR_FILTER_TIPS = {
+  unavailable: PR_UNAVAILABLE_TIP,
+  failing: "Open pull requests where an automated check had failed when T3 last looked.",
+  review: "Open pull requests that still needed a review when T3 last looked.",
+};
+const PR_FILTER_EMPTY = { failing: "No open pull requests with failing checks.", review: "No open pull requests that need a review." };
 const prBucket = (pr) => ["open", "merged", "closed"].includes(prState(pr)) ? prState(pr) : prState(pr) ? "other" : "unavailable";
+// Failing checks and Needs review list open pull requests only: the rest are settled.
+function prMatches(pr, filter) {
+  if (filter === "all") return true;
+  if (filter === "failing") return isOpenPr(pr) && prMark(PR_CHECKS, pr.checks)?.[2] === "bad";
+  if (filter === "review") return isOpenPr(pr) && prMark(PR_REVIEW, pr.review) === PR_REVIEW.review_required;
+  return prBucket(pr) === filter;
+}
 // The linked agent's state now, with the clock it is measured by.
 function prAgentState(pr) {
   const node = ROOM.summary?.attention.find((item) => item.thread === pr.thread || item.id === pr.thread);
@@ -4380,14 +4415,12 @@ function drawPullRequests() {
     return;
   }
   const filter = ROOM.route?.state || "all";
-  const counts = { all: ROOM.prs.length, open: 0, merged: 0, closed: 0, unavailable: 0 };
-  for (const pr of ROOM.prs) if (counts[prBucket(pr)] != null) counts[prBucket(pr)]++;
   setRoomHtml($("prsFilter"), PR_FILTERS.map(([key, label]) =>
-    `<button type="button" id="prsFilter-${key}" data-pr-filter="${key}" aria-pressed="${filter === key}"${key === "unavailable" ? ` data-tip="${esc(PR_UNAVAILABLE_TIP)}"` : ""}>${label}<span class="num">${counts[key]}</span></button>`).join(""));
-  const shown = filter === "all" ? ROOM.prs : ROOM.prs.filter((pr) => prBucket(pr) === filter);
+    `<button type="button" id="prsFilter-${key}" data-pr-filter="${key}" aria-pressed="${filter === key}"${PR_FILTER_TIPS[key] ? ` data-tip="${esc(PR_FILTER_TIPS[key])}"` : ""}>${label}<span class="num">${ROOM.prs.filter((pr) => prMatches(pr, key)).length}</span></button>`).join(""));
+  const shown = ROOM.prs.filter((pr) => prMatches(pr, filter));
   if (ROOM.prs.length && !shown.length) {
-    const label = PR_FILTERS.find(([key]) => key === filter)[1].toLowerCase();
-    setRoomHtml(host, `<p class="room-empty prs-empty">No pull requests with state ${esc(label)}. <button class="iconbtn" type="button" data-pr-filter="all">Show all</button></p>`);
+    const empty = PR_FILTER_EMPTY[filter] || `No pull requests with state ${PR_FILTERS.find(([key]) => key === filter)[1].toLowerCase()}.`;
+    setRoomHtml(host, `<p class="room-empty prs-empty">${esc(empty)} <button class="iconbtn" type="button" data-pr-filter="all">Show all</button></p>`);
     return;
   }
   const byProject = new Map();
@@ -4402,7 +4435,8 @@ function drawPullRequests() {
     ${prs.sort((a, b) => (stateRank[prState(a)] ?? 3) - (stateRank[prState(b)] ?? 3) || b.linked - a.linked).map((pr) => {
       const t3 = t3Href(pr.thread);
       return `<article class="prs-row">
-        <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span></div>
+        <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span>
+          <span class="pr-marks">${prMarks(pr)}</span></div>
         <span class="prs-state" data-state="${esc(prState(pr))}"${prState(pr) ? "" : ` data-tip="${esc(PR_UNAVAILABLE_TIP)}"`}>${esc(prStateLabel(pr))}</span>
         ${pr.linked ? `<span class="prs-state" title="${esc(new Date(pr.linked).toLocaleString())}">Linked ${timeLabel(pr.linked)}</span>` : '<span class="prs-state">Link time unavailable</span>'}
         <div class="prs-actions">${pr.root_id && pr.thread
@@ -4495,7 +4529,7 @@ function drawAgentDetail(node, ready) {
       ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>` : ""}
     ${prs.length ? `<section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge(prs.filter(isOpenPr).length)}</h3>
       <ul class="agent-prs">${prs.map((pr) => `<li>
-        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small></span>
+        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small><span class="pr-marks">${prMarks(pr)}</span></span>
         ${prExternalLink(pr)}</li>`).join("")}</ul></section>` : ""}
     ${milestones ? `<section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${milestones}</div></section>` : ""}
     ${missing.length ? `<p class="room-empty agent-detail-section agent-none">No ${missing.length > 1
@@ -4592,6 +4626,7 @@ async function loadLineage({ update = false } = {}) {
 // ------------------------------------------------------------------ control board
 // Read only: cards move as agents work. The parent feeds this on each render and
 // passes null while a refresh is in flight. Data is never fetched here.
+const BOARD_PR_LIMIT = 3;
 const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
 const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting for you", review: "In review", done: "Done", error: "Error" };
 const BOARD_LIMIT = 20;
@@ -4648,11 +4683,25 @@ function boardCard(card, cookieId, laneLead = "") {
   const earlier = boardBeforeToday(card);
   const pr = card.pr_badge ? esc(card.pr_badge) : "";
   const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
-  const label = [title, BOARD_STAGE_LABEL[status], rawLead, earlier && "earlier this week", reason].filter(Boolean).join(", ");
+  // A card in review says how its open pull requests stand, failing checks and
+  // requested changes first. With several open, each says which one it is.
+  const prs = status === "review" ? card.prs || [] : [];
+  const repos = new Set(prs.map((item) => item.repo)).size;
+  const which = (item) => prs.length > 1 ? `${repos > 1 ? item.repo.split("/").pop() : ""}#${item.n}` : "";
+  const stuck = (item) => prStatus(item).some(([, , kind]) => kind === "bad");
+  const known = prs.filter((item) => prStatus(item).length).sort((a, b) => stuck(b) - stuck(a));
+  const listed = known.slice(0, BOARD_PR_LIMIT);
+  const hidden = known.length - listed.length;
+  const marks = listed.map((item) => `<span class="board-marks">${which(item) ? `<b>${esc(which(item))}</b>` : ""}${prMarks(item)}</span>`).join("")
+    + (hidden ? `<span class="board-marks">${hidden} more</span>` : "");
+  const said = listed.map((item) => (which(item) ? `PR ${which(item)} ` : "") + prStatus(item).map(([, words]) => words).join(", "));
+  const label = [title, BOARD_STAGE_LABEL[status], rawLead, earlier && "earlier this week", reason, ...said,
+    hidden && `${hidden} more ${hidden === 1 ? "PR" : "PRs"}`].filter(Boolean).join(", ");
   return { status, title, label, html:
     `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status, cookieId)}</span><span class="board-card-title">${esc(title)}</span></span>`
     + `<span class="board-card-meta">${earlier ? '<span class="board-week">Earlier this week</span>' : ""}${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
-    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "") };
+    + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "")
+    + (marks ? `<span class="board-prs">${marks}</span>` : "") };
 }
 function syncBoardCell(cell, cards) {
   const shown = BOARD.more.get(cell.dataset.boardCell) || BOARD_LIMIT;

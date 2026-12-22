@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- PRs, Agent details and the Board's In review cards show each pull request's recorded checks (pass, fail or running) and review state (approved, changes asked or needs review) as small badges with plain-word tooltips. PRs gains Failing checks and Needs review filters for open pull requests. Everything comes from T3's local records.
 - Now and Spend say when the Claude Code or Codex folder is missing, is not a folder or cannot be opened, instead of looking like an empty fresh install: in the banner on Now and in the line under every Spend tab. The T3 banner no longer promises token figures from a folder that cannot be read.
 - Accessibility: a "Skip to main content" link, landmarks and a heading for every view, focus that moves to the page heading when the view changes, real tabs with arrow keys for the Spend sections, Running and History, the day pickers and the Board's Today and Seven days, visible focus rings in both themes (one ring on the selected Agents row), darker small grey text that reads at 4.5:1 or better, and no animation when the system asks for reduced motion. The page checks now cover contrast, names, tab order, target size and headings on every view.
 - A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.

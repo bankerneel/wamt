@@ -53,7 +53,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 
 ### PRs and Board
 
-- **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state, link to the first known thread to link the PR and say what that agent is doing now. Chips filter by Open, Merged, Closed or State unavailable, and `#/prs?state=open` links straight to a filter. The browser link appears when T3 recorded a usable URL.
+- **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state, link to the first known thread to link the PR and say what that agent is doing now. Badges show the checks and review state T3 last recorded. Chips filter by Open, Merged, Closed, State unavailable, Failing checks or Needs review, and `#/prs?state=open` links straight to a filter. The browser link appears when T3 recorded a usable URL.
 - **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days, and Seven days marks the cards from before today. Filter cards by title, project or lead; press `/` to jump to the filter. The board is read only and opens agent details from its cards.
 
 ### History and cost

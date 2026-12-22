@@ -182,6 +182,8 @@ PRS = [
          by="notes", linked=at(13.3)),
     dict(n=61, repo="acme/acme-api", title="Add billing webhooks", state="open", checks="passing",
          review="review_required", by="billing", linked=at(11.75)),
+    dict(n=60, repo="acme/acme-api", title="Split the session store out of the API", state="open", checks="failing",
+         review="changes_requested", by="repo_map", linked=at(9.35)),
     dict(n=58, repo="acme/acme-api", title="Map service boundaries", state="merged", checks="passing",
          review="approved", by="repo_map", linked=at(9.5), merged_at=NOW - HOUR),
     dict(n=54, repo="acme/infra", title="Bump Postgres to 16", state="merged", checks="passing", review="approved",
@@ -957,7 +959,7 @@ def make_lineage_fixture():
     for p in PRS:
         n = NODE[p["by"]]
         item = {"n": p["n"], "repo": p["repo"], "title": p["title"], "state": p["state"], "linked": p["linked"],
-                "draft": False, "url": "https://example.invalid/%s/pull/%d" % (p["repo"], p["n"])}
+                "draft": False, "checks": p["checks"], "review": p["review"], "url": "https://example.invalid/%s/pull/%d" % (p["repo"], p["n"])}
         if p.get("merged_at"):
             item["merged_at"] = p["merged_at"]
         nodes[n["key"]]["prs"].append(item)
@@ -1011,6 +1013,9 @@ def make_lineage_fixture():
                 "root_id": family["id"], "lead": lead_name, "tokens": node["own"], "status": phase,
                 "activity": node["finished"] if phase == "done" else node["last_activity"],
                 "pr_badge": "1 PR open" if opens else "1 PR merged" if any(p["state"] == "merged" for p in node["prs"]) else None}
+            if phase == "review" and opens:
+                card["prs"] = [{k: p[k] for k in ("n", "repo", "checks", "review")}
+                               for p in node["prs"] if p["state"] == "open"]
             if phase == "error":
                 card["error_at"] = node["segs"][-1]["b"]
                 card["failure"] = s["failure"]

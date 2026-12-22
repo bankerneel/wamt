@@ -454,10 +454,19 @@ pub struct Prepared {
 }
 
 #[derive(Default)]
-struct BoardPullRequests {
-    open: usize,
+struct BoardPullRequests<'a> {
+    open: Vec<&'a Pr>,
     merged: usize,
     merged_at: Option<i64>,
+}
+
+/// An open pull request's recorded check and review state, for a card in review.
+#[derive(Serialize)]
+struct BoardPr<'a> {
+    n: i64,
+    repo: &'a str,
+    checks: Option<&'a str>,
+    review: Option<&'a str>,
 }
 
 #[derive(Serialize)]
@@ -476,6 +485,8 @@ struct BoardCard<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     error_at: Option<i64>,
     pr_badge: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    prs: Vec<BoardPr<'a>>,
 }
 
 impl Inputs<'_> {
@@ -754,6 +765,15 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             *open_prs.entry(lead.id.clone()).or_insert(0) += 1;
         }
     }
+    // Threads that link the same pull request each keep their own snapshot, and
+    // only one may be fresh. Show the freshest everywhere, with each agent's own
+    // link time, so Agent details cannot contradict PRs and Board.
+    let freshest: HashMap<_, _> = prs.iter().map(|row| ((row.pr.repo.as_str(), row.pr.n), &row.pr)).collect();
+    for pr in agents.values_mut().flat_map(|ag| ag.prs.iter_mut()) {
+        if let Some(&fresh) = freshest.get(&(pr.repo.as_str(), pr.n)) {
+            *pr = Pr { linked: pr.linked, ..fresh.clone() };
+        }
+    }
     Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs, open_prs }
 }
 
@@ -931,7 +951,7 @@ impl Prepared {
         for row in &self.prs {
             let Some(thread) = row.thread.as_deref() else { continue };
             let count = pr_by_thread.entry(thread).or_default();
-            if row.pr.is_open() { count.open += 1; }
+            if row.pr.is_open() { count.open.push(&row.pr); }
             if row.pr.state.as_deref().is_some_and(|state| state.eq_ignore_ascii_case("merged")) {
                 count.merged += 1;
                 count.merged_at = count.merged_at.max(row.pr.merged_at);
@@ -942,7 +962,7 @@ impl Prepared {
         let mut cards = Vec::new();
         for ag in self.agents.values() {
             let prs = pr_by_thread.get(ag.id.as_str());
-            let open = prs.map_or(0, |pr| pr.open);
+            let open = prs.map_or(0, |pr| pr.open.len());
             let merged = prs.map_or(0, |pr| pr.merged);
             let done = ag.finished.max(prs.and_then(|pr| pr.merged_at));
             let reviewer = ag.rel.as_deref().is_some_and(|role| {
@@ -980,6 +1000,9 @@ impl Prepared {
                 activity: if status == "done" { done.unwrap_or(0) } else { ag.last_activity },
                 error_at: (status == "error").then_some(ag.since),
                 pr_badge,
+                prs: prs.filter(|_| status == "review").map_or(&[][..], |pr| &pr.open).iter()
+                    .map(|pr| BoardPr { n: pr.n, repo: &pr.repo, checks: pr.checks.as_deref(), review: pr.review.as_deref() })
+                    .collect(),
             });
         }
         cards.sort_unstable_by(|a, b| b.activity.cmp(&a.activity).then(a.id.cmp(b.id)));
@@ -1249,7 +1272,10 @@ mod tests {
         let kid_prs = family["tree"]["kids"][0]["prs"].as_array().unwrap();
         assert_eq!(kid_prs.len(), 3);
         assert_eq!(kid_prs[0]["linked"], parse_ts_ms("2026-11-17T11:00:00Z").unwrap());
-        assert_eq!(kid_prs[0]["state"], "open");
+        // The kid's own snapshot still says open. Its details show the fresher one.
+        assert_eq!(kid_prs[0]["state"], "merged");
+        assert_eq!(kid_prs[0]["checks"], "success");
+        assert_eq!(kid_prs[0]["review"], "approved");
         assert!(kid_prs[0].get("thread").is_none());
         assert_eq!(rows[1]["n"], 9);
         assert_eq!(rows[1]["thread"], "kid");
@@ -1317,6 +1343,62 @@ mod tests {
         assert_eq!(card("kid")["status"], "done");
         assert_eq!(card("solo")["status"], "done");
         assert_eq!(card("solo")["activity"], parse_ts_ms("2026-11-16T09:00:00Z").unwrap());
+        assert_eq!(card("root")["prs"], serde_json::json!([{"n": 7, "repo": "o/r", "checks": null, "review": null}]));
+        assert!(card("leaf").get("prs").is_none() && card("solo").get("prs").is_none());
+    }
+
+    #[test]
+    fn pull_requests_carry_recorded_check_and_review_states() {
+        let p = fixture("pr-states");
+        let disk = Connection::open(&p).unwrap();
+        for (id, prs) in [
+            ("root", r#"[
+                {"number":1,"repository":"o/r","linkedAt":"2026-11-17T09:01:00Z","snapshot":{"state":"open","checksState":"failing","reviewDecision":"changes_requested"}},
+                {"number":2,"repository":"o/r","linkedAt":"2026-11-17T09:02:00Z","snapshot":{"state":"open","checksState":"pending","reviewDecision":null}},
+                {"number":3,"repository":"o/r","linkedAt":"2026-11-17T09:03:00Z","snapshot":{"state":"open","checksState":" ","reviewDecision":""}},
+                {"number":4,"repository":"o/r","linkedAt":"2026-11-17T09:04:00Z","snapshot":{"state":"merged","checksState":"passing","reviewDecision":"approved"}},
+                {"number":5,"repository":"o/r","linkedAt":"2026-11-17T09:05:00Z","snapshot":{"state":"open","checksState":{"log":"private text"},"reviewDecision":7}}
+            ]"#),
+            ("solo", r#"[{"number":6,"repository":"o/r","linkedAt":"2026-11-17T09:06:00Z","snapshot":{"state":"merged","checksState":"passing","reviewDecision":"approved","mergedAt":"2026-11-17T09:30:00Z"}}]"#),
+        ] {
+            disk.execute(
+                "UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json, '$.pullRequests', json(?1)) WHERE thread_id=?2",
+                [prs, id],
+            ).unwrap();
+        }
+        let mut t3 = T3::open(&p).unwrap();
+        t3.load_threads(None).unwrap();
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let prepared = load(&t3, 0, now, &mut History::default()).unwrap().prepare(&t3.threads);
+        let json = |body: String| -> serde_json::Value {
+            assert!(!body.contains("private text"));
+            serde_json::from_str(&body).unwrap()
+        };
+        let states = |rows: &serde_json::Value| -> Vec<serde_json::Value> {
+            rows.as_array().unwrap().iter().map(|pr| serde_json::json!([pr["n"], pr["checks"], pr["review"]])).collect()
+        };
+        // Newest link first. A blank state, or one that is not text, reads as not
+        // recorded and the pull request itself stays.
+        let recorded = [
+            serde_json::json!([5, null, null]), serde_json::json!([4, "passing", "approved"]), serde_json::json!([3, null, null]),
+            serde_json::json!([2, "pending", null]), serde_json::json!([1, "failing", "changes_requested"]),
+        ];
+        let rows = json(prepared.render_prs().unwrap());
+        assert_eq!(states(&rows["prs"])[0], serde_json::json!([6, "passing", "approved"]));
+        assert_eq!(states(&rows["prs"])[1..], recorded);
+        assert_eq!(states(&json(prepared.render(Some("root")).unwrap())["tree"]["prs"]), recorded);
+        // A card in review lists its open pull requests, so the page can say which
+        // one a state belongs to even when the others have none.
+        let board = json(prepared.render_board().unwrap());
+        let card = |id: &str| board["cards"].as_array().unwrap().iter().find(|card| card["id"] == id).unwrap();
+        assert_eq!(card("root")["status"], "review");
+        assert_eq!(card("root")["pr_badge"], "4 PRs open");
+        assert_eq!(card("root")["prs"], serde_json::json!([
+            {"n": 5, "repo": "o/r", "checks": null, "review": null}, {"n": 3, "repo": "o/r", "checks": null, "review": null},
+            {"n": 2, "repo": "o/r", "checks": "pending", "review": null}, {"n": 1, "repo": "o/r", "checks": "failing", "review": "changes_requested"}
+        ]));
+        assert_eq!(card("solo")["status"], "done");
+        assert!(card("solo").get("prs").is_none());
     }
 
     #[test]
