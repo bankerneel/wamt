@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Homebrew: prebuilt bottles for Apple Silicon on macOS 15, 26 and 27, so those Macs install without Rust. Each bottle is poured and run on its own macOS version before the tap changes, and the bottle block now reaches the tap: the release job used to finish without pushing it.
 - PRs, Agent details and the Board's In review cards show each pull request's recorded checks (pass, fail or running) and review state (approved, changes asked or needs review) as small badges with plain-word tooltips. PRs gains Failing checks and Needs review filters for open pull requests. Everything comes from T3's local records.
 - Now and Spend say when the Claude Code or Codex folder is missing, is not a folder or cannot be opened, instead of looking like an empty fresh install: in the banner on Now and in the line under every Spend tab. The T3 banner no longer promises token figures from a folder that cannot be read.
 - Accessibility: a "Skip to main content" link, landmarks and a heading for every view, focus that moves to the page heading when the view changes, real tabs with arrow keys for the Spend sections, Running and History, the day pickers and the Board's Today and Seven days, visible focus rings in both themes (one ring on the selected Agents row), darker small grey text that reads at 4.5:1 or better, and no animation when the system asks for reduced motion. The page checks now cover contrast, names, tab order, target size and headings on every view.
@@ -14,6 +13,7 @@
 - Health reports whether the Claude Code and Codex folders can be read (`claude_root_ok`, `codex_root_ok` with a short reason), the log names an unreadable folder once, and Codex reading starts when its folder appears.
 - `health.t3_error` gives a short reason without the database path (the log keeps the path). A missing `WAMT_UI` file answers 500. `WAMT_UTC_OFFSET_MIN` is held to 14 hours either way. `/api/thread` and `/api/timeline` answer 503 `busy, retry` throughout a transient database lock.
 - Spend, PRs and labels: every token total names what it counts, and totals with the same scope match. Spend adds Today by app, an outside T3 count on Live, narrow-screen layouts for Live and Days, and a read-only and health line on every tab. Diet thread names open that thread's day. PRs filter by state and say what the linked agent is doing. The theme button names what it does, and an unknown address says which page is shown instead.
+- Homebrew: prebuilt bottles for Apple Silicon on macOS 15, 26 and 27, so those Macs install without Rust. Each bottle is poured and run on its own macOS version before the tap changes, and the bottle block now reaches the tap: the release job used to finish without pushing it.
 
 ## 0.1.2 (16 Dec 2026)
 
