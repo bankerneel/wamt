@@ -450,6 +450,24 @@ fn session_label(session: &str, info: Option<&SessionInfo>) -> String {
     session.chars().take(8).collect()
 }
 
+/// The project one transcript session belongs to, named the same way in every
+/// payload: the T3 project title, else the working-folder name.
+fn session_project(
+    sid: &str,
+    info: Option<&SessionInfo>,
+    threads: &HashMap<String, ThreadMeta>,
+    smap: &HashMap<String, String>,
+) -> String {
+    let (is_t3, project, cwd) = match app_of(sid, info, smap) {
+        App::T3 => {
+            let th = smap.get(sid).map(String::as_str).unwrap_or("");
+            (true, threads.get(th).and_then(|m| m.project.as_deref()), None)
+        }
+        _ => (false, None, info.and_then(|i| i.cwd.as_deref())),
+    };
+    projects::attribute(is_t3, project, cwd)
+}
+
 /// Rolls one day's sessions up by project, the same way `compose_days`
 /// builds its source list: a T3 session takes its thread's project title,
 /// everything else takes the session's working-folder name. A session's
@@ -462,16 +480,7 @@ pub fn projects_from_day(
     smap: &HashMap<String, String>,
 ) -> ProjectMap {
     let mut full = ProjectMap::new();
-    let name_of = |sid: &str, info: Option<&SessionInfo>| {
-        let (is_t3, project, cwd) = match app_of(sid, info, smap) {
-            App::T3 => {
-                let th = smap.get(sid).map(String::as_str).unwrap_or("");
-                (true, threads.get(th).and_then(|m| m.project.as_deref()), None)
-            }
-            _ => (false, None, info.and_then(|i| i.cwd.as_deref())),
-        };
-        projects::attribute(is_t3, project, cwd)
-    };
+    let name_of = |sid: &str, info: Option<&SessionInfo>| session_project(sid, info, threads, smap);
     if !agg.sessions.is_empty() {
         for (sid, s) in &agg.sessions {
             let (mut w, mut n, mut out) = (0.0, 0, 0);
@@ -614,6 +623,10 @@ struct Live<'a> {
     subs: Vec<&'a Subagent>,
     outside: Vec<OutsideOut>,
     notetaker: Option<NotetakerOut>,
+    /// Tokens per project today, most first, for the page's daily budgets.
+    projects_today: Vec<ProjectToday>,
+    /// Agents that keep failing, for the page's failure rule.
+    failing: Vec<Failing<'a>>,
     /// Codex's own limit meter, when Codex is read and has reported one.
     codex_limit: Option<&'a crate::codex::CodexLimit>,
     /// Claude Code's own limits, when its status line has reported them.
@@ -626,6 +639,79 @@ struct SparkOut<'a> {
     step: i64,
     w: &'a [[f64; 4]],
     obs: &'a [f64],
+}
+
+/// One project's tokens today, cache reads included. Unlike the 30-day rows
+/// nothing is folded into "Other", so the rows add up to `today.tokens` and a
+/// small project can still have a budget.
+#[derive(Serialize)]
+struct ProjectToday {
+    name: String,
+    tokens: u64,
+}
+
+fn projects_today(
+    day: Option<&DayAgg>,
+    sessions: &HashMap<String, SessionInfo>,
+    threads: &HashMap<String, ThreadMeta>,
+    smap: &HashMap<String, String>,
+) -> Vec<ProjectToday> {
+    let mut sums: HashMap<String, u64> = HashMap::new();
+    for (sid, s) in day.iter().flat_map(|d| d.sessions.iter()) {
+        let tokens: u64 = s.models.values().map(|u| u.t.total()).sum();
+        if tokens > 0 {
+            *sums.entry(session_project(sid, sessions.get(sid), threads, smap)).or_default() += tokens;
+        }
+    }
+    let mut out: Vec<_> = sums.into_iter().map(|(name, tokens)| ProjectToday { name, tokens }).collect();
+    out.sort_unstable_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.name.cmp(&b.name)));
+    out
+}
+
+/// An agent whose latest runs all failed.
+#[derive(Serialize, Debug, PartialEq)]
+struct Failing<'a> {
+    thread: &'a str,
+    title: &'a str,
+    project: Option<&'a str>,
+    /// Failed runs since the last one that finished, two or more.
+    n: usize,
+    /// When the first and the latest of them ended.
+    first: i64,
+    last: i64,
+}
+
+/// How long a failure stays news, the same as the errors in Needs you.
+const FAILING_AGE: i64 = 6 * MS_PER_HOUR;
+
+/// Agents that failed at least twice in a row and have not started again. An
+/// interrupted or cancelled run neither counts nor ends the streak, as for the
+/// Error card. `runs` covers the last three local days.
+fn failing<'a>(runs: &'a [RunRow], active: &[ActiveRun], threads: &'a HashMap<String, ThreadMeta>, now: i64) -> Vec<Failing<'a>> {
+    let mut ended: HashMap<&str, Vec<(i64, i64, bool)>> = HashMap::new();
+    for r in runs.iter().filter(|r| r.status == "failed" || r.status == "completed") {
+        ended.entry(&r.thread).or_default().push((r.completed.unwrap_or(r.requested), r.requested, r.status == "failed"));
+    }
+    let mut out: Vec<Failing> = ended
+        .into_iter()
+        .filter_map(|(id, mut runs)| {
+            let meta = threads.get(id)?;
+            runs.sort_unstable();
+            let streak = runs.iter().rev().take_while(|r| r.2).count();
+            let first = runs.get(runs.len() - streak)?.0;
+            let last = runs.last()?.0;
+            (streak >= 2 && now - last <= FAILING_AGE && !active.iter().any(|r| r.thread == id)).then(|| Failing {
+                thread: id,
+                title: &meta.title,
+                project: meta.project.as_deref(),
+                n: streak,
+                first,
+                last,
+            })
+        })
+        .collect();
+    out.sort_unstable_by(|a, b| a.last.cmp(&b.last).then(a.thread.cmp(b.thread)));
+    out
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -917,6 +1003,8 @@ pub fn compose_live(sh: &mut Shared, now: i64) -> String {
         subs,
         outside,
         notetaker: note,
+        projects_today: projects_today(tday, &sh.tx.sessions, threads, smap),
+        failing: t3.map(|t| failing(&t.runs, &t.active, threads, now)).unwrap_or_default(),
         codex_limit: sh.tx.codex_limit.as_ref(),
         cc_limits: sh.cc_limits.as_ref(),
     };
@@ -1861,6 +1949,76 @@ mod tests {
         assert_eq!(p["Dashboard"].out, 20);
         assert_eq!(p["demo"].w, 2.0);
         assert_eq!(p["demo"].out, 10);
+    }
+
+    #[test]
+    fn live_tokens_per_project_add_up_to_today_and_reach_the_page() {
+        let mut a = Agg::default();
+        let now = NOW;
+        let day = day_of(now, 0);
+        let tokens = |n| Tokens { input: 1, output: n, cache_read: 100, ..Default::default() };
+        for (session, model, n, codex) in [
+            ("t3session", "claude-opus-5-5", 20, false), ("t3session", "claude-haiku-5-5", 5, false),
+            ("cli", "claude-sonnet-5-5", 10, false), ("codex", "gpt-6.1-sol", 7, true), ("lost", "claude-haiku-5-5", 1, false),
+        ] {
+            let t = tokens(n);
+            a.add_usage_at(UsageIn { session, sub: false, observer: false, ts_ms: now, model, tokens: &t, fast: false,
+                msg_id: Some(&format!("{session}{n}")), prev_ms: 0, codex }, 0, now);
+        }
+        let mut sh = Shared::new(0);
+        let info = |cwd: &str| SessionInfo { cwd: Some(cwd.into()), ..Default::default() };
+        sh.tx.sessions = Arc::new([("cli".to_string(), info("/Users/x/Dashboard")), ("codex".to_string(), info("demo"))].into());
+        sh.tx.days = Arc::new(a.days.iter().map(|(d, v)| (*d, v.clone())).collect());
+        assert!(sh.tx.days.iter().any(|(d, _)| *d == day));
+        sh.t3 = Some(T3Part {
+            threads: Arc::new([("th".to_string(), ThreadMeta { id: "th".into(), project: Some("Dashboard".into()), ..Default::default() })].into()),
+            sessions: Arc::new([("t3session".to_string(), "th".to_string())].into()),
+            ..Default::default()
+        });
+        let v: serde_json::Value = serde_json::from_str(&compose_live(&mut sh, now)).unwrap();
+        // A folder named like a T3 project is the same project, as on Spend.
+        assert_eq!(v["projects_today"], serde_json::json!([
+            { "name": "Dashboard", "tokens": 338 }, { "name": "demo", "tokens": 108 }, { "name": "No project", "tokens": 102 },
+        ]));
+        let sum: u64 = v["projects_today"].as_array().unwrap().iter().map(|p| p["tokens"].as_u64().unwrap()).sum();
+        assert_eq!(v["today"]["tokens"], sum);
+        assert_eq!(v["failing"], serde_json::json!([]));
+        // Nothing carries over midnight.
+        let v: serde_json::Value = serde_json::from_str(&compose_live(&mut sh, now + 24 * MS_PER_HOUR)).unwrap();
+        assert_eq!(v["projects_today"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn failing_counts_failures_in_a_row_and_stops_when_the_agent_moves() {
+        const H: i64 = MS_PER_HOUR;
+        let run = |thread: &str, status: &str, ended: i64| RunRow {
+            thread: thread.into(), status: status.into(), requested: ended - 1000, started: None,
+            completed: Some(ended), model: None, delegated: false,
+        };
+        let threads: HashMap<String, ThreadMeta> = ["twice", "once", "fixed", "old", "retrying", "stopped"]
+            .map(|id| (id.to_string(), ThreadMeta { id: id.into(), title: format!("{id} title"), project: Some("demo".into()), ..Default::default() }))
+            .into();
+        let runs = vec![
+            // Read in any order; the finished run ends the earlier streak.
+            run("twice", "failed", NOW - H), run("twice", "failed", NOW - 5 * H), run("twice", "completed", NOW - 4 * H), run("twice", "failed", NOW - 2 * H),
+            run("once", "failed", NOW - H),
+            run("fixed", "failed", NOW - 3 * H), run("fixed", "failed", NOW - 2 * H), run("fixed", "completed", NOW - H),
+            run("old", "failed", NOW - 8 * H), run("old", "failed", NOW - 7 * H),
+            run("retrying", "failed", NOW - 3 * H), run("retrying", "failed", NOW - 2 * H),
+            run("stopped", "failed", NOW - 3 * H), run("stopped", "interrupted", NOW - 2 * H), run("stopped", "failed", NOW - H - 1),
+            run("deleted", "failed", NOW - 3 * H), run("deleted", "failed", NOW - 2 * H),
+        ];
+        let active = vec![ActiveRun {
+            run: "r".into(), thread: "retrying".into(), ordinal: 3, status: "running".into(), requested: NOW, started: Some(NOW),
+            model: None, effort: None, delegated: false, step: None, tools: 0,
+        }];
+        let out = failing(&runs, &active, &threads, NOW);
+        let got: Vec<_> = out.iter().map(|f| (f.thread, f.n, f.first, f.last)).collect();
+        assert_eq!(got, [("stopped", 2, NOW - 3 * H, NOW - H - 1), ("twice", 2, NOW - 2 * H, NOW - H)]);
+        assert_eq!((out[1].title, out[1].project), ("twice title", Some("demo")));
+        // Without the retry under way, that agent counts too.
+        assert_eq!(failing(&runs, &[], &threads, NOW).len(), 3);
+        assert_eq!(failing(&runs, &[], &threads, NOW + 5 * H + 1).len(), 0);
     }
 
     #[test]

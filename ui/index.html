@@ -605,6 +605,37 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .attention-pop [role="menuitem"] small { color: var(--ink-soft); font-size: 10px; font-weight: 500; }
 .attention-pop [role="menuitem"]:is(:hover, :focus) { background: var(--panel-2); outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 .attention-pop [role="menuitem"]:hover:not(:focus) { outline: 0; }
+.attention-rule { color: var(--need); font-weight: 750; white-space: normal; }
+/* Alerts from the rules that belong to no request card, one row each. */
+.rule-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 2px; }
+.rule-list:empty, .rule-list li[hidden] { display: none; }
+.rule-list li { display: flex; align-items: center; min-width: 0; padding-inline-end: 4px; border: 1px solid var(--rule); border-left: 3px solid var(--need); border-radius: 3px; background: var(--panel-2); }
+.rule-row { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; min-height: 34px; padding: 2px 3px 2px 9px; line-height: 1.25; color: var(--ink); text-decoration: none; }
+.rule-row:focus-visible { outline-offset: -2px; }
+.rule-row:hover b { text-decoration: underline; text-underline-offset: 2px; }
+.rule-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--need); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rule-copy { display: grid; gap: 1px; min-width: 0; color: var(--ink-soft); font-size: 11px; }
+.rule-copy b { color: var(--ink); font-size: 12px; font-weight: 800; }
+.rule-dismiss { flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 16px; line-height: 1; }
+.rule-dismiss:hover { border-color: var(--rule); background: var(--panel); color: var(--ink); }
+.room-heading-actions { display: flex; align-items: center; gap: 6px; }
+#rulesBtn[aria-expanded="true"] { background: var(--c3); color: var(--chip-ink); }
+.rules-panel { margin: 0 0 10px; padding: 9px 11px 10px; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel-2); font-size: 12px; line-height: 1.45; }
+.rules-panel p { margin: 0; color: var(--ink-soft); }
+.rules-panel ul { list-style: none; margin: 6px 0; padding: 0; }
+.rules-panel li { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; min-height: 32px; padding-block: 3px; border-top: 1px solid var(--rule); }
+.rules-panel li small { flex-basis: 100%; padding-inline-start: 25px; color: var(--ink-soft); font-size: 11px; }
+.rules-panel label { display: inline-flex; align-items: center; gap: 7px; min-height: 24px; font-weight: 700; }
+.rules-panel input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent-ink); }
+.rules-panel input[type="number"], .rules-panel select { min-height: 28px; padding: 2px 6px; border: 1px solid var(--muted); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 700; }
+.rules-panel input[type="number"] { width: 72px; }
+.rules-panel select { min-width: 0; max-width: min(230px, 100%); }
+.rules-panel .rule-project { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.rules-panel .rule-today { color: var(--ink-soft); }
+.rules-panel button { min-height: 28px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.rules-panel button:disabled { border-style: dashed; color: var(--ink-soft); cursor: not-allowed; }
+.rules-panel h3 { margin: 10px 0 0; font: 850 12px/1.3 "Archivo", sans-serif; color: var(--ink); transform: none; }
+.budget-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 7px; margin: 6px 0 8px; }
 .attention-notice, .room-sr { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Loading: static placeholders in the page itself, replaced by the first render. */
 .skel { display: block; height: 9px; border-radius: 3px; background: var(--rule); opacity: .75; }
@@ -954,7 +985,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-recent:not([data-all]) #feed > li:nth-child(n+13) { display: none; }
   .feed-more { display: block; margin: 8px 0 0 auto; }
   .now-panel, .room-today { padding: 8px 9px; }
-  .attention-list { grid-template-columns: minmax(0, 1fr); }
+  .attention-list, .rule-list { grid-template-columns: minmax(0, 1fr); }
   .work-path { margin-block: 4px; }
   .work-path a { flex-wrap: wrap; }
   .work-path .work-meta { flex: 0 1 auto; max-width: 100%; }
@@ -1135,10 +1166,36 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
           <section class="room-panel now-panel" id="attentionBar" aria-labelledby="attentionTitle">
             <div class="room-heading">
               <h2 id="attentionTitle">Needs you</h2>
-              <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets" hidden></button>
+              <div class="room-heading-actions">
+                <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets ruleAlerts" hidden></button>
+                <button type="button" class="iconbtn" id="rulesBtn" aria-expanded="false" aria-controls="rulesPanel">Alert rules</button>
+              </div>
+            </div>
+            <div class="rules-panel" id="rulesPanel" role="group" aria-label="Alert rules" hidden>
+              <p>Each rule shows here once it is met. With Notify me on, you also get one desktop alert per event.</p>
+              <ul>
+                <li><label><input type="checkbox" data-rule="wait"> An agent waits for you longer than</label>
+                  <label><input type="number" data-rule-n="wait" min="0" max="1440" step="1" inputmode="numeric" aria-label="Minutes an agent may wait"> minutes</label>
+                  <small>0 alerts you right away. Waiting agents show here either way.</small></li>
+                <li><label><input type="checkbox" data-rule="fails"> An agent fails</label>
+                  <label><input type="number" data-rule-n="fails" min="2" max="20" step="1" inputmode="numeric" aria-label="Failed runs in a row"> times in a row</label></li>
+                <li><label><input type="checkbox" data-rule="context"> An agent's context reaches</label>
+                  <label><input type="number" data-rule-n="context" min="20" max="99" step="1" inputmode="numeric" aria-label="Percent of the context in use"> % full</label></li>
+                <li><label><input type="checkbox" data-rule="plate"> The 5-hour plate reaches</label>
+                  <label><input type="number" data-rule-n="plate" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent of the 5-hour plate eaten"> % eaten</label></li>
+              </ul>
+              <h3 id="budgetTitle">Daily token budgets</h3>
+              <ul id="budgetList" aria-labelledby="budgetTitle"></ul>
+              <form class="budget-add" id="budgetAdd">
+                <select id="budgetProject" aria-label="Project to give a budget" required></select>
+                <label><input type="number" id="budgetTokens" min="0.1" max="1000000" step="any" inputmode="decimal" aria-label="Million tokens a day" required> million tokens a day</label>
+                <button type="submit" id="budgetSave">Add budget</button>
+              </form>
+              <p>Counts every token in Claude Code and Codex transcripts, cache reads included, like Spend. Rules are saved in this browser only.</p>
             </div>
             <p class="room-empty" id="attentionEmpty" tabindex="-1">Checking for requests</p>
             <div class="attention-list" id="attentionTickets"><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:62%"></i><i class="skel" style="width:38%"></i></span><i class="skel skel-button"></i></div><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:54%"></i><i class="skel" style="width:44%"></i></span><i class="skel skel-button"></i></div></div>
+            <ul class="rule-list" id="ruleAlerts" aria-label="Alerts from your rules"></ul>
           </section>
           <section class="room-panel now-panel" aria-labelledby="runningTitle">
             <div class="room-heading">
@@ -1419,6 +1476,100 @@ const chip = (model) => `<span class="chip c${family(model)}" title="${esc(model
 const APPS = { t3: "T3", t3code: "T3 Code", desktop: "Claude Desktop", cli: "Claude CLI", sdk: "SDK", notetaker: "Note-taker", codex: "Codex", other: "Other" };
 const EP = { "t3-code": "T3 Code", "claude-desktop": "Claude Desktop", cli: "Claude CLI", "sdk-ts": "SDK" };
 const tokTotal = (t) => (t ? t.reduce((a, b) => a + b, 0) : 0);
+
+// ------------------------------------------------------------------ alert rules
+// Pure helpers: no DOM, storage or clock. tools/check-alert-rules.mjs lifts
+// this block verbatim and runs it in Node with plain facts.
+// ---- alert rules ----
+const RULE_LIMITS = { wait: [0, 0, 1440], fails: [2, 2, 20], context: [85, 20, 99], plate: [80, 1, 100] };
+const BUDGET_MIN = 1e5, BUDGET_MAX = 1e12;
+// A context or the plate has to drop this many points to alert again.
+const REARM_POINTS = 15;
+// An agent with a full context matters while it works, waits or just stopped.
+const CONTEXT_IDLE = 60 * 60 * 1000;
+const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
+// Anything stored is untrusted: unknown keys go, bad values fall back.
+function cleanRules(saved, budgets = []) {
+  const rules = {};
+  for (const [name, [n, min, max]] of Object.entries(RULE_LIMITS)) {
+    const from = saved?.[name];
+    rules[name] = { on: from?.on !== false, n: Number.isFinite(from?.n) ? clampTo(Math.round(from.n), min, max) : n };
+  }
+  const seen = new Set();
+  rules.budgets = (saved ? Array.isArray(saved.budgets) ? saved.budgets : [] : budgets).flatMap((item) => {
+    if (typeof item?.project !== "string" || !item.project || !(item.tokens > 0) || seen.has(item.project)) return [];
+    seen.add(item.project);
+    return [{ project: item.project, tokens: clampTo(Math.round(item.tokens), BUDGET_MIN, BUDGET_MAX) }];
+  });
+  return rules;
+}
+// Everything that is true right now. A key names one event, so the same wait,
+// losing streak, context fill, 5-hour window or project day keeps its key.
+function matchRules(rules, facts) {
+  const out = [];
+  if (facts.t3) {
+    if (rules.wait.on) for (const t of facts.threads) {
+      const request = t.waiting || (t.run && t.run.status === "waiting" ? t.run.step || {} : null);
+      if (!request) continue;
+      const since = request.since || 0;
+      if (rules.wait.n > 0 && !(since > 0 && facts.now - since >= rules.wait.n * 60000)) continue;
+      out.push({ rule: "wait", key: `wait:${t.id}:${since || ""}`, agent: t.id, title: t.title, since, limit: rules.wait.n });
+    }
+    if (rules.fails.on) for (const f of facts.failing) {
+      if (f.n < rules.fails.n) continue;
+      out.push({ rule: "fails", key: `fails:${f.thread}:${f.first}`, agent: f.thread, title: f.title, since: f.last, value: f.n });
+    }
+    if (rules.context.on) for (const t of facts.threads) {
+      if (!(t.ctx?.max > 0) || t.ctx.used / t.ctx.max < rules.context.n / 100) continue;
+      if (!t.run && !t.waiting && facts.now - Math.max(t.updated || 0, t.last_req || 0) > CONTEXT_IDLE) continue;
+      out.push({ rule: "context", key: `ctx:${t.id}`, agent: t.id, title: t.title, project: t.project, value: t.ctx.used / t.ctx.max });
+    }
+  }
+  if (facts.tx) {
+    if (rules.plate.on && facts.plate && facts.plate.pct >= rules.plate.n / 100) {
+      out.push({ rule: "plate", key: `plate:${facts.plate.start}`, value: facts.plate.pct, end: facts.plate.end });
+    }
+    const today = new Map(facts.projects.map((p) => [p.name, p.tokens]));
+    for (const { project, tokens } of rules.budgets) {
+      const used = today.get(project) || 0;
+      if (used > tokens) out.push({ rule: "budget", key: `budget:${project}:${facts.day}`, project, value: used, limit: tokens });
+    }
+  }
+  return out;
+}
+const newRuleState = () => ({ fired: new Set(), plate: null, t3: false, tx: false });
+// One step of the clock: `matches` is what holds, `news` what nobody has been
+// told yet. What already holds the first time a source can be read is not
+// news. `muted` events count as told. `cleared` lists contexts that emptied.
+function stepRules(state, rules, facts, muted = () => false) {
+  const cleared = [];
+  if (facts.t3) for (const t of facts.threads) {
+    if (t.ctx?.max > 0 && t.ctx.used / t.ctx.max < (rules.context.n - REARM_POINTS) / 100) {
+      state.fired.delete(`ctx:${t.id}`);
+      cleared.push(`ctx:${t.id}`);
+    }
+  }
+  // The next window starts near empty, which ends the event.
+  if (facts.tx && facts.plate && facts.plate.pct < (rules.plate.n - REARM_POINTS) / 100) state.plate = null;
+  const matches = matchRules(rules, facts);
+  const news = [];
+  for (const match of matches) {
+    if (match.rule === "plate") {
+      // The window's estimated start can move while it is open, so a full
+      // plate stays one event until the window ends or the plate empties.
+      if (state.plate && facts.plate.start < state.plate.end) match.key = state.plate.key;
+      else state.plate = { key: match.key, end: match.end };
+    }
+    if (state.fired.has(match.key)) continue;
+    state.fired.add(match.key);
+    if (state[match.rule === "plate" || match.rule === "budget" ? "tx" : "t3"] && !muted(match)) news.push(match);
+  }
+  state.t3 ||= facts.t3;
+  state.tx ||= facts.tx;
+  if (state.fired.size > 1000) state.fired = new Set(matches.map((match) => match.key));
+  return { matches, news, cleared };
+}
+// ---- end alert rules ----
 
 // ------------------------------------------------------------------ pace math
 // Pure helpers: no state, DOM or clock. tools/pace-check.js lifts this block
@@ -3158,7 +3309,7 @@ const A = { icon: null, key: "", seen: new Set(), primed: false, on: false };
   const label = () => {
     setRoomText(btn.querySelector(".notify-label"), A.on ? "Notifying" : "Notify me");
     btn.setAttribute("aria-pressed", A.on ? "true" : "false");
-    btn.title = A.on ? "Desktop notifications are on: a thread waits on you, the plate passes 80%, or it will run out before the reset. Click to turn off." : "Get a desktop notification when a thread waits on you or the plate is running out";
+    btn.title = A.on ? "Desktop notifications are on, for your alert rules and when the plate will run out before the reset. Click to turn off." : "Get a desktop notification when an alert rule is met or the plate is running out";
   };
   // A refused permission prompt would otherwise look like a dead button.
   const note = $("notifyNote");
@@ -3205,12 +3356,10 @@ function alerts(L) {
     document.querySelector('link[rel="icon"]').href = c.toDataURL("image/png");
   }
   // Notifications: once per event; whatever is already true on load is not news.
+  // Waits, repeated failures, full contexts, the plate and budgets follow the
+  // alert rules; the events below are fixed.
+  applyRules(L, w);
   const events = [];
-  for (const t of waiting) {
-    const since = (t.waiting && t.waiting.since) || (t.run && t.run.step && t.run.step.since) || "";
-    events.push([`wait:${t.id}:${since}`, "A thread needs you", t.title || "A T3 thread is waiting on you"]);
-  }
-  if (pct != null && pct >= 0.8) events.push([`p80:${w.start_ms}`, `The plate is ${Math.round(pct * 100)}% eaten`, `Resets at ${hhmm(w.end_ms)}. Estimated from this device's usage.`]);
   const wk = weekState();
   if (wk && wk.cal && wk.cap > 0 && wk.pct >= 0.8) events.push([`w80:${wk.start}`, `The weekly meter is ${Math.round(wk.pct * 100)}% used`, `Resets ${weekWdTime(wk.reset)}. Estimated from this device's usage.`]);
   if (S.days && S.days.week && S.days.week.length) {
@@ -3222,12 +3371,6 @@ function alerts(L) {
   if (w && w.active && w.cap) for (const t of L.threads) {
     const share = (t.eat30 || 0) / w.cap.used;
     if (share >= 0.25) events.push([`binge:${t.id}:${w.start_ms}`, `${t.title || "A thread"} is binging`, `It ate ${Math.round(share * 100)}% of the 5-hour plate in the last 30 minutes. Check it is not stuck in a loop.`]);
-  }
-  for (const t of L.threads) {
-    if (!t.ctx || !(t.ctx.max > 0)) continue;
-    const p = t.ctx.used / t.ctx.max, k = `ctx85:${t.id}`;
-    if (p >= 0.85) events.push([k, `Context ${Math.round(p * 100)}% full`, `${t.title || "A thread"} is near its context limit; compaction or a fresh thread is close, and every request now resends a lot.`]);
-    else if (p < 0.7) A.seen.delete(k); // after a compaction it can warn again
   }
   for (const t of waiting) {
     const exp = t.ctx && t.ctx.cache_exp;
@@ -3243,6 +3386,224 @@ function alerts(L) {
   if (A.primed) endOfDay();
   A.primed = true;
 }
+
+// The rules live in this browser, next to the Notify choice and the plate
+// calibration they build on: the server only ever answers reads. Demo mode
+// keeps its own set, with a budget the sample project is over.
+const RULES_KEY = DEMO ? "wamt.demoRules" : "wamt.rules";
+const RULES_DISMISSED_KEY = "wamt.dismissedRules";
+const RULES_SHOWN = 3;
+function storedRules() {
+  let saved = null;
+  try { saved = JSON.parse(readPreference(RULES_KEY) || "null"); } catch (_) {}
+  return cleanRules(saved, DEMO ? [{ project: "acme-api", tokens: 150e6 }] : []);
+}
+const RULES = { set: storedRules(), state: newRuleState(), matches: [], drawn: "", dismissed: new Set() };
+try {
+  const saved = JSON.parse(readPreference(RULES_DISMISSED_KEY) || "[]");
+  if (Array.isArray(saved)) RULES.dismissed = new Set(saved.filter((key) => typeof key === "string"));
+} catch (_) {}
+function saveDismissedRules() {
+  RULES.dismissed = new Set([...RULES.dismissed].slice(-200));
+  savePreference(RULES_DISMISSED_KEY, JSON.stringify([...RULES.dismissed]));
+}
+// Dismissing a row, or the card of the same request, also settles its alert.
+function ruleMuted(match) {
+  if (RULES.dismissed.has(match.key)) return true;
+  if (match.rule !== "wait" && match.rule !== "fails") return false;
+  const node = ROOM.summary?.attention.find((item) => item.id === match.agent);
+  return Boolean(node) && node.since === match.since && dismissedAttention.get(node.id) === attentionState(node);
+}
+function ruleText(match) {
+  const name = match.title || "A thread";
+  const pct = Math.round((match.value || 0) * 100);
+  switch (match.rule) {
+    case "wait": return { head: "A thread needs you", body: match.limit ? `${name} has waited ${Math.floor((now() - match.since) / 60000)} min` : match.title || "A T3 thread is waiting on you",
+      line: match.limit ? `Waiting over ${match.limit} min` : "" };
+    case "fails": return { head: `${name} failed ${match.value} times in a row`, body: `The latest failure was at ${hhmm(match.since)}.`, line: `Failed ${match.value} times in a row` };
+    case "context": return { head: `Context ${pct}% full`, body: `${name} is near its context limit; compaction or a fresh thread is close, and every request now resends a lot.`,
+      line: `Context ${pct}% full`, sub: name };
+    case "plate": return { head: `The plate is ${pct}% eaten`, body: `Resets at ${hhmm(match.end)}. Estimated from this device's usage.`, sub: `Resets at ${hhmm(match.end)}` };
+    default: return { head: `${match.project} is over its daily budget`, body: `${compact(match.value)} tokens today, budget ${compact(match.limit)}.`,
+      sub: `${compact(match.value)} tokens today, budget ${compact(match.limit)}` };
+  }
+}
+function applyRules(L, plate = plateOf(L)) {
+  const { matches, news, cleared } = stepRules(RULES.state, RULES.set, {
+    now: now(),
+    // The payload's own day: its totals belong to that day, not to the clock's.
+    day: Math.floor((L.now + (L.off || 0) * 60000) / 86400000),
+    t3: L.health.t3 === "ok", tx: Boolean(L.health.tx_ready),
+    threads: L.threads, failing: L.failing || [], projects: L.projects_today || [],
+    plate: plate && plate.active && plate.pct != null ? { pct: plate.pct, start: plate.start_ms, end: plate.end_ms } : null,
+  }, ruleMuted);
+  RULES.matches = matches;
+  if (cleared.filter((key) => RULES.dismissed.delete(key)).length) saveDismissedRules();
+  if (A.on) for (const match of news) {
+    const { head, body } = ruleText(match);
+    try { new Notification(head, { body, tag: match.key, icon: "/assets/favicon.png" }); } catch (_) {}
+  }
+  if (document.hidden) return;
+  // A new wait is already announced with its card.
+  const spoken = news.filter((match) => match.rule !== "wait").map((match) => {
+    const { head, sub } = ruleText(match);
+    return sub ? `${head}: ${sub}` : head;
+  });
+  if (spoken.length) setRoomText($("attentionNotice"), spoken.join(". ") + ".");
+  const drawn = JSON.stringify(matches.map((match) => [match.key, ruleText(match).line, ruleText(match).sub]));
+  if (drawn !== RULES.drawn) { RULES.drawn = drawn; drawShell(); }
+  syncBudgetUse();
+}
+// Rules met by an agent whose card is showing add a line to that card. Waits
+// and failures always have a card, so only the rest can need a row.
+function agentRuleLines(id) {
+  return RULES.matches.filter((match) => match.agent === id && !RULES.dismissed.has(match.key)).map((match) => ruleText(match).line).filter(Boolean);
+}
+// The plate stops every agent, a budget one project, a context one agent.
+const ROW_ORDER = ["plate", "budget", "context"];
+function ruleRows(attention) {
+  const cards = new Set((attention || []).map((node) => node.id));
+  return RULES.matches.filter((match) => match.rule !== "wait" && match.rule !== "fails"
+    && !cards.has(match.agent) && !RULES.dismissed.has(match.key))
+    .sort((a, b) => ROW_ORDER.indexOf(a.rule) - ROW_ORDER.indexOf(b.rule));
+}
+const RULE_ICONS = {
+  context: '<rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6 13.5h8M6 10.5h8M6 7.5h8"/>',
+  plate: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4.5l3 1.8"/>',
+  budget: '<path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/><path d="M2 7.5h16" stroke-dasharray="2 2"/>',
+};
+function drawRuleRows(rows) {
+  const roots = agentRoots();
+  setRoomHtml($("ruleAlerts"), rows.map((match, i) => {
+    const { head, sub } = ruleText(match);
+    const href = match.rule === "context" ? feedAgentHref(match.agent, roots) || "#/agents"
+      : match.rule === "plate" ? "#/spend/overview" : "#/spend/projects";
+    return `<li data-rule-alert="${match.rule}"${i >= RULES_SHOWN && !ROOM.queueOpen ? " hidden" : ""}>
+      <a class="rule-row" id="${esc("rule-" + encodeURIComponent(match.key))}" href="${esc(href)}" title="${esc(`${head}: ${sub}`)}"><svg viewBox="0 0 20 20" aria-hidden="true">${RULE_ICONS[match.rule]}</svg>
+        <span class="rule-copy"><b class="room-truncate">${esc(head)}</b><span class="room-truncate">${esc(sub)}</span></span></a>
+      <button type="button" class="rule-dismiss" id="${esc("dismiss-" + encodeURIComponent(match.key))}" data-dismiss-rule="${esc(match.key)}" aria-label="${esc(`Dismiss: ${head}, ${sub}`)}" title="Dismiss">×</button></li>`;
+  }).join(""));
+}
+function changeRules(rules) {
+  const before = RULES.set;
+  RULES.set = cleanRules(rules);
+  // A new limit asks to be told again, so it brings back what was dismissed.
+  const changed = [["ctx:", "context"], ["plate:", "plate"]].filter(([, rule]) => RULES.set[rule].n !== before[rule].n).map(([prefix]) => prefix)
+    .concat(RULES.set.budgets.filter(({ project, tokens }) => !before.budgets.some((old) => old.project === project && old.tokens === tokens))
+      .map(({ project }) => `budget:${project}:`));
+  const back = [...RULES.dismissed].filter((key) => changed.some((prefix) => key.startsWith(prefix)));
+  if (back.length) {
+    for (const key of back) RULES.dismissed.delete(key);
+    saveDismissedRules();
+  }
+  savePreference(RULES_KEY, JSON.stringify(RULES.set));
+  restartRules();
+}
+// What an edited rule already matches is not news: start over in silence.
+function restartRules() {
+  RULES.state = newRuleState();
+  if (S.live) applyRules(S.live);
+}
+function projectTokensToday(name) {
+  return (S.live?.projects_today || []).find((project) => project.name === name)?.tokens || 0;
+}
+function syncBudgetUse() {
+  if ($("rulesPanel").hidden) return;
+  for (const el of $("budgetList").querySelectorAll("[data-budget-today]")) {
+    setRoomText(el, `${compact(projectTokensToday(el.dataset.budgetToday))} so far today`);
+  }
+}
+function syncRulesPanel() {
+  const { set } = RULES;
+  for (const box of $("rulesPanel").querySelectorAll("[data-rule]")) box.checked = set[box.dataset.rule].on;
+  for (const input of $("rulesPanel").querySelectorAll("[data-rule-n]")) input.value = set[input.dataset.ruleN].n;
+  setRoomHtml($("budgetList"), set.budgets.map(({ project, tokens }) => `<li><span class="rule-project">${esc(project)}</span>
+    <label><input type="number" data-budget="${esc(project)}" min="0.1" max="1000000" step="any" inputmode="decimal" value="${tokens / 1e6}" aria-label="${esc(`Million tokens a day for ${project}`)}"> million</label>
+    <span class="rule-today" data-budget-today="${esc(project)}"></span>
+    <button type="button" data-remove-budget="${esc(project)}" aria-label="${esc(`Remove the budget for ${project}`)}">Remove</button></li>`).join("")
+    || "<li>No budgets yet. Pick a project and a number.</li>");
+  for (const input of $("budgetList").querySelectorAll("[data-budget]")) {
+    input.value = set.budgets.find((budget) => budget.project === input.dataset.budget).tokens / 1e6;
+  }
+  const taken = new Set(set.budgets.map((budget) => budget.project));
+  const names = new Set([...(S.live?.projects_today || []), ...(S.days?.projects || [])].map((project) => project.name).concat(Object.keys(ROOM.summary?.projects || {})));
+  const free = [...names].filter((name) => name && name !== "Other" && !taken.has(name))
+    .sort((a, b) => projectTokensToday(b) - projectTokensToday(a) || a.localeCompare(b));
+  setRoomHtml($("budgetProject"), `<option value="">${free.length ? "Pick a project" : "No other projects"}</option>` + free.map((name) => {
+    const used = projectTokensToday(name);
+    return `<option value="${esc(name)}">${esc(name)}${used ? ` (${compact(used)} today)` : ""}</option>`;
+  }).join(""));
+  $("budgetSave").disabled = !free.length;
+  syncBudgetUse();
+}
+function toggleRulesPanel(open) {
+  $("rulesPanel").hidden = !open;
+  $("rulesBtn").setAttribute("aria-expanded", String(open));
+  if (open) syncRulesPanel();
+}
+$("rulesBtn").addEventListener("click", () => toggleRulesPanel($("rulesPanel").hidden));
+$("rulesPanel").addEventListener("change", (event) => {
+  const input = event.target;
+  const { rule, ruleN, budget } = input.dataset;
+  if (!rule && !ruleN && !budget) return;
+  const next = structuredClone(RULES.set);
+  const value = input.value.trim() === "" ? NaN : Number(input.value);
+  if (rule) next[rule].on = input.checked;
+  else if (ruleN && Number.isFinite(value)) next[ruleN].n = value;
+  else if (budget && value > 0) {
+    const item = next.budgets.find((entry) => entry.project === budget);
+    if (item) item.tokens = value * 1e6;
+  }
+  changeRules(next);
+  // Show what was kept: a number out of range is pulled in, no number is undone.
+  if (ruleN) input.value = RULES.set[ruleN].n;
+  if (budget) input.value = (RULES.set.budgets.find((entry) => entry.project === budget)?.tokens || 0) / 1e6;
+});
+$("rulesPanel").addEventListener("click", (event) => {
+  const project = event.target.closest("[data-remove-budget]")?.dataset.removeBudget;
+  if (project === undefined) return;
+  changeRules({ ...RULES.set, budgets: RULES.set.budgets.filter((budget) => budget.project !== project) });
+  syncRulesPanel();
+  setRoomText($("attentionNotice"), `Budget for ${project} removed.`);
+  ($("budgetList").querySelector("[data-remove-budget]") || $("budgetProject")).focus({ preventScroll: true });
+});
+$("budgetAdd").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const project = $("budgetProject").value;
+  const tokens = Number($("budgetTokens").value) * 1e6;
+  if (!project || !(tokens > 0)) return;
+  changeRules({ ...RULES.set, budgets: [...RULES.set.budgets, { project, tokens }] });
+  $("budgetTokens").value = "";
+  syncRulesPanel();
+  setRoomText($("attentionNotice"), `Budget for ${project} added.`);
+  $("budgetProject").focus({ preventScroll: true });
+});
+$("rulesPanel").addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  event.preventDefault();
+  toggleRulesPanel(false);
+  $("rulesBtn").focus({ preventScroll: true });
+});
+$("ruleAlerts").addEventListener("click", (event) => {
+  const key = event.target.closest("[data-dismiss-rule]")?.dataset.dismissRule;
+  if (key === undefined) return;
+  const index = [...$("ruleAlerts").children].findIndex((row) => row.contains(event.target));
+  RULES.dismissed.add(key);
+  saveDismissedRules();
+  drawShell();
+  const rows = [...$("ruleAlerts").children].filter((row) => !row.hidden);
+  ((rows[index] || rows.at(-1))?.querySelector("button") || $("attentionTickets").querySelector(".attention-ticket") || $("attentionEmpty")).focus({ preventScroll: true });
+});
+// Another tab changed the rules. Follow it, or this one would alert by the old set.
+window.addEventListener("storage", (event) => {
+  if (event.key !== RULES_KEY && event.key !== null) return;
+  RULES.set = storedRules();
+  restartRules();
+  if (!$("rulesPanel").hidden) syncRulesPanel();
+});
+// A wait can pass its limit while nothing else changes, so look again on a
+// slow tick. Without a connection the last figures are stale: stay quiet.
+setInterval(() => { if (S.live && S.connected) alerts(S.live); }, 15000);
 
 // ------------------------------------------------------------------ drill-down
 // One thread's day: runs, tool counts, subagents and a 10-minute token
@@ -3859,7 +4220,9 @@ function providerToday() {
 function drawShell() {
   const summary = ROOM.summary;
   const attention = summary && visibleAttention(summary);
-  const urgent = attention?.length ?? S.live?.today.waiting;
+  const rows = ruleRows(attention);
+  const requests = attention?.length ?? S.live?.today.waiting;
+  const urgent = requests == null ? requests : requests + rows.length;
   const working = summary?.attention.filter((node) => node.status === "live").length ??
     (S.live ? S.live.today.runs_live + S.live.today.subagents_live : null);
   const providers = providerToday();
@@ -3919,13 +4282,16 @@ function drawNow(attention = null, providers = providerToday()) {
     const list = $("attentionTickets");
     const activeId = document.activeElement?.closest(".attention-card")?.dataset.attentionId;
     if (activeId && attention.findIndex((node) => node.id === activeId) >= 4) ROOM.queueOpen = true;
-    $("attentionEmpty").hidden = attention.length > 0;
+    const rows = ruleRows(attention);
+    $("attentionEmpty").hidden = attention.length + rows.length > 0;
     setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : "Nothing needs you");
     const more = $("attentionMore");
-    more.hidden = attention.length <= 4;
+    const folded = Math.max(0, attention.length - 4) + Math.max(0, rows.length - RULES_SHOWN);
+    more.hidden = !folded;
     more.setAttribute("aria-expanded", String(ROOM.queueOpen));
-    setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${attention.length - 4} more`);
+    setRoomText(more, ROOM.queueOpen ? "Show fewer" : `+${folded} more`);
     syncAttentionCards(list, ROOM.queueOpen ? attention : attention.slice(0, 4));
+    drawRuleRows(rows);
     drawRunning(summary, scope);
     $("nowPage").removeAttribute("data-loading");
     renderFeed();
@@ -3933,6 +4299,8 @@ function drawNow(attention = null, providers = providerToday()) {
     $("attentionEmpty").hidden = false;
     setRoomText($("attentionEmpty"), "Could not read agent requests");
     syncAttentionCards($("attentionTickets"), []);
+    // The plate and the budgets come from transcripts, so they work without T3.
+    drawRuleRows(ruleRows([]));
     setRoomHtml($("runningProjects"), '<p class="room-empty">T3 project activity is unavailable.</p>');
     $("nowPage").removeAttribute("data-loading");
   }
@@ -4028,9 +4396,10 @@ function syncAttentionCards(list, attention) {
     if (ticket.getAttribute("href") !== agent) ticket.href = agent;
     ticket.title = node.title;
     const detail = kind === "error" || kind === "waiting" ? attentionReason(node) : "";
+    const rules = agentRuleLines(node.id).join(", ");
     setRoomHtml(ticket, `${linTile(node, true)}<span class="attention-copy"><span class="attention-name room-truncate">${esc(node.title)}</span>
       <span class="attention-meta"><span class="attention-kind" data-kind="${kind}"><svg viewBox="0 0 12 12" aria-hidden="true">${icon}</svg>${label}</span>
-      <span>${detail ? esc(detail) + " · " : ""}${timeLabel(node.since)}</span></span></span>`);
+      <span>${detail ? esc(detail) + " · " : ""}${timeLabel(node.since)}</span></span>${rules ? `<span class="attention-rule">${esc(rules)}</span>` : ""}</span>`);
     syncAttentionOpen(card, node, kind);
     const more = card.querySelector(".attention-more");
     const name = "More actions for " + node.title;

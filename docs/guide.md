@@ -102,7 +102,7 @@ Colors are hints, not rules. The words next to each item say what is happening.
 
 The left side lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled.
 
-The top bar shows three totals across all projects: how many agents need you, how many are working, and tokens today. The token total counts T3's own records; hover over it to see what is in it. The Spend page counts Claude Code and Codex transcripts instead, so its total differs. The browser tab title also shows the needs you count in brackets.
+The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The token total counts T3's own records; hover over it to see what is in it. The Spend page counts Claude Code and Codex transcripts instead, so its total differs. The browser tab title also shows the needs you count in brackets.
 
 ### Now
 
@@ -115,6 +115,24 @@ Open Now at `#/now`.
 Needs you holds cards for agents that are waiting on you, and for errors up to six hours old. A card stays until the thread succeeds or you dismiss it. Dismissals are saved in this browser only.
 
 Each card shows the agent title, what kind of request it is, and how long it has waited. A question has a speech bubble, an approval has a tick and an error has a warning sign, a red label and a dashed outline. Click a card to open that agent in Agents. Open in T3 on the card jumps to the thread, to answer a request or to retry after an error. When WAMT has no T3 link for the card, as in demo mode, the button stays greyed out and pointing at it says why. The three dots button on a card opens a small menu with Show in Agents and Dismiss. At most four cards show at first. Use the more button to see the rest.
+
+Alert rules at the top of Needs you decide what else belongs there. Each rule has a switch and a number, and a change counts at once:
+
+| Rule | At first |
+|---|---|
+| An agent waits for you longer than some minutes | On, 0, which means right away |
+| An agent fails some times in a row | On, 2 |
+| An agent's context reaches some percent full | On, 85 |
+| The 5-hour plate reaches some percent eaten | On, 80 |
+| A project eats more than its daily token budget | None set |
+
+A rule about an agent that already has a card adds a red line to that card, such as Failed 2 times in a row. The plate, a budget, or a full context on an agent without a card gets a row of its own under the cards. Click the row to see the figures, or the cross to dismiss it. A dismissed alert stays away until it happens again or you change that number.
+
+A run that finishes ends a row of failures, and so does starting the agent again. Failures show for six hours, like other errors. A full context shows while the agent works or waits, and for an hour after.
+
+To give a project a budget, pick it, type how many million tokens it may eat in a day, and press Add budget. A budget counts every token in Claude Code and Codex transcripts, cache reads included, the same way Spend does. The day starts at your local midnight. A budget only alerts: WAMT never stops an agent.
+
+Rules are saved in this browser only. Demo mode keeps its own set.
 
 Running now groups live work by project and by lead. A lead is the thread that launched the work. Helpers launched by that lead sit under it.
 
@@ -366,16 +384,15 @@ Notifications are off until you opt in. The button appears only when your browse
 
 Once on, WAMT can notify you when:
 
-- A thread is waiting on you.
+- One of your alert rules is met. The rules sit on Now, under Alert rules in Needs you. At first they cover a waiting agent, two failures in a row, a context 85% full and the plate 80% eaten.
 - A waiting thread cache is about to go cold, within five minutes.
-- A thread context passes 85% full.
 - One thread eats over 25% of the plate in 30 minutes.
-- The plate passes 80% eaten, or is on pace to run out before reset.
+- The plate is on pace to run out before reset.
 - The weekly meter passes 80%, when a weekly percent is set or reported.
 - Today is about twice your usual pace by this time of day.
 - After 20:00, once per day, with a short today summary.
 
-Each event notifies once. Things already true when the page loads are not treated as news. The end of day summary needs token use today.
+Each event notifies once. Things already true when the page loads, or made true by editing a rule, are not treated as news. A dismissed card or row does not notify. Alerts need a WAMT tab open, in front or not. The end of day summary needs token use today.
 
 Even with notifications off, the browser tab title shows a needs you count. The favicon, the small icon in the tab, draws a ring for the plate and a red dot when a thread waits.
 

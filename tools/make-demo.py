@@ -147,7 +147,8 @@ STORY = [
          wait=("question", at(W_CACHE)), own=6_700_000, today=3_100_000, created=at(13, 1), ctx=318_000),
     dict(key="notes", id="thread:docs-site:launch-notes", thread="thread:docs-site:launch-notes",
          title="Write launch notes", project="docs-site", provider="claudeAgent", model=SONNET, parent="root",
-         edge="lineage", status="failed", doing="failed", failure="provider_error", segs=[(12, 13.5, "fail")],
+         edge="lineage", status="failed", doing="failed", failure="provider_error",
+         segs=[(12, 12.7, "fail"), (12.8, 13.5, "fail")],
          own=2_900_000, today=2_900_000, created=at(11.9)),
     dict(key="schema", id="thread:acme-api:schema-check", thread=None, title="Check webhook signatures",
          project="acme-api", provider="codex", model=CODEX_MODEL, parent="root", edge="lineage", status="failed",
@@ -488,6 +489,30 @@ def spark_and_window():
     return cells_w, cells_obs
 
 
+def projects_today():
+    """Every session's tokens today by project, so the rows add up to today's total."""
+    sums = {}
+    for s in TODAY_SESSIONS:
+        sums[s["project"]] = sums.get(s["project"], 0) + tok_total(s["total"])
+    return [{"name": name, "tokens": tokens} for name, tokens in sorted(sums.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def failing():
+    """Mirrors failing() in src/payload.rs: agents whose latest runs all failed, two or more."""
+    out = []
+    for n in STORY:
+        runs = runs_today(n) if n["thread"] else []
+        streak = []
+        for run in reversed(runs):
+            if run[2] != "failed":
+                break
+            streak.append(run)
+        if len(streak) >= 2 and NOW - streak[0][1] <= 6 * HOUR:
+            out.append({"thread": n["thread"], "title": n["title"], "project": n["project"], "n": len(streak),
+                        "first": streak[-1][1], "last": streak[0][1]})
+    return sorted(out, key=lambda f: (f["last"], f["thread"]))
+
+
 def make_live():
     spark_w, spark_obs = spark_and_window()
     spark_start = NOW - 6 * HOUR
@@ -539,6 +564,8 @@ def make_live():
             if s["app"] not in ("t3", "notetaker") and NOW - s["last"] <= 30 * MIN],
         "notetaker": next({"last": s["last"], "active": NOW - s["last"] < 2 * MIN, "model": s["model"],
                            "today": tidy(s["total"])} for s in TODAY_SESSIONS if s["app"] == "notetaker"),
+        "projects_today": projects_today(),
+        "failing": failing(),
         "codex_limit": {"ts": NOW - 6 * HOUR, "pct": 18.0, "win_min": 10080,
                         "resets_ms": NOW + 4 * DAY, "plan": "plus"},
         "cc_limits": None,
