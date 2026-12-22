@@ -1854,19 +1854,59 @@ async function run(cdp, outputDir) {
     await key('Escape', 27);
     await until(async () => !(await visible('#drill')), 'Escape closes the drill-down');
     const shared = await evaluate(`(() => {
-      const day = S.days.days[S.dietDay], sources = day.sources, tips = day.tips;
-      const threads = sources.filter((s) => s.thread).slice(0, 3);
+      const day = S.days.days[S.dietDay], tips = day.tips;
       try {
-        day.sources = [{ ...threads[0], label: 'Same name' }, { ...threads[1], label: 'Same name' }, { ...threads[2], label: 'One & only' }];
-        day.tips = [{ ...tips[0], who: 'Same name x2, One & only: 3 rebuilds, Not One & only' }];
+        day.tips = [{ ...tips[0], threads: [{ label: 'Same name', thread: 'one', note: ': 3 rebuilds' },
+          { label: 'Same name', thread: 'two', note: ' x2' }, { label: 'CLI <b>session</b>', thread: null, note: '' }] }];
         renderDiet();
-        const links = [...document.querySelectorAll('#diet .tipthread')];
-        return { names: links.map((el) => el.textContent), thread: links[0]?.dataset.thread === threads[2].thread,
+        return { links: [...document.querySelectorAll('#diet .tipthread')].map((el) => [el.textContent, el.dataset.thread]),
           line: document.querySelector('#diet .tipwho').textContent };
-      } finally { day.sources = sources; day.tips = tips; renderDiet(); }
+      } finally { day.tips = tips; renderDiet(); }
     })()`);
-    assert.deepEqual(shared, { names: ['One & only'], thread: true, line: 'Same name x2, One & only: 3 rebuilds, Not One & only' },
-      'Only a title that names one thread becomes a link');
+    assert.deepEqual(shared, { links: [['Same name', 'one'], ['Same name', 'two']], line: 'Same name: 3 rebuilds, Same name x2, CLI <b>session</b>' },
+      'Each thread opens its own day, even when two share a title, and other sessions stay plain text');
+  });
+
+  await check('Cost advice shows its saving and how it was worked out', async () => {
+    for (const viewport of [sizes[0], [420, 844], sizes[2]]) {
+      await size(...viewport);
+      await load('demo', 'spend/diet');
+      await spendReady();
+      const save = '#diet .tipsave';
+      await waitVisible(save);
+      const rows = await dom(() => all('#diet .tiprow').map((row) => ({ kind: row.dataset.kind, advice: row.querySelector('h3').textContent,
+        save: row.querySelector('.tipsave')?.textContent, how: row.querySelector('.tipsave')?.dataset.tip, threads: row.querySelectorAll('.tipthread').length,
+        fits: row.scrollWidth <= row.clientWidth + 1 })));
+      assert.deepEqual(rows.map((row) => row.kind), ['context', 'cold', 'concurrency'], 'Biggest saving first');
+      for (const row of rows) {
+        assert.ok(row.advice && row.threads, `${row.kind} says what to do and links its threads`);
+        assert.match(row.save, /^saves (about|up to) \$[\d.]+ a week$/);
+        assert.match(row.how, /That day:.*A week:.*list prices/);
+        assert.ok(row.how.includes(row.save.match(/\$[\d.]+/)[0]), `${row.kind} explains the same figure it shows`);
+        assert.ok(row.fits, `${row.kind} fits at ${viewport[0]}`);
+      }
+      const shown = () => dom(() => q('#tip').classList.contains('show') && q('#tip').textContent);
+      const inside = () => dom(() => { const box = q('#tip').getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; });
+      // Focused from the keyboard, then hidden with Escape, then opened with a click.
+      await key('Tab', 9);
+      await dom((selector) => q(selector).focus(), save);
+      await until(async () => /How this is worked out/.test(await shown()), 'focus opens the explanation');
+      assert.ok(await inside(), `The explanation stays on screen at ${viewport[0]}`);
+      assert.equal(await dom((selector) => document.getElementById(q(selector).getAttribute('aria-describedby')).textContent.startsWith('How this is worked out'), save), true);
+      await key('Escape', 27);
+      assert.equal(await shown(), false, 'Escape hides it');
+      await click(save, async () => /How this is worked out/.test(await shown()), 'a click opens the explanation');
+      assert.ok(await inside(), `The clicked explanation stays on screen at ${viewport[0]}`);
+      // A live update redraws the list without taking focus away.
+      assert.equal(await evaluate(`(() => {
+        const day = S.days.days[S.dietDay], tips = day.tips, old = document.activeElement;
+        try {
+          day.tips = tips.map((t) => ({ ...t, text: t.text + ' now' }));
+          renderDiet();
+          return document.activeElement !== old && document.activeElement.textContent === old.textContent;
+        } finally { day.tips = tips; renderDiet(); }
+      })()`), true, 'Focus stays on the same saving');
+    }
   });
 
   await check('PR state filters, the external link and the missing state', async () => {
@@ -2762,6 +2802,8 @@ async function run(cdp, outputDir) {
     ['1440x900-light-now', sizes[0], { theme: 'light' }],
     ...['light', 'dark'].flatMap((theme) => [['1440x900', sizes[0]], ['420x844', [420, 844]], ['390x844', sizes[2]]].map(([name, viewport]) =>
       [`${name}-${theme}-now-rules`, viewport, { theme, rules: true }])),
+    ...['light', 'dark'].flatMap((theme) => [['1440x900', sizes[0]], ['420x844', [420, 844]], ['390x844', sizes[2]]].map(([name, viewport]) =>
+      [`${name}-${theme}-diet-advice`, viewport, { route: 'spend/diet', theme }])),
     ['390x844-dark-agents-sheet', sizes[2], { route: 'agents', detail: true }],
     ['390x844-dark-board', sizes[2], { route: 'board' }],
     ['1280x800-light-now', sizes[1], { theme: 'light' }],

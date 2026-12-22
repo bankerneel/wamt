@@ -422,7 +422,7 @@ tfoot td { font-weight: 900; border-top: 3px double var(--border); }
 .bill #ledger { margin-top: 8px; }
 .norefunds { font-family: "Caveat", cursive; font-weight: 700; font-size: 22px; color: var(--accent-ink); text-align: right; margin: 10px 4px 0; transform: rotate(-2deg); }
 
-/* Diet tips: one line of advice, the threads behind it underneath. */
+/* Diet tips: what to do and what it saves, then the evidence and the threads behind it. */
 .diet #diet { margin-top: 8px; }
 .tiplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .tiprow { border: 2px solid var(--border); border-left-width: 6px; border-radius: 2px; background: var(--panel-2); padding: 9px 12px; box-shadow: 3px 3px 0 var(--shadow); min-width: 0; }
@@ -433,7 +433,11 @@ tfoot td { font-weight: 900; border-top: 3px double var(--border); }
 .tiprow[data-kind="cold"] { border-left-color: var(--m4); }
 .tiprow[data-kind="notetaker"] { border-left-color: var(--accent-ink); }
 .tipline { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
-.tipline b { font-weight: 850; margin-right: 6px; }
+.tiphead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 5px; }
+.tiphead h3 { flex: 1 1 260px; margin: 0; font: inherit; font-size: 16px; font-weight: 850; line-height: 1.3; color: var(--ink); transform: none; overflow-wrap: anywhere; }
+.tipsave { min-height: 26px; border: 2px solid var(--border); border-radius: 2px; background: var(--c3); color: var(--chip-ink); padding: 3px 9px; font: inherit; font-size: 13px; font-weight: 800; cursor: help; text-align: left; }
+.tipline b { font-weight: 800; margin-right: 4px; }
+.tipnote { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
 .tipwho { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
 .tipempty { font-family: "Caveat", cursive; font-size: 22px; color: var(--muted); padding: 10px 4px; margin: 0; }
 
@@ -1631,19 +1635,41 @@ function paceAverageActive(month) {
 const tip = $("tip");
 document.addEventListener("pointermove", (e) => {
   const el = e.target.closest && e.target.closest("[data-tip]");
+  if (el !== tipFor) tipFor = null;
   if (!el) { tip.classList.remove("show"); return; }
+  showTip(el, e.clientX, e.clientY);
+});
+function showTip(el, atX, atY) {
   // Tooltip text is plain text plus <b>, </b> and <br> only. Escaping
   // everything first and re-allowing those three tags means no tooltip
   // string, wherever its data came from, can inject markup.
   tip.innerHTML = esc(el.getAttribute("data-tip") || "").replace(/&lt;(\/?b|br)&gt;/g, "<$1>");
   tip.classList.add("show");
   const r = tip.getBoundingClientRect();
-  let x = e.clientX + 14, y = e.clientY + 14;
-  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
-  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
-  tip.style.left = x + "px"; tip.style.top = y + "px";
-});
+  let x = atX + 14, y = atY + 14;
+  if (x + r.width > innerWidth - 8) x = atX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = atY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
 document.addEventListener("pointerleave", () => tip.classList.remove("show"));
+// A control marked data-tip-focus also shows its tooltip on keyboard focus and
+// on a tap. Escape, or moving on, puts it away.
+let tipFor = null;
+function pinTip(el) {
+  tipFor = el;
+  if (!el) { tip.classList.remove("show"); return; }
+  const r = el.getBoundingClientRect();
+  showTip(el, r.left - 14, r.bottom - 8);
+}
+document.addEventListener("focusin", (e) => { if (e.target.matches("[data-tip-focus]:focus-visible")) pinTip(e.target); });
+document.addEventListener("focusout", (e) => { if (e.target === tipFor) pinTip(null); });
+document.addEventListener("click", (e) => {
+  const el = e.target.closest && e.target.closest("[data-tip-focus]");
+  if (el || tipFor) pinTip(el);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") pinTip(null); });
+// Tabbing to a control can scroll it into view: keep the tooltip beside it.
+document.addEventListener("scroll", () => { if (tipFor?.isConnected && tip.classList.contains("show")) pinTip(tipFor); }, { capture: true, passive: true });
 
 // ------------------------------------------------------------------ theme
 (function theme() {
@@ -2868,36 +2894,28 @@ function renderDiet() {
   tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.dietDay = Number(b.dataset.i); renderDiet(); }));
   const d = D.days[S.dietDay];
   const tips = (d && d.tips) || [];
-  if (!tips.length) { $("diet").innerHTML = '<p class="tipempty">Nothing to trim today.</p>'; return; }
-  // Thread names in a tip open that thread's day, like the Ledger rows.
-  // A title that two threads share stays plain text: the tip cannot say which.
-  const byLabel = new Map();
-  for (const s of d.sources || []) {
-    if (s.app !== "t3" || !s.thread || !s.label) continue;
-    byLabel.set(s.label, byLabel.has(s.label) && byLabel.get(s.label) !== s.thread ? null : s.thread);
-  }
-  const refs = [...byLabel].filter(([, thread]) => thread);
-  $("diet").innerHTML = '<ol class="tiplist">' + tips.map((t) =>
-    `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}"><div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${linkThreads(t.who, refs, d.day)}</div></li>`
-  ).join("") + "</ol>";
+  // Live figures redraw this list, so focus goes back to the same control.
+  const key = document.activeElement?.closest("#diet [data-key]")?.dataset.key;
+  setRoomHtml($("diet"), tips.length ? '<ol class="tiplist">' + tips.map((t) => `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}">` +
+    `<div class="tiphead"><h3>${esc(t.advice)}</h3>${tipSaving(t)}</div>` +
+    `<div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${tipThreads(t, d.day)}</div></li>`).join("") + "</ol>" +
+    (tips.filter((t) => t.save).length > 1 ? '<p class="tipnote">Each saving stands on its own. They overlap, so do not add them up.</p>' : "")
+    : `<p class="tipempty">Nothing to trim ${S.dietDay ? "that day" : "today"}.</p>`);
+  if (key && !document.activeElement?.closest("#diet")) [...$("diet").querySelectorAll("[data-key]")].find((el) => el.dataset.key === key)?.focus({ preventScroll: true });
 }
-// Escapes a tip's names line and wraps each known thread title, longest first,
-// where it stands as a whole name (start or after ", ", and before ":", "," or a space).
-function linkThreads(text, refs, day) {
-  text = String(text ?? "");
-  const sorted = refs.slice().sort((a, b) => b[0].length - a[0].length);
-  const startsName = (i) => i === 0 || text.slice(i - 2, i) === ", ";
-  const endsName = (j) => j === text.length || /^[:, ]/.test(text[j]);
-  let html = "", plain = "", i = 0;
-  while (i < text.length) {
-    const hit = startsName(i) && sorted.find(([label]) => text.startsWith(label, i) && endsName(i + label.length));
-    if (hit) {
-      html += esc(plain); plain = "";
-      html += `<span class="tipthread" data-thread="${esc(hit[1])}" data-day="${esc(day)}" tabindex="0" role="button" title="Open this thread's day">${esc(hit[0])}</span>`;
-      i += hit[0].length;
-    } else plain += text[i++];
-  }
-  return html + esc(plain);
+// The projected saving, with how it was worked out in its tooltip. The hidden
+// line carries the same words to a screen reader.
+function tipSaving(t) {
+  if (!t.save) return "";
+  const id = `tipsave-${esc(t.kind)}`;
+  return `<button type="button" class="tipsave" data-key="${id}" data-tip="${esc(t.how)}" data-tip-focus aria-describedby="${id}">${esc(t.save)}</button>` +
+    `<span class="vh" id="${id}">${esc(String(t.how).replace(/<br>/g, " ").replace(/<\/?b>/g, ""))}</span>`;
+}
+// A T3 thread's name opens that thread's day, like the Ledger rows.
+function tipThreads(t, day) {
+  return (t.threads || []).map((x) => (x.thread
+    ? `<span class="tipthread" data-key="${esc(t.kind + ":" + x.thread + x.label)}" data-thread="${esc(x.thread)}" data-day="${esc(day)}" tabindex="0" role="button" title="Open this thread's day">${esc(x.label)}</span>`
+    : esc(x.label)) + esc(x.note)).join(", ");
 }
 
 // ------------------------------------------------------------------ by project

@@ -250,9 +250,22 @@ Solid segments are runs. Hatched segments are waits on you. Click a thread lane 
 
 #### Diet
 
-Diet opens at `#/spend/diet`. It gives tips for today and yesterday to trim waste.
+Diet opens at `#/spend/diet`. It gives advice on trimming waste, one day at a time. Day buttons cover today, yesterday and the day before.
 
-Tips cover heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker share. Each tip names the threads behind it. Click a T3 thread name to open that thread's day.
+Each tip says what to do, such as "Cap concurrent sessions at 4", with the saving beside it. Under that is what was seen, then the threads behind it. Click a T3 thread name to open that thread's day. The biggest saving comes first.
+
+Point at a saving, tap it or move to it with Tab to see how it was worked out. In short:
+
+| Advice | The saving is |
+| --- | --- |
+| Start a fresh thread | cache reads above 200K tokens per request, for threads that average over 300K |
+| Cap concurrent sessions at 4 | in each 10 minutes of today with more than 4 sessions, what all but the 4 biggest used |
+| Split a long session | the same as a fresh thread, for sessions not already listed under it |
+| Run subagents on Sonnet | the cost of subagent tokens on Opus, less the same tokens on Sonnet |
+| Resume within 5 minutes (or an hour) | the cost of rebuilding expired cache, less the cost of reading it while warm |
+| Turn the note-taker off | everything the note-taker used |
+
+A week is the same share of your last seven days. It is never more than seven days like the one shown, so a quiet morning cannot promise a big number. Savings overlap, so do not add them up. The concurrency saving says "up to", because running the same work later costs the same: you save only what you skip or fold into an open session. Dollars are API list prices, not your plan's bill. Codex has no price here, so its sessions add nothing to a saving.
 
 Plain meanings:
 
@@ -262,7 +275,7 @@ Plain meanings:
 - Opus subagent means a helper used the Opus model.
 - Spoiled cache means expired saved text that had to be rebuilt.
 
-No message content is read to make these tips.
+A tip with no saving beside it has none to project. No message content is read to make these tips.
 
 #### Projects
 

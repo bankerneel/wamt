@@ -309,21 +309,11 @@ fn usd_s(w: f64) -> String {
     format!("${:.2}", w / 1e6)
 }
 fn pct_s(share: f64) -> String {
+    if share > 0.0 && share < 0.005 {
+        return "under 1%".into();
+    }
     format!("{}%", (share * 100.0).round() as i64)
 }
-/// Names on a muted line, folded so eight copies of one observer read "x8".
-fn join_names(names: &[String]) -> String {
-    let mut counts: Vec<(&String, usize)> = Vec::new();
-    for n in names {
-        if let Some(e) = counts.iter_mut().find(|(k, _)| *k == n) {
-            e.1 += 1;
-        } else {
-            counts.push((n, 1));
-        }
-    }
-    counts.into_iter().map(|(n, c)| if c > 1 { format!("{n} x{c}") } else { n.clone() }).collect::<Vec<_>>().join(", ")
-}
-
 /// Builds the 7-day payload from compact day summaries (oldest first).
 /// `codex` maps a local day to Codex tokens that day.
 pub fn build_week(claude: &[WeekDay], codex: &HashMap<i32, u64>, hits: &[i64], off: i32) -> WeekPart {
@@ -1156,19 +1146,36 @@ struct T3Day<'a> {
     created: usize,
 }
 
-/// One line of live advice for a day, ordered by the weight it accounts for.
+/// One thread or session behind a tip. Only T3 threads carry an id.
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct TipThread {
+    pub label: String,
+    pub thread: Option<String>,
+    /// Shown right after the name, such as ": 335K per request".
+    pub note: String,
+}
+
+/// One piece of advice for a day, ordered by what following it would save.
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 pub struct TipOut {
     pub kind: &'static str,
     pub label: &'static str,
-    /// The one-line message, including the share and the dollar estimate.
+    /// What to do, in one plain sentence without a full stop.
+    pub advice: String,
+    /// What was seen that day, including the share and the dollar estimate.
     pub text: String,
-    /// Muted second line naming the threads or sessions involved.
-    pub who: String,
-    /// Weighted units this tip is about; tips are ordered by this.
+    /// The threads or sessions the figures come from.
+    pub threads: Vec<TipThread>,
+    /// Weighted units this tip is about.
     pub w: f64,
     pub share: f64,
     pub usd: f64,
+    /// Projected saving over a week in dollars, 0 when none is claimed.
+    pub save_usd: f64,
+    /// "saves about $12 a week", or empty when no saving is claimed.
+    pub save: String,
+    /// How the saving was worked out: plain text plus <b> and <br> only.
+    pub how: String,
     /// Rule explained in plain text plus <b> and <br> only.
     pub tip: &'static str,
 }
@@ -1194,7 +1201,7 @@ struct DayOut<'a> {
     by_now: f64,
     /// Spoiled leftovers: cache rebuilt after the cache expired.
     cold: ColdUse,
-    /// Where this day could be trimmed, most costly first, at most five.
+    /// Where this day could be trimmed, biggest saving first, at most five.
     tips: Vec<TipOut>,
 }
 
@@ -1227,203 +1234,295 @@ fn app_key(a: App) -> &'static str {
     }
 }
 
+/// Context a request can carry before advice prices the rest as avoidable.
+const FRESH_CTX: u64 = 200_000;
+/// The number of sessions at once the concurrency advice suggests.
+const SESSION_CAP: usize = 4;
+
+/// What a day's saving comes to over a week: the same share of the last seven
+/// recorded days, but never more than seven days like this one, so a few early
+/// requests cannot promise most of a week.
+fn per_week(save: f64, day_w: f64, week_w: f64) -> f64 {
+    if save <= 0.0 || day_w <= 0.0 {
+        return 0.0;
+    }
+    (save / day_w * week_w.max(day_w)).min(save * 7.0)
+}
+
+/// Cache reads above `FRESH_CTX` tokens per request, at each model's cache-read
+/// price. Averages can only hide requests above the line, so this errs low.
+fn long_context_cost(models: &BTreeMap<String, Use>) -> f64 {
+    models
+        .iter()
+        .filter(|(_, u)| u.w > 0.0)
+        .map(|(m, u)| {
+            let ctx = u.t.input + u.t.cache_read + u.t.cache_w5m + u.t.cache_w1h;
+            let extra = ctx.saturating_sub(FRESH_CTX * u.n).min(u.t.cache_read);
+            extra as f64 * crate::transcript::price(m).2
+        })
+        .sum()
+}
+
+/// The most a cache read can cost as a share of the 5-minute cache write it
+/// would have replaced, over these models.
+fn warm_share(models: &BTreeMap<String, Use>) -> f64 {
+    models
+        .iter()
+        .filter(|(_, u)| u.w > 0.0)
+        .map(|(m, _)| {
+            let (input, _, read) = crate::transcript::price(m);
+            read / (input * 1.25)
+        })
+        .fold(0.0, f64::max)
+}
+
+/// Adds the projected saving to a tip. `day` is what the advice would have
+/// saved that day, `how` says where that figure comes from.
+fn with_saving(mut tip: TipOut, day: f64, day_w: f64, week_w: f64, up_to: bool, how: &str) -> TipOut {
+    let week = per_week(day, day_w, week_w);
+    // Under a cent a week is not advice worth pricing.
+    if week < 10_000.0 {
+        return tip;
+    }
+    let usd = week / 1e6;
+    let money = if usd >= 10.0 { format!("${usd:.0}") } else { usd_s(week) };
+    tip.save_usd = usd;
+    tip.save = format!("saves {} {money} a week", if up_to { "up to" } else { "about" });
+    let scale = if week < day * 7.0 {
+        format!("that is {:.1}% of the day, and the same share of the {} recorded over the last 7 days is {money}", day / day_w * 100.0, usd_s(week_w.max(day_w)))
+    } else {
+        format!("7 days like this one come to {money}. The same share of your last 7 days would be more, so the lower figure is shown")
+    };
+    tip.how = format!("<b>How this is worked out</b><br>{how}<br><b>That day:</b> {}.<br><b>A week:</b> {scale}.<br>An estimate at API list prices, not your plan's bill.", usd_s(day));
+    tip
+}
+
+/// The same thread or session named twice reads "x2".
+fn fold_threads(list: Vec<TipThread>) -> Vec<TipThread> {
+    let mut out: Vec<(TipThread, usize)> = Vec::new();
+    for t in list {
+        match out.iter_mut().find(|(o, _)| *o == t) {
+            Some(e) => e.1 += 1,
+            None => out.push((t, 1)),
+        }
+    }
+    out.into_iter().map(|(t, n)| if n > 1 { TipThread { note: format!(" x{n}"), ..t } } else { t }).collect()
+}
+
 /// Builds the per-day "diet tips" from aggregates already held in memory.
 /// No new storage and no re-reading of transcripts. `sources` is the day's
-/// displayed source list, `apps` the full per-app totals (not truncated), and
-/// `labels` maps a session id to a readable thread or session name.
+/// displayed source list, `apps` the full per-app totals (not truncated),
+/// `labels` maps a session id to a readable thread or session name, and
+/// `week_w` is the weight of the last seven days.
+#[allow(clippy::too_many_arguments)]
 fn compose_tips(
     agg: &DayAgg,
     sources: &[SourceOut],
     apps: &BTreeMap<&'static str, Use>,
-    labels: &HashMap<String, String>,
+    labels: &HashMap<String, TipThread>,
     day_w: f64,
+    week_w: f64,
     is_today: bool,
     // claude-mem note-taker sessions: tiny, many and short-lived, so they
     // must not count as "too many at once" or as marathons.
     is_obs: &dyn Fn(&str) -> bool,
 ) -> Vec<TipOut> {
     let share = |w: f64| if day_w > 0.0 { w / day_w } else { 0.0 };
-    let name = |sid: &str| labels.get(sid).cloned().unwrap_or_else(|| sid.chars().take(8).collect());
+    let name = |sid: &str| labels.get(sid).cloned().unwrap_or_else(|| TipThread { label: sid.chars().take(8).collect(), ..Default::default() });
+    let day_weight = |s: &crate::agg::SessionDay| s.models.values().map(|u| u.w).sum::<f64>();
+    let from_source = |s: &SourceOut, note: String| TipThread { label: s.label.clone(), thread: s.thread.clone(), note };
+    let desc = |a: f64, b: f64| b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal);
+    // Codex has no price here, so a tip about Codex alone names no share.
+    let cost = |w: f64| if w > 0.0 { format!(", {} of the day, about {}", pct_s(share(w)), usd_s(w)) } else { String::new() };
     let mut out: Vec<TipOut> = Vec::new();
 
     // 1. Heavy context: input and cache are resent on every request.
-    let mut heavy: Vec<(f64, f64, String)> = Vec::new();
+    let mut heavy: Vec<(&SourceOut, f64)> = Vec::new();
     for s in sources {
-        if s.total.n == 0 {
+        // The note-taker has its own tip; nobody resumes or splits its sessions.
+        if s.total.n == 0 || s.app == App::Notetaker {
             continue;
         }
         let ctx = s.total.t.input + s.total.t.cache_read + s.total.t.cache_w5m + s.total.t.cache_w1h;
         let avg = ctx as f64 / s.total.n as f64;
         if avg > 300_000.0 {
-            heavy.push((s.total.w, avg, s.label.clone()));
+            heavy.push((s, avg));
         }
     }
-    heavy.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    heavy.sort_by(|a, b| desc(a.0.total.w, b.0.total.w));
     heavy.truncate(3);
     if !heavy.is_empty() {
-        let w: f64 = heavy.iter().map(|h| h.0).sum();
+        let w: f64 = heavy.iter().map(|h| h.0.total.w).sum();
         let avg = heavy.iter().map(|h| h.1).sum::<f64>() / heavy.len() as f64;
-        out.push(TipOut {
+        let save: f64 = heavy.iter().map(|h| long_context_cost(&h.0.models)).sum();
+        out.push(with_saving(TipOut {
             kind: "context",
             label: "Heavy context",
-            text: format!("start fresh when you switch tasks: {} context tokens per request on average, {} of the day, about {}", big_num(avg), pct_s(share(w)), usd_s(w)),
-            who: heavy.iter().map(|h| format!("{}: {} per request", h.2, big_num(h.1))).collect::<Vec<_>>().join(", "),
+            advice: "Start a fresh thread when you switch tasks, and keep each request under 200K context tokens".into(),
+            text: format!("{} context tokens per request on average{}", big_num(avg), cost(w)),
+            threads: heavy.iter().map(|h| from_source(h.0, format!(": {} per request", big_num(h.1)))).collect(),
             w,
             share: share(w),
             usd: w / 1e6,
-            tip: "<b>Start fresh when you switch tasks.</b><br>These sources averaged over 300K input and cache tokens per request. A long context is resent on every call, so a fresh thread or a compaction makes every later request cheaper. The biggest lever here.",
-        });
+            tip: "<b>Start fresh when you switch tasks.</b><br>These sources averaged over 300K input and cache tokens per request. A long context is resent on every call, so a fresh thread or a compaction makes every later request cheaper.",
+            ..Default::default()
+        }, save, day_w, week_w, false, "The cache reads above 200K tokens per request in these threads, at each model's cache-read price. A fresh thread still has to read what it needs once, which is not taken off."));
     }
 
     // 2. Too many at once: sessions with a request in the same 10-minute slot.
     // Buckets exist for today only.
     if is_today {
-        let mut slots: BTreeMap<u16, Vec<String>> = BTreeMap::new();
-        let mut slot_w: HashMap<u16, f64> = HashMap::new();
+        let mut slots: BTreeMap<u16, Vec<(&str, f64)>> = BTreeMap::new();
         for (sid, s) in agg.sessions.iter().filter(|(sid, _)| !is_obs(sid)) {
-            let w: f64 = s.models.values().map(|u| u.w).sum();
-            for slot in s.buckets.keys() {
-                slots.entry(*slot).or_default().push(sid.clone());
-                *slot_w.entry(*slot).or_default() += w;
+            for (slot, b) in &s.buckets {
+                slots.entry(*slot).or_default().push((sid, b.w.iter().sum()));
             }
         }
-        if let Some((&slot, sids)) = slots.iter().max_by(|a, b| a.1.len().cmp(&b.1.len()).then(b.0.cmp(a.0))) {
-            if sids.len() >= 6 {
-                let w = slot_w.get(&slot).copied().unwrap_or(0.0);
+        if let Some((&slot, peak)) = slots.iter().max_by(|a, b| a.1.len().cmp(&b.1.len()).then(b.0.cmp(a.0))) {
+            if peak.len() >= 6 {
+                let mut sids: Vec<(&str, f64)> = peak.iter().map(|(sid, _)| (*sid, day_weight(&agg.sessions[*sid]))).collect();
+                sids.sort_by(|a, b| desc(a.1, b.1).then(a.0.cmp(b.0)));
+                let w: f64 = sids.iter().map(|s| s.1).sum();
                 let min = slot as i64 * 10;
-                out.push(TipOut {
+                // Keep each slot's biggest sessions; the rest is what a cap leaves out.
+                let save: f64 = slots
+                    .values()
+                    .map(|v| {
+                        let mut ws: Vec<f64> = v.iter().map(|x| x.1).collect();
+                        ws.sort_by(|a, b| desc(*a, *b));
+                        ws.iter().skip(SESSION_CAP).sum::<f64>()
+                    })
+                    .sum();
+                let eaten = if w > 0.0 { format!("; together they ate {} of the day, about {}", pct_s(share(w)), usd_s(w)) } else { String::new() };
+                out.push(with_saving(TipOut {
                     kind: "concurrency",
                     label: "Too many at once",
-                    text: format!("{} sessions were active at once at {:02}:{:02}; together they ate {} of the day, about {}", sids.len(), min / 60, min % 60, pct_s(share(w)), usd_s(w)),
-                    who: join_names(&sids.iter().map(|s| name(s)).collect::<Vec<_>>()),
+                    advice: format!("Cap concurrent sessions at {SESSION_CAP}"),
+                    text: format!("{} sessions were active at once at {:02}:{:02}{eaten}", sids.len(), min / 60, min % 60),
+                    threads: fold_threads(sids.iter().map(|s| name(s.0)).collect()),
                     w,
                     share: share(w),
                     usd: w / 1e6,
-                    tip: "<b>Run fewer sessions at once.</b><br>This is the most sessions with a request in the same 10-minute slot today. Parallel sessions each carry their own context, so overlapping them multiplies what gets resent.",
-                });
+                    tip: "<b>Run fewer sessions at once.</b><br>This is the most sessions with a request in the same 10-minute slot today. Each one carries and resends its own context, and the ones left waiting for you can lose their cache.",
+                    ..Default::default()
+                }, save, day_w, week_w, true, "In every 10-minute slot today with more than 4 sessions, what all but the 4 biggest ate. You save it only for work you skip or fold into an open session. The same work run later costs the same."));
             }
         }
     }
 
     // 3. Marathon sessions: eight distinct hours today, or an eight-hour span
     // on older days whose 10-minute buckets have been dropped.
-    let mut marathon: Vec<(f64, String, String)> = Vec::new();
+    let mut marathon: Vec<(f64, &str, i64)> = Vec::new();
     for (sid, s) in agg.sessions.iter().filter(|(sid, _)| !is_obs(sid)) {
-        let w: f64 = s.models.values().map(|u| u.w).sum();
+        let w = day_weight(s);
         if w <= 0.0 {
             continue;
         }
         if is_today {
             let hours: std::collections::BTreeSet<u16> = s.buckets.keys().map(|slot| slot / 6).collect();
             if hours.len() >= 8 {
-                marathon.push((w, name(sid), format!("in {} hours", hours.len())));
+                marathon.push((w, sid, hours.len() as i64));
             }
         } else if s.last > s.first && (s.last - s.first) >= 8 * MS_PER_HOUR {
-            let h = (s.last - s.first) / MS_PER_HOUR;
-            marathon.push((w, name(sid), format!("spanning {h} hours")));
+            marathon.push((w, sid, (s.last - s.first) / MS_PER_HOUR));
         }
     }
     if !marathon.is_empty() {
+        marathon.sort_by(|a, b| desc(a.0, b.0).then(a.1.cmp(b.1)));
         let w: f64 = marathon.iter().map(|m| m.0).sum();
         let pre = if is_today { "in" } else { "spanning" };
-        out.push(TipOut {
+        // A thread the context tip already prices is not priced twice.
+        let priced = |sid: &str| {
+            let key = name(sid).thread.map_or_else(|| format!("s:{sid}"), |th| format!("t:{th}"));
+            heavy.iter().any(|h| h.0.key == key)
+        };
+        let save: f64 = marathon.iter().filter(|m| !priced(m.1)).map(|m| long_context_cost(&agg.sessions[m.1].models)).sum();
+        let why_none = if save > 0.0 {
+            ""
+        } else if marathon.iter().any(|m| priced(m.1)) {
+            ". The saving is counted under Heavy context"
+        } else {
+            ". Cached context averaged under 200K tokens, so no saving is projected"
+        };
+        let one = marathon.len() == 1;
+        out.push(with_saving(TipOut {
             kind: "marathon",
             label: "Marathon sessions",
-            text: format!("{} sessions with requests {} 8 or more hours, {} of the day, about {}", marathon.len(), pre, pct_s(share(w)), usd_s(w)),
-            who: marathon.iter().map(|m| format!("{} {}", m.1, m.2)).collect::<Vec<_>>().join(", "),
+            advice: if one { "Split this long session at each task change".into() } else { "Split these long sessions at each task change".into() },
+            text: format!("{} session{} with requests {pre} 8 or more hours{}{why_none}", marathon.len(), if one { "" } else { "s" }, cost(w)),
+            threads: marathon.iter().map(|m| TipThread { note: format!(" {pre} {} hours", m.2), ..name(m.1) }).collect(),
             w,
             share: share(w),
             usd: w / 1e6,
             tip: "<b>Review sessions active over many hours.</b><br>A session that keeps working across the day resends its growing context each time. Starting a fresh thread at a task change keeps contexts short.",
-        });
+            ..Default::default()
+        }, save, day_w, week_w, false, "The cache reads above 200K tokens per request in these sessions, at each model's cache-read price. Threads already listed under Heavy context are left out."));
     }
 
-    // 4. Opus subagents. `SessionDay.sub` is a total across models, so the
-    // subagent share of each session's weight is applied to its Opus models
-    // to estimate the Opus subagent tokens and their weight.
-    let mut opus_sub_w = 0.0;
-    let mut opus_sub_t = crate::transcript::Tokens::default();
-    let mut opus_who: Vec<String> = Vec::new();
-    for (sid, s) in &agg.sessions {
-        let sw: f64 = s.models.values().map(|u| u.w).sum();
-        if sw <= 0.0 || s.sub.w <= 0.0 {
-            continue;
-        }
-        let frac = (s.sub.w / sw).min(1.0);
-        let mut hit = false;
-        for (m, u) in &s.models {
-            if crate::transcript::family(m) != 0 {
-                continue;
-            }
-            hit = true;
-            opus_sub_w += u.w * frac;
-            let t = &u.t;
-            opus_sub_t.input += (t.input as f64 * frac).round() as u64;
-            opus_sub_t.output += (t.output as f64 * frac).round() as u64;
-            opus_sub_t.cache_read += (t.cache_read as f64 * frac).round() as u64;
-            opus_sub_t.cache_w5m += (t.cache_w5m as f64 * frac).round() as u64;
-            opus_sub_t.cache_w1h += (t.cache_w1h as f64 * frac).round() as u64;
-        }
-        if hit {
-            opus_who.push(name(sid));
-        }
-    }
-    if day_w > 0.0 && opus_sub_w / day_w > 0.05 {
-        let sonnet_w = crate::transcript::weight("claude-sonnet-5-5", &opus_sub_t, false);
-        let save = (opus_sub_w - sonnet_w).max(0.0);
-        out.push(TipOut {
+    // 4. Opus subagents, from the tokens subagent files recorded on Opus.
+    let mut opus: Vec<(&str, &Use)> = agg.sessions.iter().filter(|(_, s)| s.sub_opus.w > 0.0).map(|(sid, s)| (sid.as_str(), &s.sub_opus)).collect();
+    opus.sort_by(|a, b| desc(a.1.w, b.1.w).then(a.0.cmp(b.0)));
+    let opus_w: f64 = opus.iter().map(|o| o.1.w).sum();
+    if share(opus_w) > 0.05 {
+        let sonnet_w: f64 = opus.iter().map(|o| crate::transcript::weight("claude-sonnet-5-5", &o.1.t, false)).sum();
+        out.push(with_saving(TipOut {
             kind: "opus",
             label: "Opus subagents",
-            text: format!("subagents used Opus for {} of the day, about {} less on Sonnet", pct_s(share(opus_sub_w)), usd_s(save)),
-            who: opus_who.join(", "),
-            w: opus_sub_w,
-            share: share(opus_sub_w),
-            usd: opus_sub_w / 1e6,
-            tip: "<b>Check which models your subagents use.</b><br>This is the weight of subagent requests on Opus models, and what the same tokens would have cost at Sonnet list prices. Explore and review agents rarely need Opus.",
-        });
+            advice: "Run these threads' subagents on Sonnet".into(),
+            text: format!("subagents used Opus for {} of the day, about {}", pct_s(share(opus_w)), usd_s(opus_w)),
+            threads: fold_threads(opus.iter().map(|o| name(o.0)).collect()),
+            w: opus_w,
+            share: share(opus_w),
+            usd: opus_w / 1e6,
+            tip: "<b>Check which models your subagents use.</b><br>This is the weight of subagent requests on Opus models. Explore and review agents rarely need Opus.",
+            ..Default::default()
+        }, opus_w - sonnet_w, day_w, week_w, false, "What these subagents' tokens cost on Opus, less the same tokens at Sonnet 5.5 list prices."));
     }
 
     // 5. Spoiled leftovers: cache rebuilt after it had expired.
-    let mut cold: Vec<(f64, u32, u64, String)> = Vec::new();
-    for s in sources {
-        if s.cold.n > 0 && s.cold.w > 0.0 {
-            cold.push((s.cold.w, s.cold.n, s.cold.tok, s.label.clone()));
-        }
-    }
-    cold.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut cold: Vec<&SourceOut> = sources.iter().filter(|s| s.cold.n > 0 && s.cold.w > 0.0 && s.app != App::Notetaker).collect();
+    cold.sort_by(|a, b| desc(a.cold.w, b.cold.w));
     cold.truncate(2);
     if !cold.is_empty() {
-        let w: f64 = cold.iter().map(|c| c.0).sum();
-        let n: u32 = cold.iter().map(|c| c.1).sum();
-        let tok: u64 = cold.iter().map(|c| c.2).sum();
-        out.push(TipOut {
+        let w: f64 = cold.iter().map(|c| c.cold.w).sum();
+        let n: u32 = cold.iter().map(|c| c.cold.n).sum();
+        let tok: u64 = cold.iter().map(|c| c.cold.tok).sum();
+        let save: f64 = cold.iter().map(|c| c.cold.w * (1.0 - warm_share(&c.models))).sum();
+        // Five minutes keeps either kind of cache warm; an hour is only
+        // promised when every one of these restarts used 1-hour cache.
+        let within = if cold.iter().all(|c| c.cold.n_1h >= c.cold.n) { "an hour" } else { "5 minutes" };
+        out.push(with_saving(TipOut {
             kind: "cold",
             label: "Spoiled leftovers",
-            text: format!("{} cold restart{} rebuilt {} tokens, {} of the day, about {}", n, if n == 1 { "" } else { "s" }, big_num(tok as f64), pct_s(share(w)), usd_s(w)),
-            who: cold.iter().map(|c| format!("{}: {} rebuild{}", c.3, c.1, if c.1 == 1 { "" } else { "s" })).collect::<Vec<_>>().join(", "),
+            advice: format!("Resume {} within {within} to keep the cache warm", if cold.len() == 1 { "this thread" } else { "these threads" }),
+            text: format!("{} cold restart{} rebuilt {} tokens{}", n, if n == 1 { "" } else { "s" }, big_num(tok as f64), cost(w)),
+            threads: cold.iter().map(|c| from_source(c, format!(": {} rebuild{}", c.cold.n, if c.cold.n == 1 { "" } else { "s" }))).collect(),
             w,
             share: share(w),
             usd: w / 1e6,
             tip: "<b>Keep the prompt cache warm.</b><br>These requests rebuilt more than 50K tokens of cache after it had expired. Finishing a task before the cache goes cold, or resuming sooner, avoids paying twice.",
-        });
+            ..Default::default()
+        }, save, day_w, week_w, false, "What rebuilding the expired cache cost, less what reading the same tokens from a warm cache would have cost."));
     }
 
     // 6. The note-taker's own share of the day.
     let nw = apps.get("notetaker").map(|u| u.w).unwrap_or(0.0);
-    if day_w > 0.0 && nw / day_w > 0.03 {
-        out.push(TipOut {
+    if share(nw) > 0.03 {
+        out.push(with_saving(TipOut {
             kind: "notetaker",
             label: "Note-taker",
+            advice: "Turn the note-taker off if you do not use its notes".into(),
             text: format!("the claude-mem note-taker used {} of the day, about {}", pct_s(share(nw)), usd_s(nw)),
-            who: "claude-mem note-taker".into(),
+            threads: vec![TipThread { label: "claude-mem note-taker".into(), ..Default::default() }],
             w: nw,
             share: share(nw),
             usd: nw / 1e6,
             tip: "<b>The note-taker counts against your plan too.</b><br>claude-mem's observer sessions run through the same login. Its share is shown here so you can decide whether to trim it.",
-        });
+            ..Default::default()
+        }, nw, day_w, week_w, false, "Everything the note-taker's own sessions used."));
     }
 
-    out.sort_by(|a, b| b.w.partial_cmp(&a.w).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| desc(a.save_usd, b.save_usd).then(desc(a.w, b.w)));
     out.truncate(5);
     out
 }
@@ -1501,14 +1600,14 @@ pub fn compose_days(sh: &Shared, now: i64) -> String {
         }
         // Readable names for the sessions behind a tip: the T3 thread title
         // when the session was matched, otherwise its title, folder or id.
-        let mut labels: HashMap<String, String> = HashMap::new();
+        let mut labels: HashMap<String, TipThread> = HashMap::new();
         for sid in agg.sessions.keys() {
             let info = sh.tx.sessions.get(sid);
             let label = match smap.get(sid) {
                 Some(th) => threads.get(th).map(|m| m.title.clone()).unwrap_or_else(|| session_label(sid, info)),
                 None => session_label(sid, info),
             };
-            labels.insert(sid.clone(), label);
+            labels.insert(sid.clone(), TipThread { label, thread: smap.get(sid).cloned(), note: String::new() });
         }
 
         let mut sources: Vec<SourceOut> = src.into_values().collect();
@@ -1622,7 +1721,7 @@ pub fn compose_days(sh: &Shared, now: i64) -> String {
         }
 
         let is_obs = |sid: &str| sh.tx.sessions.get(sid).is_some_and(|i| i.obs);
-        let tips = compose_tips(agg, &sources, &apps, &labels, total.w, back == 0, &is_obs);
+        let tips = compose_tips(agg, &sources, &apps, &labels, total.w, sh.tx.week.info.total_w, back == 0, &is_obs);
         days.push(DayOut {
             day: day_label(day),
             start,
@@ -2093,6 +2192,8 @@ mod tests {
     // ---------------------------------------------------------------- tips
     use crate::agg::{Bucket, SessionDay};
 
+    const OPUS: &str = "claude-opus-5-5";
+
     fn tip_source(label: &str, ctx: u64, n: u64, w: f64, cold: (u32, u64, f64)) -> SourceOut {
         SourceOut {
             key: label.into(),
@@ -2103,11 +2204,58 @@ mod tests {
             project: None,
             total: Use { t: Tokens { input: ctx, ..Default::default() }, n, w },
             sub: Use::default(),
-            cold: ColdUse { n: cold.0, tok: cold.1, w: cold.2 },
+            cold: ColdUse { n: cold.0, tok: cold.1, w: cold.2, n_1h: 0 },
             models: BTreeMap::new(),
             first: 0,
             last: 0,
             sessions: 1,
+        }
+    }
+
+    /// Opus usage of `n` requests, each reading `ctx` cached tokens.
+    fn opus_reads(n: u64, ctx: u64) -> Use {
+        let t = Tokens { cache_read: n * ctx, ..Default::default() };
+        Use { t, n, w: crate::transcript::weight(OPUS, &t, false) }
+    }
+
+    /// Tips for a day whose week weighs the same as the day.
+    fn tips_of(agg: &DayAgg, sources: &[SourceOut], day_w: f64, is_today: bool) -> Vec<TipOut> {
+        compose_tips(agg, sources, &BTreeMap::new(), &HashMap::new(), day_w, day_w, is_today, &|_| false)
+    }
+
+    fn tip<'a>(tips: &'a [TipOut], kind: &str) -> &'a TipOut {
+        tips.iter().find(|t| t.kind == kind).unwrap_or_else(|| panic!("no {kind} tip in {tips:?}"))
+    }
+
+    fn who(t: &TipOut) -> String {
+        t.threads.iter().map(|x| format!("{}{}", x.label, x.note)).collect::<Vec<_>>().join(", ")
+    }
+
+    #[test]
+    fn a_week_is_the_same_share_of_seven_days_and_never_over_seven_times_the_day() {
+        // A tenth of a normal day is a tenth of the week.
+        assert!((per_week(10.0, 100.0, 600.0) - 60.0).abs() < 1e-9);
+        // One early request that is most of a young day cannot claim the week.
+        assert!((per_week(0.9, 1.0, 600.0) - 6.3).abs() < 1e-9);
+        // The week is never taken as smaller than the day itself.
+        assert!((per_week(10.0, 100.0, 0.0) - 10.0).abs() < 1e-9);
+        assert_eq!(per_week(10.0, 0.0, 600.0), 0.0);
+        assert_eq!(per_week(-1.0, 100.0, 600.0), 0.0);
+    }
+
+    #[test]
+    fn a_saving_says_how_it_was_worked_out_and_skips_under_a_cent() {
+        let day = 2_000_000.0;
+        let t = with_saving(TipOut::default(), day, 20_000_000.0, 100_000_000.0, false, "Because.");
+        assert_eq!(t.save, "saves about $10 a week");
+        assert!((t.save_usd - 10.0).abs() < 1e-9);
+        assert_eq!(t.how, "<b>How this is worked out</b><br>Because.<br><b>That day:</b> $2.00.<br><b>A week:</b> that is 10.0% of the day, and the same share of the $100.00 recorded over the last 7 days is $10.<br>An estimate at API list prices, not your plan's bill.");
+        let t = with_saving(TipOut::default(), 100_000.0, 200_000.0, 100_000_000.0, true, "Because.");
+        assert_eq!(t.save, "saves up to $0.70 a week");
+        assert!(t.how.contains("7 days like this one come to $0.70"), "{}", t.how);
+        for day in [0.0, -5.0, 1_000.0] {
+            let t = with_saving(TipOut::default(), day, 1_000_000.0, 1_000_000.0, false, "Because.");
+            assert_eq!(t, TipOut::default());
         }
     }
 
@@ -2120,14 +2268,42 @@ mod tests {
             tip_source("D", 350_000 * 10, 10, 200.0, (0, 0, 0.0)),
             tip_source("E", 100_000 * 10, 10, 900.0, (0, 0, 0.0)),
         ];
-        let tips = compose_tips(&DayAgg::default(), &sources, &BTreeMap::new(), &HashMap::new(), 1000.0, true, &|_| false);
+        let tips = tips_of(&DayAgg::default(), &sources, 1000.0, true);
         assert_eq!(tips.len(), 1);
         assert_eq!(tips[0].kind, "context");
-        assert!(tips[0].who.contains("A") && tips[0].who.contains("B") && tips[0].who.contains("C"));
-        assert!(!tips[0].who.contains("D") && !tips[0].who.contains("E"));
+        assert_eq!(who(&tips[0]), "A: 700K per request, B: 500K per request, C: 400K per request");
         assert!((tips[0].w - 1200.0).abs() < 1e-9);
         assert!(tips[0].text.contains("533K") && tips[0].text.contains("$"), "{}", tips[0].text);
-        assert!(tips[0].who.contains("700K per request"), "{}", tips[0].who);
+    }
+
+    #[test]
+    fn context_saving_is_the_cache_reads_above_200k_per_request() {
+        // 10 Opus requests of 500K: 3M tokens above the line at $0.20 a million.
+        let u = opus_reads(10, 500_000);
+        assert!((long_context_cost(&[(OPUS.to_string(), u.clone())].into()) - 600_000.0).abs() < 1e-6);
+        // Under the line nothing is saved, and Codex has no price to save.
+        assert_eq!(long_context_cost(&[(OPUS.to_string(), opus_reads(10, 200_000))].into()), 0.0);
+        assert_eq!(long_context_cost(&[("gpt-5".to_string(), Use { w: 0.0, ..u.clone() })].into()), 0.0);
+        // Only what was read from cache is priced as a cache read.
+        let t = Tokens { input: 4_000_000, cache_read: 1_000_000, ..Default::default() };
+        assert!((long_context_cost(&[(OPUS.to_string(), Use { t, n: 10, w: 1.0 })].into()) - 200_000.0).abs() < 1e-6);
+
+        let mut s = tip_source("A", 0, 0, 0.0, (0, 0, 0.0));
+        s.thread = Some("t1".into());
+        s.total = u.clone();
+        s.models.insert(OPUS.into(), u.clone());
+        let tips = compose_tips(&DayAgg::default(), &[s], &BTreeMap::new(), &HashMap::new(), u.w * 2.0, u.w * 6.0, true, &|_| false);
+        // $0.60 of a $2 day, over a $6 week.
+        assert_eq!(tips[0].save, "saves about $1.80 a week");
+        assert_eq!(tips[0].threads[0].thread.as_deref(), Some("t1"));
+        assert!(tips[0].how.contains("$0.60") && tips[0].how.contains("30.0% of the day"), "{}", tips[0].how);
+    }
+
+    #[test]
+    fn codex_only_context_names_no_price() {
+        let tips = tips_of(&DayAgg::default(), &[tip_source("Codex", 400_000, 1, 0.0, (0, 0, 0.0))], 0.0, true);
+        assert_eq!(tips[0].text, "400K context tokens per request on average");
+        assert_eq!((tips[0].save.as_str(), tips[0].how.as_str()), ("", ""));
     }
 
     #[test]
@@ -2138,19 +2314,50 @@ mod tests {
             s.buckets.insert(3, Bucket { w: [1.0, 0.0, 0.0, 0.0], out: 0 });
             d.sessions.insert(format!("s{i}"), s);
         }
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), 100.0, true, &|_| false);
-        assert!(tips.iter().all(|t| t.kind != "concurrency"));
+        assert!(tips_of(&d, &[], 100.0, true).iter().all(|t| t.kind != "concurrency"));
         let mut s6 = SessionDay::default();
         s6.buckets.insert(3, Bucket::default());
         d.sessions.insert("s5".into(), s6);
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), 100.0, true, &|_| false);
-        let t = tips.iter().find(|t| t.kind == "concurrency").expect("six sessions in one slot");
+        let tips = tips_of(&d, &[], 100.0, true);
+        let t = tip(&tips, "concurrency");
         assert!(t.text.contains("6 sessions") && t.text.contains("00:30"), "{}", t.text);
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), 100.0, false, &|_| false);
-        assert!(tips.iter().all(|t| t.kind != "concurrency"));
+        assert!(tips_of(&d, &[], 100.0, false).iter().all(|t| t.kind != "concurrency"));
         // Note-taker sessions do not count toward the six.
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), 100.0, true, &|sid| sid == "s5");
+        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), 100.0, 100.0, true, &|sid| sid == "s5");
         assert!(tips.iter().all(|t| t.kind != "concurrency"));
+    }
+
+    #[test]
+    fn concurrency_saving_is_what_ran_beside_the_four_biggest() {
+        let mut d = DayAgg::default();
+        // Slot 3 has six sessions eating $1 to $6; slot 9 has five eating $1
+        // each; slot 12 has four, which the cap leaves alone.
+        for i in 0..6u32 {
+            let mut s = SessionDay::default();
+            let eat = |usd: f64| Bucket { w: [usd * 1e6, 0.0, 0.0, 0.0], out: 0 };
+            s.buckets.insert(3, eat(f64::from(i + 1)));
+            if i < 5 {
+                s.buckets.insert(9, eat(1.0));
+            }
+            if i < 4 {
+                s.buckets.insert(12, eat(50.0));
+            }
+            let w = s.buckets.values().map(|b| b.w[0]).sum();
+            s.models.insert(OPUS.into(), Use { w, n: 3, ..Default::default() });
+            d.sessions.insert(format!("s{i}"), s);
+        }
+        let labels: HashMap<String, TipThread> = (0..6)
+            .map(|i| (format!("s{i}"), TipThread { label: if i < 2 { "Twin".into() } else { format!("T{i}") }, thread: Some(format!("t{}", i.max(1))), note: String::new() }))
+            .collect();
+        let tips = compose_tips(&d, &[], &BTreeMap::new(), &labels, 226e6, 226e6, true, &|_| false);
+        let t = tip(&tips, "concurrency");
+        assert_eq!(t.advice, "Cap concurrent sessions at 4");
+        // $1 and $2 from slot 3, $1 from slot 9.
+        assert_eq!(t.save, "saves up to $4.00 a week");
+        assert!(t.how.contains("The same work run later costs the same"), "{}", t.how);
+        // Biggest first, and two sessions of one thread are one name.
+        assert_eq!(who(t), "T3, T2, Twin x2, T4, T5");
+        assert_eq!(t.threads[2].thread.as_deref(), Some("t1"));
     }
 
     #[test]
@@ -2160,20 +2367,37 @@ mod tests {
         for slot in [0u16, 6, 12, 18, 24, 30, 36, 42] {
             s.buckets.insert(slot, Bucket::default());
         }
-        s.models.insert("claude-opus-5-5".into(), Use { w: 50.0, ..Default::default() });
+        s.models.insert(OPUS.into(), Use { w: 50.0, ..Default::default() });
         d.sessions.insert("s1".into(), s);
-        let labels: HashMap<String, String> = [("s1".to_string(), "Alpha".to_string())].into();
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &labels, 100.0, true, &|_| false);
-        let m = tips.iter().find(|t| t.kind == "marathon").unwrap();
-        assert!(m.who.contains("Alpha") && m.who.contains("in 8 hours"), "{}", m.who);
+        let labels: HashMap<String, TipThread> = [("s1".to_string(), TipThread { label: "Alpha".into(), thread: Some("t1".into()), note: String::new() })].into();
+        let run = |d: &DayAgg, sources: &[SourceOut], today| compose_tips(d, sources, &BTreeMap::new(), &labels, 4e6, 4e6, today, &|_| false);
+        let tips = run(&d, &[], true);
+        let m = tip(&tips, "marathon");
+        assert_eq!(who(m), "Alpha in 8 hours");
+        assert_eq!(m.threads[0].thread.as_deref(), Some("t1"));
+        assert!(m.text.starts_with("1 session with") && m.text.ends_with("no saving is projected"), "{}", m.text);
+        assert_eq!(m.save, "");
         for sd in d.sessions.values_mut() {
             sd.buckets.clear();
             sd.first = 1_000_000;
             sd.last = 1_000_000 + 9 * MS_PER_HOUR;
+            sd.models.insert(OPUS.into(), opus_reads(10, 500_000));
         }
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &labels, 100.0, false, &|_| false);
-        let m = tips.iter().find(|t| t.kind == "marathon").unwrap();
-        assert!(m.who.contains("spanning 9 hours"), "{}", m.who);
+        let tips = run(&d, &[], false);
+        let m = tip(&tips, "marathon");
+        assert_eq!(who(m), "Alpha spanning 9 hours");
+        assert_eq!(m.save, "saves about $0.60 a week");
+
+        // The same thread under Heavy context is priced there, not twice.
+        let mut s = tip_source("Alpha", 0, 0, 0.0, (0, 0, 0.0));
+        s.key = "t:t1".into();
+        s.total = opus_reads(10, 500_000);
+        s.models.insert(OPUS.into(), s.total.clone());
+        let tips = run(&d, &[s], false);
+        assert_eq!(tip(&tips, "context").save, "saves about $0.60 a week");
+        let m = tip(&tips, "marathon");
+        assert_eq!(m.save, "");
+        assert!(m.text.ends_with("The saving is counted under Heavy context"), "{}", m.text);
     }
 
     #[test]
@@ -2182,66 +2406,93 @@ mod tests {
         let mut s = SessionDay::default();
         let mut u = Use::default();
         u.t.input = 1_000_000;
-        u.w = crate::transcript::weight("claude-opus-5-5", &u.t, false);
-        s.models.insert("claude-opus-5-5".into(), u.clone());
+        u.w = crate::transcript::weight(OPUS, &u.t, false);
+        s.models.insert(OPUS.into(), u.clone());
         s.sub = u.clone();
         d.sessions.insert("s1".into(), s);
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), u.w * 100.0, true, &|_| false);
-        assert!(tips.iter().all(|t| t.kind != "opus"));
-        let tips = compose_tips(&d, &[], &BTreeMap::new(), &HashMap::new(), u.w * 10.0, true, &|_| false);
-        let t = tips.iter().find(|t| t.kind == "opus").unwrap();
-        assert!(t.text.contains("less on Sonnet") && t.usd > 0.0, "{}", t.text);
+        // An Opus lead with helpers on another model has nothing to move.
+        assert!(tips_of(&d, &[], u.w * 10.0, true).iter().all(|t| t.kind != "opus"));
+        d.sessions.get_mut("s1").unwrap().sub_opus = u.clone();
+        assert!(tips_of(&d, &[], u.w * 100.0, true).iter().all(|t| t.kind != "opus"));
+        let tips = tips_of(&d, &[], u.w * 10.0, true);
+        let t = tip(&tips, "opus");
+        // $4 of Opus input would be $2 on Sonnet.
+        assert!((t.usd - 4.0).abs() < 1e-9);
+        assert_eq!(t.save, "saves about $2.00 a week");
+        assert!(t.advice.contains("on Sonnet") && t.how.contains("Sonnet 5.5 list prices"), "{t:?}");
+    }
+
+    #[test]
+    fn cold_saving_leaves_out_the_warm_read_and_names_the_cache_time() {
+        // 1M tokens rebuilt on Opus: $5 to write, $0.20 to read warm.
+        let mut a = tip_source("Cold A", 10_000, 1, 9e6, (3, 1_000_000, 5e6));
+        a.models.insert(OPUS.into(), Use { w: 9e6, n: 1, ..Default::default() });
+        let tips = tips_of(&DayAgg::default(), std::slice::from_ref(&a), 9e6, true);
+        let t = tip(&tips, "cold");
+        assert_eq!(t.advice, "Resume this thread within 5 minutes to keep the cache warm");
+        assert_eq!(t.save, "saves about $4.80 a week");
+        let mut b = tip_source("Cold B", 10_000, 1, 1e6, (1, 60_000, 1e5));
+        b.cold.n_1h = 1;
+        let both = [a, b];
+        let tips = tips_of(&DayAgg::default(), &both, 10e6, true);
+        assert_eq!(tip(&tips, "cold").advice, "Resume these threads within 5 minutes to keep the cache warm");
+        let hour = tips_of(&DayAgg::default(), &both[1..], 10e6, true);
+        assert_eq!(tip(&hour, "cold").advice, "Resume this thread within an hour to keep the cache warm");
     }
 
     #[test]
     fn tips_notetaker_and_cold_have_thresholds() {
-        let apps: BTreeMap<&'static str, Use> = [("notetaker", Use { w: 40.0, ..Default::default() })].into();
+        let apps = |w| -> BTreeMap<&'static str, Use> { [("notetaker", Use { w, ..Default::default() })].into() };
         let sources = vec![
             tip_source("Cold A", 10_000, 1, 100.0, (3, 150_000, 10.0)),
             tip_source("Cold B", 10_000, 1, 90.0, (1, 60_000, 5.0)),
         ];
-        let tips = compose_tips(&DayAgg::default(), &sources, &apps, &HashMap::new(), 1000.0, true, &|_| false);
-        let cold = tips.iter().find(|t| t.kind == "cold").unwrap();
-        assert!(cold.who.contains("Cold A") && cold.who.contains("Cold B"));
+        let tips = compose_tips(&DayAgg::default(), &sources, &apps(40e6), &HashMap::new(), 1000e6, 7000e6, true, &|_| false);
+        let cold = tip(&tips, "cold");
+        assert_eq!(who(cold), "Cold A: 3 rebuilds, Cold B: 1 rebuild");
         assert!(cold.text.contains("4 cold restarts"), "{}", cold.text);
-        assert!(tips.iter().any(|t| t.kind == "notetaker"));
-        let apps2: BTreeMap<&'static str, Use> = [("notetaker", Use { w: 20.0, ..Default::default() })].into();
-        let tips = compose_tips(&DayAgg::default(), &[], &apps2, &HashMap::new(), 1000.0, true, &|_| false);
+        assert_eq!(tip(&tips, "notetaker").save, "saves about $280 a week");
+        // The note-taker's own long or cold sessions are not yours to resume.
+        let mut own = tip_source("claude-mem note-taker", 400_000, 1, 40e6, (2, 150_000, 10e6));
+        own.app = App::Notetaker;
+        let tips = compose_tips(&DayAgg::default(), &[own], &apps(40e6), &HashMap::new(), 1000e6, 7000e6, true, &|_| false);
+        assert_eq!(tips.iter().map(|t| t.kind).collect::<Vec<_>>(), ["notetaker"]);
+        let tips = compose_tips(&DayAgg::default(), &[], &apps(20e6), &HashMap::new(), 1000e6, 7000e6, true, &|_| false);
         assert!(tips.iter().all(|t| t.kind != "notetaker"));
     }
 
     #[test]
-    fn tips_are_capped_at_five_and_ordered_by_cost() {
+    fn tips_are_capped_at_five_and_ordered_by_saving() {
         let mut d = DayAgg::default();
         for i in 0..6 {
             let mut s = SessionDay::default();
-            s.buckets.insert(3, Bucket { w: [10.0, 0.0, 0.0, 0.0], out: 0 });
+            s.buckets.insert(3, Bucket { w: [2e6, 0.0, 0.0, 0.0], out: 0 });
             if i == 0 {
                 for slot in [0u16, 6, 12, 18, 24, 30, 36, 42] {
                     s.buckets.insert(slot, Bucket::default());
                 }
                 let mut u = Use::default();
-                u.t.input = 500_000;
-                u.w = 60.0;
-                s.models.insert("claude-opus-5-5".into(), u.clone());
-                s.sub = u;
+                u.t.input = 15_000_000;
+                u.w = 60e6;
+                u.n = 100;
+                s.models.insert(OPUS.into(), u.clone());
+                s.sub = u.clone();
+                s.sub_opus = u;
             }
             d.sessions.insert(format!("s{i}"), s);
         }
-        let sources = vec![
-            tip_source("Heavy A", 400_000, 1, 300.0, (2, 100_000, 20.0)),
-            tip_source("Heavy B", 350_000, 1, 200.0, (0, 0, 0.0)),
-        ];
-        let apps: BTreeMap<&'static str, Use> = [("notetaker", Use { w: 40.0, ..Default::default() })].into();
-        let tips = compose_tips(&d, &sources, &apps, &HashMap::new(), 1000.0, true, &|_| false);
-        assert_eq!(tips.len(), 5, "{:?}", tips.iter().map(|t| t.kind).collect::<Vec<_>>());
-        assert_eq!(tips[0].kind, "context");
-        assert!(tips.iter().all(|t| t.kind != "cold"));
-        for w in tips.windows(2) {
-            assert!(w[0].w >= w[1].w);
+        let mut heavy = tip_source("Heavy A", 0, 0, 0.0, (2, 100_000, 20.0));
+        heavy.total = opus_reads(100, 600_000);
+        heavy.models.insert(OPUS.into(), heavy.total.clone());
+        let apps: BTreeMap<&'static str, Use> = [("notetaker", Use { w: 40e6, ..Default::default() })].into();
+        let tips = compose_tips(&d, &[heavy], &apps, &HashMap::new(), 1000e6, 1000e6, true, &|_| false);
+        // Marathon claims no saving and cold is under a cent, so weight decides.
+        assert_eq!(tips.iter().map(|t| t.kind).collect::<Vec<_>>(), ["notetaker", "opus", "context", "concurrency", "marathon"]);
+        for t in &tips {
+            assert_eq!(t.save.is_empty(), t.how.is_empty(), "{t:?}");
+            assert!(!t.advice.is_empty() && !t.threads.is_empty(), "{t:?}");
         }
-        let none = compose_tips(&DayAgg::default(), &[], &BTreeMap::new(), &HashMap::new(), 1000.0, true, &|_| false);
-        assert!(none.is_empty());
+        assert!(tips_of(&DayAgg::default(), &[], 1000.0, true).is_empty());
     }
 
     #[test]

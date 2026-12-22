@@ -34,7 +34,7 @@ Records are bucketed three ways:
 - Hourly cells for each of the last seven days.
 - Daily totals for days 8 to 31, moved to `.state/history.json` as they age out.
 
-A "cold leftover" is a request that rebuilt more than 50K tokens of cache after a gap of over five minutes (or 60 minutes for 1-hour caching). Diet tips in `src/payload.rs` are derived from the same aggregates: heavy contexts, peak concurrency, long sessions, Opus subagents, cold cache and the note-taker's share. No message text feeds these calculations.
+A "cold leftover" is a request that rebuilt more than 50K tokens of cache after a gap of over five minutes (or 60 minutes for 1-hour caching). Diet tips in `src/payload.rs` are derived from the same aggregates: heavy contexts, peak concurrency, long sessions, Opus subagents, cold cache and the note-taker's share. Each carries advice, the threads behind it and, where one can be worked out, a projected weekly saving with its explanation: the day's saving as a share of the last seven days, capped at seven times the day. `compose_tips` holds the rules, its tests pin each figure on synthetic data, and `tools/make-demo.py` repeats them for the demo. No message text feeds these calculations.
 
 ## Payloads
 
