@@ -65,7 +65,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 
 ### Saving tokens
 
-- Diet tips for today and yesterday: heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip names the threads behind it, and a T3 thread's name opens its day. No message content is read.
+- Cost advice for today and the two days before: heavy contexts, too many sessions at once, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip says what to do, projects what it saves a week and explains the figure in a tooltip. It names the threads behind it, and a T3 thread's name opens its day. No message content is read.
 
 ### Alerts
 
