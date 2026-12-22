@@ -1387,6 +1387,23 @@ async function run(cdp, outputDir) {
     assert.equal(await count(`${agentRows}[aria-selected="true"]`), 0);
   });
 
+  await check('The agent shown on landing gains its T3 link when the environment arrives', async () => {
+    const live = { ...state.live, health: { ...state.live.health, t3_environment: null } };
+    snapshotFixture = { lineage: encode(demo), state: encode({ ...state, live }) };
+    try {
+      await size(...sizes[0]);
+      await load('real', 'agents');
+      await agentsReady('real');
+      const link = '#agentDetail a[href^="t3code://"]';
+      await waitVisible('#agentSelectedTitle');
+      assert.ok(!(await visible(link)), 'No link without an environment');
+      await evaluate(`onLive({ ...S.live, health: { ...S.live.health, t3_environment: 'check-control-room-environment' } })`);
+      await waitVisible(link);
+    } finally {
+      snapshotFixture = undefined;
+    }
+  });
+
   await check('Opening an agent keeps the chosen tab and offers the other one', async () => {
     const failed = demo.tree.kids.find((node) => node.status === 'failed');
     const helperHref = '#/agents?' + new URLSearchParams({ family: demo.root_id, agent: failed.id });
@@ -1404,6 +1421,12 @@ async function run(cdp, outputDir) {
     await click('#agentTabNote button', async () => (await attr(viewButton('history'), 'aria-pressed')) === 'true' &&
       (await attr(`${agentRows}[aria-selected="true"]`, 'data-agent-row')) === failed.id, 'History shows the errored agent on request');
     assert.ok(!(await visible('#agentTabNote')), 'The note goes once the agent is listed');
+    // Without a chosen tab, a live update must not flip it under an opened agent.
+    await load('demo', `agents?${new URLSearchParams({ family: demo.root_id, agent: demo.tree.id })}`);
+    await agentsReady('demo');
+    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true');
+    await evaluate('Object.assign(ROOM.family.totals, { live: 0, waiting: 0 }); syncAgents()');
+    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true', 'A live update keeps the tab');
   });
 
   await check('Board filter takes / and matches title, project and lead', async () => {

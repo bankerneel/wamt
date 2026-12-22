@@ -3126,7 +3126,7 @@ function onLive(L) {
   if (!ROOM.summary || L.now >= ROOM.nextExpiry || environmentChanged) drawShell();
   if (environmentChanged && ROOM.route?.name === "prs" && ROOM.prs) drawPullRequests();
   if (environmentChanged && ROOM.route?.name === "agents" && ROOM.family) {
-    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    const node = ROOM.nodes.get(ROOM.shown)?.node;
     if (node) drawAgentDetail(node, true);
   }
   const minute = Math.floor(L.now / 60000);
@@ -3374,7 +3374,7 @@ function changeRoute() {
     if (spendChanged) $("spendBody").scrollTop = 0;
   }
   if (route.name === "agents") {
-    if (previous?.name !== "agents" || route.family !== previous.family) ROOM.autoAgent = null;
+    if (previous?.name !== "agents" || route.family !== previous.family) ROOM.autoAgent = ROOM.viewFamily = null;
     if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
       ROOM.viewChosen = false;
       ROOM.foldedOpen.clear();
@@ -3841,8 +3841,9 @@ function rebuildAgentItems(query) {
 }
 // Agents state kept beside the shared ROOM shell. autoAgent is the agent shown on a
 // desktop landing without one in the URL; shown is the agent in the detail pane;
-// tabNote names an opened agent that sits in the other tab.
-Object.assign(ROOM, { autoAgent: null, shown: null, tabNote: null });
+// tabNote names an opened agent that sits in the other tab; viewFamily is the family
+// the tab was last picked for, so live updates never flip it under an opened agent.
+Object.assign(ROOM, { autoAgent: null, shown: null, tabNote: null, viewFamily: null });
 function landingAgent() {
   const kept = ROOM.nodes.get(ROOM.autoAgent)?.node;
   if (kept) return kept;
@@ -3859,7 +3860,10 @@ function syncAgents(reveal = false) {
   const ready = data && (!ROOM.route.family || ROOM.route.family === data.root_id);
   const picked = ready && ROOM.nodes.get(ROOM.route.agent)?.node;
   // Opening an agent never switches the tab under the user; a note offers the other tab instead.
-  if (ready && !ROOM.viewChosen) ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+  if (ready && !ROOM.viewChosen && (!picked || ROOM.viewFamily !== data.root_id)) {
+    ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+    ROOM.viewFamily = data.root_id;
+  }
   if (picked && reveal && ROOM.view === "history") {
     for (const parent of ancestorsOf(picked)) ROOM.foldedOpen.add(parent.id);
   }
