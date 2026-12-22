@@ -1502,10 +1502,17 @@ async function run(cdp, outputDir) {
       const next = `#${tabs} button[aria-selected="false"]`;
       await findSpendControl(next, spend);
       const day = await attr(next, 'data-i');
+      // Every demo day shares one timeline file, so When can end up with the same
+      // markup. A mark on the old content shows that it was replaced.
+      const shown = `#${panel} > :first-child`;
+      const reading = async () => /^Reading that day/.test((await text(shown)) || '');
+      await until(async () => (await count(shown)) && !(await reading()), `${panel} content before the click`);
       const before = await html(`#${panel}`);
+      await dom((sel) => { q(sel).setAttribute('data-check-old', ''); }, shown);
       const target = `#${tabs} button[data-i="${day}"]`;
       await click(target, async () => (await attr(target, 'aria-selected')) === 'true' &&
-        (await html(`#${panel}`)) !== before, `${panel} day content changes`);
+        !(await count(`#${panel} [data-check-old]`)) && !(await reading()) &&
+        (panel === 'when' && demoRun || (await html(`#${panel}`)) !== before), `${panel} day content changes`);
       if (panel === 'ledger') {
         assert.equal(await dom((selector) => {
           const tab = q(selector);
@@ -1863,6 +1870,13 @@ async function run(cdp, outputDir) {
           for (const app of ['Claude Code', 'Codex']) if (!faults[app]) assert.ok(!banner.includes(`read ${app} usage`), `${what} names only the folder at fault: ${banner}`);
           assert.equal(banner.includes("Can't read T3's database"), !!state.t3, banner);
           assert.ok(!/token figures still update/i.test(banner), `${what} promises no token figures: ${banner}`);
+          const box = await dom(() => {
+            const el = q('#banner'), { height } = el.getBoundingClientRect();
+            return { height, clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+              overlaps: q('.now-grid').getBoundingClientRect().top < el.getBoundingClientRect().bottom };
+          });
+          assert.ok(!box.clipped && !box.overlaps, `${what}: the banner shows all of its text above the panels`);
+          assert.ok(box.height <= viewport[1] / 3, `${what}: the banner takes ${Math.round(box.height)}px`);
           await fits(what);
         }
         const problems = (await accessibilityProblems()).filter((problem) => /banner|contrast/.test(problem));
@@ -1883,6 +1897,8 @@ async function run(cdp, outputDir) {
           const what = `${hash} with ${JSON.stringify(state)} at ${viewport.join('x')}`;
           assert.equal(await count('#foot .foot-fault'), Object.keys(faults).length, what);
           for (const [app, why] of Object.entries(faults)) assert.ok((await text('#foot')).includes(`New ${app} usage is not counted: ${why}.`), what);
+          const foot = await dom(() => q('#foot').getBoundingClientRect().height);
+          assert.ok(foot <= viewport[1] / 8, `${what}: the line takes ${Math.round(foot)}px`);
           assert.ok(await dom(() => all('#foot .foot-fault').every((el) => el.getBoundingClientRect().bottom <= innerHeight)), `${what} stays in sight`);
           await fits(what);
         }
