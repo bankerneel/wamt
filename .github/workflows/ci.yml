@@ -75,8 +75,9 @@ jobs:
           kill "$pid" 2>/dev/null || true
           timeout 10 tail --pid="$pid" -f /dev/null
           echo "WAMT $pid stopped"
+      # Demo data only, so the screenshots are safe to keep on every run.
       - name: Upload the report and screenshots
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ui-acceptance-report

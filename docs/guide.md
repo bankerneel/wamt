@@ -128,6 +128,8 @@ Today sits at the bottom of Now. It totals tokens today by the provider on each 
 
 If T3 data cannot be read, a banner near the top says why. Token figures from transcripts still update.
 
+The same banner says when the Claude Code or Codex folder is missing or is not a folder, so a wrong path does not look like a quiet day. The line under every Spend tab says it too.
+
 ### Agents
 
 Agents answers who is in a family, what each agent is doing, and what it used.
@@ -409,6 +411,14 @@ Token figures from Claude Code and Codex transcripts still update in that case. 
 Check that T3 Code is installed, if you want those views. Check the T3 database path setting if your setup is unusual. See [Configuration](configuration.md).
 
 If a T3 update changed the database layout, WAMT needs a code update for its T3 queries. Check the log lines. On a Mac source build, run `scripts/wamt logs`.
+
+### Claude Code or Codex usage is not counted
+
+The banner on Now and the line under every Spend tab name the folder WAMT cannot read, and why: it is missing, the path is not a folder, or it cannot be opened. The page never shows the path. The log does.
+
+If you set `WAMT_CLAUDE_ROOT` or `WAMT_CODEX_ROOT`, check the path. If you did not, the folder appears after you first use that tool. WAMT looks again every minute, so the message clears without a restart.
+
+If you do not use that tool, nothing is wrong and the rest of the page is complete.
 
 ### Page does not open, or port in use
 

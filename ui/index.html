@@ -120,6 +120,8 @@ h3, .handhead { font-family: "Caveat", cursive; font-weight: 700; font-size: 22p
 
 .banner { background: var(--need); color: var(--on-need); border: 2px solid var(--border); border-radius: 2px; padding: 11px 16px; font-weight: 700; box-shadow: 5px 5px 0 var(--shadow); }
 .banner[hidden] { display: none; }
+.banner p { margin: 0; }
+.banner p + p { margin-top: 6px; }
 
 /* Lamps */
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1.5px solid var(--border); flex: none; display: inline-block; }
@@ -841,6 +843,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .spend-foot { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: -3px 0 -6px; padding: 6px 2px 0; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-soft); }
 .spend-foot span { white-space: normal; }
 .spend-foot b { color: var(--ink); font-weight: 800; }
+.spend-foot .foot-fault, .spend-foot .foot-fault b { color: var(--need); }
 /* Live: who is eating outside T3, and the stacked numbers line at narrow widths. */
 .live-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -2px 0 10px; font-size: 12px; color: var(--ink-soft); }
 .outchip { font: inherit; font-size: 12px; font-weight: 750; color: var(--chip-ink); background: var(--c1); border: 1.5px solid var(--border); border-radius: 2px; min-height: 24px; padding: 2px 8px 1px; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
@@ -1515,17 +1518,38 @@ document.addEventListener("pointerleave", () => tip.classList.remove("show"));
 function renderHeader() {
   const L = S.live; if (!L) return;
   const h = L.health;
-  const banner = $("banner");
+  const faults = folderFaults(h);
+  const notes = [];
+  // T3's notes promise token figures only from the folders that can be read.
+  const counted = SOURCE_FOLDERS.find(({ key }) => !faults.some((f) => f.key === key));
+  const still = !faults.length ? "token figures still update" : counted ? counted.app + " token figures still update" : "";
   if (h.problems && h.problems.length) {
-    banner.hidden = false;
-    banner.textContent = "T3's database layout changed, so live thread data is paused: " + h.problems.join("; ") + ". Token figures still update.";
+    notes.push("T3's database layout changed, so live thread data is paused: " + h.problems.join("; ") + "." + (still ? ` ${still[0].toUpperCase()}${still.slice(1)}.` : ""));
   } else if (h.t3 === "down") {
-    banner.hidden = false;
-    banner.textContent = (h.t3_error ? "Can't read T3's database: " + h.t3_error + "." : "Connecting to T3's database.") + " Live thread data is unavailable until it can; token figures still update.";
+    notes.push((h.t3_error ? "Can't read T3's database: " + h.t3_error + "." : "Connecting to T3's database.") + " Live thread data is unavailable until it can" + (still ? "; " + still : "") + ".");
   } else if (h.warnings && h.warnings.length) {
-    banner.hidden = false;
-    banner.textContent = "T3 changed some fields this dashboard reads, so some thread numbers may be wrong: " + h.warnings.join("; ") + ".";
-  } else banner.hidden = true;
+    notes.push("T3 changed some fields this dashboard reads, so some thread numbers may be wrong: " + h.warnings.join("; ") + ".");
+  }
+  if (faults.length) {
+    const one = faults.length === 1;
+    notes.push(faults.map((f) => `Can't read ${f.app} usage: ${f.why}.`).join(" ") +
+      ` Spend can't count anything new from ${one ? "it" : "them"} until WAMT can read ${one ? "it" : "them"}.` +
+      ` If you use ${faults.map((f) => f.app).join(" or ")}, check ${faults.map((f) => f.setting).join(" and ")}.`);
+  }
+  const banner = $("banner");
+  setRoomHtml(banner, notes.map((note) => `<p>${esc(note)}</p>`).join(""));
+  banner.hidden = !notes.length;
+}
+// The Claude Code and Codex folders the server says it cannot read. An older
+// server sends no such fields, which is not a fault.
+const SOURCE_FOLDERS = [
+  { key: "claude", app: "Claude Code", setting: "WAMT_CLAUDE_ROOT" },
+  { key: "codex", app: "Codex", setting: "WAMT_CODEX_ROOT" },
+];
+const FOLDER_WHY = { missing: "its folder is missing", "not a folder": "its path is not a folder", unreadable: "its folder cannot be opened" };
+function folderFaults(h) {
+  return SOURCE_FOLDERS.filter(({ key }) => h[key + "_root_ok"] === false)
+    .map((f) => ({ ...f, why: FOLDER_WHY[h[f.key + "_root_error"]] || "its folder cannot be read" }));
 }
 function renderStatus() {
   const status = $("status");
@@ -2968,7 +2992,8 @@ function whenHtml(t) {
 function renderFoot() {
   const L = S.live; if (!L) return;
   const h = L.health;
-  setRoomHtml($("foot"), `<span><b>Read-only.</b> Reads T3, Claude Code and Codex files and never writes them.</span>
+  setRoomHtml($("foot"), `<span><b>Read-only.</b> Reads T3, Claude Code and Codex files and never writes them.</span>${folderFaults(h).map((f) =>
+    `\n    <span class="foot-fault"><b>New ${f.app} usage is not counted:</b> ${f.why}.</span>`).join("")}
     <span class="foot-t3">T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
     <span title="${h.cpu}% of one core in the last sample">WAMT itself: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC<span class="foot-detail"> (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}</span>.</span>`);
 }
