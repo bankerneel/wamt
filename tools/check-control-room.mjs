@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 
 let origin = 'http://127.0.0.1:17317';
 let demoRun = false;
+let docsRun = false;
 let outOfTime = false;
 let context = '';
 const lineagePath = '/assets/demo/lineage.json';
@@ -731,6 +732,33 @@ async function run(cdp, outputDir) {
   const synthetic = syntheticLineage(demo);
   const syntheticBody = encode(synthetic);
   if (demoRun) Object.assign(liveFixtures, { '/api/state': encode(state), '/api/lineage': encode(demo) });
+
+  // The README, guide and site pictures: demo data at twice the pixels, as WebP.
+  if (docsRun) {
+    const pictures = [['now', ''], ['agents', 'agents'], ['spend', 'spend/overview'], ['prs', 'prs'], ['board', 'board']]
+      .map(([name, route]) => [name, sizes[0], route]).concat([['now-mobile', [420, 844], '']]);
+    for (const [name, [width, height], route] of pictures) {
+      for (const theme of ['light', 'dark']) {
+        await check(`picture ${name}-${theme}`, async () => {
+          await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < 600 });
+          await load('demo', route, theme);
+          await routeReady(routeName(route), 'demo');
+          assert.ok(await visible('#demoTag'), 'The Demo tag shows');
+          await evaluate('document.fonts.ready.then(() => true)');
+          await frames();
+          const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 90, fromSurface: true });
+          const picture = Buffer.from(data, 'base64');
+          assert.equal(picture.toString('latin1', 8, 12), 'WEBP', 'Picture format');
+          assert.ok(picture.length < 400_000, `${picture.length} bytes is over 400 KB`);
+          const path = join(outputDir, `${name}-${theme}.webp`);
+          await writeFile(path, picture);
+          report.screenshots.push(path);
+        });
+      }
+    }
+    assert.equal(liveReads.length, 0, `Requested ${[...new Set(liveReads)].join(', ')}`);
+    return;
+  }
 
   await check('Errors expire after six hours and waiting stays visible', async () => {
     const sixHours = 6 * 60 * 60 * 1000;
@@ -2855,6 +2883,7 @@ async function run(cdp, outputDir) {
 
 const usage = `Usage: node tools/check-control-room.mjs [options]
   --demo             only the checks that need the demo fixtures
+  --docs             no checks: save the 12 demo pictures the README, guide and site use
   --url URL          running WAMT (env WAMT_CHECK_URL, default ${origin})
   --port PORT        short for --url http://127.0.0.1:PORT
   --browser PATH     Edge, Chrome or Chromium (env WAMT_BROWSER, else detected)
@@ -2875,7 +2904,7 @@ function summaryTable() {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    demo: { type: 'boolean' }, url: { type: 'string' }, port: { type: 'string' },
+    demo: { type: 'boolean' }, docs: { type: 'boolean' }, url: { type: 'string' }, port: { type: 'string' },
     browser: { type: 'string' }, edge: { type: 'string' }, viewport: { type: 'string', multiple: true },
     budget: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' },
   } });
@@ -2883,7 +2912,8 @@ async function main() {
     console.log(usage);
     return;
   }
-  demoRun = Boolean(values.demo);
+  docsRun = Boolean(values.docs);
+  demoRun = docsRun || Boolean(values.demo);
   report.mode = demoRun ? 'demo' : 'real';
   const base = new URL(values.url ||
     (values.port ? `http://127.0.0.1:${values.port}` : process.env.WAMT_CHECK_URL || origin));

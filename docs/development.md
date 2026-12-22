@@ -115,6 +115,7 @@ These screenshots show real projects and thread titles. Keep them out of commits
 | Option | Default | What it does |
 |---|---|---|
 | `--demo` | off | Run only the checks that hold for the demo fixtures. |
+| `--docs` | off | Run no checks. Save the 12 demo pictures that the README, guide and site use, at 1440x900 and 420x844 with twice the pixels, light and dark, as WebP under 400 KB. |
 | `--url URL` | `WAMT_CHECK_URL`, else `http://127.0.0.1:17317` | The running WAMT. `--port PORT` is short for a loopback URL. |
 | `--browser PATH` | `WAMT_BROWSER`, else detected | Edge or Chrome on Windows; `google-chrome`, `chromium` or `chromium-browser` on the `PATH` elsewhere. |
 | `--viewport WxH` | 1440x900, 1280x800 and 390x844 | Repeat for each size. Limits the layout measurements and screenshots; interaction checks keep the size they were written for. |
@@ -123,7 +124,7 @@ These screenshots show real projects and thread titles. Keep them out of commits
 
 The run ends with a table of every check and its time. `report.json` also records each click and the layout measurements, and a failed check saves `failed-<n>-<check>.png`. The exit code is nonzero if any check fails, if none passes, or if the budget runs out. Under GitHub Actions each failure is also an error annotation on the pull request.
 
-The `ui-acceptance` job in `.github/workflows/ci.yml` builds the release binary, starts it on 127.0.0.1:17421 with empty temporary data folders, waits for `/healthz`, runs `--demo` at 1440x900 and 390x844, and always stops the server. It keeps the report and the demo screenshots as the `ui-acceptance-report` artifact for 14 days, whether it passes or fails.
+The `ui-acceptance` job in `.github/workflows/ci.yml` builds the release binary, starts it on 127.0.0.1:17421 with empty temporary data folders, waits for `/healthz`, runs `--demo` at 1440x900 and 390x844, and always stops the server. It keeps the report and the demo screenshots as the `ui-acceptance-report` artifact for 14 days, whether it passes or fails. Its `pictures` folder holds the `--docs` pictures: look at each one, then copy them over `docs/screenshots/` and `site/img/screenshots/`, and set the `width` and `height` in `site/index.html` to match.
 
 When you add a check, find elements by id, role, ARIA state or `data-*` attribute rather than by layout classes or position, so that visual changes do not break it.
 
