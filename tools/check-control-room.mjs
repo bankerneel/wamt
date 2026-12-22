@@ -304,6 +304,9 @@ async function run(cdp, outputDir) {
   const value = (selector) => dom((sel) => q(sel)?.value, selector);
   const text = (selector) => dom((sel) => q(sel)?.textContent?.trim(), selector);
   const html = (selector) => dom((sel) => q(sel)?.innerHTML, selector);
+  // The header counts request cards plus alert rows. These fixtures swap the
+  // requests while the demo's own rules keep matching, so leave the rows out.
+  const requestCount = () => dom(() => String(Number(q('#topAttention b').textContent) - all('#ruleAlerts > li').length));
   const waitVisible = (selector) => until(() => visible(selector), `visible element ${selector}`);
   const frames = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
   const hrefSelector = (href) => `a[href=${JSON.stringify(href)}]`;
@@ -620,7 +623,7 @@ async function run(cdp, outputDir) {
     }
   }
 
-  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop, folders } = {}) {
+  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop, folders, rules } = {}) {
     const mode = demoRun ? 'demo' : 'real';
     await size(...viewport);
     await load(mode, route, theme);
@@ -628,6 +631,7 @@ async function run(cdp, outputDir) {
     if (route.startsWith('spend/')) await openSpendTab('#/' + route);
     if (view) await switchView(view);
     if (folders) await showFolders(folders);
+    if (rules) await click('#rulesBtn', () => visible('#rulesPanel'), 'alert rules open');
     if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
     await evaluate('document.fonts.ready.then(() => true)');
@@ -745,9 +749,9 @@ async function run(cdp, outputDir) {
       await waitVisible(ticket('Recent error'));
       assert.ok(!(await visible(ticket('Expired error'))), 'Errors older than six hours are hidden');
       assert.ok(await visible(ticket('Long-standing request')), 'A thirty-day wait still needs attention');
-      assert.equal(await text('#topAttention b'), '2');
+      assert.equal(await requestCount(), '2');
       await dom((at) => onLive({ ...S.live, now: at }), demo.now + 60_000);
-      await until(async () => !(await visible(ticket('Recent error'))) && await text('#topAttention b') === '1',
+      await until(async () => !(await visible(ticket('Recent error'))) && await requestCount() === '1',
         'the recent error expires and the summary count follows');
       assert.ok(await visible(ticket('Long-standing request')), 'Waiting survives the same clock update');
     } finally {
@@ -851,7 +855,7 @@ async function run(cdp, outputDir) {
       await size(...sizes[0]);
       await load('demo');
       await waitVisible(ticket);
-      assert.equal(await text('#topAttention b'), '1');
+      assert.equal(await requestCount(), '1');
       const dismiss = '#attentionTickets [data-dismiss-attention="fixture-dismiss"]';
       await click('#attentionTickets .attention-more', () => visible(dismiss), 'attention menu exposes Dismiss');
       assert.equal(await dom(() => {
@@ -865,15 +869,15 @@ async function run(cdp, outputDir) {
         return !menu.hidden && menu.isConnected && control.getAttribute('aria-expanded') === 'true' &&
           menu.contains(item) && document.activeElement === item && q('.attention-card time').textContent !== previous;
       }), true, 'Updating the ticket time preserves its open menu and focus');
-      await click(dismiss, async () => !(await visible(ticket)) && await text('#topAttention b') === '0',
+      await click(dismiss, async () => !(await visible(ticket)) && await requestCount() === '0',
         'the dismissed request and summary count update');
       await load('demo');
       assert.ok(!(await visible(ticket)), 'A fresh document keeps the same request dismissed');
-      assert.equal(await text('#topAttention b'), '0');
+      assert.equal(await requestCount(), '0');
       showRequest({ ...waiting, waiting_kind: 'input', since: waiting.since + 60_000 });
       await load('demo');
       await waitVisible(ticket);
-      assert.equal(await text('#topAttention b'), '1', 'The changed request needs attention again');
+      assert.equal(await requestCount(), '1', 'The changed request needs attention again');
       showRequest(waiting);
       await load('demo');
       await waitVisible(ticket);
@@ -897,7 +901,7 @@ async function run(cdp, outputDir) {
         reason: document.getElementById(open?.getAttribute('aria-describedby'))?.textContent.trim(),
       };
     }));
-    assert.equal(String(cards.length), await text('#topAttention b'), 'The header counts every card');
+    assert.equal(String(cards.length + await count('#ruleAlerts > li')), await text('#topAttention b'), 'The header counts every card and alert row');
     assert.deepEqual([...new Set(cards.map((card) => card.kind))].sort(), ['approval', 'error', 'question']);
     const labels = { question: 'Question', approval: 'Approval', error: 'Error' };
     for (const card of cards) {
@@ -1245,6 +1249,133 @@ async function run(cdp, outputDir) {
         window.Notification = NotificationBefore;
       }
     }), true);
+  });
+
+  await check('Alert rules show in Needs you, change in the page and notify once per event', async () => {
+    const live = state.live;
+    const rows = () => dom(() => all('#ruleAlerts > li').filter(visible).map((row) => row.dataset.ruleAlert));
+    const panelOpen = async () => (await attr('#rulesBtn', 'aria-expanded')) === 'true' && visible('#rulesPanel');
+    const openPanel = () => click('#rulesBtn', panelOpen, 'the alert rules open');
+    const type = async (selector, digits) => {
+      await click(selector, () => dom((sel) => document.activeElement === q(sel), selector), 'the number takes focus');
+      await dom((sel) => q(sel).select(), selector);
+      await send('Input.insertText', { text: digits });
+      await press('Enter');
+    };
+    const reset = () => evaluate("localStorage.removeItem('wamt.demoRules'); localStorage.removeItem('wamt.dismissedRules')");
+    await size(...sizes[0]);
+    await load('demo');
+    await reset();
+    await load('demo');
+    try {
+      // The demo's own story: a full context, a project over budget, a losing streak.
+      assert.deepEqual(await rows(), ['budget', 'context']);
+      const spent = live.projects_today.find((project) => project.name === 'acme-api');
+      assert.ok(spent.tokens > 150e6);
+      assert.match(await text('[data-rule-alert="budget"]'), /^acme-api is over its daily budget\s*186M tokens today, budget 150M/);
+      const failing = live.failing[0];
+      assert.equal(await text(`.attention-card[data-attention-id="${failing.thread}"] .attention-rule`), `Failed ${failing.n} times in a row`);
+      const headerCount = async () => Number(await text('#topAttention b'));
+      const before = await headerCount();
+
+      // Edit with the keyboard and the mouse; the page follows at once.
+      await openPanel();
+      assert.deepEqual(await dom(() => all('#rulesPanel [data-rule-n]').map((input) => input.value)), ['0', '2', '85', '80']);
+      assert.equal(await count('#rulesPanel [data-rule]:checked'), 4);
+      const waits = live.threads.filter((thread) => thread.waiting);
+      const long = waits.filter((thread) => live.now - thread.waiting.since >= 60 * 60_000);
+      assert.ok(long.length > 0 && long.length < waits.length, 'The demo has short and long waits');
+      await type('[data-rule-n="wait"]', '60');
+      await until(async () => (await dom(() => all('.attention-rule').filter((line) => line.textContent.includes('Waiting over 60 min')).length)) === long.length,
+        'only the long waits are marked');
+      assert.equal(await headerCount(), before, 'A line on a card is not counted twice');
+      await type('[data-rule-n="plate"]', '60');
+      await until(async () => String(await rows()) === 'plate,budget,context', 'the plate row comes first');
+      assert.equal(await headerCount(), before + 1);
+      await type('[data-rule-n="context"]', '500');
+      await until(async () => (await value('[data-rule-n="context"]')) === '99', 'a number out of range is pulled in');
+      assert.deepEqual(await rows(), ['plate', 'budget']);
+      await click('[data-rule="plate"]', async () => String(await rows()) === 'budget', 'switching a rule off removes its row');
+      await click('[data-remove-budget="acme-api"]', async () => (await rows()).length === 0, 'removing a budget removes its row');
+      assert.equal(await dom(() => document.activeElement?.id), 'budgetProject', 'Focus moves on from the removed budget');
+      await dom(() => { q('#budgetProject').value = 'infra'; });
+      await type('#budgetTokens', '200');
+      await until(() => visible('[data-budget="infra"]'), 'Enter adds the budget');
+      assert.match(await text('[data-budget-today="infra"]'), /^119M so far today$/);
+      assert.deepEqual(await rows(), [], 'infra is under its budget');
+      await load('demo');
+      await openPanel();
+      assert.deepEqual(await dom(() => [q('[data-rule-n="wait"]').value, q('[data-rule="plate"]').checked, q('[data-budget]').dataset.budget, q('[data-budget]').value]),
+        ['60', false, 'infra', '200'], 'The rules survive a reload');
+
+      // Every rule at once, on a hidden page: one notification per event.
+      const sent = await dom(() => {
+        const before = window.Notification;
+        const base = S.live;
+        const captured = [];
+        window.Notification = function (title, { tag }) { captured.push(tag.split(':')[0] + '|' + title); };
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        A.on = true;
+        A.primed = false;
+        changeRules({ budgets: [{ project: 'infra', tokens: 2e8 }] });
+        const step = (minutes, extra) => {
+          const at = base.now + minutes * 60_000;
+          S.skew = at - Date.now();
+          onLive({ ...base, ...extra, now: at });
+          return captured.splice(0).filter((entry) => /^(wait|fails|ctx|plate|budget)/.test(entry));
+        };
+        const thread = { ...base.threads[0], id: 'rule-check', title: 'Rule check', waiting: null, run: null, updated: base.now };
+        const changed = {
+          threads: [...base.threads, { ...thread, waiting: { since: base.now + 60_000 }, ctx: { used: 90, max: 100 } }],
+          failing: [...base.failing, { thread: 'rule-check-2', title: 'Second check', project: 'infra', n: 2, first: 1, last: 2 }],
+          projects_today: [{ name: 'infra', tokens: 3e8 }],
+          window: { ...base.window, pct: 0.9 },
+        };
+        try {
+          const quiet = step(0, {});
+          const first = step(1, changed);
+          const again = [...step(2, changed), ...step(3, changed)];
+          return { quiet, first, again };
+        } finally {
+          A.on = false;
+          delete document.hidden;
+          window.Notification = before;
+        }
+      });
+      assert.deepEqual(sent.quiet, [], 'What already holds is not news');
+      assert.deepEqual(sent.first, ['wait|A thread needs you', 'fails|Second check failed 2 times in a row', 'ctx|Context 90% full',
+        'plate|The plate is 90% eaten', 'budget|infra is over its daily budget']);
+      assert.deepEqual(sent.again, [], 'Each event notifies once');
+
+      // Dismiss a row: it stays away, and a new limit brings it back.
+      await reset();
+      await load('demo');
+      const dismiss = '[data-rule-alert="budget"] [data-dismiss-rule]';
+      await click(dismiss, async () => String(await rows()) === 'context', 'the row is dismissed');
+      assert.ok(await dom(() => document.activeElement?.matches('#ruleAlerts button')), 'Focus moves to the next row');
+      assert.equal(await headerCount(), before - 1);
+      await load('demo');
+      assert.deepEqual(await rows(), ['context'], 'A dismissed alert stays away after a reload');
+      await openPanel();
+      await type('[data-budget="acme-api"]', '160');
+      await until(async () => String(await rows()) === 'budget,context', 'a new limit is a new question');
+      await key('Escape', 27);
+      await until(async () => !(await visible('#rulesPanel')), 'Escape closes the rules');
+      assert.equal(await dom(() => document.activeElement?.id), 'rulesBtn');
+      await click('[data-rule-alert="budget"] .rule-row', () => visible('#spendProjects'), 'a budget row opens Projects');
+      await routeIs('spend');
+
+      // On a phone the rules fit the page and nothing sticks out.
+      await size(390, 844);
+      await load('demo');
+      await openPanel();
+      assert.deepEqual(await dom(() => all('#attentionBar *').filter(visible).filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left < 0 || box.right > innerWidth + 0.5;
+      }).map((el) => el.id || el.className || el.tagName)), [], 'Needs you fits 390px with the rules open');
+    } finally {
+      await reset();
+    }
   });
 
   await check('Open in T3 links target the installed thread route', async () => {
@@ -2325,6 +2456,9 @@ async function run(cdp, outputDir) {
     ['Now', 'now'], ['Now, menu open', 'now', async () => {
       await click('#attentionTickets .attention-more', () => count('#attentionTickets [role="menuitem"]'), 'menu opens');
     }],
+    ['Now, rules open', 'now', async () => {
+      await click('#rulesBtn', () => visible('#rulesPanel'), 'alert rules open');
+    }],
     ['Agents', 'agents'], ['Agents, history', 'agents', () => switchView('history')], ['Agents, one open', 'agents', openAgent],
     ...['overview', 'live', 'days', 'when', 'diet', 'projects', 'ledger'].map((tab) => [`Spend ${tab}`, `spend/${tab}`]),
     ['PRs', 'prs'],
@@ -2617,6 +2751,9 @@ async function run(cdp, outputDir) {
       [`${name}-${theme}-prs`, viewport, { route: 'prs', theme }])),
     ['1440x900-dark-board', sizes[0], { route: 'board' }],
     ['420x844-dark-now', [420, 844], {}],
+    ['1440x900-light-now', sizes[0], { theme: 'light' }],
+    ...['light', 'dark'].flatMap((theme) => [['1440x900', sizes[0]], ['420x844', [420, 844]], ['390x844', sizes[2]]].map(([name, viewport]) =>
+      [`${name}-${theme}-now-rules`, viewport, { theme, rules: true }])),
     ['390x844-dark-agents-sheet', sizes[2], { route: 'agents', detail: true }],
     ['390x844-dark-board', sizes[2], { route: 'board' }],
     ['1280x800-light-now', sizes[1], { theme: 'light' }],
