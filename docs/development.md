@@ -73,6 +73,54 @@ WAMT_UI=/absolute/path/to/ui/index.html target/release/wamt
 
 In the container, `drun.sh` sets `WAMT_UI=/ui/index.html` and mounts `ui/` read-only. Under `Ui::Disk`, assets are read from `ui/assets/` on every request.
 
+## Control room checks
+
+`tools/check-control-room.mjs` clicks through the five views in a headless Edge, Chrome or Chromium over the Chrome DevTools Protocol, using real mouse and keyboard input. It needs Node 22 or later and a WAMT that is already running; it never starts or stops the server. Each check waits for a named condition and fails after a fixed timeout, without retrying.
+
+### Demo data
+
+`--demo` runs only the checks that hold for the demo fixtures. Pages load with `?demo`, and the harness answers any `/api/` request from the same fixtures, so the run never depends on what the server has read. Checks that need real T3 or transcript history are listed as `SKIP`. This is what CI runs. Point every source at an empty folder and use an isolated port:
+
+```sh
+cargo build --release
+root="$(mktemp -d)"
+mkdir -p "$root/state" "$root/t3" "$root/claude/projects" "$root/codex/sessions"
+WAMT_BIND=127.0.0.1:17421 WAMT_STATE="$root/state" WAMT_T3_DB="$root/t3/statev2.sqlite" \
+  WAMT_CLAUDE_ROOT="$root/claude/projects" WAMT_CODEX_ROOT="$root/codex/sessions" \
+  target/release/wamt &
+node tools/check-control-room.mjs --demo --url http://127.0.0.1:17421 \
+  --viewport 1440x900 --viewport 390x844
+kill %1
+```
+
+### Real data
+
+Without `--demo` the harness also checks the dashboard against the data the server reads, and saves screenshots of it. Run it against a WAMT on port 17317 or on an isolated port from 17400 up; it refuses other ports, so it cannot drive the everyday dashboard on 7317. Following the rule above, serve real data from the container:
+
+```sh
+SB_PORT=17317 scripts/drun.sh
+node tools/check-control-room.mjs
+```
+
+These screenshots show real projects and thread titles. Keep them out of commits and issues.
+
+### Options and output
+
+| Option | Default | What it does |
+|---|---|---|
+| `--demo` | off | Run only the checks that hold for the demo fixtures. |
+| `--url URL` | `WAMT_CHECK_URL`, else `http://127.0.0.1:17317` | The running WAMT. `--port PORT` is short for a loopback URL. |
+| `--browser PATH` | `WAMT_BROWSER`, else detected | Edge or Chrome on Windows; `google-chrome`, `chromium` or `chromium-browser` on the `PATH` elsewhere. |
+| `--viewport WxH` | 1440x900, 1280x800 and 390x844 | Repeat for each size. Limits the layout measurements and screenshots; interaction checks keep the size they were written for. |
+| `--budget SECONDS` | `WAMT_CHECK_BUDGET_S`, else 300 with `--demo` and 900 without | Stops the run when time is up and fails it. |
+| `--out DIRECTORY` | a new temporary folder | Where `report.json` and the PNG screenshots go. |
+
+The run ends with a table of every check and its time. `report.json` also records each click and the layout measurements, and a failed check saves `failed-<n>-<check>.png`. The exit code is nonzero if any check fails, if none passes, or if the budget runs out. Under GitHub Actions each failure is also an error annotation on the pull request.
+
+The `ui-acceptance` job in `.github/workflows/ci.yml` builds the release binary, starts it on 127.0.0.1:17421 with empty temporary data folders, waits for `/healthz`, runs `--demo` at 1440x900 and 390x844, uploads the report and screenshots when it fails, and always stops the server.
+
+When you add a check, find elements by id, role, ARIA state or `data-*` attribute rather than by layout classes or position, so that visual changes do not break it.
+
 ## Releasing an update
 
 ```sh

@@ -1,27 +1,36 @@
 #!/usr/bin/env node
-// Node 22+ and Edge. Run against an already-started WAMT on 127.0.0.1:17317.
+// Real clicks in a headless Edge, Chrome or Chromium. Node 22+. Run against an
+// already-started WAMT on this machine (127.0.0.1:17317 unless told otherwise).
+// --demo runs the checks that need only the demo fixtures, as CI does.
+// See docs/development.md.
 // The old lineage plate filter, fold/open and card/map jump checks are retired
 // with that UI. Keep the feed filter and horizontal layout coverage.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 let origin = 'http://127.0.0.1:17317';
+let demoRun = false;
+let outOfTime = false;
+let context = '';
 const lineagePath = '/assets/demo/lineage.json';
 const demoStatePath = '/assets/demo/state.json';
 const sizes = [[1440, 900], [1280, 800], [390, 844]];
+// --viewport narrows the layout measurements and screenshots; interaction
+// checks keep the size each one was written for.
+let viewports = sizes;
 const pages = { now: '#nowPage', agents: '#agentsPage', spend: '#spendPage', prs: '#prsPage', board: '#boardPage' };
 const agentRows = '#agentList [data-agent-row]';
 const boardCards = '#boardLanes [data-board-card]';
 const spendLinks = '#spendPage a[href^="#/spend/"]';
 const viewButton = (view) => `[data-agent-view="${view}"]`;
 const nav = (route) => `.room-nav a[data-route="${route}"], .room-nav a[href="#/${route}"]`;
-const report = { checks: [], clicks: [], metrics: [], screenshots: [] };
+const report = { checks: [], clicks: [], metrics: [], screenshots: [], warnings: [] };
 const round = (value) => Math.round(value * 10) / 10;
 const encode = (body) => Buffer.from(JSON.stringify(body)).toString('base64');
 const routeName = (route) => route.split(/[/?]/)[0] || 'now';
@@ -42,10 +51,77 @@ function fixtureCard(rootId, agent, status, activity) {
   };
 }
 
-function edgePath() {
-  const standardPaths = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA]
-    .filter(Boolean).map((root) => join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
-  return process.env.EDGE_PATH || standardPaths.find(existsSync) || 'msedge';
+function browserPath(explicit) {
+  const chosen = explicit || process.env.WAMT_BROWSER || process.env.EDGE_PATH;
+  if (chosen) return chosen;
+  const windows = process.platform === 'win32';
+  const installs = windows ? [['Microsoft', 'Edge'], ['Google', 'Chrome']].flatMap(([vendor, app]) =>
+    [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean)
+      .map((root) => join(root, vendor, app, 'Application', app === 'Edge' ? 'msedge.exe' : 'chrome.exe'))) : [];
+  const names = windows ? ['msedge.exe', 'chrome.exe'] : ['google-chrome', 'chromium', 'chromium-browser'];
+  const onPath = names.flatMap((name) =>
+    (process.env.PATH || '').split(delimiter).filter(Boolean).map((dir) => join(dir, name)));
+  const found = [...installs, ...onPath].find(existsSync);
+  assert.ok(found, 'No Edge, Chrome or Chromium found. Pass --browser PATH or set WAMT_BROWSER.');
+  return found;
+}
+
+function running(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function kill(pid) {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+
+// Every Edge or Chrome process of a run names its own profile folder on the command line.
+function profileProcesses(profile) {
+  const { stdout } = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:WAMT_CHECK_PROFILE) } | ForEach-Object { $_.ProcessId }',
+  ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, WAMT_CHECK_PROFILE: profile } });
+  return (stdout || '').split(/\s+/).filter(Boolean).map(Number).filter(running);
+}
+
+async function stopBrowser(browser, session, profile) {
+  if (!browser.pid) return;
+  const pids = new Set([browser.pid]);
+  let main = browser.pid;
+  if (session?.socket.readyState === WebSocket.OPEN) {
+    try {
+      const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+      for (const { id, type } of processInfo) {
+        pids.add(id);
+        if (type === 'browser') main = id;
+      }
+    } catch (error) {
+      console.error(`Could not list the browser processes: ${error.message}`);
+    }
+  }
+  if (process.platform === 'win32') {
+    // Edge can take a minute to honour Browser.close and may have handed over to
+    // a second process. Ending the main process first stops it from replacing
+    // the helpers ended after it, including the crash handler CDP does not list.
+    for (const pid of new Set([main, browser.pid])) kill(pid);
+    await until(() => {
+      const left = profileProcesses(profile);
+      left.forEach(kill);
+      return left.length === 0;
+    }, 'the browser processes to stop', 30_000);
+    return;
+  }
+  if (session?.socket.readyState === WebSocket.OPEN) await session.send('Browser.close').catch(() => {});
+  await until(() => !running(main), 'the browser to close', 5000).catch(() => {});
+  pids.forEach(kill);
+  await until(() => [...pids].every((pid) => !running(pid)), `browser processes ${[...pids].join(', ')} to stop`, 5000);
 }
 
 async function until(probe, description, timeout = 10_000) {
@@ -75,15 +151,15 @@ class Cdp {
       if (listener) listener(message.params);
     });
     socket.addEventListener('close', () => {
-      for (const request of this.pending.values()) request.reject(new Error('Edge CDP disconnected'));
+      for (const request of this.pending.values()) request.reject(new Error('Browser CDP disconnected'));
     });
   }
 
   static async connect(url) {
     const socket = new WebSocket(url);
     try {
-      await until(() => socket.readyState !== WebSocket.CONNECTING, 'Edge CDP socket', 5000);
-      assert.equal(socket.readyState, WebSocket.OPEN, 'Could not open Edge CDP socket');
+      await until(() => socket.readyState !== WebSocket.CONNECTING, 'browser CDP socket', 5000);
+      assert.equal(socket.readyState, WebSocket.OPEN, 'Could not open browser CDP socket');
       return new Cdp(socket);
     } catch (error) {
       socket.close();
@@ -92,6 +168,7 @@ class Cdp {
   }
 
   async send(method, params = {}) {
+    assert.equal(this.socket.readyState, WebSocket.OPEN, `Browser disconnected before ${method}`);
     const id = ++this.sequence;
     let timer;
     try {
@@ -145,11 +222,18 @@ async function run(cdp, outputDir) {
   let lineageMiss;
   let intercepted = 0;
   let interceptionError;
-  let context = '';
+  // A demo run answers the live API from fixtures, so it can never read, or
+  // screenshot, whatever the server behind it knows.
+  const liveFixtures = {};
+  const liveReads = [];
+  const loaded = new Set();
   // While set, the first data requests wait, so the loading state can be read.
   let holdData = false;
   const heldRequests = [];
 
+  cdp.events.set('Page.lifecycleEvent', ({ name, loaderId }) => {
+    if (name === 'load') loaded.add(loaderId);
+  });
   cdp.events.set('Fetch.requestPaused', ({ requestId, request }) => {
     const url = new URL(request.url);
     if (holdData && url.origin === origin && [demoStatePath, lineagePath].includes(url.pathname)) {
@@ -169,6 +253,13 @@ async function run(cdp, outputDir) {
         body = snapshotFixture.state;
       } else if (snapshotFixture && url.pathname === '/api/lineage') {
         body = snapshotFixture.lineage;
+      } else if (demoRun && (url.pathname.startsWith('/api/') || url.pathname === '/events')) {
+        body = liveFixtures[url.pathname];
+        if (!body) {
+          liveReads.push(url.pathname);
+          body = encode({});
+          responseCode = 404;
+        }
       }
     }
     if (body) {
@@ -182,10 +273,12 @@ async function run(cdp, outputDir) {
     }
   });
   await send('Page.enable');
+  await send('Page.setLifecycleEventsEnabled', { enabled: true });
   await send('Network.enable');
   await send('Network.setCacheDisabled', { cacheDisabled: true });
-  await send('Fetch.enable', { patterns: [demoStatePath, lineagePath, '/api/lineage', '/api/state'].map((path) =>
-    ({ urlPattern: `${origin}${path}*` })) });
+  const watched = demoRun ? [demoStatePath, lineagePath, '/api/', '/events']
+    : [demoStatePath, lineagePath, '/api/lineage', '/api/state'];
+  await send('Fetch.enable', { patterns: watched.map((path) => ({ urlPattern: `${origin}${path}*` })) });
   await send('Browser.setPermission', { permission: { name: 'notifications' }, setting: 'granted', origin });
 
   async function evaluate(expression) {
@@ -211,19 +304,47 @@ async function run(cdp, outputDir) {
   const value = (selector) => dom((sel) => q(sel)?.value, selector);
   const text = (selector) => dom((sel) => q(sel)?.textContent?.trim(), selector);
   const html = (selector) => dom((sel) => q(sel)?.innerHTML, selector);
-  const waitVisible = (selector) => until(() => visible(selector), selector);
+  const waitVisible = (selector) => until(() => visible(selector), `visible element ${selector}`);
   const frames = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
   const hrefSelector = (href) => `a[href=${JSON.stringify(href)}]`;
 
   async function check(name, action) {
+    if (outOfTime) return;
     context = name;
+    const started = performance.now();
+    let failure;
     try {
       await action();
-      report.checks.push({ name, pass: true });
-      console.log(`PASS ${name}`);
     } catch (error) {
-      report.checks.push({ name, pass: false, error: error.message });
-      console.error(`FAIL ${name}: ${error.message}`);
+      failure = error.message;
+    }
+    if (outOfTime) return;
+    const entry = { name, pass: failure === undefined, ms: round(performance.now() - started) };
+    if (entry.pass) {
+      console.log(`PASS ${name}`);
+    } else {
+      entry.error = failure;
+      console.error(`FAIL ${name}: ${failure}`);
+      await failureShot(name);
+    }
+    report.checks.push(entry);
+  }
+
+  // Checks that need T3 or transcript history cannot run on the fixtures.
+  async function realOnly(name, action) {
+    if (!demoRun) await check(name, action);
+    else if (!outOfTime) report.checks.push({ name, skipped: 'needs real data' });
+  }
+
+  async function failureShot(name) {
+    try {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      const slug = name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60);
+      const path = join(outputDir, `failed-${report.checks.length + 1}-${slug}.png`);
+      await writeFile(path, Buffer.from(data, 'base64'));
+      report.screenshots.push(path);
+    } catch (error) {
+      console.error(`No failure screenshot: ${error.message}`);
     }
   }
 
@@ -248,14 +369,8 @@ async function run(cdp, outputDir) {
     await send('Page.navigate', { url: 'about:blank' });
     const navigation = await send('Page.navigate', { url });
     assert.ok(!navigation.errorText, navigation.errorText);
-    await until(async () => {
-      try {
-        return await evaluate(`location.origin === ${JSON.stringify(origin)} && document.readyState === 'complete'`);
-      } catch (error) {
-        if (!/context|navigation/i.test(error.message)) throw error;
-        return false;
-      }
-    }, `the ${mode} document to load`);
+    await until(() => loaded.has(navigation.loaderId), `the ${mode} document to load`, 20_000);
+    assert.equal(await evaluate('location.origin'), origin);
     await routeIs(routeName(route));
     await until(async () => (await text('#topTokens b')) !== '-', 'dashboard totals');
     if (!route || route === 'now') {
@@ -345,7 +460,7 @@ async function run(cdp, outputDir) {
       await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     }
     if (afterInput) await afterInput();
-    await until(changed, description);
+    await until(changed, `${description} after clicking ${target}`);
     await frames();
     entry.renderMs = round(await evaluate('performance.now()') - stamp);
     entry.after = await scrollState(target);
@@ -509,9 +624,10 @@ async function run(cdp, outputDir) {
   }
 
   async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop } = {}) {
+    const mode = demoRun ? 'demo' : 'real';
     await size(...viewport);
-    await load('real', route, theme);
-    await routeReady(routeName(route));
+    await load(mode, route, theme);
+    await routeReady(routeName(route), mode);
     if (route.startsWith('spend/')) await openSpendTab('#/' + route);
     if (view) await switchView(view);
     if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
@@ -527,7 +643,7 @@ async function run(cdp, outputDir) {
     const png = Buffer.from(data, 'base64');
     assert.equal(png.readUInt32BE(16), clip?.width ?? viewport[0], 'PNG width');
     assert.equal(png.readUInt32BE(20), clip?.height ?? viewport[1], 'PNG height');
-    const path = join(outputDir, `real-${name}.png`);
+    const path = join(outputDir, `${mode}-${name}.png`);
     await writeFile(path, png);
     report.screenshots.push(path);
   }
@@ -578,8 +694,8 @@ async function run(cdp, outputDir) {
     return false;
   }
 
-  async function routeReady(route) {
-    if (route === 'agents') await agentsReady('real');
+  async function routeReady(route, mode = 'real') {
+    if (route === 'agents') await agentsReady(mode);
     if (route === 'spend') await spendReady();
     if (route === 'prs') await until(async () => {
       const content = await text('#prsGroups');
@@ -612,6 +728,7 @@ async function run(cdp, outputDir) {
   });
   const synthetic = syntheticLineage(demo);
   const syntheticBody = encode(synthetic);
+  if (demoRun) Object.assign(liveFixtures, { '/api/state': encode(state), '/api/lineage': encode(demo) });
 
   await check('Errors expire after six hours and waiting stays visible', async () => {
     const sixHours = 6 * 60 * 60 * 1000;
@@ -1133,27 +1250,35 @@ async function run(cdp, outputDir) {
   });
 
   await check('Open in T3 links target the installed thread route', async () => {
-    await size(...sizes[0]);
-    await load('real');
-    const pending = '#attentionTickets a.attention-open[href^="t3code://"]';
-    await evaluate(`document.addEventListener('click', (event) => {
-      const link = event.target.closest('a[href^="t3code://"]');
-      if (!link) return;
-      event.preventDefault();
-      document.body.dataset.checkedProtocol = link.href;
-    }, true)`);
-    const validate = async () => /^t3code:\/\/threads\/[^/]+\/[^/?#]+$/.test(
-      await attr('body', 'data-checked-protocol'));
-    if (await visible(pending)) await click(pending, validate, 'ticket targets the installed thread route');
-    await openRoute('agents', () => agentsReady('real'));
-    await openAgent();
-    const link = '#agentDetail a[href^="t3code://"]';
-    if (!(await visible(link))) await click('#agentDetail [data-agent-sibling]', () => visible(link), 'helper with a T3 thread');
-    await click(link, validate, 'agent targets the installed thread route');
+    // The demo state has no T3 environment, so a demo run supplies one.
+    if (demoRun) snapshotFixture = { lineage: encode(demo), state: encode({ ...state, live: { ...state.live,
+      health: { ...state.live.health, t3_environment: 'check-control-room-environment' } } }) };
+    try {
+      await size(...sizes[0]);
+      await load('real');
+      const pending = '#attentionTickets a.attention-open[href^="t3code://"]';
+      await evaluate(`document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href^="t3code://"]');
+        if (!link) return;
+        event.preventDefault();
+        document.body.dataset.checkedProtocol = link.href;
+      }, true)`);
+      const validate = async () => /^t3code:\/\/threads\/[^/]+\/[^/?#]+$/.test(
+        await attr('body', 'data-checked-protocol'));
+      if (await visible(pending)) await click(pending, validate, 'ticket targets the installed thread route');
+      await openRoute('agents', () => agentsReady('real'));
+      await openAgent();
+      const link = '#agentDetail a[href^="t3code://"]';
+      if (!(await visible(link))) await click('#agentDetail [data-agent-sibling]', () => visible(link), 'helper with a T3 thread');
+      await click(link, validate, 'agent targets the installed thread route');
+    } finally {
+      snapshotFixture = undefined;
+    }
   });
 
   for (const mode of ['real', 'demo']) {
-    await check(`${mode} Recent defaults to Milestones and remembers All`, async () => {
+    const runner = mode === 'real' ? realOnly : check;
+    await runner(`${mode} Recent defaults to Milestones and remembers All`, async () => {
       await size(...sizes[0]);
       await load(mode);
       const milestones = '#feedFilters button[data-f="key"]';
@@ -1618,7 +1743,7 @@ async function run(cdp, outputDir) {
   await check('Board separators stay aligned and empty cells stay quiet while scrolling', async () => {
     fixture = syntheticBody;
     try {
-      for (const viewport of sizes) {
+      for (const viewport of viewports) {
         await size(...viewport);
         await load('synthetic', 'board');
         await waitVisible(boardCards);
@@ -1708,8 +1833,9 @@ async function run(cdp, outputDir) {
 
   for (const mode of ['real', 'tiny', 'demo', 'synthetic']) {
     fixture = { tiny: tinyBody, synthetic: syntheticBody }[mode];
-    for (const viewport of sizes) {
-      await check(`${mode} ${viewport.join('x')} measurement`, async () => {
+    for (const viewport of viewports) {
+      const runner = mode === 'real' ? realOnly : check;
+      await runner(`${mode} ${viewport.join('x')} measurement`, async () => {
         await size(...viewport);
         const requestsBefore = intercepted;
         const layoutErrors = [];
@@ -1776,7 +1902,7 @@ async function run(cdp, outputDir) {
           const counts = '#boardLanes [data-board-lane][data-project="Synthetic board project"] .board-lane-counts';
           assert.match(await text(counts), /\b(?:2000|2,000)\b/, 'Board represents all 2,000 synthetic cards');
         }
-        assert.deepEqual(layoutErrors, [], 'Every measured route and tab fits its viewport');
+        assert.equal(layoutErrors.length, 0, `Layout does not fit: ${layoutErrors.join('; ')}`);
       });
     }
   }
@@ -1800,94 +1926,183 @@ async function run(cdp, outputDir) {
     ['1000-dark-compact-rail', [1000, 800], { crop: '#roomRail' }],
     ['390-dark-phone-top-bar', sizes[2], { crop: '#roomTop' }],
   ];
-  for (const [name, viewport, options] of shots) {
+  // With --viewport, capture just those sizes.
+  const wanted = (viewport) => viewports === sizes || viewports.some((chosen) => String(chosen) === String(viewport));
+  for (const [name, viewport, options] of shots.filter(([, viewport]) => wanted(viewport))) {
     await check(`screenshot ${name}`, () => screenshot(name, viewport, options));
   }
   let captureTabs = [];
-  await check('Discover Spend tabs for screenshots', async () => {
-    await size(...sizes[0]);
-    await load('real', 'spend');
-    await spendReady();
-    captureTabs = await spendTabs();
-    assert.ok(captureTabs.length >= 2, 'Multiple Spend tabs are available to capture');
-  });
+  if (wanted(sizes[0])) {
+    await check('Discover Spend tabs for screenshots', async () => {
+      await size(...sizes[0]);
+      await load(demoRun ? 'demo' : 'real', 'spend');
+      await spendReady();
+      captureTabs = await spendTabs();
+      assert.ok(captureTabs.length >= 2, 'Multiple Spend tabs are available to capture');
+    });
+  }
   for (const hash of captureTabs) {
     const route = hash.slice(2);
     const name = `1440x900-dark-${route.replace(/[^a-z0-9-]+/gi, '-')}`;
     await check(`screenshot ${name}`, () => screenshot(name, sizes[0], { route }));
   }
+  if (demoRun) {
+    await check('Demo run never asks the live API for data', () =>
+      assert.equal(liveReads.length, 0, `Requested ${[...new Set(liveReads)].join(', ')}`));
+  }
+}
+
+const usage = `Usage: node tools/check-control-room.mjs [options]
+  --demo             only the checks that need the demo fixtures
+  --url URL          running WAMT (env WAMT_CHECK_URL, default ${origin})
+  --port PORT        short for --url http://127.0.0.1:PORT
+  --browser PATH     Edge, Chrome or Chromium (env WAMT_BROWSER, else detected)
+  --viewport WxH     repeatable: sizes for layout measurements and screenshots
+  --budget SECONDS   overall limit (env WAMT_CHECK_BUDGET_S, default 300 with --demo, else 900)
+  --out DIRECTORY    report.json and PNG screenshots (default: a new temp folder)
+Needs Node 22+. A failed or unfinished check exits nonzero.`;
+
+function summaryTable() {
+  const rows = report.checks.map(({ name, pass, skipped, ms }) => [
+    skipped ? 'SKIP' : pass ? 'PASS' : 'FAIL',
+    ms === undefined ? '-' : (ms / 1000).toFixed(1),
+    skipped ? `${name} (${skipped})` : name,
+  ]);
+  return [['RESULT', 'SECONDS', 'CHECK'], ...rows]
+    .map(([result, seconds, name]) => `${result.padEnd(6)}  ${seconds.padStart(7)}  ${name}`).join('\n');
 }
 
 async function main() {
   const { values } = parseArgs({ options: {
-    edge: { type: 'string' }, out: { type: 'string' }, port: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+    demo: { type: 'boolean' }, url: { type: 'string' }, port: { type: 'string' },
+    browser: { type: 'string' }, edge: { type: 'string' }, viewport: { type: 'string', multiple: true },
+    budget: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
-    console.log('Usage: node tools/check-control-room.mjs [--out DIRECTORY] [--edge EDGE_EXE] [--port PORT]');
-    console.log(`Requires Node 22+, Edge and a running control room at ${origin}.`);
-    console.log('Outputs report.json and real PNG screenshots. A failed check exits nonzero.');
+    console.log(usage);
     return;
   }
-  const appPort = values.port ? Number(values.port) : 17317;
-  assert.ok(Number.isInteger(appPort) && (appPort === 17317 || appPort >= 17410 && appPort <= 65535),
-    'Pass the preview port 17317 or an isolated port starting at 17410');
-  origin = `http://127.0.0.1:${appPort}`;
+  demoRun = Boolean(values.demo);
+  report.mode = demoRun ? 'demo' : 'real';
+  const base = new URL(values.url ||
+    (values.port ? `http://127.0.0.1:${values.port}` : process.env.WAMT_CHECK_URL || origin));
+  const appPort = Number(base.port);
+  assert.ok(base.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(base.hostname),
+    'The base URL must be http on 127.0.0.1 or localhost');
+  assert.ok(appPort === 17317 || appPort >= 17400, 'Pass the preview port 17317 or an isolated port from 17400 up');
+  origin = base.origin;
+  if (values.viewport) {
+    viewports = values.viewport.map((size) => {
+      const match = /^(\d{3,4})x(\d{3,4})$/.exec(size);
+      assert.ok(match, `--viewport takes WIDTHxHEIGHT, got ${size}`);
+      return [Number(match[1]), Number(match[2])];
+    });
+  }
+  const budget = Number(values.budget || process.env.WAMT_CHECK_BUDGET_S || (demoRun ? 300 : 900));
+  assert.ok(budget > 0, '--budget takes a number of seconds');
   assert.ok(typeof WebSocket === 'function', 'Node 22+ is required for the built-in WebSocket');
+  const executable = browserPath(values.browser || values.edge);
+  const health = await fetch(`${origin}/healthz`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+  assert.ok(health?.ok, `No WAMT is answering at ${origin}/healthz. Start one first.`);
   const output = values.out ? resolve(values.out) : await mkdtemp(join(tmpdir(), 'wamt-control-room-'));
   await mkdir(output, { recursive: true });
-  const profile = await mkdtemp(join(output, 'edge-profile-'));
-  const edge = spawn(values.edge || edgePath(), [
+  const profile = await mkdtemp(join(output, 'browser-profile-'));
+  const started = performance.now();
+  const browser = spawn(executable, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', 'about:blank',
-  ], { stdio: 'ignore', windowsHide: true });
+    '--no-first-run', '--no-default-browser-check',
+    // Without this, Edge on Windows can hand over to a second process and exit.
+    ...(/msedge/i.test(executable) ? ['--edge-skip-compat-layer-relaunch'] : []), 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  let browserLog = '';
+  browser.stderr.on('data', (data) => { browserLog = (browserLog + data).slice(-2000); });
   let spawnError;
-  edge.on('error', (error) => { spawnError = error; });
+  browser.on('error', (error) => { spawnError = error; });
+  const exited = () => browser.exitCode !== null || browser.signalCode !== null;
   let cdp;
+  let session;
+  let timer;
   try {
+    // A first start on a fresh CI machine can take well over ten seconds.
     const port = await until(async () => {
       if (spawnError) throw spawnError;
-      if (edge.exitCode !== null) throw new Error(`Edge exited during startup (${edge.exitCode})`);
+      if (exited()) throw new Error(`Browser exited during startup (${browser.exitCode}): ${browserLog.trim()}`);
       try {
-        const data = await readFile(join(profile, 'DevToolsActivePort'), 'utf8');
-        return Number(data.split(/\r?\n/)[0]);
+        // The port is complete once the line after it has been written.
+        const [line, rest] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/);
+        return rest && Number(line);
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        // Not there yet, or (on Windows) still locked by the browser writing it.
+        if (!['ENOENT', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
         return undefined;
       }
-    }, 'Edge DevTools port', 15_000);
+    }, 'browser DevTools port', 30_000).catch((error) => {
+      throw new Error(`${error.message}. Browser output: ${browserLog.trim() || 'none'}`);
+    });
     assert.ok(port >= 1024 && port <= 65535 && ![7317, 17317, appPort].includes(port), 'Unexpected DevTools port');
+    // The browser session reports the real process IDs, which can differ from the spawned one.
+    const version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) });
+    assert.ok(version.ok, `Browser version endpoint returned HTTP ${version.status}`);
+    session = await Cdp.connect((await version.json()).webSocketDebuggerUrl);
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
-    assert.ok(response.ok, `Edge target list returned HTTP ${response.status}`);
+    assert.ok(response.ok, `Browser target list returned HTTP ${response.status}`);
     const targets = await response.json();
     const target = targets.find((item) => item.type === 'page');
-    assert.ok(target?.webSocketDebuggerUrl, 'Edge did not expose a page target');
+    assert.ok(target?.webSocketDebuggerUrl, 'Browser did not expose a page target');
     cdp = await Cdp.connect(target.webSocketDebuggerUrl);
-    await run(cdp, output);
+    const limit = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        outOfTime = true;
+        reject(new Error(`Time budget of ${budget} s ran out during "${context}"; later checks did not run`));
+      }, budget * 1000 - (performance.now() - started));
+    });
+    await Promise.race([run(cdp, output), limit]);
   } catch (error) {
     report.checks.push({ name: 'harness', pass: false, error: error.message });
     console.error(error);
   } finally {
-    if (cdp?.socket.readyState === WebSocket.OPEN) {
-      try {
-        await cdp.send('Browser.close');
-      } catch {
-        cdp.socket.close();
-      }
+    clearTimeout(timer);
+    try {
+      await stopBrowser(browser, session, profile);
+    } catch (error) {
+      report.checks.push({ name: 'Browser shutdown', pass: false, error: error.message });
     }
-    if (edge.pid && edge.exitCode === null && edge.signalCode === null) edge.kill();
+    for (const socket of [cdp?.socket, session?.socket]) socket?.close();
+    browser.stderr.destroy();
+    // Windows can take minutes to release a killed process's handle; Node need not wait.
+    browser.unref();
     assert.equal(dirname(profile), output);
     try {
-      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      // Windows can hold the folder for a while after the processes end.
+      await until(() => rm(profile, { recursive: true, force: true }).then(() => true, (error) => {
+        if (!['EBUSY', 'ENOTEMPTY', 'EPERM'].includes(error.code)) throw error;
+        return false;
+      }), 'the browser profile to be released', 15_000);
     } catch (error) {
-      report.checks.push({ name: 'Edge profile cleanup', pass: false, error: error.message });
+      report.warnings.push(`Browser profile ${profile} was not removed: ${error.message}. It is safe to delete.`);
     }
     await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   }
 
-  console.table(report.metrics.map(({ overflow, ...row }) => row));
-  const failures = report.checks.filter(({ pass }) => !pass).length;
-  console.log(`${report.checks.length - failures} passed, ${failures} failed. Output: ${output}`);
-  if (failures) process.exitCode = 1;
+  if (!demoRun) console.table(report.metrics.map(({ overflow, ...row }) => row));
+  const failed = report.checks.filter((entry) => entry.pass === false);
+  const passed = report.checks.filter((entry) => entry.pass).length;
+  const skipped = report.checks.filter((entry) => entry.skipped).length;
+  console.log(`\n${summaryTable()}\n`);
+  for (const warning of report.warnings) console.log(`WARNING ${warning}`);
+  for (const { name, error } of failed) {
+    console.log(`FAILED ${name}: ${error}`);
+    if (process.env.GITHUB_ACTIONS) {
+      // An annotation puts the reason on the pull request itself.
+      const message = `${name}: ${error}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+      console.log(`::error title=UI check::${message}`);
+    }
+  }
+  const seconds = round((performance.now() - started) / 1000);
+  console.log(`${passed} passed, ${failed.length} failed, ${skipped} skipped in ${seconds} s. Output: ${output}`);
+  process.exitCode = failed.length || !passed ? 1 : 0;
+  // A run cut off by the budget still has waits pending.
+  if (outOfTime) process.stdout.write('', () => process.exit(1));
 }
 
 await main();
