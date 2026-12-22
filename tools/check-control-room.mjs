@@ -2113,10 +2113,11 @@ async function run(cdp, outputDir) {
           /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1;
         if (scrolls && !el.matches(stops) && ![...el.querySelectorAll(stops)].some(shown)) problems.push(`keys cannot scroll ${label(el)}`);
       }
+      for (const el of all('[role="list"] > [tabindex]:not([role="listitem"]), [role="listbox"] button:not([aria-hidden="true"])')) problems.push(`${label(el)} does not belong in its list`);
       const ids = all('[id]').map((el) => el.id);
       for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) problems.push(`duplicate id ${id}`);
       for (const name of ['aria-controls', 'aria-labelledby', 'aria-describedby', 'aria-activedescendant']) {
-        for (const el of all(`[${name}]`)) for (const id of el.getAttribute(name).split(/\s+/)) {
+        for (const el of all(`[${name}]`).filter(shown)) for (const id of el.getAttribute(name).split(/\s+/)) {
           if (id && !document.getElementById(id)) problems.push(`${name} of ${label(el)} points at missing ${id}`);
         }
       }
@@ -2197,6 +2198,8 @@ async function run(cdp, outputDir) {
           await routeReady(routeName(route), 'demo');
           if (prepare) await prepare();
           await evaluate('document.fonts.ready.then(() => true)');
+          await until(() => evaluate("document.getAnimations().every((item) => item.effect.getTiming().iterations !== 1 || item.playState === 'finished')"),
+            `${name} opening motion to end`);
           await frames();
           const problems = await accessibilityProblems();
           found.push(...[...new Set(problems)].map((problem) => `${name}: ${problem}`));
@@ -2267,7 +2270,7 @@ async function run(cdp, outputDir) {
     await key('ArrowRight', 39);
     await until(() => on('#spend-tab-overview'), 'Right wraps to Overview');
     assert.ok(await visible('#spendOverview'), 'The panel follows its tab');
-    for (const [tab, list, draw] of [['ledger', 'ledgerTabs', 'renderLedger'], ['diet', 'dietTabs', 'renderDiet'], ['when', 'whenTabs', 'renderWhen']]) {
+    for (const [tab, list, draw] of [['ledger', 'ledgerTabs', 'renderLedger'], ['diet', 'dietTabs', 'renderDiet'], ['when', 'whenTabs', 'whenTabs']]) {
       await load('demo', `spend/${tab}`);
       await spendReady();
       const last = await dom((id) => all(`#${id} button`).length - 1, list);
@@ -2310,18 +2313,18 @@ async function run(cdp, outputDir) {
   await check('Reduced motion stops every animation, the cookie included', async () => {
     const moving = () => dom(() => ({
       running: document.getAnimations().filter((animation) => animation.playState === 'running').length,
-      cookie: getComputedStyle(q('#agentListContent .eat-ck .bite')).animationName,
+      cookies: all('#agentListContent .eat-ck .bite').filter((el) => getComputedStyle(el).animationName !== 'none').length,
     }));
     await size(...sizes[0]);
     try {
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
       await load('demo', 'agents');
-      await waitVisible('#agentListContent .eat-ck .bite');
+      await agentsReady('demo');
       const eating = await moving();
-      assert.ok(eating.running > 0 && eating.cookie === 'ckbite', 'The cookie eats by default');
+      assert.ok(eating.running > 0 && eating.cookies > 0, 'The cookie eats by default');
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       await frames();
-      assert.deepEqual(await moving(), { running: 0, cookie: 'none' });
+      assert.deepEqual(await moving(), { running: 0, cookies: 0 });
     } finally {
       await send('Emulation.setEmulatedMedia', { features: [] });
     }

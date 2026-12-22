@@ -768,7 +768,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .prs-agent { display: block; width: 100%; font-size: 11.5px; color: var(--ink-soft); }
 .prs-agent.waiting, .prs-agent.failed { color: var(--need); }
 /* The recorded PR opens on the web: a bordered chip with an external mark, unlike the in-app agent link. */
-.prs-actions a.pr-ext, .agent-prs a.pr-ext { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 750; text-decoration: none; white-space: nowrap; }
+.prs-actions a.pr-ext, .agent-prs a.pr-ext { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 7px; border: 1.5px solid var(--border); border-radius: 2px; background: var(--panel-2); color: var(--ink); font-weight: 750; text-decoration: none; white-space: nowrap; }
 a.pr-ext:hover { background: var(--c0); color: var(--chip-ink); }
 a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .prs-empty { padding: 4px 2px; }
@@ -843,7 +843,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .spend-foot b { color: var(--ink); font-weight: 800; }
 /* Live: who is eating outside T3, and the stacked numbers line at narrow widths. */
 .live-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -2px 0 10px; font-size: 12px; color: var(--ink-soft); }
-.outchip { font: inherit; font-size: 12px; font-weight: 750; color: var(--chip-ink); background: var(--c1); border: 1.5px solid var(--border); border-radius: 2px; padding: 2px 8px 1px; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
+.outchip { font: inherit; font-size: 12px; font-weight: 750; color: var(--chip-ink); background: var(--c1); border: 1.5px solid var(--border); border-radius: 2px; min-height: 24px; padding: 2px 8px 1px; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
 .outchip:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
 .rowmeta { display: none; font-size: 12px; color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; }
 .rowmeta b { color: var(--ink); font-weight: 750; }
