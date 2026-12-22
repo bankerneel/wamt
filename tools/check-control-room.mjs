@@ -534,13 +534,10 @@ async function run(cdp, outputDir) {
 
   async function switchView(view) {
     const target = viewButton(view);
-    if ((await attr(target, 'aria-pressed')) === 'true') return;
+    if ((await attr(target, 'aria-selected')) === 'true') return;
     const previous = await html('#agentList');
-    await click(target, async () => {
-      const selected = (await attr(target, 'aria-pressed')) === 'true' ||
-        (await attr(target, 'aria-selected')) === 'true';
-      return selected && (await html('#agentList')) !== previous;
-    }, `${view} view selection and agent list change`);
+    await click(target, async () => (await attr(target, 'aria-selected')) === 'true' &&
+      (await html('#agentList')) !== previous, `${view} view selection and agent list change`);
   }
 
   async function openAgent() {
@@ -1416,17 +1413,17 @@ async function run(cdp, outputDir) {
       async () => (await text('#agentSelectedTitle')) === demo.tree.title, 'main thread detail');
     await click(`#agentDetail ${hrefSelector(helperHref)}`,
       async () => (await text('#agentSelectedTitle')) === failed.title, 'errored helper detail');
-    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true', 'Running stays selected');
+    assert.equal(await attr(viewButton('running'), 'aria-selected'), 'true', 'Running stays selected');
     assert.match(await text('#agentTabNote'), /in History, not Running/);
-    await click('#agentTabNote button', async () => (await attr(viewButton('history'), 'aria-pressed')) === 'true' &&
+    await click('#agentTabNote button', async () => (await attr(viewButton('history'), 'aria-selected')) === 'true' &&
       (await attr(`${agentRows}[aria-selected="true"]`, 'data-agent-row')) === failed.id, 'History shows the errored agent on request');
     assert.ok(!(await visible('#agentTabNote')), 'The note goes once the agent is listed');
     // Without a chosen tab, a live update must not flip it under an opened agent.
     await load('demo', `agents?${new URLSearchParams({ family: demo.root_id, agent: demo.tree.id })}`);
     await agentsReady('demo');
-    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true');
+    assert.equal(await attr(viewButton('running'), 'aria-selected'), 'true');
     await evaluate('Object.assign(ROOM.family.totals, { live: 0, waiting: 0 }); syncAgents()');
-    assert.equal(await attr(viewButton('running'), 'aria-pressed'), 'true', 'A live update keeps the tab');
+    assert.equal(await attr(viewButton('running'), 'aria-selected'), 'true', 'A live update keeps the tab');
   });
 
   await check('Board filter takes / and matches title, project and lead', async () => {
@@ -1464,7 +1461,7 @@ async function run(cdp, outputDir) {
     }), 'A lane names its main lead once and its cards drop that line');
     const older = demo.cards.find((card) => card.status === 'done' && card.activity < demo.day_start);
     const week = '#boardPage [data-board-window="week"]';
-    await click(week, async () => (await attr(week, 'aria-pressed')) === 'true' &&
+    await click(week, async () => (await attr(week, 'aria-selected')) === 'true' &&
       (await dom(() => all('#boardLanes .board-week').filter(visible).map((el) => el.closest('[data-board-card]').title)))
         .includes(older.title), 'Seven days marks cards from before today');
     const beforeToday = (card) => (card.status === 'done' ? card.activity : card.status === 'error' ? card.error_at ?? card.activity : Infinity) < demo.day_start;
@@ -1948,7 +1945,7 @@ async function run(cdp, outputDir) {
       const titlesMatch = async (expected) => JSON.stringify(await visibleCardTitles()) === JSON.stringify(expected);
       await waitVisible(lane);
       await until(() => titlesMatch([agents[0].title]), 'Today starts with the Working stage');
-      assert.equal(await attr(windowButton('today'), 'aria-pressed'), 'true');
+      assert.equal(await attr(windowButton('today'), 'aria-selected'), 'true');
       assert.equal(await attr(stage('working'), 'aria-pressed'), 'true');
       assert.equal(await text(`${laneCards} .board-lead`), 'Recorded lead');
       assert.equal(await text('#boardWindowLabel'), 'Show');
@@ -1975,9 +1972,9 @@ async function run(cdp, outputDir) {
       }, laneCards), true, 'Board updates a visible error reason without replacing or blurring its card');
       await click(stage('done'), async () => (await attr(stage('done'), 'aria-pressed')) === 'true' &&
         await titlesMatch([agents[2].title]), 'Today shows only the finished card from today');
-      await click(windowButton('week'), async () => (await attr(windowButton('week'), 'aria-pressed')) === 'true' &&
+      await click(windowButton('week'), async () => (await attr(windowButton('week'), 'aria-selected')) === 'true' &&
         await titlesMatch([agents[2].title, agents[3].title]), 'Seven days includes a two-day-old card');
-      await click(windowButton('today'), async () => (await attr(windowButton('today'), 'aria-pressed')) === 'true' &&
+      await click(windowButton('today'), async () => (await attr(windowButton('today'), 'aria-selected')) === 'true' &&
         await titlesMatch([agents[2].title]), 'Today hides the two-day-old card again');
       await click(stage('working'), () => titlesMatch([agents[0].title]), 'phone returns to Working');
       const card = `${laneCards}[title=${JSON.stringify(agents[0].title)}]`;
@@ -2042,6 +2039,294 @@ async function run(cdp, outputDir) {
       }
     } finally {
       fixture = undefined;
+    }
+  });
+
+  // Accessibility. The browser's own accessibility tree gives the names, and the
+  // page is measured for contrast, target size and scroll boxes keys cannot reach.
+  async function accessibilityProblems() {
+    const named = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox', 'spinbutton', 'checkbox', 'tab', 'tablist',
+      'tabpanel', 'option', 'listbox', 'menu', 'menuitem', 'image', 'img', 'dialog', 'heading', 'columnheader']);
+    const { nodes } = await send('Accessibility.getFullAXTree');
+    const unnamed = nodes.filter((node) => !node.ignored && named.has(node.role?.value) && !node.name?.value?.trim())
+      .map((node) => `${node.role.value} without a name`);
+    const page = await dom(() => {
+      const problems = [];
+      const label = (el) => (el.id ? `#${el.id}` : `${el.tagName.toLowerCase()}${el.classList.length ? '.' + [...el.classList].join('.') : ''}`) +
+        ` "${(el.textContent || '').trim().slice(0, 24)}"`;
+      const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgba = (color) => {
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+      const ground = rgba(getComputedStyle(document.documentElement).getPropertyValue('--ground'));
+      const behind = (el) => {
+        const layers = [];
+        for (let node = el; node && node !== document.body; node = node.parentElement) {
+          const color = rgba(getComputedStyle(node).backgroundColor);
+          if (color[3]) layers.push(color);
+          if (color[3] === 1) break;
+        }
+        return layers.reduceRight((under, top) => over(top, under), ground);
+      };
+      const light = (color) => {
+        const [r, g, b] = color.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+      const shown = (el) => visible(el) && !el.closest('[hidden], [inert]') && !/inset\(50%\)/.test(getComputedStyle(el).clipPath);
+      const seen = new Set();
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const el = walker.currentNode.parentElement;
+        if (!/[\p{L}\p{N}]/u.test(walker.currentNode.data) || seen.has(el) || el.closest('script, style, svg, #tip, option')) continue;
+        seen.add(el);
+        if (!shown(el) || [...document.querySelectorAll('.vh, .room-sr, .attention-notice')].some((hide) => hide.contains(el))) continue;
+        const style = getComputedStyle(el);
+        let alpha = 1;
+        for (let node = el; node; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
+        const under = behind(el), ink = rgba(style.color);
+        const got = ratio(over([ink[0], ink[1], ink[2], ink[3] * alpha], under), under);
+        const px = parseFloat(style.fontSize);
+        const need = px >= 24 || px >= 18.66 && Number(style.fontWeight) >= 700 ? 3 : 4.5;
+        if (got < need - 0.005) problems.push(`contrast ${got.toFixed(2)} on ${label(el)}`);
+      }
+      const targets = all('a[href], button, input, select, summary, [role="tab"], [role="menuitem"], [role="option"], [tabindex="0"]')
+        .filter((el) => shown(el) && !el.closest('[aria-hidden="true"]') && getComputedStyle(el).display !== 'inline')
+        .map((el) => ({ el, box: el.getBoundingClientRect() }));
+      for (const { el, box } of targets) {
+        if (box.width >= 23.5 && box.height >= 23.5) continue;
+        const x = box.left + box.width / 2, y = box.top + box.height / 2;
+        const near = targets.find((other) => other.el !== el && !other.el.contains(el) && !el.contains(other.el) &&
+          Math.hypot(Math.max(other.box.left - x, 0, x - other.box.right), Math.max(other.box.top - y, 0, y - other.box.bottom)) < 11.5);
+        if (near) problems.push(`target ${Math.round(box.width)}x${Math.round(box.height)} on ${label(el)} beside ${label(near.el)}`);
+      }
+      const stops = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+      for (const el of all('body *')) {
+        if (!shown(el)) continue;
+        const style = getComputedStyle(el);
+        const scrolls = /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1 ||
+          /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1;
+        if (scrolls && !el.matches(stops) && ![...el.querySelectorAll(stops)].some(shown)) problems.push(`keys cannot scroll ${label(el)}`);
+      }
+      for (const el of all('[role="list"] > [tabindex]:not([role="listitem"]), [role="listbox"] button:not([aria-hidden="true"])')) problems.push(`${label(el)} does not belong in its list`);
+      const ids = all('[id]').map((el) => el.id);
+      for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) problems.push(`duplicate id ${id}`);
+      for (const name of ['aria-controls', 'aria-labelledby', 'aria-describedby', 'aria-activedescendant']) {
+        for (const el of all(`[${name}]`).filter(shown)) for (const id of el.getAttribute(name).split(/\s+/)) {
+          if (id && !document.getElementById(id)) problems.push(`${name} of ${label(el)} points at missing ${id}`);
+        }
+      }
+      const headings = all('h1, h2, h3, h4, h5, h6').filter((el) => visible(el) && !el.closest('[inert]'));
+      const main = headings.filter((el) => el.closest('main')).map((el) => Number(el.tagName[1]));
+      if (!q('#drill:not([hidden])') && main.filter((level) => level === 1).length !== 1) problems.push('the view needs exactly one h1');
+      main.forEach((level, i) => { if (i && level > main[i - 1] + 1) problems.push(`heading jumps from h${main[i - 1]} to h${level}`); });
+      for (const list of all('[role="tablist"]').filter(shown)) {
+        const tabs = [...list.querySelectorAll('[role="tab"]')];
+        const on = tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true');
+        if (on.length !== 1 || tabs.filter((tab) => tab.tabIndex === 0).length !== 1 || on[0].tabIndex !== 0) problems.push(`tabs of ${label(list)}`);
+        const panel = document.getElementById(on[0]?.getAttribute('aria-controls'));
+        if (panel?.getAttribute('role') !== 'tabpanel' || panel.getAttribute('aria-labelledby') !== on[0].id) problems.push(`tab panel of ${label(list)}`);
+      }
+      const current = all('.room-nav [aria-current="page"]');
+      if (current.length !== 1 || current[0].dataset.route !== ROOM.route.name) problems.push('aria-current in the navigation');
+      return problems;
+    });
+    return [...unnamed, ...page];
+  }
+
+  // Tab from the top of the document until the stops repeat or run out.
+  // An open sheet keeps the focus it took.
+  async function focusOrder(sheet) {
+    const stops = [];
+    await dom((inside) => {
+      window.focusSeen = new Set();
+      if (inside) return;
+      document.body.tabIndex = -1;
+      document.body.focus({ preventScroll: true });
+      document.body.removeAttribute('tabindex');
+    }, sheet);
+    for (let i = 0; i < 250; i++) {
+      await key('Tab', 9);
+      const stop = await dom(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body || el === document.documentElement || focusSeen.has(el)) return null;
+        focusSeen.add(el);
+        const style = getComputedStyle(el);
+        const row = el.id === 'agentList' && q('.agent-line:has(.agent-row[data-cursor])');
+        const ring = [style, row && getComputedStyle(row)].filter(Boolean)
+          .filter((s) => s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2).length;
+        const box = el.getBoundingClientRect();
+        return { ring, inView: box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth,
+          name: (el.id ? `#${el.id}` : [...el.classList][0] ? `.${[...el.classList][0]}` : el.tagName.toLowerCase()),
+          text: (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24) };
+      });
+      if (!stop) return { stops, ended: true };
+      stops.push(stop);
+    }
+    return { stops, ended: false };
+  }
+
+  const accessibleViews = [
+    ['Now', 'now'], ['Now, menu open', 'now', async () => {
+      await click('#attentionTickets .attention-more', () => count('#attentionTickets [role="menuitem"]'), 'menu opens');
+    }],
+    ['Agents', 'agents'], ['Agents, history', 'agents', () => switchView('history')], ['Agents, one open', 'agents', openAgent],
+    ...['overview', 'live', 'days', 'when', 'diet', 'projects', 'ledger'].map((tab) => [`Spend ${tab}`, `spend/${tab}`]),
+    ['PRs', 'prs'],
+    ...['today', 'week'].map((span) => [`Board ${span}`, 'board', async () => {
+      if (span === 'week') await click('[data-board-window="week"]', async () => (await attr('[data-board-window="week"]', 'aria-selected')) === 'true', 'Seven days');
+      await dom(() => { for (const lane of all('#boardLanes details.board-lane')) lane.open = true; });
+      await frames();
+    }]),
+    ['Drill-down', 'spend/diet', async () => {
+      await click('#diet .tipthread', () => visible('#drillTitle'), 'drill-down opens');
+    }],
+  ];
+  for (const theme of ['light', 'dark']) {
+    for (const viewport of [sizes[0], sizes[2]]) {
+      await check(`Accessibility basics, ${theme} at ${viewport.join('x')}`, async () => {
+        const found = [];
+        await send('Accessibility.enable');
+        for (const [name, route, prepare] of accessibleViews) {
+          await size(...viewport);
+          await load('demo', route, theme);
+          await routeReady(routeName(route), 'demo');
+          if (prepare) await prepare();
+          await evaluate('document.fonts.ready.then(() => true)');
+          await until(() => evaluate("document.getAnimations().every((item) => item.effect.getTiming().iterations !== 1 || item.playState === 'finished')"),
+            `${name} opening motion to end`);
+          await frames();
+          const problems = await accessibilityProblems();
+          found.push(...[...new Set(problems)].map((problem) => `${name}: ${problem}`));
+        }
+        await send('Accessibility.disable');
+        assert.equal(found.length, 0, `${found.length} problems\n${found.join('\n')}`);
+      });
+    }
+  }
+
+  for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark']]) {
+    await check(`Tab reaches every view in order with a visible ring at ${viewport.join('x')}`, async () => {
+      const found = [];
+      for (const [name, route, prepare] of accessibleViews.filter(([name]) => !['Now, menu open', 'Board week', 'Drill-down'].includes(name))) {
+        await size(...viewport);
+        await load('demo', route, theme);
+        await routeReady(routeName(route), 'demo');
+        if (prepare) await prepare();
+        const sheet = await dom(() => q('#agentDetail').getAttribute('role') === 'dialog');
+        const { stops, ended } = await focusOrder(sheet);
+        report.focusOrder ??= {};
+        report.focusOrder[`${name} ${viewport[0]}`] = stops.map((stop) => `${stop.name} ${stop.text}`);
+        console.log(`Focus order, ${name} at ${viewport[0]}: ${stops.map((stop) => stop.text || stop.name).join(' > ')}`);
+        if (!ended) found.push(`${name}: Tab never ends`);
+        if (!sheet && stops[0]?.name !== '#skipLink') found.push(`${name}: the skip link is not the first stop`);
+        if (sheet && stops.some((stop) => ['#skipLink', '#agentSearch', '#themeBtn'].includes(stop.name))) found.push(`${name}: Tab leaves the open sheet`);
+        for (const stop of stops) {
+          if (stop.ring !== 1) found.push(`${name}: ${stop.ring} rings on ${stop.name} "${stop.text}"`);
+          if (!stop.inView) found.push(`${name}: ${stop.name} "${stop.text}" takes focus out of sight`);
+        }
+      }
+      assert.equal(found.length, 0, `${found.length} problems\n${found.join('\n')}`);
+    });
+  }
+
+  await check('Skip link, view changes and tabs work from the keyboard', async () => {
+    const focused = () => evaluate('document.activeElement?.id');
+    await size(...sizes[0]);
+    await load('demo', 'prs');
+    await routeReady('prs');
+    await key('Tab', 9);
+    assert.equal(await focused(), 'skipLink', 'The skip link is the first stop');
+    assert.ok(await dom(() => q('#skipLink').getBoundingClientRect().width > 100), 'It shows while focused');
+    await press('Enter');
+    await until(async () => (await focused()) === 'prsHeading', 'the skip link moves to the page heading');
+    assert.equal(await evaluate('location.hash'), '#/prs', 'The skip link leaves the route alone');
+    for (const [route, title] of [['now', 'nowTitle'], ['agents', 'agentsTitle'], ['spend', 'spendTitle'], ['prs', 'prsHeading'], ['board', 'boardTitle']]) {
+      await openRoute(route);
+      assert.equal(await focused(), title, `${route} moves focus to its heading`);
+      assert.equal(await evaluate('scrollY'), 0, `${route} does not scroll`);
+    }
+    // The Board is open. Its days are tabs over the lanes.
+    const on = (selector) => dom((sel) => document.activeElement === q(sel) && q(sel).getAttribute('aria-selected') === 'true', selector);
+    await dom(() => q('[data-board-window="today"]').focus());
+    await key('ArrowRight', 39);
+    assert.ok(await on('[data-board-window="week"]'), 'Right selects Seven days');
+    await key('Home', 36);
+    assert.ok(await on('[data-board-window="today"]'), 'Home selects Today');
+    await openRoute('agents', () => agentsReady('demo'));
+    await dom(() => q('[data-agent-view="running"]').focus());
+    await key('ArrowRight', 39);
+    assert.ok(await on(viewButton('history')), 'Right selects History');
+    await key('ArrowRight', 39);
+    assert.ok(await on(viewButton('running')), 'Right wraps to Running');
+    await load('demo', 'spend/ledger');
+    await spendReady();
+    await dom(() => q('#spend-tab-ledger').focus());
+    await key('ArrowRight', 39);
+    await until(() => on('#spend-tab-overview'), 'Right wraps to Overview');
+    assert.ok(await visible('#spendOverview'), 'The panel follows its tab');
+    for (const [tab, list, draw] of [['ledger', 'ledgerTabs', 'renderLedger'], ['diet', 'dietTabs', 'renderDiet'], ['when', 'whenTabs', 'whenTabs']]) {
+      await load('demo', `spend/${tab}`);
+      await spendReady();
+      const last = await dom((id) => all(`#${id} button`).length - 1, list);
+      await dom((id) => q(`#${id} button[aria-selected="true"]`).focus(), list);
+      for (const [name, code, index] of [['End', 35, last], ['Home', 36, 0], ['ArrowRight', 39, 1]]) {
+        await key(name, code);
+        await frames();
+        assert.ok(await dom((id, i) => document.activeElement === all(`#${id} button`)[i] &&
+          document.activeElement.getAttribute('aria-selected') === 'true', list, index), `${name} selects a day in ${tab}`);
+      }
+      await evaluate(`${draw}()`);
+      await frames();
+      assert.ok(await dom((id) => document.activeElement === all(`#${id} button`)[1], list), `${tab} keeps focus on the day when it redraws`);
+    }
+  });
+
+  await check('Agents list folds from the keyboard and Escape closes the phone sheet', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await switchView('history');
+    const before = await count(agentRows);
+    await dom(() => q('#agentList').focus());
+    for (let i = 0; i < 12 && !(await evaluate('Boolean(ROOM.items[ROOM.cursor]?.fold)')); i++) await key('ArrowDown', 40);
+    assert.ok(await evaluate('Boolean(ROOM.items[ROOM.cursor]?.fold)'), 'A lead with helpers takes the cursor');
+    await key('ArrowRight', 39);
+    await until(async () => (await count(agentRows)) > before, 'Right shows the helpers');
+    await key('ArrowLeft', 37);
+    await until(async () => (await count(agentRows)) === before, 'Left folds the helpers');
+    await size(...sizes[2]);
+    await load('demo', 'agents');
+    await agentsReady('demo');
+    await openAgent();
+    assert.equal(await evaluate('document.activeElement?.id'), 'closeAgent', 'Opening the sheet moves focus into it');
+    await key('Escape', 27);
+    await until(async () => !(await visible('#closeAgent')), 'Escape closes the sheet');
+    assert.equal(await evaluate('document.activeElement?.id'), 'agentList', 'Escape returns focus to the list');
+  });
+
+  await check('Reduced motion stops every animation, the cookie included', async () => {
+    const moving = () => dom(() => ({
+      running: document.getAnimations().filter((animation) => animation.playState === 'running').length,
+      cookies: all('#agentListContent .eat-ck .bite').filter((el) => getComputedStyle(el).animationName !== 'none').length,
+    }));
+    await size(...sizes[0]);
+    try {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      await load('demo', 'agents');
+      await agentsReady('demo');
+      const eating = await moving();
+      assert.ok(eating.running > 0 && eating.cookies > 0, 'The cookie eats by default');
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await frames();
+      assert.deepEqual(await moving(), { running: 0, cookies: 0 });
+    } finally {
+      await send('Emulation.setEmulatedMedia', { features: [] });
     }
   });
 

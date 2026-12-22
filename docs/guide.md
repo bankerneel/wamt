@@ -331,7 +331,9 @@ These shortcuts are built into the page:
 - Enter in the Agents list opens the selected agent.
 - Enter or Space on a focused thread row opens the drill-down sheet.
 - Escape closes the drill-down sheet. Escape also closes agent details on a phone width screen.
-- Left and Right arrows on focused Spend tab links move between tabs. Home goes to the first tab. End goes to the last tab.
+- Tab from the top of the page shows a "Skip to main content" link. Enter on it moves to the page heading. Opening another view moves there too.
+- Left and Right arrows on focused tabs move between them: the Spend sections, Running and History, the Board's Today and Seven days, and the day pickers on When, Diet and Ledger. Home goes to the first tab. End goes to the last tab.
+- Right arrow on a lead in the Agents list shows its helpers. Left arrow folds them.
 - Enter in a calibration box sets the value. Escape cancels it.
 - Enter, Space or Down arrow on a Needs you card's three dots button opens its menu with the first item focused. Up arrow opens it on the last item. Up and Down arrows, Home and End move inside the menu. Escape closes it and returns to the button, and Tab closes it and moves on.
 

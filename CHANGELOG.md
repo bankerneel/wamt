@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accessibility: a "Skip to main content" link, landmarks and a heading for every view, focus that moves to the page heading when the view changes, real tabs with arrow keys for the Spend sections, Running and History, the day pickers and the Board's Today and Seven days, visible focus rings in both themes (one ring on the selected Agents row), darker small grey text that reads at 4.5:1 or better, and no animation when the system asks for reduced motion. The page checks now cover contrast, names, tab order, target size and headings on every view.
 - A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
 - Now: each Needs you card names its kind (question, approval or error) with an icon, shows a labelled Open in T3 button (disabled with its reason when no link exists) and keeps Dismiss in a keyboard menu. Recent names open the agent in Agents, phones scroll the page once and keep an icon Notify button, a refused notification permission says so, and the first paint shows placeholders instead of empty panels.
 - Windows: wamt no longer stops T3 or a backup tool from renaming, replacing or deleting the T3 database. The worker closes its read-only connection after each poll; a file stamp read from outside SQLite replaces `PRAGMA data_version` for spotting projection-only commits, and a file renamed over the path is followed and reloaded.
