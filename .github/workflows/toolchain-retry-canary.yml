@@ -2,6 +2,8 @@ name: Toolchain retry canary
 
 # Throwaway branch for issue 29. Never merge this. It forces failures to prove
 # that .github/actions/rust-toolchain retries downloads and nothing else.
+# The Linux, Windows, give-up and compile-error legs are proven in run
+# 50979460387; only the macOS leg is left, which got no runner there.
 on:
   push:
     branches: [ci/toolchain-retry-canary]
@@ -17,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [macos-latest]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,35 +36,3 @@ jobs:
           test "$calls" = 3
       - name: The build and tests still run
         run: cargo test
-
-  gives-up:
-    name: Gives up after 5 forced DNS failures (red on purpose)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Make every Rust download fail to resolve
-        run: bash .github/break-rustup.sh 99
-      - uses: ./.github/actions/rust-toolchain
-      - name: Count the attempts
-        if: always()
-        run: |
-          echo "::notice title=Canary::rustup toolchain install ran $(cat "$HOME/rustup-calls") times"
-          test "$(cat "$HOME/rustup-calls")" = 5
-
-  compile-error:
-    name: Real compile error fails once (red on purpose)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: bash .github/break-rustup.sh 0
-      - uses: ./.github/actions/rust-toolchain
-      - name: Plant a compile error
-        run: echo 'fn planted() -> u32 { "not a number" }' >> src/main.rs
-      - name: Build
-        run: cargo build
