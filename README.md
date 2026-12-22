@@ -65,11 +65,12 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 
 ### Saving tokens
 
-- Diet tips for today and yesterday: heavy contexts, peak concurrency, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip names the threads behind it, and a T3 thread's name opens its day. No message content is read.
+- Cost advice for today and the two days before: heavy contexts, too many sessions at once, marathon sessions, Opus subagents, spoiled cache and the note-taker's share. Each tip says what to do, projects what it saves a week and explains the figure in a tooltip. It names the threads behind it, and a T3 thread's name opens its day. No message content is read.
 
 ### Alerts
 
-- "Notify me" enables desktop notifications for a thread waiting on you, a cache about to go cold, a thread passing 85% context, one thread eating over 25% of the plate in 30 minutes, the plate passing 80% or running out before reset, and a summary after 20:00.
+- Alert rules decide what counts as needing you: an agent waiting too long, failing twice in a row, a context 85% full, the plate 80% eaten, or a project over its daily token budget. Set the numbers on Now; what is met shows under Needs you.
+- "Notify me" sends each rule's alert to the desktop once, plus a cache about to go cold, one thread eating over 25% of the plate in 30 minutes, the plate running out before reset, and a summary after 20:00.
 
 ### Sharing
 

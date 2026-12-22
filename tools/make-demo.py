@@ -102,7 +102,7 @@ def usd_s(w):
 
 
 def pct_s(share):
-    return "%d%%" % round(share * 100)
+    return "under 1%" if 0 < share < 0.005 else "%d%%" % round(share * 100)
 
 
 # ------------------------------------------------------------------ the story
@@ -147,7 +147,8 @@ STORY = [
          wait=("question", at(W_CACHE)), own=6_700_000, today=3_100_000, created=at(13, 1), ctx=318_000),
     dict(key="notes", id="thread:docs-site:launch-notes", thread="thread:docs-site:launch-notes",
          title="Write launch notes", project="docs-site", provider="claudeAgent", model=SONNET, parent="root",
-         edge="lineage", status="failed", doing="failed", failure="provider_error", segs=[(12, 13.5, "fail")],
+         edge="lineage", status="failed", doing="failed", failure="provider_error",
+         segs=[(12, 12.7, "fail"), (12.8, 13.5, "fail")],
          own=2_900_000, today=2_900_000, created=at(11.9)),
     dict(key="schema", id="thread:acme-api:schema-check", thread=None, title="Check webhook signatures",
          project="acme-api", provider="codex", model=CODEX_MODEL, parent="root", edge="lineage", status="failed",
@@ -311,7 +312,7 @@ def build_day(day_i):
         p = PRICES.get(s["model"])
         cold_w = cold_tok * p[0] * 1.25 if p else 0.0
         sessions.append(dict(meta, model=s["model"], slots=slots, total=total,
-                             cold={"n": cold_n, "tok": cold_tok, "w": round(cold_w, 2)},
+                             cold={"n": cold_n, "tok": cold_tok, "w": round(cold_w, 2), "n_1h": 0},
                              first=start + min(x["slot"] for x in slots) * SLOT,
                              last=start + int(max(b for _, b in s["iv"]) * HOUR),
                              ctx_avg=(total["t"][0] + sum(total["t"][2:])) / total["n"]))
@@ -488,6 +489,30 @@ def spark_and_window():
     return cells_w, cells_obs
 
 
+def projects_today():
+    """Every session's tokens today by project, so the rows add up to today's total."""
+    sums = {}
+    for s in TODAY_SESSIONS:
+        sums[s["project"]] = sums.get(s["project"], 0) + tok_total(s["total"])
+    return [{"name": name, "tokens": tokens} for name, tokens in sorted(sums.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def failing():
+    """Mirrors failing() in src/payload.rs: agents whose latest runs all failed, two or more."""
+    out = []
+    for n in STORY:
+        runs = runs_today(n) if n["thread"] else []
+        streak = []
+        for run in reversed(runs):
+            if run[2] != "failed":
+                break
+            streak.append(run)
+        if len(streak) >= 2 and NOW - streak[0][1] <= 6 * HOUR:
+            out.append({"thread": n["thread"], "title": n["title"], "project": n["project"], "n": len(streak),
+                        "first": streak[-1][1], "last": streak[0][1]})
+    return sorted(out, key=lambda f: (f["last"], f["thread"]))
+
+
 def make_live():
     spark_w, spark_obs = spark_and_window()
     spark_start = NOW - 6 * HOUR
@@ -539,6 +564,8 @@ def make_live():
             if s["app"] not in ("t3", "notetaker") and NOW - s["last"] <= 30 * MIN],
         "notetaker": next({"last": s["last"], "active": NOW - s["last"] < 2 * MIN, "model": s["model"],
                            "today": tidy(s["total"])} for s in TODAY_SESSIONS if s["app"] == "notetaker"),
+        "projects_today": projects_today(),
+        "failing": failing(),
         "codex_limit": {"ts": NOW - 6 * HOUR, "pct": 18.0, "win_min": 10080,
                         "resets_ms": NOW + 4 * DAY, "plan": "plus"},
         "cc_limits": None,
@@ -547,78 +574,96 @@ def make_live():
 
 # -------------------------------------------------------------- detailed days
 TIP_TEXT = {
-    "context": "<b>Start fresh when you switch tasks.</b><br>These sources averaged over 300K input and cache tokens per request. A long context is resent on every call, so a fresh thread or a compaction makes every later request cheaper. The biggest lever here.",
-    "concurrency": "<b>Run fewer sessions at once.</b><br>This is the most sessions with a request in the same 10-minute slot today. Parallel sessions each carry their own context, so overlapping them multiplies what gets resent.",
+    "context": "<b>Start fresh when you switch tasks.</b><br>These sources averaged over 300K input and cache tokens per request. A long context is resent on every call, so a fresh thread or a compaction makes every later request cheaper.",
+    "concurrency": "<b>Run fewer sessions at once.</b><br>This is the most sessions with a request in the same 10-minute slot today. Each one carries and resends its own context, and the ones left waiting for you can lose their cache.",
     "marathon": "<b>Review sessions active over many hours.</b><br>A session that keeps working across the day resends its growing context each time. Starting a fresh thread at a task change keeps contexts short.",
     "cold": "<b>Keep the prompt cache warm.</b><br>These requests rebuilt more than 50K tokens of cache after it had expired. Finishing a task before the cache goes cold, or resuming sooner, avoids paying twice.",
 }
+TIP_HOW = {
+    "context": "The cache reads above 200K tokens per request in these threads, at each model's cache-read price. A fresh thread still has to read what it needs once, which is not taken off.",
+    "concurrency": "In every 10-minute slot today with more than 4 sessions, what all but the 4 biggest ate. You save it only for work you skip or fold into an open session. The same work run later costs the same.",
+    "marathon": "The cache reads above 200K tokens per request in these sessions, at each model's cache-read price. Threads already listed under Heavy context are left out.",
+    "cold": "What rebuilding the expired cache cost, less what reading the same tokens from a warm cache would have cost.",
+}
 
 
-def make_tips(day_i, sessions, day_w):
+def long_context_cost(s):
+    """Cache reads above 200K tokens per request, at the cache-read price."""
+    p, t = PRICES.get(s["model"]), s["total"]["t"]
+    return min(max(0, t[0] + sum(t[2:]) - 200_000 * s["total"]["n"]), t[2]) * p[2] if p else 0.0
+
+
+def make_tips(day_i, sessions, day_w, week_w):
     """The same rules as compose_tips in src/payload.rs, on the story sessions."""
     share = lambda w: w / day_w if day_w else 0.0
+    cost = lambda w: ", %s of the day, about %s" % (pct_s(share(w)), usd_s(w)) if w > 0 else ""
+    who = lambda s, note="": {"label": s["label"], "thread": s["thread"], "note": note}
     out = []
-    heavy = sorted([(s["total"]["w"], s["ctx_avg"], s["label"]) for s in sessions
-                    if s["app"] != "notetaker" and s["ctx_avg"] > 300_000], key=lambda h: -h[0])[:3]
+
+    def add(kind, label, advice, text, threads, w, save):
+        week = min(save / day_w * max(week_w, day_w), save * 7)
+        tip = {"kind": kind, "label": label, "advice": advice, "text": text, "threads": threads,
+               "w": round(w, 2), "share": round(share(w), 4), "usd": round(w / 1e6, 4),
+               "save_usd": 0, "save": "", "how": "", "tip": TIP_TEXT[kind]}
+        if week >= 10_000:
+            money = "$%.0f" % (week / 1e6) if week >= 1e7 else usd_s(week)
+            scale = ("that is %.1f%% of the day, and the same share of the %s recorded over the last 7 days is %s"
+                     % (save / day_w * 100, usd_s(max(week_w, day_w)), money)) if week < save * 7 else (
+                "7 days like this one come to %s. The same share of your last 7 days would be more, so the lower figure is shown" % money)
+            tip["save_usd"] = round(week / 1e6, 4)
+            tip["save"] = "saves %s %s a week" % ("up to" if kind == "concurrency" else "about", money)
+            tip["how"] = ("<b>How this is worked out</b><br>%s<br><b>That day:</b> %s.<br><b>A week:</b> %s.<br>"
+                          "An estimate at API list prices, not your plan's bill." % (TIP_HOW[kind], usd_s(save), scale))
+        out.append(tip)
+
+    weight_of = lambda s: s["total"]["w"]
+    heavy = sorted([s for s in sessions if s["app"] != "notetaker" and s["ctx_avg"] > 300_000], key=lambda s: -weight_of(s))[:3]
     if heavy:
-        w = sum(h[0] for h in heavy)
-        avg = sum(h[1] for h in heavy) / len(heavy)
-        out.append({"kind": "context", "label": "Heavy context",
-                    "text": "start fresh when you switch tasks: %s context tokens per request on average, %s of the day, about %s" % (big_num(avg), pct_s(share(w)), usd_s(w)),
-                    "who": ", ".join("%s: %s per request" % (h[2], big_num(h[1])) for h in heavy)})
+        add("context", "Heavy context", "Start a fresh thread when you switch tasks, and keep each request under 200K context tokens",
+            "%s context tokens per request on average%s" % (big_num(sum(s["ctx_avg"] for s in heavy) / len(heavy)), cost(sum(map(weight_of, heavy)))),
+            [who(s, ": %s per request" % big_num(s["ctx_avg"])) for s in heavy],
+            sum(map(weight_of, heavy)), sum(map(long_context_cost, heavy)))
     if day_i == 0:
         slots = {}
         for s in sessions:
             if s["app"] == "notetaker":
                 continue
             for x in s["slots"]:
-                slots.setdefault(x["slot"], []).append(s)
+                slots.setdefault(x["slot"], []).append((s, x["w"]))
         slot, group = max(slots.items(), key=lambda kv: (len(kv[1]), -kv[0]))
         if len(group) >= 6:
-            w = sum(s["total"]["w"] for s in group)
-            out.append({"kind": "concurrency", "label": "Too many at once",
-                        "text": "%d sessions were active at once at %02d:%02d; together they ate %s of the day, about %s" % (len(group), slot // 6, slot % 6 * 10, pct_s(share(w)), usd_s(w)),
-                        "who": ", ".join(s["label"] for s in group)})
+            peak = sorted((s for s, _ in group), key=lambda s: -weight_of(s))
+            w = sum(map(weight_of, peak))
+            save = sum(sum(sorted((w for _, w in g), reverse=True)[4:]) for g in slots.values())
+            add("concurrency", "Too many at once", "Cap concurrent sessions at 4",
+                "%d sessions were active at once at %02d:%02d; together they ate %s of the day, about %s" % (len(peak), slot // 6, slot % 6 * 10, pct_s(share(w)), usd_s(w)),
+                [who(s) for s in peak], w, save)
     marathon = []
     for s in sessions:
-        if s["app"] == "notetaker" or s["total"]["w"] <= 0:
+        if s["app"] == "notetaker" or weight_of(s) <= 0:
             continue
-        if day_i == 0:
-            hours = {x["slot"] // 6 for x in s["slots"]}
-            if len(hours) >= 8:
-                marathon.append((s["total"]["w"], "%s in %d hours" % (s["label"], len(hours))))
-        elif s["last"] - s["first"] >= 8 * HOUR:
-            marathon.append((s["total"]["w"], "%s spanning %d hours" % (s["label"], (s["last"] - s["first"]) // HOUR)))
+        hours = len({x["slot"] // 6 for x in s["slots"]}) if day_i == 0 else (s["last"] - s["first"]) // HOUR
+        if hours >= 8:
+            marathon.append((s, hours))
     if marathon:
-        w = sum(m[0] for m in marathon)
-        out.append({"kind": "marathon", "label": "Marathon sessions",
-                    "text": "%d sessions with requests %s 8 or more hours, %s of the day, about %s" % (len(marathon), "in" if day_i == 0 else "spanning", pct_s(share(w)), usd_s(w)),
-                    "who": ", ".join(m[1] for m in marathon)})
-    cold = sorted([(s["cold"]["w"], s["cold"]["n"], s["cold"]["tok"], s["label"]) for s in sessions
-                   if s["cold"]["n"] and s["cold"]["w"] > 0], key=lambda c: -c[0])[:2]
+        marathon.sort(key=lambda m: -weight_of(m[0]))
+        w = sum(weight_of(s) for s, _ in marathon)
+        save = sum(long_context_cost(s) for s, _ in marathon if s not in heavy)
+        why_none = "" if save > 0 else (". The saving is counted under Heavy context" if any(s in heavy for s, _ in marathon)
+                                        else ". Cached context averaged under 200K tokens, so no saving is projected")
+        one, pre = len(marathon) == 1, "in" if day_i == 0 else "spanning"
+        add("marathon", "Marathon sessions", "Split %s at each task change" % ("this long session" if one else "these long sessions"),
+            "%d session%s with requests %s 8 or more hours%s%s" % (len(marathon), "" if one else "s", pre, cost(w), why_none),
+            [who(s, " %s %d hours" % (pre, hours)) for s, hours in marathon], w, save)
+    cold = sorted([s for s in sessions if s["app"] != "notetaker" and s["cold"]["n"] and s["cold"]["w"] > 0], key=lambda s: -s["cold"]["w"])[:2]
     if cold:
-        w = sum(c[0] for c in cold)
-        n = sum(c[1] for c in cold)
-        tok = sum(c[2] for c in cold)
-        out.append({"kind": "cold", "label": "Spoiled leftovers",
-                    "text": "%d cold restart%s rebuilt %s tokens, %s of the day, about %s" % (n, "" if n == 1 else "s", big_num(tok), pct_s(share(w)), usd_s(w)),
-                    "who": ", ".join("%s: %d rebuild%s" % (c[3], c[1], "" if c[1] == 1 else "s") for c in cold)})
-    weights = {"context": sum(h[0] for h in heavy)}
-    for t in out:
-        if t["kind"] == "concurrency":
-            t["w"] = sum(s["total"]["w"] for s in group)
-        elif t["kind"] == "marathon":
-            t["w"] = sum(m[0] for m in marathon)
-        elif t["kind"] == "cold":
-            t["w"] = sum(c[0] for c in cold)
-        else:
-            t["w"] = weights["context"]
-        t["w"] = round(t["w"], 2)
-        t["share"] = round(share(t["w"]), 4)
-        t["usd"] = round(t["w"] / 1e6, 4)
-        t["tip"] = TIP_TEXT[t["kind"]]
-    out.sort(key=lambda t: -t["w"])
-    return out
+        w, n, tok = (sum(s["cold"][k] for s in cold) for k in ("w", "n", "tok"))
+        add("cold", "Spoiled leftovers", "Resume %s within 5 minutes to keep the cache warm" % ("this thread" if len(cold) == 1 else "these threads"),
+            "%d cold restart%s rebuilt %s tokens%s" % (n, "" if n == 1 else "s", big_num(tok), cost(w)),
+            [who(s, ": %d rebuild%s" % (s["cold"]["n"], "" if s["cold"]["n"] == 1 else "s")) for s in cold], w,
+            sum(s["cold"]["w"] * (1 - PRICES[s["model"]][2] / (PRICES[s["model"]][0] * 1.25)) for s in cold))
+    out.sort(key=lambda t: (-t["save_usd"], -t["w"]))
+    return out[:5]
 
 
 def t3_runs_for_day(day_i):
@@ -681,7 +726,7 @@ def make_day(day_i):
                         "cold": s["cold"], "models": {s["model"]: tidy(s["total"])},
                         "first": s["first"], "last": s["last"], "sessions": 1})
     cold = {"n": sum(s["cold"]["n"] for s in sessions), "tok": sum(s["cold"]["tok"] for s in sessions),
-            "w": round(sum(s["cold"]["w"] for s in sessions), 2)}
+            "w": round(sum(s["cold"]["w"] for s in sessions), 2), "n_1h": sum(s["cold"]["n_1h"] for s in sessions)}
     return {
         "day": day_label(day_i), "start": start, "offset": OFF,
         "models": {m: tidy(u) for m, u in sorted(models.items())}, "total": tidy(total),
@@ -699,7 +744,6 @@ def make_day(day_i):
         "outside_subs": {}, "hits": [], "resets": [],
         "by_now": round(by_now, 2),
         "cold": cold,
-        "tips": make_tips(day_i, sessions, total["w"]),
     }
 
 
@@ -743,6 +787,8 @@ def make_week():
 
 
 WEEK = make_week()
+for i in DAY_OUT:
+    DAY_OUT[i]["tips"] = make_tips(i, DAYS[i][1], DAY_OUT[i]["total"]["w"], sum(d["total"]["w"] for d in WEEK))
 
 
 def make_month():

@@ -26,6 +26,8 @@ The only files the binary writes are in `.state/`:
 
 `statusline on` additionally writes `settings.json.bak` and `statusline-orig.json` in the same directory so the original Claude Code `statusLine` can be restored exactly. Deleting `.state/` is always safe; the next start rebuilds what it needs.
 
+The page keeps your choices in the browser's `localStorage`: the theme, the Notify choice, plate calibration, dismissals and alert rules. A budget stores the project's name with its number. None of it is sent to the server.
+
 ## Network posture
 
 - The listener binds to 127.0.0.1 by default. `WAMT_BIND` can point elsewhere, but doing so is your choice.
