@@ -13,9 +13,11 @@
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::timeutil::{iso_ms, parse_ts_ms, MS_PER_MIN};
@@ -300,7 +302,7 @@ pub struct LineageUsage {
 
 pub struct T3 {
     /// None between polls of the worker (see `close` and `reopen`).
-    conn: Option<Connection>,
+    conn: Option<Link>,
     path: PathBuf,
     pub threads: HashMap<String, ThreadMeta>,
     /// launched thread -> launcher thread
@@ -316,10 +318,49 @@ fn ts(s: Option<String>) -> Option<i64> {
     s.as_deref().and_then(parse_ts_ms)
 }
 
+/// Database paths this process has open through SQLite, and how many
+/// connections each has. On Linux and macOS, SQLite's locks belong to the
+/// process: closing any plain file handle on the database or its `-shm` file
+/// drops the locks of every connection in it. `FileStamp::of` therefore never
+/// opens those files while a connection here is using them.
+static IN_USE: Mutex<BTreeMap<PathBuf, usize>> = Mutex::new(BTreeMap::new());
+
+fn in_use() -> MutexGuard<'static, BTreeMap<PathBuf, usize>> {
+    IN_USE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One connection counted in `IN_USE`, from before it opens until it closed.
+struct InUse(PathBuf);
+
+impl InUse {
+    fn new(db: &Path) -> InUse {
+        *in_use().entry(db.to_path_buf()).or_default() += 1;
+        InUse(db.to_path_buf())
+    }
+}
+
+impl Drop for InUse {
+    fn drop(&mut self) {
+        let mut open = in_use();
+        if let Some(n) = open.get_mut(&self.0) {
+            *n -= 1;
+            if *n == 0 {
+                open.remove(&self.0);
+            }
+        }
+    }
+}
+
+/// A connection and its count. Fields drop in order: the connection first.
+struct Link {
+    conn: Connection,
+    _in_use: InUse,
+}
+
 /// The open connection, or SQLITE_MISUSE when `close` dropped it. Takes the
 /// field, not `self`, so a statement can borrow it while other fields change.
-fn live(conn: &Option<Connection>) -> rusqlite::Result<&Connection> {
-    conn.as_ref().ok_or_else(|| {
+fn live(link: &Option<Link>) -> rusqlite::Result<&Connection> {
+    link.as_ref().map(|l| &l.conn).ok_or_else(|| {
         rusqlite::Error::SqliteFailure(
             rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_MISUSE),
             Some("T3 connection is closed".into()),
@@ -349,6 +390,10 @@ pub fn is_busy(e: &rusqlite::Error) -> bool {
 /// WAL commit even when the WAL is reused in place). Both formats are fixed
 /// by SQLite's file format documents. Files are opened with full sharing for
 /// a few bytes, so a rename by T3 or a backup tool is never blocked.
+///
+/// While a connection of this process is using the database, its files are
+/// not opened (see `IN_USE`) and `version` is a new value every time. That
+/// reads as a change, which costs one extra check and never misses a commit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileStamp {
     pub identity: u64,
@@ -379,6 +424,13 @@ impl FileStamp {
         let shape = |m: std::fs::Metadata| (m.len(), m.modified().ok());
         let mut h = std::hash::DefaultHasher::new();
         shape(meta).hash(&mut h);
+        // Held while the files are open, so no connection starts meanwhile.
+        let open = in_use();
+        if open.contains_key(db) {
+            static UNREAD: AtomicU64 = AtomicU64::new(0);
+            ("unread", UNREAD.fetch_add(1, Ordering::Relaxed)).hash(&mut h);
+            return Some(FileStamp { identity, version: h.finish() });
+        }
         prefix(db, 28).map(|b| b.get(24..).map(<[u8]>::to_vec)).hash(&mut h);
         std::fs::metadata(beside("-wal")).ok().map(shape).hash(&mut h);
         prefix(&beside("-shm"), 48).hash(&mut h);
@@ -403,7 +455,12 @@ impl OpenError {
 
 impl From<rusqlite::Error> for OpenError {
     fn from(e: rusqlite::Error) -> Self {
-        OpenError { busy: is_busy(&e), reason: e.to_string() }
+        // For a file that cannot be opened, the message carries the full path.
+        let reason = match e.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::CannotOpen) => "database file cannot be opened".into(),
+            _ => e.to_string(),
+        };
+        OpenError { busy: is_busy(&e), reason }
     }
 }
 
@@ -415,18 +472,19 @@ impl std::fmt::Display for OpenError {
 
 /// Opens one read-only connection. The first read of the schema happens
 /// here, so a held lock can surface here as well as in a later query.
-fn connect(db: &Path) -> Result<Connection, OpenError> {
+fn connect(db: &Path) -> Result<Link, OpenError> {
     if !db.exists() {
         return Err(OpenError::missing());
     }
     let uri = format!("file:{}?mode=ro", uri_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let _in_use = InUse::new(db);
     let conn = Connection::open_with_flags(&uri, flags)?;
     conn.busy_timeout(Duration::from_millis(2000))?;
     // Keep our own footprint small: 2 MB page cache, no mmap.
     conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")?;
     conn.set_prepared_statement_cache_capacity(48);
-    Ok(conn)
+    Ok(Link { conn, _in_use })
 }
 
 /// The desktop app uses this public identifier in its thread links.
@@ -550,8 +608,8 @@ impl T3 {
     }
 
     pub fn end(&self) {
-        if let Some(conn) = &self.conn {
-            let _ = conn.execute_batch("COMMIT");
+        if let Some(link) = &self.conn {
+            let _ = link.conn.execute_batch("COMMIT");
         }
     }
 
@@ -1531,6 +1589,44 @@ pub(crate) mod tests {
                 seen.push(now.version);
             }
         }
+    }
+
+    #[test]
+    fn a_stamp_never_drops_the_locks_of_an_open_connection() {
+        let db = fixture("stamp-locks", false);
+        let before = FileStamp::of(&db).unwrap();
+        let mut reader = T3::open(&db).unwrap();
+        reader.begin().unwrap();
+        reader.max_seq().unwrap();
+        #[cfg(target_os = "linux")]
+        let held = || {
+            use std::os::unix::fs::MetadataExt;
+            let ino = format!(":{} ", std::fs::metadata(&db).unwrap().ino());
+            std::fs::read_to_string("/proc/locks").unwrap().lines().filter(|l| l.contains(&ino)).count()
+        };
+        #[cfg(target_os = "linux")]
+        let locks = held();
+        // The files stay unopened, and the stamp says "changed" each time.
+        let (a, b) = (FileStamp::of(&db).unwrap(), FileStamp::of(&db).unwrap());
+        assert!(a.version != b.version && a.version != before.version);
+        assert_eq!(a.identity, before.identity);
+        #[cfg(target_os = "linux")]
+        assert_eq!(held(), locks, "the read transaction lost its lock");
+        reader.end();
+        reader.close();
+        assert_eq!(FileStamp::of(&db).unwrap(), before, "back to the real stamp once closed");
+    }
+
+    #[test]
+    fn an_open_failure_never_names_the_path() {
+        let failed = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), Some("unable to open database file: file:/home/me/x.sqlite".into()));
+        let e = OpenError::from(failed(rusqlite::ffi::SQLITE_CANTOPEN));
+        assert_eq!(e, OpenError { reason: "database file cannot be opened".into(), busy: false });
+        // A folder at the path fails too, by a different route per system.
+        let dir = fixture("open-dir", false).with_file_name("secret-folder.sqlite");
+        std::fs::create_dir_all(&dir).unwrap();
+        let e = T3::open(&dir).err().expect("a folder is not a database");
+        assert!(!e.reason.contains("secret-folder"), "{e}");
     }
 
     #[test]

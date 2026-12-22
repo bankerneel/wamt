@@ -8,7 +8,7 @@
 - Claude transcripts written with spaces in their JSON (`"type": "assistant"`) are counted in full; the usage pre-filter used to drop every such line after the first.
 - HTTP: event streams and requests are capped apart, so open tabs no longer starve `/healthz` or API calls. Refusals are always real answers (400 for a malformed request line or header, 431 for an oversized head, 503 for a full pool), never a bare reset. Duplicate `Host` headers are refused, and the 5 s head deadline now covers the whole head.
 - Health reports whether the Claude Code and Codex folders can be read (`claude_root_ok`, `codex_root_ok` with a short reason), the log names an unreadable folder once, and Codex reading starts when its folder appears.
-- `health.t3_error` gives a short reason without the database path (the log keeps the path). A missing `WAMT_UI` file answers 500. `WAMT_UTC_OFFSET_MIN` is held to 14 hours either way. `/api/thread` answers 503 `busy, retry` throughout a transient database lock.
+- `health.t3_error` gives a short reason without the database path (the log keeps the path). A missing `WAMT_UI` file answers 500. `WAMT_UTC_OFFSET_MIN` is held to 14 hours either way. `/api/thread` and `/api/timeline` answer 503 `busy, retry` throughout a transient database lock.
 
 ## 0.1.2 (16 Dec 2026)
 

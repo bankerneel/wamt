@@ -279,8 +279,10 @@ fn note_launches(t3: &mut t3::T3, events: &[t3::Ev], now: i64) {
 
 /// Reopens the connection for one poll. The stamp is read first: a commit
 /// that lands after it moves the stamp again before the next poll, so no
-/// change is missed between the stat and the snapshot.
+/// change is missed between the stat and the snapshot. A connection left open
+/// by the previous step is closed first: the stamp cannot be read beside it.
 fn t3_poll_open(t3: &mut t3::T3, identity: u64) -> Result<t3::FileStamp, T3Stop> {
+    t3.close();
     let stamp = t3.stamp().ok_or_else(|| T3Stop::Open(t3::OpenError { reason: "database file not found".into(), busy: false }))?;
     if identity != 0 && stamp.identity != 0 && stamp.identity != identity {
         return Err(T3Stop::Replaced);

@@ -377,6 +377,7 @@ impl Server {
                 let _ = match timeline::build(&self.shared, &self.t3_db, now_ms(), day) {
                     Ok(body) => respond(&mut s, "200 OK", "application/json", body.as_bytes(), head),
                     Err(timeline::TimelineErr::BadDay) => respond(&mut s, "400 Bad Request", "text/plain", b"day outside the last seven days", head),
+                    Err(timeline::TimelineErr::Busy) => respond(&mut s, "503 Service Unavailable", "text/plain", b"busy, retry", head),
                     Err(timeline::TimelineErr::Db) => respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read the day timeline", head),
                 };
             }
