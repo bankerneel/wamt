@@ -134,9 +134,13 @@ Agents answers who is in a family, what each agent is doing, and what it used.
 
 ![Agents view in the light theme](screenshots/agents-light.webp)
 
-A family is a main thread plus the threads and helpers launched under it, directly or through other threads. Pick a family from the Family menu. Search by title to narrow the list. Running shows live and waiting agents, with their ancestors kept in view so the chain stays readable. History shows agents that are not live or waiting, newest activity first.
+A family is a main thread plus the threads and helpers launched under it, directly or through other threads. Pick a family from the Family menu. Search by title to narrow the list. Running shows live and waiting agents, with their parent threads kept in view so the chain stays readable. Those rows say Parent thread. History shows agents that are not live or waiting, newest activity first.
 
-Each row shows a provider tile, the title, a state, and when the agent was last active. A cookie means working now. Use the plus and minus buttons to fold or show helpers under a lead. Select a row with the mouse, or with the keyboard keys listed below.
+On a computer screen, Agents opens with an agent already shown: the first one waiting for you, or else the first one working. The address and the page stay where they are until you pick another row.
+
+Each row shows a provider tile, the title, a state, and when the agent was last active. A cookie means working right now; the line under the list says so. Use the plus and minus buttons to fold or show helpers under a lead. Select a row with the mouse, or with the keyboard keys listed below.
+
+Opening an agent keeps the tab you are on. If the agent is listed under the other tab, such as an errored agent opened from Running, a note above the list says so and offers a button to show that tab.
 
 The details pane on the right explains the selected agent:
 
@@ -144,11 +148,12 @@ The details pane on the right explains the selected agent:
 - Role and provider. Roles include Main thread, Lead, Subagent and Reviewer.
 - A plain sentence about what the agent is doing, under which lead, and in which project.
 - Run start, last activity and total run time today.
-- Lifetime tokens. Itself shows tokens this agent used. With helpers shows this agent plus its helpers together. A bar splits the two parts.
+- Lifetime tokens. Itself shows tokens this agent used. When the agent has helpers, With helpers shows this agent plus its helpers together, and a bar splits the two parts with a key, each share in percent and the total.
 - Today timeline. A strip from midnight to midnight showing when the agent worked or waited today.
 - Helpers. A table of direct helpers with name, status, tokens and last seen time. Use Show more helpers for longer lists. Click a helper to open it.
 - Pull requests linked to this agent.
 - Recent milestones for this agent.
+- Helpers, pull requests and milestones show only when there are some. One short line lists the ones that are empty.
 - Open drill-down and Open in T3 buttons, when available.
 
 The drill-down opens a sheet for one thread day. It shows runs, tool counts, subagents and a token timeline in 10 minute steps. Press Escape to close it.
@@ -279,16 +284,18 @@ Board answers where work sits, by project, at a glance.
 
 Columns are Working, Waiting for you, In review, Done and Error. Each project is a lane across the columns. The lane header shows counts by column. Lanes open or close by clicking the header. Your open or closed choice is saved in this browser.
 
-Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. Error cards can show a short reason. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
+Each card shows the agent title, lead name when useful, tokens, a PR badge when present, and last activity time. When most cards in a lane share one lead, the lane header names it once and those cards leave it out. Error cards can show a short reason. Empty cells stay blank. Click a card to open that agent in Agents. The board is read only and moves by itself as agents work.
+
+The filter box keeps cards whose title, project or lead contains what you type. Lanes without a match hide while you filter. Press `/` to jump to it, and Escape to clear it.
 
 Use Show to pick the window:
 
 - Today shows Done and Error items from today only.
-- Seven days widens Done and Error to today plus the six previous calendar days.
+- Seven days widens Done and Error to today plus the six previous calendar days. Cards from before today carry an Earlier this week mark.
 
 Working, Waiting and In review show current work. The window does not hide current cards.
 
-On a phone width screen, the board shows one column at a time. Buttons above the lanes pick which column shows.
+On a phone width screen, the board shows one column at a time. Buttons above the lanes pick which column shows, and an empty column says Nothing here.
 
 ## What token and dollar numbers mean
 
@@ -317,6 +324,7 @@ These shortcuts are built into the page:
 
 - `/` in Spend jumps to the Live filter. If you are on another Spend tab, it also opens Live first. It does nothing while you type in a text box.
 - Escape in the Live filter clears the filter and leaves the box.
+- `/` in Board jumps to the Board filter. Escape there clears it.
 - Up and Down arrows in the Agents list or search box move the selection.
 - Enter in the Agents list opens the selected agent.
 - Enter or Space on a focused thread row opens the drill-down sheet.

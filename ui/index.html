@@ -650,12 +650,22 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .today-provider b { color: var(--ink); }
 .agents-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 16px 20px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
 .agent-split { display: grid; grid-template-columns: minmax(270px, .86fr) minmax(0, 1.4fr); gap: 12px; min-height: 0; }
-.agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
 .agent-controls label { display: grid; min-width: 0; gap: 3px; color: var(--ink-soft); font-size: 11px; font-weight: 750; }
 .agent-controls select, .agent-controls input { min-width: 0; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; }
 .agent-controls input::placeholder { color: var(--ink-soft); opacity: 1; }
 .agent-controls select { text-overflow: ellipsis; }
+.agent-controls .agent-help { color: var(--muted); font-size: 11px; font-weight: 550; }
+.agent-tab-note { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 6px 8px; border: 1px dashed var(--rule); border-radius: 3px; background: var(--panel-2); color: var(--ink); font-size: 12px; }
+.agent-tab-note[hidden] { display: none; }
+.agent-tab-note button { border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); color: var(--accent-ink); font: inherit; font-size: 11px; font-weight: 800; padding: 2px 7px; cursor: pointer; }
+.agent-tab-note button:hover { border-color: var(--ink-soft); }
+.agent-legend { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; margin: 0; padding: 6px 10px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 11px; }
+.agent-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.agent-legend .eat-ck, .agent-legend .eat-ck svg { width: 15px; height: 15px; }
+.agent-legend .eat-ck .bite { animation: none; }
+.agent-legend .crumb { display: none; }
 .agent-tabs { justify-self: start; }
 .agent-list { position: relative; min-height: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; scrollbar-gutter: stable; }
 .agent-list-content { position: relative; }
@@ -694,6 +704,12 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-token-numbers b { color: var(--ink); font-size: 19px; }
 .splitbar { display: flex; height: 8px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: var(--meter-track); }
 .splitbar i { flex: none; }
+.split-scale { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; color: var(--ink-soft); font-size: 11px; }
+.split-scale span { display: inline-flex; align-items: center; gap: 5px; }
+.split-key { width: 14px; height: 8px; border-radius: 2px; border: 1px solid var(--rule); }
+.split-total { margin-left: auto; }
+.split-total b { color: var(--ink); }
+.agent-detail p.agent-none { font-size: 12px; }
 .agent-axis { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; color: var(--ink-soft); }
 .agent-detail .lin-tl { margin-top: 7px; height: 13px; border: 1px solid var(--rule); }
 .agent-detail .lseg.live { animation: none; }
@@ -847,6 +863,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
   .agent-row .agent-time { display: inline; }
+  .agent-legend .agent-keys { display: none; }
   .agent-detail { display: none; position: fixed; z-index: 11; inset: auto 0 0; max-height: 82dvh; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 20px var(--shadow); }
   .agents-page[data-sheet] .agent-detail { display: block; }
   .agents-page[data-sheet] #closeAgent { display: block; margin: 0 0 7px auto; }
@@ -882,7 +899,11 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .board-cells { border-top: 1px solid var(--rule); }
 .board-cell { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 8px 8px 10px; }
 .board-cell + .board-cell, .board-colheads span + span { border-inline-start: 2px solid var(--rule); }
-.board-cell-empty { font-size: 11px; color: var(--muted); }
+.board-search { flex: 0 1 300px; min-width: 0; margin-left: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; padding: 5px 8px; }
+.board-search::placeholder { color: var(--ink-soft); opacity: 1; }
+.board-nomatch { padding: 16px 4px; }
+.board-lane-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+.board-week { border: 1px dashed var(--ink-soft); border-radius: 2px; padding: 0 4px; color: var(--ink); font-weight: 750; white-space: nowrap; }
 .board-card { display: grid; gap: 4px; min-width: 0; padding: 7px 8px; border: 1px solid var(--rule); border-left: 3px solid var(--board-tint, var(--c0)); border-radius: 3px; background: var(--panel-2); color: var(--ink); text-decoration: none; }
 .board-card[data-status="working"] { --board-tint: var(--c4); }
 .board-card[data-status="waiting"] { --board-tint: var(--c1); }
@@ -910,6 +931,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 @media (max-width: 690px) {
   .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
   .board-stages { display: inline-flex; }
+  .board-search { flex: 1 1 100%; margin-left: 0; }
+  .board-cell[data-empty]::before { content: "Nothing here"; font-size: 11px; color: var(--muted); }
   .board-stages button { padding: 4px 7px; font-size: 11px; }
   .board-colheads { display: none; }
   .board-cells { grid-template-columns: minmax(0, 1fr); border-top-width: 2px; }
@@ -1032,17 +1055,21 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
       <div class="agent-split">
         <section class="room-panel agent-browser" id="agentBrowser" aria-label="Browse agents">
           <div class="agent-controls">
-            <label for="agentFamily">Family<select id="agentFamily"><option>Loading families</option></select></label>
+            <label for="agentFamily">Family<select id="agentFamily" aria-describedby="agentFamilyHelp"><option>Loading families</option></select>
+              <small class="agent-help" id="agentFamilyHelp">A thread and the agents it launched</small></label>
             <label for="agentSearch">Search by title<input type="search" id="agentSearch" placeholder="Search agents" autocomplete="off"></label>
             <div class="seg agent-tabs" role="group" aria-label="Agent activity">
               <button type="button" data-agent-view="running" aria-pressed="true">Running</button>
               <button type="button" data-agent-view="history" aria-pressed="false">History</button>
             </div>
+            <p class="agent-tab-note" id="agentTabNote" role="status" hidden></p>
           </div>
           <div class="agent-list" id="agentList" role="listbox" aria-label="Agents in this family" tabindex="0">
             <div class="agent-list-content" id="agentListContent"></div>
             <p class="room-empty agent-list-empty" id="agentListEmpty">Loading family</p>
           </div>
+          <p class="agent-legend"><span id="agentCookieLegend">The cookie means working right now</span>
+            <span class="agent-keys">Up and Down to move, Enter to open</span></p>
         </section>
         <div id="agentVeil" aria-hidden="true"></div>
         <section class="room-panel agent-detail" id="agentDetail" aria-label="Agent details">
@@ -1070,6 +1097,8 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
             <button type="button" data-board-window="week" aria-pressed="false">Seven days</button>
           </div>
         </div>
+        <input type="search" id="boardSearch" class="board-search" placeholder="Filter by title, project or lead  ( / )"
+          aria-label="Filter board cards by title, project or lead" autocomplete="off">
         <div class="seg board-stages" role="group" aria-label="Board column">
           <button type="button" data-board-stage="working" aria-pressed="true">Working</button>
           <button type="button" data-board-stage="waiting" aria-pressed="false">Waiting</button>
@@ -1116,7 +1145,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
         </div>
         <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
           <section class="plate big board-plate" aria-labelledby="h-board">
-            <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="boardFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
+            <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="liveFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
             <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span>Today</span><span>Last</span></div>
             <div class="rows" id="board" role="list"></div>
             <div class="rows" id="outside" role="list"></div>
@@ -1576,13 +1605,18 @@ function filterTree(tree, q) {
   });
   return tree.filter((_, i) => keep[i]);
 }
-(function boardFilter() {
-  const f = $("boardFilter");
+(function liveFilter() {
+  const f = $("liveFilter");
   f.addEventListener("input", () => { S.boardQ = f.value.trim().toLowerCase(); renderBoard(); });
   f.addEventListener("keydown", (e) => { if (e.key === "Escape") { f.value = ""; S.boardQ = ""; renderBoard(); f.blur(); } });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (ROOM.route?.name === "board") {
+      e.preventDefault();
+      $("boardSearch").focus();
+      return;
+    }
     if (ROOM.route?.name !== "spend") return;
     e.preventDefault();
     if (ROOM.route.tab !== "live") {
@@ -3092,7 +3126,7 @@ function onLive(L) {
   if (!ROOM.summary || L.now >= ROOM.nextExpiry || environmentChanged) drawShell();
   if (environmentChanged && ROOM.route?.name === "prs" && ROOM.prs) drawPullRequests();
   if (environmentChanged && ROOM.route?.name === "agents" && ROOM.family) {
-    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
+    const node = ROOM.nodes.get(ROOM.shown)?.node;
     if (node) drawAgentDetail(node, true);
   }
   const minute = Math.floor(L.now / 60000);
@@ -3122,11 +3156,8 @@ function onFeed(items) {
   }
   if (!document.hidden && ROOM.route?.name === "now") renderFeed();
   if (!document.hidden && ROOM.route?.name === "agents") {
-    const node = ROOM.nodes.get(ROOM.route.agent)?.node;
-    const log = $("agentMilestones");
-    if (log && node?.thread && items.some((event) => event.th === node.thread)) {
-      setRoomHtml(log, agentMilestones(node.thread));
-    }
+    const node = ROOM.nodes.get(ROOM.shown)?.node;
+    if (node?.thread && items.some((event) => event.th === node.thread)) drawAgentDetail(node, true);
   }
 }
 const PARAMS = new URLSearchParams(location.search);
@@ -3343,6 +3374,7 @@ function changeRoute() {
     if (spendChanged) $("spendBody").scrollTop = 0;
   }
   if (route.name === "agents") {
+    if (previous?.name !== "agents" || route.family !== previous.family) ROOM.autoAgent = ROOM.viewFamily = null;
     if (route.family && route.family !== previous?.family && route.family !== ROOM.family?.root_id) {
       ROOM.viewChosen = false;
       ROOM.foldedOpen.clear();
@@ -3807,15 +3839,31 @@ function rebuildAgentItems(query) {
   }
   return rows;
 }
+// Agents state kept beside the shared ROOM shell. autoAgent is the agent shown on a
+// desktop landing without one in the URL; shown is the agent in the detail pane;
+// tabNote names an opened agent that sits in the other tab; viewFamily is the family
+// the tab was last picked for, so live updates never flip it under an opened agent.
+Object.assign(ROOM, { autoAgent: null, shown: null, tabNote: null, viewFamily: null });
+function landingAgent() {
+  const kept = ROOM.nodes.get(ROOM.autoAgent)?.node;
+  if (kept) return kept;
+  const nodes = [...ROOM.nodes.values()].map((entry) => entry.node);
+  const pick = nodes.find((node) => node.status === "waiting") || nodes.find((node) => node.status === "live") ||
+    nodes.reduce((best, node) => !best || byActivity(node, best) < 0 ? node : best, null);
+  ROOM.autoAgent = pick?.id || null;
+  return pick;
+}
+const agentTabName = (view) => view === "history" ? "History" : "Running";
 function syncAgents(reveal = false) {
   if (ROOM.route?.name !== "agents") return;
   const data = ROOM.family;
   const ready = data && (!ROOM.route.family || ROOM.route.family === data.root_id);
   const picked = ready && ROOM.nodes.get(ROOM.route.agent)?.node;
-  if (picked && reveal && !ROOM.items.some((item) => item.node?.id === picked.id)) {
-    ROOM.view = activeAgent(picked) ? "running" : "history";
+  // Opening an agent never switches the tab under the user; a note offers the other tab instead.
+  if (ready && !ROOM.viewChosen && (!picked || ROOM.viewFamily !== data.root_id)) {
+    ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
+    ROOM.viewFamily = data.root_id;
   }
-  else if (ready && !ROOM.viewChosen && !picked) ROOM.view = data.totals.live || data.totals.waiting ? "running" : "history";
   if (picked && reveal && ROOM.view === "history") {
     for (const parent of ancestorsOf(picked)) ROOM.foldedOpen.add(parent.id);
   }
@@ -3834,17 +3882,28 @@ function syncAgents(reveal = false) {
   const focused = ROOM.items[ROOM.cursor]?.key;
   ROOM.items = ready ? rebuildAgentItems($("agentSearch").value.trim().toLowerCase()) : [];
   ROOM.cursor = ROOM.items.findIndex((item) => item.key === focused);
-  if (reveal) {
-    const index = ROOM.items.findIndex((item) => item.node?.id === picked?.id && item.node);
-    if (index >= 0) { ROOM.cursor = index; scrollToAgentRow(index); }
-  }
+  const pickedIndex = picked ? ROOM.items.findIndex((item) => item.node?.id === picked.id) : -1;
+  if (reveal && pickedIndex >= 0) { ROOM.cursor = pickedIndex; scrollToAgentRow(pickedIndex); }
+  const otherTab = picked && (activeAgent(picked) ? "running" : "history");
+  if (reveal) ROOM.tabNote = picked && pickedIndex < 0 && otherTab !== ROOM.view ? picked.id : null;
+  // On a desktop landing, show the agent that needs you instead of an empty pane. The URL,
+  // the page scroll and the focus stay where they are; phones keep the list as the landing.
+  const auto = ready && !ROOM.route.agent && !SHEET.matches ? landingAgent() : null;
+  const shown = picked || auto || null;
+  ROOM.shown = shown?.id || null;
+  if (ROOM.cursor < 0) ROOM.cursor = ROOM.items.findIndex((item) => item.node && item.node.id === ROOM.shown);
   if (ROOM.cursor < 0) ROOM.cursor = ROOM.items.findIndex((item) => item.node);
+  const note = $("agentTabNote");
+  const noted = picked && ROOM.tabNote === picked.id && pickedIndex < 0 && otherTab !== ROOM.view;
+  note.hidden = !noted;
+  if (noted) setRoomHtml(note, `<span>This agent is in ${agentTabName(otherTab)}, not ${agentTabName(ROOM.view)}.</span>
+    <button type="button" data-agent-show="${otherTab}">Show ${agentTabName(otherTab)}</button>`);
   const empty = $("agentListEmpty");
   empty.hidden = ROOM.items.length > 0;
   setRoomText(empty, !ready ? ROOM.lineageError ? "Could not load this family." : "Loading family" :
     $("agentSearch").value.trim() ? "No matching agents." : ROOM.view === "running" ? "No agents are working or waiting in this family." : "No agent history in this family.");
   renderAgentRows();
-  drawAgentDetail(ready ? picked : null, ready);
+  drawAgentDetail(shown, ready);
   syncSheet(Boolean(ROOM.route.agent), Boolean(picked));
   const origin = ROOM.agentOrigin;
   if (picked && origin?.focusPending && origin.href === location.hash) {
@@ -3854,14 +3913,15 @@ function syncAgents(reveal = false) {
 }
 function agentRowHtml(row, index, selected) {
   const n = row.node;
-  const status = row.muted ? "Ancestor" : statusText[n.status] || "Unknown";
+  const status = row.muted ? "Parent thread" : statusText[n.status] || "Unknown";
+  const statusTip = row.muted ? ' title="Parent of an agent below, shown for context"' : "";
   const indent = Math.min(row.depth, 3) * 8;
   const age = timeLabel(n.last_activity);
   const icon = n.status === "live" ? linCookie() : linLamp(n.status);
   return `<a class="agent-row" id="agent-option-${index}" href="${esc(agentHref(ROOM.family.root_id, n.id))}"
     tabindex="-1" role="option" aria-selected="${selected}" data-agent-row="${esc(n.id)}"${row.muted ? " data-ancestor" : ""} style="padding-left:${indent + 3}px">
     ${icon}${linTile(n, true)}<span class="room-truncate agent-name" title="${esc(n.title)}">${esc(n.title)}</span>
-    <span class="agent-status ${esc(n.status)}">${status}</span><span class="agent-time">${age}</span></a>
+    <span class="agent-status ${esc(n.status)}"${statusTip}>${status}</span><span class="agent-time">${age}</span></a>
     ${row.fold ? `<button class="agent-fold" id="agent-fold-${index}" type="button" data-agent-fold="${esc(n.id)}" aria-expanded="${row.opened}"
       aria-label="${row.opened ? "Fold" : "Show"} helpers of ${esc(n.title)}">${row.opened ? "−" : "+"}</button>` : ""}`;
 }
@@ -3887,7 +3947,7 @@ function renderAgentRows() {
     const y = i * ROW_HEIGHT + "px";
     if (el.style.top !== y) el.style.top = y;
     if (item.group) { setRoomText(el, item.group); continue; }
-    const selected = ROOM.route.agent === item.node.id;
+    const selected = ROOM.shown === item.node.id;
     const visual = JSON.stringify([i, item.node.title, item.node.provider, item.node.status, item.node.last_activity,
       item.depth, item.muted, item.fold, item.opened, ROOM.family.root_id]);
     if (visual !== el._agentVisual) {
@@ -3917,8 +3977,7 @@ function agentMilestones(thread) {
     .filter((event) => event.th === thread && KEY_KINDS.has(event.k))
     .sort((a, b) => b.ts - a.ts).slice(0, 5) : [];
   return milestones.length ? `<ol class="agent-milestones">${milestones.map((event) =>
-    `<li><time>${hhmm(event.ts)}</time> ${feedText(event).t}</li>`).join("")}</ol>`
-    : '<p class="room-empty">No recent milestones recorded.</p>';
+    `<li><time>${hhmm(event.ts)}</time> ${feedText(event).t}</li>`).join("")}</ol>` : "";
 }
 const prState = (pr) => String(pr.state || "").toLowerCase();
 const isOpenPr = (pr) => prState(pr) === "open";
@@ -4019,9 +4078,19 @@ function drawAgentDetail(node, ready) {
       ${linTl(node.segs, data.day_start, data.day_end, data.now, () => linColor(node.provider))}</div>
       <div class="agent-axis num"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>` :
     '<p class="room-empty">No recorded activity today.</p>';
-  const split = node.subtree > 0 ? `<div class="splitbar" aria-hidden="true">
-      <i style="width:${node.own / node.subtree * 100}%;background:repeating-linear-gradient(45deg,${linColor(node.provider)} 0 3px,transparent 3px 6px)"></i>
-      <i style="width:${(node.subtree - node.own) / node.subtree * 100}%;background:${linColor(node.provider)}"></i></div>` : "";
+  // The share bar only means something next to helpers, so it carries its own key and total.
+  const tint = linColor(node.provider);
+  const hatch = `repeating-linear-gradient(45deg,${tint} 0 3px,transparent 3px 6px)`;
+  const ownPct = node.subtree > 0 ? node.own / node.subtree * 100 : 100;
+  const pct = (value) => value > 0 && value < 1 ? "under 1%" : value > 99 && value < 100 ? "over 99%" : Math.round(value) + "%";
+  const split = kids.length && node.subtree > 0 ? `<div class="splitbar" aria-hidden="true">
+      <i style="width:${ownPct}%;background:${hatch}"></i><i style="width:${100 - ownPct}%;background:${tint}"></i></div>
+      <p class="split-scale"><span><i class="split-key" style="background:${hatch}"></i>Itself ${pct(ownPct)}</span>
+      <span><i class="split-key" style="background:${tint}"></i>Helpers ${pct(100 - ownPct)}</span>
+      <span class="split-total">of <b class="num">${compact(node.subtree)}</b> tokens</span></p>` : "";
+  const prs = node.prs || [];
+  const milestones = agentMilestones(node.thread);
+  const missing = [!kids.length && "helpers", !prs.length && "pull requests", !milestones && "recent milestones"].filter(Boolean);
   const openInT3 = t3Href(node.thread);
   setRoomHtml(body, `${trail ? `<nav class="agent-crumb" aria-label="Agent ancestry">${trail}${separator}<span aria-current="page">${esc(node.title)}</span></nav>` : ""}
     <header class="agent-detail-head">${linTile(node, false)}<div><h2 id="agentSelectedTitle" tabindex="-1">${esc(node.title)}</h2>
@@ -4034,18 +4103,19 @@ function drawAgentDetail(node, ready) {
     </div>
     <section class="agent-detail-section"><h3 title="Reported usage from T3 provider turn records">Lifetime tokens</h3><div class="agent-token-numbers">
       <div><b class="num" title="${full(node.own)}">${compact(node.own)}</b> itself<small>Tokens this agent used.</small></div>
-      <div><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers<small>Tokens this agent and its helpers used together.</small></div></div>${split}
+      ${kids.length ? `<div><b class="num" title="${full(node.subtree)}">${compact(node.subtree)}</b> with its helpers<small>Tokens this agent and its helpers used together.</small></div>` : ""}</div>${split}
       ${node.unavailable ? `<p class="room-empty">Usage was unavailable for ${node.unavailable} ${node.unavailable === 1 ? "turn" : "turns"}.</p>` : ""}</section>
     <section class="agent-detail-section"><h3>Today's timeline <span class="ink2">· ${date}</span></h3>${timeline}</section>
-    <section class="agent-detail-section"><h3>Helpers${kids.length ? " (" + kids.length + ")" : ""}</h3>
-      ${kids.length ? `<table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>` :
-      '<p class="room-empty">No helpers.</p>'}
-      ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>
-    <section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge((node.prs || []).filter(isOpenPr).length)}</h3>
-      ${node.prs?.length ? `<ul class="agent-prs">${node.prs.map((pr) => `<li>
+    ${kids.length ? `<section class="agent-detail-section"><h3>Helpers (${kids.length})</h3>
+      <table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>
+      ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>` : ""}
+    ${prs.length ? `<section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge(prs.filter(isOpenPr).length)}</h3>
+      <ul class="agent-prs">${prs.map((pr) => `<li>
         <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small></span>
-        ${prExternalLink(pr)}</li>`).join("")}</ul>` : '<p class="room-empty">No pull requests linked to this agent.</p>'}</section>
-    <section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${agentMilestones(node.thread)}</div></section>
+        ${prExternalLink(pr)}</li>`).join("")}</ul></section>` : ""}
+    ${milestones ? `<section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${milestones}</div></section>` : ""}
+    ${missing.length ? `<p class="room-empty agent-detail-section agent-none">No ${missing.length > 1
+      ? missing.slice(0, -1).join(", ") + " or " + missing.at(-1) : missing[0]}.</p>` : ""}
     ${node.thread ? `<div class="agent-actions">
       <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
       ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
@@ -4142,7 +4212,8 @@ const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
 const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting for you", review: "In review", done: "Done", error: "Error" };
 const BOARD_LIMIT = 20;
 const BOARD_LANE_KEY = "wamt.board.lanes";
-const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map() };
+const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map(),
+  query: "", filterClosed: new Set(), leads: new Map(), dayStart: 0 };
 try {
   const saved = JSON.parse(readPreference(BOARD_LANE_KEY) || "{}");
   if (saved && typeof saved === "object") for (const [key, value] of Object.entries(saved)) BOARD.open.set(key, Boolean(value));
@@ -4166,34 +4237,49 @@ function boardLaneOrder(data) {
   return order;
 }
 function boardSignature(data) {
-  return JSON.stringify([boardDayStart(data), BOARD.window, [...BOARD.open], [...BOARD.more], data && [data.projects, data.cards]]);
+  return JSON.stringify([boardDayStart(data), BOARD.window, BOARD.query, [...BOARD.filterClosed], [...BOARD.open], [...BOARD.more],
+    data && [data.projects, data.cards]]);
 }
 function boardStateIcon(status, cookieId) {
   return status === "working" ? linCookie(cookieId)
     : linLamp({ waiting: "waiting", review: "live", done: "done", error: "failed" }[status] || "waiting");
 }
-function boardCard(card, cookieId) {
-  const status = BOARD_STAGES.includes(card.status) ? card.status : "working";
+function boardLead(card) {
+  return card.lead && card.lead !== projectName(card.project) ? card.lead : "";
+}
+function boardStageOf(card) {
+  return BOARD_STAGES.includes(card.status) ? card.status : "working";
+}
+// Done and Error cards before today appear only in Seven days.
+function boardBeforeToday(card) {
+  const stage = boardStageOf(card);
+  const at = stage === "done" ? card.activity : stage === "error" ? card.error_at ?? card.activity : null;
+  return BOARD.window === "week" && at != null && at < BOARD.dayStart;
+}
+function boardCard(card, cookieId, laneLead = "") {
+  const status = boardStageOf(card);
   const title = card.title || "Untitled";
-  const rawLead = card.lead && card.lead !== projectName(card.project) ? card.lead : "";
-  const lead = rawLead ? esc(rawLead) : "";
+  const rawLead = boardLead(card);
+  const lead = rawLead && rawLead !== laneLead ? esc(rawLead) : "";
+  const earlier = boardBeforeToday(card);
   const pr = card.pr_badge ? esc(card.pr_badge) : "";
   const reason = status === "error" ? attentionReason({ status: "failed", failure: card.failure }) : "";
-  const label = [title, BOARD_STAGE_LABEL[status], rawLead, reason].filter(Boolean).join(", ");
+  const label = [title, BOARD_STAGE_LABEL[status], rawLead, earlier && "earlier this week", reason].filter(Boolean).join(", ");
   return { status, title, label, html:
     `<span class="board-card-top">${linTile(card, true)}<span class="board-state">${boardStateIcon(status, cookieId)}</span><span class="board-card-title">${esc(title)}</span></span>`
-    + `<span class="board-card-meta">${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
+    + `<span class="board-card-meta">${earlier ? '<span class="board-week">Earlier this week</span>' : ""}${lead ? `<span class="board-lead">${lead}</span>` : ""}<span class="board-tokens num" title="${full(card.tokens)} tokens">${compact(card.tokens)} tokens</span>${pr ? `<span class="board-pr">${pr}</span>` : ""}<span class="board-ago">${timeLabel(card.activity)}</span></span>`
     + (reason ? `<span class="board-card-reason">${esc(reason)}</span>` : "") };
 }
 function syncBoardCell(cell, cards) {
   const shown = BOARD.more.get(cell.dataset.boardCell) || BOARD_LIMIT;
+  const laneLead = BOARD.leads.get(JSON.parse(cell.dataset.boardCell)[0]) || "";
   const old = new Map([...cell.querySelectorAll("[data-board-card]")].map((link) => [link.dataset.boardCard, link]));
   let before = cell.firstElementChild;
   for (const card of cards.slice(0, shown)) {
     const link = old.get(card.id) || document.createElement("a");
     old.delete(card.id);
     if (card.status === "working") link.cookieId ||= "ck" + (++cookieSequence);
-    const { status, title, label, html } = boardCard(card, link.cookieId);
+    const { status, title, label, html } = boardCard(card, link.cookieId, laneLead);
     link.className = "board-card";
     link.dataset.boardCard = card.id;
     link.dataset.status = status;
@@ -4205,9 +4291,7 @@ function syncBoardCell(cell, cards) {
     before = link.nextElementSibling;
   }
   for (const link of old.values()) link.remove();
-  const empty = cell.querySelector(".board-cell-empty");
-  if (cards.length) empty?.remove();
-  else if (!empty) cell.insertAdjacentHTML("beforeend", '<span class="board-cell-empty">Nothing here</span>');
+  cell.toggleAttribute("data-empty", !cards.length);
   let more = cell.querySelector("[data-board-more]");
   if (cards.length <= shown) { more?.remove(); return; }
   if (!more) {
@@ -4221,22 +4305,32 @@ function boardActive(card, at) {
 }
 function boardLane(lane, name, cards, from, open) {
   const byStage = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, []]));
+  const leads = new Map();
   for (const card of cards) {
-    const stage = BOARD_STAGES.includes(card.status) ? card.status : "working";
+    const stage = boardStageOf(card);
     if (stage === "done" && card.activity < from || stage === "error" && (card.error_at ?? card.activity) < from) continue;
     byStage[stage].push(card);
+    const lead = boardLead(card);
+    if (lead) leads.set(lead, (leads.get(lead) || 0) + 1);
   }
   BOARD.groups.set(name, byStage);
+  // A lead shared by two or more cards, and by more cards than any other lead, is the lane's family.
+  const ranked = [...leads].sort((a, b) => b[1] - a[1]);
+  const laneLead = ranked[0]?.[1] >= 2 && ranked[0][1] > (ranked[1]?.[1] || 0) ? ranked[0][0] : "";
+  BOARD.leads.set(name, laneLead);
   const counts = BOARD_STAGES.filter((stage) => byStage[stage].length)
     .map((stage) => byStage[stage].length + " " + BOARD_STAGE_LABEL[stage].toLowerCase()).join(" · ");
   if (!lane) {
     lane = document.createElement("details");
     lane.className = "board-lane";
     lane.dataset.project = name;
-    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-counts"></span></summary>`
+    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-lead"></span><span class="board-lane-counts"></span></summary>`
       + '<div class="board-cells"></div>';
   }
   lane.open = open;
+  const leadLine = lane.querySelector(".board-lane-lead");
+  setRoomText(leadLine, laneLead ? "mostly under " + laneLead : "");
+  leadLine.title = laneLead ? "Cards without a lead line belong to " + laneLead : "";
   setRoomText(lane.querySelector(".board-lane-counts"), counts);
   syncBoardLane(lane);
   return lane;
@@ -4266,29 +4360,38 @@ function drawControlBoard(data) {
   BOARD.sig = sig;
   BOARD.groups.clear();
   const dayStart = boardDayStart(data);
+  BOARD.dayStart = dayStart;
   const from = BOARD.window === "week" ? dayStart - 6 * 86400000 : dayStart;
   const groups = new Map();
+  const query = BOARD.query;
+  const inWindow = (card) => boardStageOf(card) === "done" ? card.activity >= from :
+    boardStageOf(card) !== "error" || (card.error_at ?? card.activity) >= from;
+  // While filtering, only lanes with a matching card in the chosen days remain.
+  const matches = (card) => !query || inWindow(card) && [card.title, projectName(card.project), card.lead]
+    .some((value) => value && String(value).toLowerCase().includes(query));
   for (const card of (Array.isArray(data.cards) ? data.cards : [])) {
-    if (!card || typeof card !== "object") continue;
+    if (!card || typeof card !== "object" || !matches(card)) continue;
     const key = card.project || "";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(card);
   }
-  const order = boardLaneOrder(data);
+  const order = query ? [...groups.keys()] : boardLaneOrder(data);
   for (const key of groups.keys()) if (!order.includes(key)) order.push(key);
   const at = data.now || now();
   const active = new Set(order.filter((name) => groups.get(name)?.some((card) => boardActive(card, at))));
   order.sort((a, b) => Number(active.has(b)) - Number(active.has(a)) || projectName(a).localeCompare(projectName(b)));
   if (!order.length) {
-    host.innerHTML = '<p class="room-empty board-loading">Nothing on the board yet</p>';
+    host.innerHTML = query ? `<p class="room-empty board-nomatch">No cards match "${esc(query)}". Press Esc to clear.</p>`
+      : '<p class="room-empty board-loading">Nothing on the board yet</p>';
     return;
   }
-  host.querySelector(".board-loading")?.remove();
+  host.querySelector(".board-loading, .board-nomatch")?.remove();
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const old = new Map([...host.children].map((lane) => [lane.dataset.project, lane]));
   let before = host.firstElementChild;
   for (const name of order) {
-    const lane = boardLane(old.get(name), name, groups.get(name) || [], from, BOARD.open.get(name) ?? active.has(name));
+    const open = query ? !BOARD.filterClosed.has(name) : BOARD.open.get(name) ?? active.has(name);
+    const lane = boardLane(old.get(name), name, groups.get(name) || [], from, open);
     old.delete(name);
     if (lane !== before) host.insertBefore(lane, before);
     before = lane.nextElementSibling;
@@ -4312,6 +4415,22 @@ for (const button of document.querySelectorAll("[data-board-stage]")) button.add
   $("boardPage").dataset.boardStage = value;
   for (const item of document.querySelectorAll("[data-board-stage]")) item.setAttribute("aria-pressed", String(item === button));
 });
+const boardSearch = $("boardSearch");
+function setBoardQuery(value) {
+  const query = value.trim().toLowerCase();
+  if (query === BOARD.query) return;
+  BOARD.query = query;
+  BOARD.filterClosed.clear();
+  BOARD.sig = null;
+  drawControlBoard(BOARD.data);
+}
+boardSearch.addEventListener("input", () => setBoardQuery(boardSearch.value));
+boardSearch.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !boardSearch.value) return;
+  event.preventDefault();
+  boardSearch.value = "";
+  setBoardQuery("");
+});
 $("boardLanes").addEventListener("toggle", (event) => {
   const lane = event.target.closest("details.board-lane");
   if (lane?.isConnected) syncBoardLane(lane);
@@ -4320,6 +4439,11 @@ $("boardLanes").addEventListener("click", (event) => {
   const summary = event.target.closest("[data-board-lane]");
   if (summary) {
     const lane = summary.parentElement;
+    if (BOARD.query) {
+      if (lane.open) BOARD.filterClosed.add(lane.dataset.project);
+      else BOARD.filterClosed.delete(lane.dataset.project);
+      return;
+    }
     BOARD.open.set(lane.dataset.project, !lane.open);
     savePreference(BOARD_LANE_KEY, JSON.stringify(Object.fromEntries(BOARD.open)));
     return;
@@ -4440,10 +4564,22 @@ $("agentSearch").addEventListener("input", () => { agentList.scrollTop = 0; ROOM
 for (const button of agentViews) button.addEventListener("click", () => {
   ROOM.view = button.dataset.agentView;
   ROOM.viewChosen = true;
+  ROOM.tabNote = null;
   agentList.scrollTop = 0;
   ROOM.cursor = -1;
   syncAgents();
 });
+$("agentTabNote").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-agent-show]");
+  if (!button) return;
+  ROOM.view = button.dataset.agentShow;
+  ROOM.viewChosen = true;
+  agentList.scrollTop = 0;
+  ROOM.cursor = -1;
+  syncAgents(true);
+  agentList.focus({ preventScroll: true });
+});
+$("agentCookieLegend").insertAdjacentHTML("afterbegin", linCookie("ck-legend"));
 agentList.addEventListener("scroll", renderAgentRows, { passive: true });
 agentList.addEventListener("pointerdown", (event) => {
   if (event.target.closest("[data-agent-row]")) agentList.focus({ preventScroll: true });
@@ -4485,7 +4621,7 @@ $("agentDetail").addEventListener("click", (event) => {
   if (event.target.id === "agentHelperMore") {
     const first = ROOM.displayCount;
     ROOM.displayCount += 20;
-    drawAgentDetail(ROOM.nodes.get(ROOM.route.agent)?.node, true);
+    drawAgentDetail(ROOM.nodes.get(ROOM.shown)?.node, true);
     $("agentDetail").querySelectorAll("[data-agent-sibling]")[first]?.focus({ preventScroll: true });
     return;
   }
@@ -4506,7 +4642,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 SHEET.addEventListener("change", () => {
-  if (ROOM.route?.name === "agents") syncSheet(Boolean(ROOM.route.agent));
+  if (ROOM.route?.name === "agents") syncAgents();
 });
 document.addEventListener("visibilitychange", () => {
   document.documentElement.toggleAttribute("data-paused", document.hidden);
