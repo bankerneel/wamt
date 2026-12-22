@@ -11,9 +11,9 @@ wamt is configured entirely through environment variables. The launcher reads th
 | `WAMT_CLAUDE_ROOT` | `~/.claude/projects` | Root of Claude Code JSONL transcripts. |
 | `WAMT_CODEX_ROOT` | `~/.codex/sessions` | Root of Codex session files. Only `sessions` is read. |
 | `WAMT_STATE` | `.state` | Directory for cache files and the log. |
-| `WAMT_UI` | unset | Path to `index.html` to serve from disk instead of the embedded copy. Used for UI work. |
+| `WAMT_UI` | unset | Path to `index.html` to serve from disk instead of the embedded copy. Used for UI work. If the file cannot be read, `/` answers 500 and the log names the path. |
 | `WAMT_ALLOW_HOSTS` | empty | Comma-separated extra `Host` header values to accept, needed when a container publishes the port. |
-| `WAMT_UTC_OFFSET_MIN` | machine local offset | Override the UTC offset in minutes. Mainly for tests and containers. |
+| `WAMT_UTC_OFFSET_MIN` | machine local offset | Override the UTC offset in minutes. Mainly for tests and containers. Held to 14 hours either way (-840 to 840) with a log warning; a value that is not a whole number logs a warning and uses the machine offset. |
 
 An empty value is treated as unset. To start the server with non-default paths:
 

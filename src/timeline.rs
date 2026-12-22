@@ -24,7 +24,17 @@ const SLOTS: usize = (MS_PER_DAY / BUCKET_MS) as usize;
 #[derive(Debug)]
 pub enum TimelineErr {
     BadDay,
+    /// A writer holds the database lock; the same request works once it ends.
+    Busy,
     Db,
+}
+
+fn db_err(e: rusqlite::Error) -> TimelineErr {
+    if crate::t3::is_busy(&e) {
+        TimelineErr::Busy
+    } else {
+        TimelineErr::Db
+    }
 }
 
 /// The `day` of a timeline query is required and strictly validated. Parsing
@@ -153,11 +163,11 @@ pub fn build(shared: &Mutex<Shared>, db: &Path, now: i64, target: i32) -> Result
     let start = day_start_ms(target, off);
     let end = start + MS_PER_DAY;
     let t3_lanes = {
-        let t3 = T3::open(db).map_err(|_| TimelineErr::Db)?;
-        t3.begin().map_err(|_| TimelineErr::Db)?;
+        let t3 = T3::open(db).map_err(|e| if e.busy { TimelineErr::Busy } else { TimelineErr::Db })?;
+        t3.begin().map_err(db_err)?;
         let lanes = t3.timeline_lanes(start, end, now, usize::MAX);
         t3.end();
-        lanes.map_err(|_| TimelineErr::Db)?
+        lanes.map_err(db_err)?
     };
 
     let mut ranked: Vec<(i64, OutLane)> = Vec::with_capacity(t3_lanes.len() + outside.len());
@@ -319,5 +329,18 @@ mod tests {
         let now = parse_ts_ms("2026-11-18T12:00:00Z").unwrap();
         let old = parse_day_num("2026-11-01");
         assert!(matches!(build(&shared, Path::new("/nonexistent/x.sqlite"), now, old), Err(TimelineErr::BadDay)));
+    }
+
+    #[test]
+    fn a_held_lock_answers_busy() {
+        let db = crate::t3::tests::fixture("timeline-lock", false);
+        let writer = rusqlite::Connection::open(&db).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let shared = Mutex::new(Shared::new(0));
+        let now = parse_ts_ms("2026-11-17T12:00:00Z").unwrap();
+        let day = parse_day_num("2026-11-17");
+        assert!(matches!(build(&shared, &db, now, day), Err(TimelineErr::Busy)));
+        writer.execute_batch("COMMIT").unwrap();
+        assert!(build(&shared, &db, now, day).is_ok(), "the same request works once the lock ends");
     }
 }
