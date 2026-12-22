@@ -19,6 +19,7 @@
 A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves five dashboard views and the data stays on your machine.
 
 Open it at <http://127.0.0.1:7317> once it is running.
+New to WAMT? Read the [user guide](docs/guide.md).
 
 ## Screenshots
 
@@ -37,8 +38,8 @@ The dashboard is one control room with five views: Now, Agents, Spend, PRs and B
 
 ### Now and Agents
 
-- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Dismissals and the Recent filter are saved in this browser.
-- **Agents** opens at `#/agents`. Pick a family, search titles or switch between Running and History. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and helpers. On a phone, details open as a bottom sheet.
+- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Each card names its kind (question, approval or error), and Open in T3 goes straight to the thread; Dismiss sits in the card's more menu. Dismissals and the Recent filter are saved in this browser.
+- **Agents** opens at `#/agents`. On a desktop it first shows the agent that needs you, or else the first working agent. Pick a family, search titles or switch between Running and History. Opening an agent keeps your tab and offers the other one when the agent is listed there. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and, when there are any, helpers, pull requests and milestones. On a phone, details open as a bottom sheet.
 - Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
 - The tab title shows how many agents need attention. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
 
@@ -53,7 +54,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 ### PRs and Board
 
 - **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state, link to the first known thread to link the PR and say what that agent is doing now. Chips filter by Open, Merged, Closed or State unavailable, and `#/prs?state=open` links straight to a filter. The browser link appears when T3 recorded a usable URL.
-- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days. The board is read only and opens agent details from its cards.
+- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days, and Seven days marks the cards from before today. Filter cards by title, project or lead; press `/` to jump to the filter. The board is read only and opens agent details from its cards.
 
 ### History and cost
 

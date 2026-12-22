@@ -48,3 +48,5 @@ Document the demo mode query parameter
 ## License
 
 By contributing you agree that your changes are licensed under the MIT License.
+
+Agents and their operators: read [AGENTS.md](AGENTS.md) first.

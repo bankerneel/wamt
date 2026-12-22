@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
+- Now: each Needs you card names its kind (question, approval or error) with an icon, shows a labelled Open in T3 button (disabled with its reason when no link exists) and keeps Dismiss in a keyboard menu. Recent names open the agent in Agents, phones scroll the page once and keep an icon Notify button, a refused notification permission says so, and the first paint shows placeholders instead of empty panels.
+- Spend, PRs and labels: every token total names what it counts, and totals with the same scope match. Spend adds Today by app, an outside T3 count on Live, narrow-screen layouts for Live and Days, and a read-only and health line on every tab. Diet thread names open that thread's day. PRs filter by state and say what the linked agent is doing. The theme button names what it does, and an unknown address says which page is shown instead.
+
+## 0.1.2 (16 Dec 2026)
+
+- Windows installer: the release copy of `install.ps1` no longer stops with "No version given", so the README one-line install works again.
+- Windows installer: the user PATH keeps its `%VAR%` entries and registry type when wamt is added or removed, and a reinstall with `-NoPath` still removes the PATH entry an earlier install added.
+- CI proves the Windows installer installs, runs and uninstalls cleanly as a standard user, and each release starts that check against its own published files.
+- Clippy runs clean in CI, with more tests for lineage, attention, PR extraction, the CPU window and the lineage cache.
+- A plain-English user guide (`docs/guide.md`), and README and site screenshots of the five views from demo data.
 - Release automation: the Homebrew bottle is uploaded under the file name Homebrew downloads (`wamt-<version>...`, from the bottle JSON), not the local `wamt--<version>...` name.
 
 ## 0.1.1 (10 Dec 2026)
