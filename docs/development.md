@@ -119,7 +119,7 @@ These screenshots show real projects and thread titles. Keep them out of commits
 
 The run ends with a table of every check and its time. `report.json` also records each click and the layout measurements, and a failed check saves `failed-<n>-<check>.png`. The exit code is nonzero if any check fails, if none passes, or if the budget runs out. Under GitHub Actions each failure is also an error annotation on the pull request.
 
-The `ui-acceptance` job in `.github/workflows/ci.yml` builds the release binary, starts it on 127.0.0.1:17421 with empty temporary data folders, waits for `/healthz`, runs `--demo` at 1440x900 and 390x844, uploads the report and screenshots when it fails, and always stops the server.
+The `ui-acceptance` job in `.github/workflows/ci.yml` builds the release binary, starts it on 127.0.0.1:17421 with empty temporary data folders, waits for `/healthz`, runs `--demo` at 1440x900 and 390x844, and always stops the server. It keeps the report and the demo screenshots as the `ui-acceptance-report` artifact for 14 days, whether it passes or fails.
 
 When you add a check, find elements by id, role, ARIA state or `data-*` attribute rather than by layout classes or position, so that visual changes do not break it.
 

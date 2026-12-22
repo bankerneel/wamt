@@ -511,6 +511,8 @@ def make_live():
         "now": NOW, "off": OFF, "families": FAMILIES,
         "health": {"t3": "ok", "t3_error": None, "problems": [], "warnings": [],
                    "seq": 128_442, "last_event": NOW - MIN, "tx_ready": True,
+                   "claude_root_ok": True, "claude_root_error": None,
+                   "codex_root_ok": True, "codex_root_error": None,
                    "files": 42, "bytes_read": 11_800_000, "scan_ms": 46,
                    "mem": 13_900_000, "cpu": 1.1, "cpu_machine": 0.1, "cpu_minute": 0.1, "cpu_peak": 0.4,
                    "uptime": 3 * HOUR // MIN, "launch_links": 9},

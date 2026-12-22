@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Now and Spend say when the Claude Code or Codex folder is missing, is not a folder or cannot be opened, instead of looking like an empty fresh install: in the banner on Now and in the line under every Spend tab. The T3 banner no longer promises token figures from a folder that cannot be read.
 - Accessibility: a "Skip to main content" link, landmarks and a heading for every view, focus that moves to the page heading when the view changes, real tabs with arrow keys for the Spend sections, Running and History, the day pickers and the Board's Today and Seven days, visible focus rings in both themes (one ring on the selected Agents row), darker small grey text that reads at 4.5:1 or better, and no animation when the system asks for reduced motion. The page checks now cover contrast, names, tab order, target size and headings on every view.
 - A lineage family with a parent chain a few hundred agents deep no longer overflows a connection thread's stack and stops the dashboard. Family walks and the family JSON no longer recurse, and responses for existing families are unchanged.
 - Now: each Needs you card names its kind (question, approval or error) with an icon, shows a labelled Open in T3 button (disabled with its reason when no link exists) and keeps Dismiss in a keyboard menu. Recent names open the agent in Agents, phones scroll the page once and keep an icon Notify button, a refused notification permission says so, and the first paint shows placeholders instead of empty panels.

@@ -620,13 +620,14 @@ async function run(cdp, outputDir) {
     }
   }
 
-  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop } = {}) {
+  async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop, folders } = {}) {
     const mode = demoRun ? 'demo' : 'real';
     await size(...viewport);
     await load(mode, route, theme);
     await routeReady(routeName(route), mode);
     if (route.startsWith('spend/')) await openSpendTab('#/' + route);
     if (view) await switchView(view);
+    if (folders) await showFolders(folders);
     if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
     await evaluate('document.fonts.ready.then(() => true)');
@@ -1501,10 +1502,17 @@ async function run(cdp, outputDir) {
       const next = `#${tabs} button[aria-selected="false"]`;
       await findSpendControl(next, spend);
       const day = await attr(next, 'data-i');
+      // Every demo day shares one timeline file, so When can end up with the same
+      // markup. A mark on the old content shows that it was replaced.
+      const shown = `#${panel} > :first-child`;
+      const reading = async () => /^Reading that day/.test((await text(shown)) || '');
+      await until(async () => (await count(shown)) && !(await reading()), `${panel} content before the click`);
       const before = await html(`#${panel}`);
+      await dom((sel) => { q(sel).setAttribute('data-check-old', ''); }, shown);
       const target = `#${tabs} button[data-i="${day}"]`;
       await click(target, async () => (await attr(target, 'aria-selected')) === 'true' &&
-        (await html(`#${panel}`)) !== before, `${panel} day content changes`);
+        !(await count(`#${panel} [data-check-old]`)) && !(await reading()) &&
+        (panel === 'when' && demoRun || (await html(`#${panel}`)) !== before), `${panel} day content changes`);
       if (panel === 'ledger') {
         assert.equal(await dom((selector) => {
           const tab = q(selector);
@@ -1823,6 +1831,78 @@ async function run(cdp, outputDir) {
         await openSpendTab(hash);
         assert.ok(await visible('#foot'), `${hash} shows the health line`);
         assert.match(await text('#foot'), /^Read-only\./);
+      }
+    }
+  });
+
+  // Folder states a server can report, as health fields over the demo data.
+  const folderHealth = ({ claude = null, codex = null, t3 = null }) => ({
+    claude_root_ok: !claude, claude_root_error: claude, codex_root_ok: !codex, codex_root_error: codex,
+    t3: t3 ? 'down' : 'ok', t3_error: t3,
+  });
+  const showFolders = async (state) => {
+    await evaluate(`onLive({ ...S.live, health: { ...S.live.health, ...${JSON.stringify(folderHealth(state))} } })`);
+    await frames();
+  };
+
+  await check('A transcripts folder that cannot be read is named on Now and under every Spend tab', async () => {
+    const missing = 'its folder is missing', notFolder = 'its path is not a folder', closed = 'its folder cannot be opened';
+    const states = [
+      [{ claude: 'missing' }, { 'Claude Code': missing }],
+      [{ claude: 'not a folder' }, { 'Claude Code': notFolder }],
+      [{ codex: 'missing' }, { Codex: missing }],
+      [{ codex: 'not a folder' }, { Codex: notFolder }],
+      [{ claude: 'unreadable', codex: 'missing' }, { 'Claude Code': closed, Codex: missing }],
+      [{ claude: 'missing', codex: 'missing', t3: 'database file not found' }, { 'Claude Code': missing, Codex: missing }],
+    ];
+    const fits = async (what) => assert.ok(await dom(() => document.documentElement.scrollWidth <= innerWidth + 1), `${what} fits the width`);
+    for (const viewport of [sizes[0], sizes[2]]) {
+      for (const theme of ['light', 'dark']) {
+        await size(...viewport);
+        await load('demo', 'now', theme);
+        assert.equal(await visible('#banner'), false, 'Readable folders show no banner');
+        for (const [state, faults] of states) {
+          await showFolders(state);
+          const what = `${JSON.stringify(state)} at ${viewport.join('x')}, ${theme}`;
+          assert.ok(await visible('#banner'), `${what} shows the banner`);
+          const banner = await text('#banner');
+          for (const [app, why] of Object.entries(faults)) assert.ok(banner.includes(`Can't read ${app} usage: ${why}.`), `${what}: ${banner}`);
+          for (const app of ['Claude Code', 'Codex']) if (!faults[app]) assert.ok(!banner.includes(`read ${app} usage`), `${what} names only the folder at fault: ${banner}`);
+          assert.equal(banner.includes("Can't read T3's database"), !!state.t3, banner);
+          assert.ok(!/token figures still update/i.test(banner), `${what} promises no token figures: ${banner}`);
+          const box = await dom(() => {
+            const el = q('#banner'), { height } = el.getBoundingClientRect();
+            return { height, clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+              overlaps: q('.now-grid').getBoundingClientRect().top < el.getBoundingClientRect().bottom };
+          });
+          assert.ok(!box.clipped && !box.overlaps, `${what}: the banner shows all of its text above the panels`);
+          assert.ok(box.height <= viewport[1] / 3, `${what}: the banner takes ${Math.round(box.height)}px`);
+          await fits(what);
+        }
+        const problems = (await accessibilityProblems()).filter((problem) => /banner|contrast/.test(problem));
+        assert.deepEqual(problems, [], 'The banner reads at full contrast');
+        await showFolders({ codex: 'missing', t3: 'database file not found' });
+        assert.match(await text('#banner'), /Claude Code token figures still update/, 'The folder that can be read still counts');
+        await showFolders({ t3: 'database file not found' });
+        assert.match(await text('#banner'), /until it can; token figures still update\.$/, 'A T3 fault alone reads as before');
+        await showFolders({});
+      }
+      await load('demo', 'spend');
+      await spendReady();
+      for (const hash of await spendTabs()) {
+        await openSpendTab(hash);
+        assert.equal(await count('#foot .foot-fault'), 0, `${hash} starts with no fault`);
+        for (const [state, faults] of states) {
+          await showFolders(state);
+          const what = `${hash} with ${JSON.stringify(state)} at ${viewport.join('x')}`;
+          assert.equal(await count('#foot .foot-fault'), Object.keys(faults).length, what);
+          for (const [app, why] of Object.entries(faults)) assert.ok((await text('#foot')).includes(`New ${app} usage is not counted: ${why}.`), what);
+          const foot = await dom(() => q('#foot').getBoundingClientRect().height);
+          assert.ok(foot <= viewport[1] / 8, `${what}: the line takes ${Math.round(foot)}px`);
+          assert.ok(await dom(() => all('#foot .foot-fault').every((el) => el.getBoundingClientRect().bottom <= innerHeight)), `${what} stays in sight`);
+          await fits(what);
+        }
+        await showFolders({});
       }
     }
   });
@@ -2473,6 +2553,19 @@ async function run(cdp, outputDir) {
     ['1440-light-sidebar', sizes[0], { crop: '#roomRail', theme: 'light' }],
     ['1000-dark-compact-rail', [1000, 800], { crop: '#roomRail' }],
     ['390-dark-phone-top-bar', sizes[2], { crop: '#roomTop' }],
+    // One picture of each folder state, on the demo data.
+    ...(demoRun ? [
+      ['claude-missing', { claude: 'missing' }], ['claude-not-a-folder', { claude: 'not a folder' }],
+      ['codex-missing', { codex: 'missing' }], ['codex-not-a-folder', { codex: 'not a folder' }],
+      ['both-missing', { claude: 'missing', codex: 'missing' }],
+      ['both-missing-t3-down', { claude: 'missing', codex: 'missing', t3: 'database file not found' }],
+    ] : []).flatMap(([state, folders]) => [
+      [`1440x900-light-now-${state}`, sizes[0], { theme: 'light', folders }],
+      [`1440x900-dark-spend-${state}`, sizes[0], { route: 'spend/overview', folders }],
+      [`420x844-dark-now-${state}`, [420, 844], { folders }],
+      [`390x844-dark-now-${state}`, sizes[2], { folders }],
+      [`390x844-light-spend-${state}`, sizes[2], { route: 'spend/overview', theme: 'light', folders }],
+    ]),
   ];
   // With --viewport, capture just those sizes.
   const wanted = (viewport) => viewports === sizes || viewports.some((chosen) => String(chosen) === String(viewport));
