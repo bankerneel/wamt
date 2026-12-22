@@ -607,10 +607,10 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .attention-pop [role="menuitem"]:hover:not(:focus) { outline: 0; }
 .attention-rule { color: var(--need); font-weight: 750; white-space: normal; }
 /* Alerts from the rules that belong to no request card, one row each. */
-.rule-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 4px 0 0; padding: 2px; }
+.rule-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 2px; }
 .rule-list:empty, .rule-list li[hidden] { display: none; }
 .rule-list li { display: flex; align-items: center; min-width: 0; padding-inline-end: 4px; border: 1px solid var(--rule); border-left: 3px solid var(--need); border-radius: 3px; background: var(--panel-2); }
-.rule-row { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; min-height: 40px; padding: 5px 3px 5px 9px; color: var(--ink); text-decoration: none; }
+.rule-row { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; min-height: 34px; padding: 2px 3px 2px 9px; line-height: 1.25; color: var(--ink); text-decoration: none; }
 .rule-row:focus-visible { outline-offset: -2px; }
 .rule-row:hover b { text-decoration: underline; text-underline-offset: 2px; }
 .rule-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--need); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

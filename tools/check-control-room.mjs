@@ -2378,11 +2378,19 @@ async function run(cdp, outputDir) {
       }
       const targets = all('a[href], button, input, select, summary, [role="tab"], [role="menuitem"], [role="option"], [tabindex="0"]')
         .filter((el) => shown(el) && !el.closest('[aria-hidden="true"]') && getComputedStyle(el).display !== 'inline')
-        .map((el) => ({ el, box: el.getBoundingClientRect() }));
-      for (const { el, box } of targets) {
+        .map((el) => {
+          // A row at the edge of its scroll box, or past it, only seems to be
+          // beside what lies outside, such as the fixed phone tab bar.
+          let scroller = el.parentElement;
+          while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+          const box = el.getBoundingClientRect(), view = scroller?.getBoundingClientRect();
+          return { el, box, scroller, inView: !view || (box.top + box.bottom) / 2 > view.top + 12 && (box.top + box.bottom) / 2 < view.bottom - 12 };
+        });
+      for (const { el, box, scroller, inView } of targets) {
         if (box.width >= 23.5 && box.height >= 23.5) continue;
         const x = box.left + box.width / 2, y = box.top + box.height / 2;
         const near = targets.find((other) => other.el !== el && !other.el.contains(el) && !el.contains(other.el) &&
+          (other.scroller === scroller || other.inView && inView) &&
           Math.hypot(Math.max(other.box.left - x, 0, x - other.box.right), Math.max(other.box.top - y, 0, y - other.box.bottom)) < 11.5);
         if (near) problems.push(`target ${Math.round(box.width)}x${Math.round(box.height)} on ${label(el)} beside ${label(near.el)}`);
       }
