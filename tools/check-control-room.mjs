@@ -787,6 +787,32 @@ async function run(cdp, outputDir) {
     }
   });
 
+  await check('A very deep path counts the levels it leaves out', async () => {
+    const { path: _, ...sample } = demo.attention.find((node) => node.status === 'live');
+    const entry = (id, title, edge, skipped) => ({ id, title, status: 'done', doing: 'done', edge, provider: 'codex', ...(skipped && { skipped }) });
+    const root = entry('fixture-root', 'Main thread', 'root');
+    const live = (id, title, path) => ({ ...sample, id, title, root_id: root.id, project: 'Fixture depth', edge: 'lineage', path });
+    fixture = encode({ ...demo, projects: { 'Fixture depth': { last_activity: demo.now, working: 2, waiting: 0 } }, attention: [
+      live('fixture-deep', 'Deep helper', [root, entry('fixture-lead', 'Deep lead', 'launched', 1), entry('fixture-near', 'Nearest helper', 'lineage', 9986)]),
+      live('fixture-shallow', 'Shallow helper', [root, entry('fixture-mid', 'Middle helper', 'lineage')]),
+    ] });
+    try {
+      await size(...sizes[0]);
+      await load('demo');
+      const rows = '#runningProjects .work-path a';
+      await waitVisible(rows);
+      const shown = await dom((selector) => all(selector).map((row) => [row.closest('.work-path').hasAttribute('data-work-lead'), row.title]), rows);
+      assert.deepEqual(shown, [
+        [true, 'Deep lead'],
+        [false, 'Main thread / (1 more level) / Deep lead / (9,986 more levels) / Nearest helper / Deep helper'],
+        [true, 'Main thread'],
+        [false, 'Main thread / Middle helper / Shallow helper'],
+      ], 'Deep rows group under their lead and name the hidden levels; ordinary paths read as before');
+    } finally {
+      fixture = undefined;
+    }
+  });
+
   await check('Needs-you menu opens with mouse and keyboard and closes with Escape, Tab and outside clicks', async () => {
     const sample = demo.attention.find((node) => node.status === 'waiting');
     const first = { ...sample, id: 'fixture-menu', title: 'Menu request', waiting_kind: 'approval', since: demo.now - 20_000 };
