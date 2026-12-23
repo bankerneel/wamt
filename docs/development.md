@@ -10,7 +10,7 @@ cargo clippy --all-targets -- -D warnings
 
 The Lint workflow runs the same clippy command on every pull request.
 
-The CI and Release workflows install Rust through `.github/actions/rust-toolchain`, which tries a failed download again, up to 5 attempts in about two minutes. Each failed attempt leaves a warning on the run. Builds and tests are never retried. A macOS job that is cancelled after about 15 minutes with no steps is something else: GitHub had no free Mac. Use Re-run failed jobs on that run.
+The CI and Release workflows install Rust through `.github/actions/rust-toolchain`, which tries a failed download again, up to 5 attempts in about two minutes. Each failed attempt leaves a warning on the run. Builds and tests are never retried. A macOS job that is cancelled after 15 to 30 minutes with no steps is something else: GitHub had no free Mac. Use Re-run failed jobs on that run.
 
 Never run the server against real data on the host during development. Use the Docker scripts below. On macOS, `orb start` starts the Docker engine if it is not already running; wait until `docker info` succeeds.
 
