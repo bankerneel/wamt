@@ -1,0 +1,28 @@
+name: Install stable Rust with retries
+description: Installs the stable Rust toolchain and tries again when the download fails.
+
+# Only the toolchain download is retried. Builds and tests run in later steps,
+# once each, so a real compile or test failure still fails the run at once.
+# Every GitHub hosted runner image ships rustup.
+runs:
+  using: composite
+  steps:
+    - name: Install stable Rust, up to 5 attempts
+      shell: bash
+      run: |
+        waits=(10 20 40 60)
+        attempt=1
+        until rustup toolchain install stable --profile minimal --no-self-update; do
+          if (( attempt > ${#waits[@]} )); then
+            echo "::error title=Rust toolchain::Could not install stable Rust after $attempt attempts."
+            exit 1
+          fi
+          wait=${waits[attempt - 1]}
+          echo "::warning title=Rust toolchain::Attempt $attempt to install stable Rust failed. Trying again in $wait s."
+          sleep "$wait"
+          attempt=$((attempt + 1))
+        done
+        rustup default stable
+        rustc --version --verbose
+        echo 'CARGO_INCREMENTAL=0' >> "$GITHUB_ENV"
+        echo 'CARGO_TERM_COLOR=always' >> "$GITHUB_ENV"
