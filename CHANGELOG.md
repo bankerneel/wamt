@@ -13,12 +13,13 @@
 - Agents and Board: on a desktop, Agents opens on the first agent waiting for you, else a working one, else the most recent, without changing the address. Opening an agent never switches Running or History under you; a note offers the other tab instead. Empty detail sections stay hidden, and the token bar splits an agent from its helpers. The Board gains a filter on title, project or lead (press `/`), marks earlier cards in Seven days, and names a lane's most common lead once.
 - Windows: wamt no longer stops T3 or a backup tool from renaming, replacing or deleting the T3 database. The worker closes its read-only connection after each poll; a file stamp read from outside SQLite replaces `PRAGMA data_version` for spotting projection-only commits, and a file renamed over the path is followed and reloaded.
 - CI and release builds try the Rust toolchain download up to five times, so a short network failure on a runner no longer fails the run. Builds and tests still run once.
+- CI clicks through the five views in a real browser on demo data for every pull request, and `AGENTS.md` sets the house rules for coding agents.
+- The user guide and README describe the current page, including alert rules and budgets, cost advice, pull request checks and the Board filter.
 - Claude transcripts written with spaces in their JSON (`"type": "assistant"`) are counted in full; the usage pre-filter used to drop every such line after the first.
 - HTTP: event streams and requests are capped apart, so open tabs no longer starve `/healthz` or API calls. Refusals are always real answers (400 for a malformed request line or header, 431 for an oversized head, 503 for a full pool), never a bare reset. Duplicate `Host` headers are refused, and the 5 s head deadline now covers the whole head.
 - Health reports whether the Claude Code and Codex folders can be read (`claude_root_ok`, `codex_root_ok` with a short reason), the log names an unreadable folder once, and Codex reading starts when its folder appears.
 - `health.t3_error` gives a short reason without the database path (the log keeps the path). A missing `WAMT_UI` file answers 500. `WAMT_UTC_OFFSET_MIN` is held to 14 hours either way. `/api/thread` and `/api/timeline` answer 503 `busy, retry` throughout a transient database lock.
 - Spend, PRs and labels: every token total names what it counts, and totals with the same scope match. Spend adds Today by app, an outside T3 count on Live, narrow-screen layouts for Live and Days, and a read-only and health line on every tab. Diet thread names open that thread's day. PRs filter by state and say what the linked agent is doing. The theme button names what it does, and an unknown address says which page is shown instead.
-- CI clicks through the five views in a real browser on demo data for every pull request, and `AGENTS.md` sets the house rules for coding agents.
 
 ## 0.1.2 (16 Dec 2026)
 
