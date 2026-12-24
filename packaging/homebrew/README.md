@@ -27,6 +27,10 @@ then add prebuilt bottles, so most Macs install without a compiler:
 | `arm64_tahoe` (macOS 26) | `macos-26` |
 | `arm64_golden_gate` (macOS 27) | `xcode-27`, GitHub's macOS 27 image |
 
+Their steps live in `bottles.sh`. A pull request that changes them, or the
+Release workflow, runs `test-bottles.sh` on Linux: the same steps on a stand-in
+formula, publishing nothing.
+
 To add or drop a macOS version, edit the list in `bottle-plan`. A newer macOS
 without its own bottle pours the newest older one. macOS 14 and older, and
 Intel Macs, use the source build in the formula, which needs Rust: GitHub

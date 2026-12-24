@@ -237,6 +237,7 @@ jobs:
   # merge them into a single `bottle do` block, and check every download before
   # the tap changes. A manual dry run takes the same path with local files: it
   # skips bottle-upload and bottle-publish, the only bottle jobs that write.
+  # Their steps live in packaging/homebrew/bottles.sh, which CI also tests.
   bottle-plan:
     name: Plan the Homebrew bottles
     needs: homebrew
@@ -331,6 +332,9 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_FROM_API: '1'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # Every leg uses the same tap commit, so all bottles share one formula
       # and one rebuild number. Homebrew reads the history to pick that number.
       - uses: actions/checkout@v4
@@ -341,46 +345,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Link the tap checkout into Homebrew
-        run: |
-          set -euo pipefail
-          taps="$(brew --repository)/Library/Taps/bankerneel"
-          mkdir -p "$taps"
-          ln -s "$PWD/tap" "$taps/homebrew-tap"
-          git -C tap update-ref refs/remotes/origin/bottle-base HEAD
-          git -C tap symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/bottle-base
+        run: bash packaging/homebrew/bottles.sh link
       - name: Build the bottle with Homebrew
         env:
           ROOT_URL: ${{ needs.bottle-plan.outputs.root_url }}
           BOTTLE_TAG: ${{ matrix.bottle.tag }}
-        run: |
-          set -euo pipefail
-          brew install --build-bottle bankerneel/tap/wamt
-          brew bottle --skip-relocation --json --root-url="$ROOT_URL" bankerneel/tap/wamt
-          ls -l wamt--*.bottle*.tar.gz wamt--*.bottle.json
-          built=$(jq -r '.[].bottle.tags | keys[]' wamt--*.bottle.json)
-          if [[ "$built" != "$BOTTLE_TAG" ]]; then
-            echo "::error::This runner builds $built bottles, not $BOTTLE_TAG. Fix the list in bottle-plan."
-            exit 1
-          fi
+        run: bash packaging/homebrew/bottles.sh build
       - name: Pour the bottle from a scratch folder and run it
         env:
           BOTTLE_TAG: ${{ matrix.bottle.tag }}
           VERSION: ${{ needs.bottle-plan.outputs.version }}
-        run: |
-          set -euo pipefail
-          # Nothing is on the release yet, so pour through a copy of the block
-          # that points at a folder. The bottle keeps its download name there.
-          mkdir -p /tmp/wamt-bottles pour
-          IFS=$'\t' read -r local_name remote_name < <(jq -r '.[].bottle.tags[] | [.local_filename, .filename] | @tsv' wamt--*.bottle.json)
-          cp "$local_name" "/tmp/wamt-bottles/$remote_name"
-          jq '.[].bottle.root_url = "file:///tmp/wamt-bottles"' wamt--*.bottle.json > pour/wamt.bottle.json
-          brew uninstall --ignore-dependencies wamt || true
-          brew bottle --merge --write --no-commit --no-all-checks pour/wamt.bottle.json
-          brew install bankerneel/tap/wamt 2>&1 | tee pour/log
-          # Homebrew falls back to an older macOS bottle or to a source build
-          # without failing, so check that this exact bottle was poured.
-          grep -Fq "Pouring wamt-$VERSION.$BOTTLE_TAG.bottle" pour/log
-          test "$("$(brew --prefix)/bin/wamt" --version)" = "wamt $VERSION"
+        run: bash packaging/homebrew/bottles.sh pour
       # Uploaded last: a bottle counts as finished only once it has poured.
       - uses: actions/upload-artifact@v4
         with:
@@ -404,6 +379,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           repository: bankerneel/homebrew-tap
           ref: ${{ needs.bottle-plan.outputs.tap_sha }}
           path: tap
@@ -414,51 +392,14 @@ jobs:
           pattern: ${{ needs.bottle-plan.outputs.prefix }}*
           path: built
           merge-multiple: true
-      - name: Check the bottles belong together and give them their download names
+      - name: Link the tap checkout into Homebrew
+        run: bash packaging/homebrew/bottles.sh link
+      - name: Check the bottles belong together and merge their blocks
         env:
           BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
           ROOT_URL: ${{ needs.bottle-plan.outputs.root_url }}
           VERSION: ${{ needs.bottle-plan.outputs.version }}
-        run: |
-          set -euo pipefail
-          jq -s '[.[][] | {version: .formula.pkg_version, root_url: .bottle.root_url, rebuild: .bottle.rebuild, tags: (.bottle.tags | keys)}]' built/*.bottle.json
-          if ! jq -s -e --argjson want "$BOTTLES" --arg version "$VERSION" --arg root_url "$ROOT_URL" '
-            [.[][]] as $built
-            | ([$built[].bottle.tags | keys[]] | sort) == ([$want[].tag] | sort)
-              and all($built[]; .formula.pkg_version == $version and .bottle.root_url == $root_url)
-              and ([$built[].bottle.rebuild] | unique | length) == 1
-          ' built/*.bottle.json > /dev/null; then
-            echo '::error::The bottles do not share one version, URL and rebuild number, or a macOS version is missing.'
-            exit 1
-          fi
-          # brew writes the bottle as name--version... but downloads it as
-          # name-version... (its JSON "filename"), so stage it under that name.
-          mkdir -p merged/bottles
-          while IFS=$'\t' read -r local_name remote_name sha256; do
-            echo "$sha256  built/$local_name" | sha256sum -c -
-            cp "built/$local_name" "merged/bottles/$remote_name"
-          done < <(jq -r '.[].bottle.tags[] | [.local_filename, .filename, .sha256] | @tsv' built/*.bottle.json)
-          ls -l merged/bottles
-      - name: Merge the bottle blocks with Homebrew
-        env:
-          BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
-        run: |
-          set -euo pipefail
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          taps="$(brew --repository)/Library/Taps/bankerneel"
-          mkdir -p "$taps"
-          ln -s "$PWD/tap" "$taps/homebrew-tap"
-          git -C tap update-ref refs/remotes/origin/bottle-base HEAD
-          git -C tap symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/bottle-base
-          brew trust --formula bankerneel/tap/wamt
-          brew bottle --merge --write --no-commit --no-all-checks built/*.bottle.json
-          git -C tap diff
-          # Each bottle's checksum must sit beside its own tag in the formula.
-          while IFS=$'\t' read -r tag sha256; do
-            grep -Eq "[ ,]$tag: +\"$sha256\"" tap/Formula/wamt.rb
-          done < <(jq -r '.[].bottle.tags | to_entries[] | [.key, .value.sha256] | @tsv' built/*.bottle.json)
-          test "$(grep -c 'sha256 cellar:' tap/Formula/wamt.rb)" -eq "$(jq length <<< "$BOTTLES")"
-          cp tap/Formula/wamt.rb merged/wamt.rb
+        run: bash packaging/homebrew/bottles.sh merge
       - uses: actions/upload-artifact@v4
         with:
           name: merged-bottles
@@ -497,6 +438,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           repository: bankerneel/homebrew-tap
           ref: ${{ needs.bottle-plan.outputs.tap_sha }}
           path: tap
@@ -505,28 +449,13 @@ jobs:
         with:
           name: merged-bottles
           path: merged
+      - name: Link the tap checkout into Homebrew
+        run: bash packaging/homebrew/bottles.sh link
       - name: Download each bottle through the merged formula
         env:
           BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
           DRY_RUN: ${{ needs.bottle-plan.outputs.dry_run }}
-        run: |
-          set -euo pipefail
-          if [[ "$DRY_RUN" == true ]]; then
-            mkdir -p /tmp/wamt-bottles
-            cp merged/bottles/* /tmp/wamt-bottles/
-          fi
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          cp merged/wamt.rb tap/Formula/wamt.rb
-          taps="$(brew --repository)/Library/Taps/bankerneel"
-          mkdir -p "$taps"
-          ln -s "$PWD/tap" "$taps/homebrew-tap"
-          brew trust --formula bankerneel/tap/wamt
-          for tag in $(jq -r '.[].tag' <<< "$BOTTLES"); do
-            brew fetch --force --retry --bottle-tag="$tag" bankerneel/tap/wamt
-            # brew fetch only warns when a checksum is wrong, so compare it here.
-            sha256=$(sha256sum < "$(brew --cache --bottle-tag="$tag" bankerneel/tap/wamt)" | cut -d ' ' -f 1)
-            grep -Eq "[ ,]$tag: +\"$sha256\"" merged/wamt.rb
-          done
+        run: bash packaging/homebrew/bottles.sh check
 
   bottle-publish:
     name: Push the bottle block to the tap
