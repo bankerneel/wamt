@@ -233,8 +233,8 @@ jobs:
           git commit -m "Update wamt to $GITHUB_REF_NAME"
           git push
 
-  # The bottle jobs build one Homebrew bottle per macOS version, merge them
-  # into a single `bottle do` block, and pour each one on its own macOS before
+  # The bottle jobs build and pour one Homebrew bottle on each macOS version,
+  # merge them into a single `bottle do` block, and check every download before
   # the tap changes. A manual dry run takes the same path with local files: it
   # skips bottle-upload and bottle-publish, the only bottle jobs that write.
   bottle-plan:
@@ -243,13 +243,18 @@ jobs:
     if: ${{ !cancelled() && ((github.event_name == 'push' && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run && needs.homebrew.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       dry_run: ${{ steps.plan.outputs.dry_run }}
       version: ${{ steps.plan.outputs.version }}
       root_url: ${{ steps.plan.outputs.root_url }}
       tap_sha: ${{ steps.plan.outputs.tap_sha }}
+      prefix: ${{ steps.plan.outputs.prefix }}
       bottles: ${{ steps.plan.outputs.bottles }}
+      missing: ${{ steps.plan.outputs.missing }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -259,6 +264,7 @@ jobs:
       - name: Settle the version, bottle URL, tap commit and macOS list
         id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -289,25 +295,37 @@ jobs:
               echo "Homebrew bottles skipped because the tap has $in_tap, not $version." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
+          # GitHub cancels a macOS job when no Mac is free for it. A bottle that
+          # an earlier attempt of this run finished is kept, so running it again
+          # only builds what is missing. The name carries the formula's git hash:
+          # a bottle of any other formula is never picked up.
+          prefix="bottle-$(git -C tap rev-parse HEAD:Formula/wamt.rb | cut -c 1-12)-"
+          kept=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .name')
+          missing=$(jq -c --arg prefix "$prefix" --arg kept "$kept" \
+            'map(select(($prefix + .tag) as $name | $kept | split("\n") | index($name) | not))' <<< "$bottles")
+          echo "Still to build: $missing"
           {
             echo "run=$run"
             echo "dry_run=$dry_run"
             echo "version=$version"
             echo "root_url=$root_url"
             echo "tap_sha=$(git -C tap rev-parse HEAD)"
+            echo "prefix=$prefix"
             echo "bottles=$(jq -c . <<< "$bottles")"
+            echo "missing=$missing"
           } >> "$GITHUB_OUTPUT"
 
   bottle-build:
-    name: Build the ${{ matrix.bottle.tag }} bottle
+    name: Build and pour the ${{ matrix.bottle.tag }} bottle
     needs: bottle-plan
-    if: ${{ !cancelled() && needs.bottle-plan.result == 'success' && needs.bottle-plan.outputs.run == 'true' }}
+    if: ${{ !cancelled() && needs.bottle-plan.result == 'success' && needs.bottle-plan.outputs.run == 'true' && needs.bottle-plan.outputs.missing != '[]' }}
     runs-on: ${{ matrix.bottle.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        bottle: ${{ fromJSON(needs.bottle-plan.outputs.bottles) }}
+        bottle: ${{ fromJSON(needs.bottle-plan.outputs.missing) }}
     env:
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -344,9 +362,29 @@ jobs:
             echo "::error::This runner builds $built bottles, not $BOTTLE_TAG. Fix the list in bottle-plan."
             exit 1
           fi
+      - name: Pour the bottle from a scratch folder and run it
+        env:
+          BOTTLE_TAG: ${{ matrix.bottle.tag }}
+          VERSION: ${{ needs.bottle-plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Nothing is on the release yet, so pour through a copy of the block
+          # that points at a folder. The bottle keeps its download name there.
+          mkdir -p /tmp/wamt-bottles pour
+          IFS=$'\t' read -r local_name remote_name < <(jq -r '.[].bottle.tags[] | [.local_filename, .filename] | @tsv' wamt--*.bottle.json)
+          cp "$local_name" "/tmp/wamt-bottles/$remote_name"
+          jq '.[].bottle.root_url = "file:///tmp/wamt-bottles"' wamt--*.bottle.json > pour/wamt.bottle.json
+          brew uninstall --ignore-dependencies wamt || true
+          brew bottle --merge --write --no-commit --no-all-checks pour/wamt.bottle.json
+          brew install bankerneel/tap/wamt 2>&1 | tee pour/log
+          # Homebrew falls back to an older macOS bottle or to a source build
+          # without failing, so check that this exact bottle was poured.
+          grep -Fq "Pouring wamt-$VERSION.$BOTTLE_TAG.bottle" pour/log
+          test "$("$(brew --prefix)/bin/wamt" --version)" = "wamt $VERSION"
+      # Uploaded last: a bottle counts as finished only once it has poured.
       - uses: actions/upload-artifact@v4
         with:
-          name: bottle-${{ matrix.bottle.tag }}
+          name: ${{ needs.bottle-plan.outputs.prefix }}${{ matrix.bottle.tag }}
           path: |
             wamt--*.bottle*.tar.gz
             wamt--*.bottle.json
@@ -356,8 +394,8 @@ jobs:
   bottle-merge:
     name: Merge the bottles into one formula
     needs: [bottle-plan, bottle-build]
-    # A failed leg stops here, so a release gets every bottle or none.
-    if: ${{ !cancelled() && needs.bottle-build.result == 'success' }}
+    # A missing bottle stops here, so a release gets every bottle or none.
+    if: ${{ !cancelled() && (needs.bottle-build.result == 'success' || (needs.bottle-build.result == 'skipped' && needs.bottle-plan.outputs.run == 'true' && needs.bottle-plan.outputs.missing == '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -373,7 +411,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: bottle-*
+          pattern: ${{ needs.bottle-plan.outputs.prefix }}*
           path: built
           merge-multiple: true
       - name: Check the bottles belong together and give them their download names
@@ -447,16 +485,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber merged/bottles/*
 
-  bottle-pour:
-    name: Pour the ${{ matrix.bottle.tag }} bottle
+  bottle-check:
+    name: Check every bottle downloads
     needs: [bottle-plan, bottle-merge, bottle-upload]
     if: ${{ !cancelled() && needs.bottle-merge.result == 'success' && (needs.bottle-upload.result == 'success' || (needs.bottle-plan.outputs.dry_run == 'true' && needs.bottle-upload.result == 'skipped')) }}
-    runs-on: ${{ matrix.bottle.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        bottle: ${{ fromJSON(needs.bottle-plan.outputs.bottles) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -471,31 +505,33 @@ jobs:
         with:
           name: merged-bottles
           path: merged
-      - name: Pour the bottle on a clean Mac and run it
+      - name: Download each bottle through the merged formula
         env:
-          BOTTLE_TAG: ${{ matrix.bottle.tag }}
+          BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
           DRY_RUN: ${{ needs.bottle-plan.outputs.dry_run }}
-          VERSION: ${{ needs.bottle-plan.outputs.version }}
         run: |
           set -euo pipefail
           if [[ "$DRY_RUN" == true ]]; then
             mkdir -p /tmp/wamt-bottles
             cp merged/bottles/* /tmp/wamt-bottles/
           fi
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           cp merged/wamt.rb tap/Formula/wamt.rb
           taps="$(brew --repository)/Library/Taps/bankerneel"
           mkdir -p "$taps"
           ln -s "$PWD/tap" "$taps/homebrew-tap"
-          brew install bankerneel/tap/wamt 2>&1 | tee pour.log
-          # Homebrew falls back to an older macOS bottle or to a source build
-          # without failing, so check that this exact bottle was poured.
-          grep -Fq "Pouring wamt-$VERSION.$BOTTLE_TAG.bottle" pour.log
-          test "$("$(brew --prefix)/bin/wamt" --version)" = "wamt $VERSION"
+          brew trust --formula bankerneel/tap/wamt
+          for tag in $(jq -r '.[].tag' <<< "$BOTTLES"); do
+            brew fetch --force --retry --bottle-tag="$tag" bankerneel/tap/wamt
+            # brew fetch only warns when a checksum is wrong, so compare it here.
+            sha256=$(sha256sum < "$(brew --cache --bottle-tag="$tag" bankerneel/tap/wamt)" | cut -d ' ' -f 1)
+            grep -Eq "[ ,]$tag: +\"$sha256\"" merged/wamt.rb
+          done
 
   bottle-publish:
     name: Push the bottle block to the tap
-    needs: [bottle-plan, bottle-merge, bottle-pour]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.bottle-pour.result == 'success' }}
+    needs: [bottle-plan, bottle-merge, bottle-check]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.bottle-check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
