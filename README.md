@@ -38,10 +38,10 @@ The dashboard is one control room with five views: Now, Agents, Spend, PRs and B
 
 ### Now and Agents
 
-- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Each card names its kind (question, approval or error), and Open in T3 goes straight to the thread; Dismiss sits in the card's more menu. Dismissals and the Recent filter are saved in this browser.
+- **Now** opens at `#/now`. Running work is grouped by project and lead. Needs you keeps waiting requests and errors up to six hours old, until the thread succeeds or you dismiss the ticket. Each card names its kind (question, approval, waiting or error), and Open in T3 goes straight to the thread; Dismiss sits in the card's more menu. Dismissals and the Recent filter are saved in this browser.
 - **Agents** opens at `#/agents`. On a desktop it first shows the agent that needs you, or else the first working agent. Pick a family, search titles or switch between Running and History. Opening an agent keeps your tab and offers the other one when the agent is listed there. Select a row or use Up, Down and Enter. The selected agent's details include ancestry, today's timeline, recorded lifetime tokens and, when there are any, helpers, pull requests and milestones. On a phone, details open as a bottom sheet.
 - Agent URLs include the family and agent IDs and work with browser Back. Open drill-down shows the thread's runs, tool counts, subagents and a 10-minute token timeline. Open in T3 uses the local desktop link when the T3 environment ID is available.
-- The tab title shows how many agents need attention. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
+- The tab title counts what needs you: waiting requests, errors and met alert rules. Recent defaults to Milestones. Quiet projects share a collapsed group, and Unfiled holds work without a project. The main tabs move to the bottom on a phone.
 
 ### Spend
 
@@ -70,7 +70,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 ### Alerts
 
 - Alert rules decide what counts as needing you: an agent waiting too long, failing twice in a row, a context 85% full, the plate 80% eaten, or a project over its daily token budget. Set the numbers on Now; what is met shows under Needs you.
-- "Notify me" sends each rule's alert to the desktop once, plus a cache about to go cold, one thread eating over 25% of the plate in 30 minutes, the plate running out before reset, and a summary after 20:00.
+- "Notify me" sends each rule's alert to the desktop once, plus a cache about to go cold, one thread eating over 25% of the plate in 30 minutes, the plate running out before reset, the weekly meter passing 80%, a day at twice your usual pace, and a summary after 20:00. At phone width the button is a bell icon.
 
 ### Sharing
 
