@@ -755,7 +755,6 @@ async function run(cdp, outputDir) {
         under32: targets.filter(({ box }) => box.height < 32).slice(0, 8)
           .map(({ el, box }) => `${tidy(el.getAttribute('aria-label') || el.textContent).slice(0, 22)} ${Math.round(box.width)}x${Math.round(box.height)}`),
         hints: hints.length, mouseOnly: hints.filter((el) => !el.matches('[data-tip-focus]')).length,
-        firstScreen: Math.round(root.getBoundingClientRect().top),
       };
     });
   }
@@ -807,78 +806,6 @@ async function run(cdp, outputDir) {
         }
       }
     }
-  }
-
-  async function reviewProbes() {
-    const say = (name, found) => console.log(`PROBE ${name}: ${JSON.stringify(found)}`);
-    const active = () => dom(() => `${document.activeElement.tagName}${document.activeElement.id ? '#' + document.activeElement.id : ''} "${(document.activeElement === document.body ? '' : document.activeElement.textContent || '').trim().slice(0, 30)}"`);
-    const open = async (route, viewport = sizes[0], theme = 'light') => {
-      await size(...viewport);
-      await load('demo', route, theme);
-      await routeReady(routeName(route), 'demo');
-    };
-    // One ordinary live update, as the server pushes while agents work.
-    const pulse = (ms = 1500) => evaluate(`(() => { const L = structuredClone(S.live); L.now += ${ms}; onLive(L); })()`);
-
-    await check('probe phone board', async () => {
-      await open('board', sizes[2]);
-      const got = {};
-      for (const name of ['working', 'waiting', 'review', 'done', 'error']) {
-        if (name !== 'working') await click(`button[data-board-stage="${name}"]`, async () => (await attr(`button[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', name);
-        got[name] = await dom((stage) => ({ button: q(`button[data-board-stage="${stage}"]`).textContent, lanes: all('.board-lane').filter(visible).length,
-          openLanes: all('.board-lane[open]').length, nothingHere: all('.board-cell[data-empty]').filter(visible).length, cards: all('[data-board-card]').filter(visible).length }), name);
-      }
-      say('phone board', got);
-    });
-    await check('probe tap on a hint', async () => {
-      await open('spend/overview', sizes[2]);
-      const tap = async (sel) => {
-        await dom((s) => q(s).scrollIntoView({ block: 'center' }), sel);
-        await frames();
-        const [x, y] = await dom((s) => { const r = q(s).getClientRects()[0]; return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
-        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await delay(400);
-        return dom(() => q('#tip').classList.contains('show') ? q('#tip').textContent.slice(0, 60) : 'nothing shows');
-      };
-      await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-      const got = { overviewTotal: await tap('#readout [data-tip]'), pace: await tap('#readout .pace') };
-      await open('spend/projects', sizes[2]);
-      got.rough = await tap('#projects .rough [data-tip]');
-      await open('spend/diet', sizes[2]);
-      got.saving = await tap('#diet .tipsave');
-      await send('Emulation.setTouchEmulationEnabled', { enabled: false });
-      say('tap', got);
-    });
-    await check('probe week form while days change', async () => {
-      await open('spend/overview');
-      await click('#wkOpen', () => visible('#wkIn'), 'week form opens');
-      await dom(() => { q('#wkIn').value = ''; q('#wkIn').focus(); });
-      await send('Input.insertText', { text: '55' });
-      await evaluate(`(() => { const d = structuredClone(S.days); d.week.at(-1).total.n += 25; onDays(JSON.stringify(d)); })()`);
-      await frames();
-      say('week form', { typed: '55', now: await value('#wkIn'), focus: await active() });
-    });
-    await check('probe one agent, every word for it', async () => {
-      const got = {};
-      await open('now');
-      got.now = await dom(() => all('.work-path').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
-      got.nowAcme = await dom(() => all('.work-path').filter((el) => /Acme release/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
-      await open('agents');
-      got.agentsRunning = await dom(() => all('.agent-row').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
-      await switchView('history');
-      got.agentsHistory = await dom(() => all('.agent-row').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
-      await open('board');
-      got.board = await dom(() => all('[data-board-card]').filter((el) => /^Add billing webhooks/.test(el.title)).map((el) => el.getAttribute('aria-label')));
-      say('words', got);
-    });
-    await check('probe project choice', async () => {
-      await open('now');
-      const cards = () => dom(() => ({ cards: all('.attention-card').length, recent: all('#feed > li').length, running: q('#runningProjects').innerText.replace(/\s+/g, ' ').slice(0, 90) }));
-      const before = await cards();
-      await click('.room-project[href*="acme-web"]', async () => (await evaluate('location.hash')).includes('acme-web'), 'project opens');
-      say('project', { before, after: await cards() });
-    });
   }
 
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
@@ -934,7 +861,6 @@ async function run(cdp, outputDir) {
   // how it measures at desktop, companion and phone width, and saves a picture of each.
   if (walkRun) {
     await walkViews();
-    await reviewProbes();
     assert.equal(liveReads.length, 0, `Requested ${[...new Set(liveReads)].join(', ')}`);
     return;
   }
