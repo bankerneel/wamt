@@ -759,6 +759,16 @@ async function run(cdp, outputDir) {
     });
   }
 
+  // Folder states a server can report, as health fields over the demo data.
+  const folderHealth = ({ claude = null, codex = null, t3 = null }) => ({
+    claude_root_ok: !claude, claude_root_error: claude, codex_root_ok: !codex, codex_root_error: codex,
+    t3: t3 ? 'down' : 'ok', t3_error: t3,
+  });
+  const showFolders = async (state) => {
+    await evaluate(`onLive({ ...S.live, health: { ...S.live.health, ...${JSON.stringify(folderHealth(state))} } })`);
+    await frames();
+  };
+
   async function walkViews() {
     // The page carries the chosen stage too, so name the button.
     const stage = (name) => () => click(`button[data-board-stage="${name}"]`,
@@ -773,6 +783,8 @@ async function run(cdp, outputDir) {
         tab === 'when' ? () => waitVisible('#when .when-peak') : undefined]),
       ['spend-week', 'spend/overview', () => dom(() => q('#weekBox').scrollIntoView({ block: 'end', behavior: 'instant' }))],
       ['drill-down', 'spend/diet', () => click('#diet .tipthread', () => visible('#drillTitle'), 'drill-down opens')],
+      ...['now', 'agents', 'spend/live', 'prs', 'board'].map((route) => [`no-t3-${route.replace('/', '-')}`, route,
+        () => showFolders({ t3: 'database file not found' })]),
       ['prs', 'prs'], ['board', 'board'],
       ['board-week', 'board', () => click('[data-board-window="week"]',
         async () => (await attr('[data-board-window="week"]', 'aria-selected')) === 'true', 'Seven days')],
@@ -2403,16 +2415,6 @@ async function run(cdp, outputDir) {
     }
   });
 
-  // Folder states a server can report, as health fields over the demo data.
-  const folderHealth = ({ claude = null, codex = null, t3 = null }) => ({
-    claude_root_ok: !claude, claude_root_error: claude, codex_root_ok: !codex, codex_root_error: codex,
-    t3: t3 ? 'down' : 'ok', t3_error: t3,
-  });
-  const showFolders = async (state) => {
-    await evaluate(`onLive({ ...S.live, health: { ...S.live.health, ...${JSON.stringify(folderHealth(state))} } })`);
-    await frames();
-  };
-
   await check('A transcripts folder that cannot be read is named on Now and under every Spend tab', async () => {
     const missing = 'its folder is missing', notFolder = 'its path is not a folder', closed = 'its folder cannot be opened';
     const states = [
@@ -2433,10 +2435,11 @@ async function run(cdp, outputDir) {
           await showFolders(state);
           const what = `${JSON.stringify(state)} at ${viewport.join('x')}, ${theme}`;
           assert.ok(await visible('#banner'), `${what} shows the banner`);
+          assert.equal(await visible('#nowPage [data-t3-notice]'), !!state.t3, `${what}: the T3 message`);
           const banner = await text('#banner');
           for (const [app, why] of Object.entries(faults)) assert.ok(banner.includes(`Can't read ${app} usage: ${why}.`), `${what}: ${banner}`);
           for (const app of ['Claude Code', 'Codex']) if (!faults[app]) assert.ok(!banner.includes(`read ${app} usage`), `${what} names only the folder at fault: ${banner}`);
-          assert.equal(banner.includes("Can't read T3's database"), !!state.t3, banner);
+          assert.ok(!banner.includes('T3'), `${what} leaves T3 to its own message: ${banner}`);
           assert.ok(!/token figures still update/i.test(banner), `${what} promises no token figures: ${banner}`);
           const box = await dom(() => {
             const el = q('#banner'), { height } = el.getBoundingClientRect();
@@ -2450,9 +2453,9 @@ async function run(cdp, outputDir) {
         const problems = (await accessibilityProblems()).filter((problem) => /banner|contrast/.test(problem));
         assert.deepEqual(problems, [], 'The banner reads at full contrast');
         await showFolders({ codex: 'missing', t3: 'database file not found' });
-        assert.match(await text('#banner'), /Claude Code token figures still update/, 'The folder that can be read still counts');
+        assert.match(await text('#nowPage [data-t3-notice]'), /Spend still works from Claude Code transcripts\./, 'The folder that can be read still counts');
         await showFolders({ t3: 'database file not found' });
-        assert.match(await text('#banner'), /until it can; token figures still update\.$/, 'A T3 fault alone reads as before');
+        assert.ok(!(await visible('#banner')), 'A T3 fault alone needs no banner');
         await showFolders({});
       }
       await load('demo', 'spend');
@@ -2473,6 +2476,49 @@ async function run(cdp, outputDir) {
         await showFolders({});
       }
     }
+  });
+
+  await check('Without T3 every view that needs it says the same thing, and recovers by itself', async () => {
+    const notices = new Set();
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark']]) {
+      await size(...viewport);
+      for (const route of ['now', 'agents', 'spend/live', 'prs', 'board']) {
+        const page = route === 'spend/live' ? '#spendLive' : pages[route];
+        const what = `${route} at ${viewport[0]}`;
+        await load('demo', route, theme);
+        await routeReady(routeName(route), 'demo');
+        const before = await text('.room-summary');
+        await showFolders({ t3: 'database file not found' });
+        const notice = `${page} [data-t3-notice]`;
+        assert.ok(await visible(notice), `${what} shows the message`);
+        notices.add(await html(notice));
+        assert.equal(await count('[data-t3-notice]'), 1, `${what} shows it once`);
+        const head = await dom(() => ['#topAttention', '#topWorking'].map((id) => [q(id).querySelector('b').textContent, q(id).textContent, q(id).dataset.tip]));
+        for (const [figure, said, tip] of head) {
+          assert.equal(figure, '-', `${what} does not count what it cannot read`);
+          assert.match(said, /not known while T3 cannot be read$/, what);
+          assert.match(tip, /T3 Code's database/, what);
+        }
+        assert.match(await text('#topTokens b'), /^[\d.]+[KMB]$/, `${what} keeps the token total`);
+        assert.equal(await evaluate('document.title'), 'Who Ate My Tokens');
+        const says = await dom((selector) => q(selector).innerText, page);
+        assert.ok(!/banner above|Nothing needs you|Select an agent|Could not (load|read (pull|board))/.test(says), `${what}: ${says}`);
+        if (route === 'agents') assert.equal(await count('#agentFamily, #agentSearch, #agentPanel'), 0, 'Nothing to pick, so no pickers');
+        assert.ok(await dom(() => document.documentElement.scrollWidth <= innerWidth + 1), `${what} fits the width`);
+        assert.deepEqual(await accessibilityProblems(), [], what);
+        await showFolders({});
+        await until(async () => (await text('.room-summary')) === before, `${what}: the header comes back`);
+        assert.equal(await count('[data-t3-notice]'), 0, `${what}: the message goes`);
+        await until(() => visible({ now: '#attentionTickets .attention-card', agents: agentRows, 'spend/live': '#board [data-thread]',
+          prs: '#prsPage .prs-row', board: boardCards }[route]), `${what}: the view comes back`);
+      }
+    }
+    assert.equal(notices.size, 1, 'Every view shows the same message');
+    const [said] = notices;
+    assert.match(said, /database file not found/);
+    assert.match(said, /WAMT_T3_DB/);
+    assert.match(said, /href="\/\?demo"/);
+    assert.match(said, /Spend still works from Claude Code and Codex transcripts/);
   });
 
   await check('Browser Back across Now, Agents, Spend tabs, PRs and Board', async () => {

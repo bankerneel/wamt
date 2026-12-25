@@ -123,6 +123,15 @@ h3, .handhead { font-family: "Caveat", cursive; font-weight: 700; font-size: 22p
 .banner p { margin: 0; }
 .banner p + p { margin-top: 6px; }
 
+/* Shown on every view that reads T3, in place of what it cannot fill. */
+.t3-notice { align-self: start; display: grid; gap: 7px; max-width: 760px; padding: 13px 16px; border: 2px solid var(--need); border-radius: 3px; background: var(--panel); color: var(--ink-soft); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.t3-notice[hidden] { display: none; }
+.t3-notice p { margin: 0; }
+.t3-notice b { color: var(--ink); font-size: 15px; }
+.t3-notice code { font-size: 12px; font-weight: 700; color: var(--ink); }
+.t3-notice a { color: var(--accent-ink); font-weight: 800; }
+body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .board-controls, #boardLanes) { display: none; }
+
 /* Lamps */
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1.5px solid var(--border); flex: none; display: inline-block; }
 .lamp.on { background: var(--lamp-on); box-shadow: 0 0 0 3px var(--lamp-glow); }
@@ -1143,8 +1152,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
       </a>
       <div class="room-summary" aria-label="Totals across all projects">
-        <span id="topAttention"><b>-</b> needs you</span>
-        <span id="topWorking"><b>-</b> working</span>
+        <span id="topAttention"><b>-</b> needs you<span class="vh" data-t3-why></span></span>
+        <span id="topWorking"><b>-</b> working<span class="vh" data-t3-why></span></span>
         <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
       </div>
       <div class="room-actions">
@@ -1165,6 +1174,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
       </div>
       <p class="room-empty" id="nowScope" hidden>Project filter applies to Running now. Totals, Needs you and Recent cover all projects.</p>
       <div class="banner" id="banner" hidden></div>
+      <div class="t3-notice" data-t3-notice hidden></div>
       <div class="now-grid">
         <div class="now-stack">
           <section class="room-panel now-panel" id="attentionBar" aria-labelledby="attentionTitle">
@@ -1229,6 +1239,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
     <section class="room-page agents-page" id="agentsPage" aria-labelledby="agentsTitle" hidden>
       <h1 id="agentsTitle" tabindex="-1">Agents</h1>
+      <div class="t3-notice" data-t3-notice hidden></div>
       <div class="agent-split">
         <section class="room-panel agent-browser" id="agentBrowser" aria-label="Browse agents">
           <div class="agent-controls">
@@ -1261,6 +1272,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
     <section class="room-page prs-page" id="prsPage" aria-labelledby="prsHeading" hidden>
       <header class="now-head prs-head"><h1 id="prsHeading" tabindex="-1">Pull requests</h1>
         <div class="seg prs-filter" id="prsFilter" role="group" aria-label="Filter pull requests"></div></header>
+      <div class="t3-notice" data-t3-notice hidden></div>
       <div class="prs-groups" id="prsGroups" role="region" aria-label="Pull requests by project">
         <p class="room-empty">Reading recorded pull requests</p>
       </div>
@@ -1268,6 +1280,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
     <section class="room-page board-page" id="boardPage" aria-labelledby="boardTitle" hidden>
       <h1 id="boardTitle" tabindex="-1">Board</h1>
+      <div class="t3-notice" data-t3-notice hidden></div>
       <p class="board-notice">Read only. Moves by itself as your agents work.</p>
       <div class="board-controls">
         <div class="board-window-wrap">
@@ -1330,6 +1343,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
           <section class="plate big board-plate" aria-labelledby="h-board">
             <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="liveFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
             <p class="live-sum" id="liveSum"></p>
+            <div class="t3-notice" data-t3-notice hidden></div>
             <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span data-tip="Output tokens today from this thread's Claude Code or Codex transcript, with the total including cache reads underneath">Today</span><span data-tip="Last active: the thread's latest request or step">Last active</span></div>
             <div class="rows" id="board" role="list"></div>
             <div class="rows" id="outside" role="list"></div>
@@ -1707,14 +1721,7 @@ function renderHeader() {
   const h = L.health;
   const faults = folderFaults(h);
   const notes = [];
-  // T3's notes promise token figures only from the folders that can be read.
-  const counted = SOURCE_FOLDERS.find(({ key }) => !faults.some((f) => f.key === key));
-  const still = !faults.length ? "token figures still update" : counted ? counted.app + " token figures still update" : "";
-  if (h.problems && h.problems.length) {
-    notes.push("T3's database layout changed, so live thread data is paused: " + h.problems.join("; ") + "." + (still ? ` ${still[0].toUpperCase()}${still.slice(1)}.` : ""));
-  } else if (h.t3 === "down") {
-    notes.push((h.t3_error ? "Can't read T3's database: " + h.t3_error + "." : "Connecting to T3's database.") + " Live thread data is unavailable until it can" + (still ? "; " + still : "") + ".");
-  } else if (h.warnings && h.warnings.length) {
+  if (h.t3 === "ok" && h.warnings?.length) {
     notes.push("T3 changed some fields this dashboard reads, so some thread numbers may be wrong: " + h.warnings.join("; ") + ".");
   }
   if (faults.length) {
@@ -1726,6 +1733,60 @@ function renderHeader() {
   const banner = $("banner");
   setRoomHtml(banner, notes.map((note) => `<p>${esc(note)}</p>`).join(""));
   banner.hidden = !notes.length;
+}
+// The server's health while T3's database cannot be read, else null.
+function t3Fault() {
+  const h = S.live?.health;
+  return h && h.t3 !== "ok" ? h : null;
+}
+// One message for every view that reads T3: what is wrong, what to check and
+// what still works. The reason comes from the server, which leaves the path out.
+function t3NoticeHtml(h) {
+  const faults = folderFaults(h);
+  const read = SOURCE_FOLDERS.filter(({ key }) => !faults.some((f) => f.key === key)).map(({ app }) => app);
+  const works = read.length ? `Spend still works from ${read.join(" and ")} transcripts.` : "";
+  const needs = "Now, Agents, PRs, the Board and Spend Live need it.";
+  const setting = `If you use T3 Code and it keeps its data somewhere else, set <code>WAMT_T3_DB</code> to its <code>statev2.sqlite</code> file and start WAMT again.`;
+  const [what, next] = h.problems?.length
+    ? ["T3 Code changed how its database is laid out, so WAMT cannot read it.", `Look for a newer WAMT. What changed: ${esc(h.problems.join("; "))}.`]
+    : h.t3_error ? [`WAMT cannot read T3 Code's database: ${esc(h.t3_error)}.`, setting]
+    : ["WAMT is opening T3 Code's database.", ""];
+  return `<p><b>${what}</b></p><p>${needs} ${works}</p>${next ? `<p>${next}</p>` : ""}
+    <p>This page fills in by itself once the database can be read. <a href="/?demo">Try the demo</a> to see every view with sample data.</p>`;
+}
+const t3Notices = [...document.querySelectorAll("[data-t3-notice]")];
+function syncT3() {
+  const h = t3Fault();
+  document.body.toggleAttribute("data-t3-down", Boolean(h));
+  for (const el of t3Notices) {
+    el.hidden = !h;
+    setRoomHtml(el, h ? t3NoticeHtml(h) : "");
+  }
+  const why = h ? ": not known while T3 cannot be read" : "";
+  for (const el of document.querySelectorAll("[data-t3-why]")) {
+    setRoomText(el, why);
+    if (h) el.parentElement.dataset.tip = "<b>Not known.</b> This comes from T3 Code's database, which WAMT cannot read right now.";
+    else delete el.parentElement.dataset.tip;
+  }
+  if (Boolean(h) === ROOM.t3Down) return;
+  ROOM.t3Down = Boolean(h);
+  // What was read before may no longer hold, so none of it stays on screen.
+  ROOM.request++;
+  ROOM.requested = null;
+  ROOM.summary = ROOM.family = ROOM.prs = ROOM.board = null;
+  ROOM.nodes.clear();
+  ROOM.parents.clear();
+  ROOM.items = [];
+  ROOM.nextExpiry = Infinity;
+  ROOM.lineageError = ROOM.t3Down;
+  setRoomHtml($("roomProjectList"), "");
+  setRoomHtml($("nowProject"), '<option value="">All projects</option>');
+  $("nowProject").disabled = true;
+  drawShell();
+  if (ROOM.route?.name === "agents") syncAgents();
+  if (ROOM.route?.name === "prs") drawPullRequests();
+  if (ROOM.route?.name === "board") drawControlBoard(null);
+  if (!h) loadLineage({ update: true });
 }
 // The Claude Code and Codex folders the server says it cannot read. An older
 // server sends no such fields, which is not a fault.
@@ -1742,7 +1803,7 @@ function renderStatus() {
   const status = $("status");
   if (!S.connected) { setRoomText(status, S.live ? "Reconnecting" : "Connecting"); return; }
   const health = S.live?.health;
-  setRoomText(status, DEMO ? "Demo data" : health?.t3 === "down" ? "T3 unavailable"
+  setRoomText(status, DEMO ? "Demo data" : t3Fault() ? "T3 unavailable"
     : health?.lineage_stale ? "Agent updates delayed" : "Live");
 }
 function renderReadout() {
@@ -2012,7 +2073,7 @@ function renderBoard() {
   if (!items.length && S.boardQ) board.innerHTML = `<div class="empty">No thread here matches "${esc(S.boardQ)}". Press Esc to clear.</div>`;
   else if (!items.length) board.innerHTML = L.health.t3 === "ok"
     ? '<div class="empty">Nobody is eating. No T3 threads were active in the last three hours.</div>'
-    : '<div class="empty">T3 thread data is unavailable. The banner above says why.</div>';
+    : "";
   else { if (board.querySelector(".empty")) board.innerHTML = ""; keyed(board, items); }
 
   const out = [];
@@ -3870,6 +3931,7 @@ function drawSpend(force = false) {
   else if (tab === "ledger") renderLedger();
 }
 function drawAll() {
+  syncT3();
   renderHeader();
   renderStatus();
   drawShell();
@@ -3889,6 +3951,7 @@ function onLive(L) {
   S.live = L;
   S.skew = L.now - Date.now();
   if (document.hidden) { alerts(L); return; }
+  syncT3();
   renderHeader();
   renderStatus();
   if (ROOM.route?.name === "spend") drawSpend();
@@ -4060,7 +4123,7 @@ const ROOM = {
   agentOrigin: null,
   view: "running", viewChosen: false, items: [], nodes: new Map(), parents: new Map(),
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
-  nextExpiry: Infinity
+  nextExpiry: Infinity, t3Down: false, lineageError: false
 };
 const ERROR_AGE = 6 * 60 * 60 * 1000;
 const PROJECT_AGE = 24 * 60 * 60 * 1000;
@@ -4355,10 +4418,10 @@ function drawShell() {
   const summary = ROOM.summary;
   const attention = summary && visibleAttention(summary);
   const rows = ruleRows(attention);
-  const requests = attention?.length ?? S.live?.today.waiting;
+  const requests = t3Fault() ? null : attention?.length ?? S.live?.today.waiting;
   const urgent = requests == null ? requests : requests + rows.length;
   const working = summary?.attention.filter((node) => node.status === "live").length ??
-    (S.live ? S.live.today.runs_live + S.live.today.subagents_live : null);
+    (S.live && !t3Fault() ? S.live.today.runs_live + S.live.today.subagents_live : null);
   const providers = providerToday();
   const tokens = (summary && Object.keys(summary.projects).length) || providers.length
     ? providers.reduce((total, provider) => total + provider.tokens, 0) : S.live?.today.tokens;
@@ -4431,6 +4494,7 @@ function drawNow(attention = null, providers = providerToday()) {
     renderFeed();
   } else if (ROOM.lineageError) {
     $("attentionEmpty").hidden = false;
+    $("attentionMore").hidden = true;
     setRoomText($("attentionEmpty"), "Could not read agent requests");
     syncAttentionCards($("attentionTickets"), []);
     // The plate and the budgets come from transcripts, so they work without T3.
@@ -4720,6 +4784,8 @@ function landingAgent() {
 const agentTabName = (view) => view === "history" ? "History" : "Running";
 function syncAgents(reveal = false) {
   if (ROOM.route?.name !== "agents") return;
+  // The notice stands in for the lists, so no sheet may stay open over it.
+  if (ROOM.t3Down) { syncSheet(false); return; }
   const data = ROOM.family;
   const ready = data && (!ROOM.route.family || ROOM.route.family === data.root_id);
   const picked = ready && ROOM.nodes.get(ROOM.route.agent)?.node;
@@ -5067,6 +5133,7 @@ function closeAgent() {
 async function loadLineage({ update = false } = {}) {
   if (update) for (const slot of ["summary", "family", "prs", "board"]) ROOM.stale.add(slot);
   if (document.hidden) { ROOM.refresh = true; return; }
+  if (ROOM.t3Down) return;
   const route = ROOM.route?.name;
   const wantsFamily = route === "agents";
   const root = wantsFamily ? ROOM.route.family : null;

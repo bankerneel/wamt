@@ -157,9 +157,9 @@ Recent is a short activity list. Milestones is the default. Milestones show big 
 
 Today sits at the bottom of Now. It totals tokens today by the provider on each thread. A provider is the service behind the agent, such as Claude, Codex, OpenCode or Antigravity.
 
-If T3 data cannot be read, a banner near the top says why. Token figures from transcripts still update.
+If T3 data cannot be read, a message near the top says why, what to check and what still works. Agents, PRs, the Board and Spend Live show the same message. The header then shows a dash for needs you and working, because WAMT does not know them. Token figures from transcripts still update.
 
-The same banner says when the Claude Code or Codex folder is missing or is not a folder, so a wrong path does not look like a quiet day. The line under every Spend tab says it too.
+A banner says when the Claude Code or Codex folder is missing or is not a folder, so a wrong path does not look like a quiet day. The line under every Spend tab says it too.
 
 ### Agents
 
@@ -458,11 +458,11 @@ Read the full detail in [Privacy and security](privacy.md).
 
 ### T3 not found or T3 data paused
 
-Look for a banner at the top of the page. It says when T3 data cannot be read, or when the T3 database layout changed.
+Now, Agents, PRs, the Board and Spend Live each show a message. It says when T3 data cannot be read, or when the T3 database layout changed.
 
-Token figures from Claude Code and Codex transcripts still update in that case. Now, Agents, PRs and Board need T3 data, so they can look empty or paused.
+Token figures from Claude Code and Codex transcripts still update in that case. The page fills in by itself once T3 can be read again.
 
-Check that T3 Code is installed, if you want those views. Check the T3 database path setting if your setup is unusual. See [Configuration](configuration.md).
+Check that T3 Code is installed, if you want those views. If T3 keeps its data in another place, set `WAMT_T3_DB` to its `statev2.sqlite` file and start WAMT again. See [Configuration](configuration.md).
 
 If a T3 update changed the database layout, WAMT needs a code update for its T3 queries. Check the log lines. On a Mac source build, run `scripts/wamt logs`.
 
@@ -519,7 +519,7 @@ The local estimate cannot see claude.ai chat, other devices or other apps. Insta
 A T3 update may have renamed something WAMT reads. Token figures keep working. The T3 queries need updating.
 
 **Can I run it without T3 Code?**
-Yes. Claude Code, Codex, or both work on their own. Views that need T3 data will say T3 data is unavailable.
+Yes. Claude Code, Codex, or both work on their own. Views that need T3 data say so, and link to the demo.
 
 **How big is it?**
 Around 11 to 18 MB of memory, and well under 1% CPU while idle. The Spend footer shows live numbers for your machine.
