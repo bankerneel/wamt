@@ -304,9 +304,23 @@ fn big_num(n: f64) -> String {
     let s = if v >= 10.0 || unit.is_empty() { (v.round() as u64).to_string() } else { format!("{v:.1}") };
     s + unit
 }
-/// Weights are list-price micro-dollars, so dollars are weight / 1e6.
+/// Weights are list-price micro-dollars, so dollars are weight / 1e6. Cents
+/// show below $100 only and larger sums get thousands separators, as `usd()`
+/// does on the page.
 fn usd_s(w: f64) -> String {
-    format!("${:.2}", w / 1e6)
+    let cents = (w.max(0.0) / 1e4).round() as u64;
+    if cents < 10_000 {
+        return format!("${}.{:02}", cents / 100, cents % 100);
+    }
+    let digits = ((cents + 50) / 100).to_string();
+    let mut out = String::from("$");
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 fn pct_s(share: f64) -> String {
     if share > 0.0 && share < 0.005 {
@@ -1285,7 +1299,7 @@ fn with_saving(mut tip: TipOut, day: f64, day_w: f64, week_w: f64, up_to: bool, 
         return tip;
     }
     let usd = week / 1e6;
-    let money = if usd >= 10.0 { format!("${usd:.0}") } else { usd_s(week) };
+    let money = usd_s(week);
     tip.save_usd = usd;
     tip.save = format!("saves {} {money} a week", if up_to { "up to" } else { "about" });
     let scale = if week < day * 7.0 {
@@ -1773,6 +1787,12 @@ mod tests {
     const NOW: i64 = 1_700_000_000_000;
 
     #[test]
+    fn money_reads_the_same_as_on_the_page() {
+        let said: Vec<_> = [0.0, 4.2e5, 99.994e6, 99.996e6, 2_122.21e6, 1_234_567e6].into_iter().map(usd_s).collect();
+        assert_eq!(said, ["$0.00", "$0.42", "$99.99", "$100", "$2,122", "$1,234,567"]);
+    }
+
+    #[test]
     fn brief_shape_and_claude_values() {
         let mut sh = Shared::new(0);
         sh.cc_limits = Some(CcLimits {
@@ -2247,9 +2267,9 @@ mod tests {
     fn a_saving_says_how_it_was_worked_out_and_skips_under_a_cent() {
         let day = 2_000_000.0;
         let t = with_saving(TipOut::default(), day, 20_000_000.0, 100_000_000.0, false, "Because.");
-        assert_eq!(t.save, "saves about $10 a week");
+        assert_eq!(t.save, "saves about $10.00 a week");
         assert!((t.save_usd - 10.0).abs() < 1e-9);
-        assert_eq!(t.how, "<b>How this is worked out</b><br>Because.<br><b>That day:</b> $2.00.<br><b>A week:</b> that is 10.0% of the day, and the same share of the $100.00 recorded over the last 7 days is $10.<br>An estimate at API list prices, not your plan's bill.");
+        assert_eq!(t.how, "<b>How this is worked out</b><br>Because.<br><b>That day:</b> $2.00.<br><b>A week:</b> that is 10.0% of the day, and the same share of the $100 recorded over the last 7 days is $10.00.<br>An estimate at API list prices, not your plan's bill.");
         let t = with_saving(TipOut::default(), 100_000.0, 200_000.0, 100_000_000.0, true, "Because.");
         assert_eq!(t.save, "saves up to $0.70 a week");
         assert!(t.how.contains("7 days like this one come to $0.70"), "{}", t.how);

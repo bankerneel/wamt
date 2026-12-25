@@ -1379,7 +1379,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         </div>
         <div class="spend-panel" id="spendLedger" data-spend-tab="ledger" role="tabpanel" aria-labelledby="spend-tab-ledger" hidden>
           <section class="plate bill" aria-labelledby="h-ledger">
-            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><button class="iconbtn" type="button" id="apiBtn" aria-pressed="false" title="Show each row at API list prices, as an estimate">API prices</button><div class="tabs" role="tablist" id="ledgerTabs" aria-label="Day" data-panel="ledger"></div></div></div>
+            <div class="chart-head"><h2 class="ticket t-sage" id="h-ledger">The bill</h2><div class="billctl"><div class="tabs" role="tablist" id="ledgerTabs" aria-label="Day" data-panel="ledger"></div></div></div>
             <div id="ledger" role="tabpanel"></div>
           </section>
         </div>
@@ -1447,6 +1447,13 @@ function compact(n) {
 }
 const full = (n) => (Number(n) || 0).toLocaleString("en-US");
 const word = (n, one, more = one + "s") => Number(n) === 1 ? one : more;
+// Weights are list-price micro-dollars. Cents show below $100 only, and larger
+// sums get thousands separators, the same way on every view.
+function usd(w) {
+  const cents = Math.round((Number(w) || 0) / 1e4), small = Math.abs(cents) < 1e4;
+  return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: small ? 2 : 0, maximumFractionDigits: small ? 2 : 0 });
+}
+const LIST_TIP = "Each token counts at its model's API list price. One million weighted units are one dollar.";
 const count = (n, one, more) => `${full(n)} ${word(n, one, more)}`;
 function dur(ms, precise) {
   ms = Math.max(0, ms || 0);
@@ -1826,11 +1833,11 @@ function renderReadout() {
     if (ps.ratio >= 1) cmp = `about ${rtxt}x your usual day`;
     else if (ps.ratio >= 0.45 && ps.ratio <= 0.6) cmp = "about half your usual";
     else cmp = `about ${esc(Math.round(ps.ratio * 100))}% of your usual`;
-    const tip = `<b>Your usual by ${hh}</b> is the median weighted usage of your <b>${esc(ps.daysUsed)}</b> earlier active days at this time, counting whole hours plus a slice of the current hour. Today is <b>${rtxt}</b> times that.`;
+    const tip = `<b>Your usual by ${hh}</b> is the median cost at list prices of your <b>${esc(ps.daysUsed)}</b> earlier active days at this time, counting whole hours plus a slice of the current hour. Today is <b>${rtxt}</b> times that.`;
     first += `; <span class="pace" data-tip="${esc(tip)}">${cmp} by ${hh}</span>`;
   }
   parts.push(first + ".");
-  if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices.`);
+  if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices, an estimate and not a bill.`);
   if (L.health.t3 === "ok") parts.push(`T3 ran ${n(t.runs)} ${word(t.runs, "run")} in ${n(t.threads)} ${word(t.threads, "thread")} and ${n(t.subagents)} ${word(t.subagents, "subagent")}, and linked ${n(t.prs)} ${word(t.prs, "PR")}.`);
   else parts.push("T3 thread data is unavailable right now.");
   if (t.hits) parts.push(`You reached the usage limit ${t.hits === 1 ? "once" : t.hits + " times"} today.`);
@@ -2482,7 +2489,7 @@ function renderSpark() {
   s += "</svg>";
   box.innerHTML = s;
   const fams = [0, 1, 2, 3].filter((f) => L.spark.w.some((c) => c[f] > 0));
-  $("sparkLegend").innerHTML = (unit ? '<span class="muted">Each column is five minutes, as a share of the last limit</span>' : '<span class="muted">Each column is five minutes of weighted usage</span>') + fams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
+  $("sparkLegend").innerHTML = (unit ? '<span class="muted">Each column is five minutes, as a share of the last limit</span>' : '<span class="muted">Each column is five minutes, by cost at API list prices</span>') + fams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 }
 let resizeT = 0;
 addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { redrawSpendCharts(); }, 150); });
@@ -2695,7 +2702,7 @@ function weekCalibHtml(st) {
     return `<span>${esc(`Claude Code reported ${pctText(c.pct)}% at ${hhmm(c.at)} (${dur(now() - c.at)} old). Calibration is automatic.`)}</span>`;
   }
   const state = c
-    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this device had ${esc(compact(c.used_at_cal))} weighted units in the window.`
+    ? `Calibrated at ${esc(hhmm(c.at))}${st.earlier ? " (calibrated in an earlier week)" : ""}: Claude said ${esc(c.pct)}% used when this device had ${esc(usd(c.used_at_cal))} of usage at API list prices in the window.`
     : "The meter only sees this device.";
   return WEEKCAL.open
     ? `<div>${state}</div><div class="row"><label for="wkIn">Claude's <b>/usage</b> says</label><input id="wkIn" type="number" min="1" max="100" step="1" inputmode="numeric" aria-label="Percent used this week according to Claude's /usage">% used this week<label for="wkReset">resets at</label><input id="wkReset" type="datetime-local" aria-label="Weekly reset time"><button class="iconbtn" type="button" id="wkSet">Set</button>${c ? '<button class="iconbtn" type="button" id="wkClear">Clear</button>' : ""}<button class="linkish" type="button" id="wkCancel">cancel</button></div>`
@@ -2743,7 +2750,7 @@ function weekInner(D) {
     const segs = d.fam.map((v, f) => (v > 0 ? `<i style="height:${((v / maxW) * 84).toFixed(1)}px;background:var(--m${f})"></i>` : "")).join("");
     const fw = d.fam.reduce((a, b) => a + b, 0);
     const mix = d.fam.map((v, f) => (v > 0 ? `${FAM[f]} ${Math.round((v / fw) * 100)}%` : "")).filter(Boolean).join(", ");
-    const tip = `<b>${p.wd} ${esc(date)}${today ? " (so far)" : ""}</b><br>${share}% of the week's weighted usage<br>${full(d.total.n)} requests, ${compact(d.total.t[1])} output tokens<br>` +
+    const tip = `<b>${p.wd} ${esc(date)}${today ? " (so far)" : ""}</b><br>${share}% of the week's cost, ${esc(usd(d.total.w))}<br>${full(d.total.n)} requests, ${compact(d.total.t[1])} output tokens<br>` +
       (mix ? mix + "<br>" : "") + (d.codex_tokens ? `GPT ${compact(d.codex_tokens)} tokens (no weight)<br>` : "") +
       (d.active_min ? `active ${dur(d.active_min * 60000)}${peak(d) ? ", busiest hour " + peak(d) : ""}` : "no Claude activity") + (i < 4 ? "<br>totals only, no per-thread detail" : "");
     const aria = `${p.wd} ${date}: ${share}% of the week, ${full(d.total.n)} requests` + (mix ? ", " + mix : "") + (d.codex_tokens ? `, GPT ${compact(d.codex_tokens)} tokens` : "");
@@ -2768,7 +2775,7 @@ function weekInner(D) {
       : `<i style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i>`;
     const detail = st.auto && !(st.cap > 0)
       ? `${note} ${st.used > 0 ? "Too little of the week is used to work out its cap." : "No usage in this window on this device yet."}`
-      : `${note} ${esc(compact(st.used))} weighted units this week on this device, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
+      : `${note} ${esc(usd(st.used))} at API list prices this week on this device, and the cap comes to ${esc(usd(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
     meterHtml = `<div class="wkmeter"><div class="hero"><span class="big din num">${esc(pctText(pct))}</span><span class="pct din">%</span><span class="of">of the weekly limit; resets ${esc(weekWdTime(st.reset))}</span></div>
       <div class="wbar">${bar}</div>
       <div class="wscale"><span>0</span><span>weekly cap</span></div>
@@ -2778,7 +2785,7 @@ function weekInner(D) {
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
   }
-  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
+  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num" data-tip="${esc(`<b>${full(totW)} weighted units</b><br>${LIST_TIP}`)}">${esc(usd(totW))}</span><span>last 7 days, estimated at API list prices</span>${plate >= 0.05 ? `<span data-tip="The 7-day total divided by what the last 5-hour limit hit used, both at list prices">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
     <div class="weekcols">${cols}</div>${meterHtml}`;
 }
 function renderWeekBox() {
@@ -2798,7 +2805,6 @@ function renderWeekCalib() {
 
 // The month: one thin column per day, stacked by model family. History days
 // hold totals only; the newest seven share their numbers with the week strip.
-const usd = (w) => "$" + (Number(w) / 1e6).toFixed(2);
 function monthHtml(D) {
   const have = D.month || []; if (!have.length) return "";
   // Days with no activity are absent from the payload; draw them as empty
@@ -2815,8 +2821,8 @@ function monthHtml(D) {
   const avgInfo = paceAverageActive(M);
   const avg = avgInfo.avg;
   const avgLine = avg > 0 ? `<i class="avgline" style="bottom:calc(15px + ${((avg / maxW) * 40).toFixed(1)}px)"></i>` : "";
-  const avgTip = `The dashed line is your average <b>active</b> day over the last 30 days: <b>${compact(avg)}</b> weighted units across <b>${avgInfo.count}</b> ${word(avgInfo.count, "day")} with usage.`;
-  const legend = avg > 0 ? `<span class="avgkey" data-tip="${esc(avgTip)}"><i></i>${esc(compact(avg))} avg active day</span>` : "";
+  const avgTip = `The dashed line is your average <b>active</b> day over the last 30 days: <b>${esc(usd(avg))}</b> at API list prices across <b>${avgInfo.count}</b> ${word(avgInfo.count, "day")} with usage.`;
+  const legend = avg > 0 ? `<span class="avgkey" data-tip="${esc(avgTip)}"><i></i>${esc(usd(avg))} avg active day</span>` : "";
   const cols = M.map((m, i) => {
     const p = dayParts(m.day);
     const today = i === M.length - 1;
@@ -2828,8 +2834,8 @@ function monthHtml(D) {
     const label = i % 5 === 0 ? esc(p.short.split(" ")[1] || "") : "";
     return `<div class="mcol${today ? " today" : ""}${m.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}"><div class="mbars">${segs}</div><div class="mlab">${label}</div></div>`;
   }).join("");
-  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num">${esc(compact(totW))}</span><span>weighted units</span><span class="num" data-tip="Weighted usage divided by 1,000,000, an API-equivalent estimate">${esc(usd(totW))}</span>${legend}</div></div>
-    <div class="monthcols">${avgLine}${cols}</div><p class="fine">The chart shows daily totals. Dividing weighted usage by 1,000,000 estimates the cost at API list prices.</p></div>`;
+  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num" data-tip="${esc(`<b>${full(totW)} weighted units</b><br>${LIST_TIP}`)}">${esc(usd(totW))}</span><span>at API list prices, an estimate and not a bill</span>${legend}</div></div>
+    <div class="monthcols">${avgLine}${cols}</div><p class="fine">The chart shows the estimated cost of each day.</p></div>`;
 }
 
 function renderDays(force) {
@@ -2923,7 +2929,7 @@ function renderDays(force) {
       const top = Math.max(...fams) > 0 ? fams.indexOf(Math.max(...fams)) : family(Object.keys(s.models)[0]);
       const suspect = rank === 0 && d.sources.length > 1 ? '<span class="prime">prime suspect</span>' : "";
       const open = s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
-      return `<li${sourceKey(s)} data-tip="${esc(tipTxt)}"${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : '<span data-tip="Codex has no list price here, so it gets no share of the weighted total">n/a</span>'}<br>${compact(s.total.t[1])} out</div></li>`;
+      return `<li${sourceKey(s)} data-tip="${esc(tipTxt)}"${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : '<span data-tip="Codex has no list price here, so it gets no share of the cost">n/a</span>'}<br>${compact(s.total.t[1])} out</div></li>`;
     }).join("") + "</ol>";
     const hidden = d.sources.length - shown.length + d.sources_more;
     if (hidden > 0) col += `<p class="fine">${hidden} more on the bill</p>`;
@@ -2943,7 +2949,7 @@ function renderDays(force) {
         for (const title of pr.threads) { const w = threadW.get(title); if (w != null) { cost += w / (prsPer.get(title) || 1); known = true; } }
         const st = pr.draft ? "draft" : (pr.state || "").toLowerCase();
         const open = pr.thread_id ? ` data-thread="${esc(pr.thread_id)}" data-day="${esc(days[pr.day].day)}" tabindex="0" title="Open this thread's day"` : "";
-        return `<tr data-key="${esc(pr.repo + "#" + pr.n)}"${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
+        return `<tr data-key="${esc(pr.repo + "#" + pr.n)}"${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? usd(cost) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
       }).join("") + "</tbody></table></div>" + (prs.length > 12 ? `<p class="fine">and ${prs.length - 12} more</p>` : "");
   }
   // The strips are drawn to the width they have on screen, so the first draw,
@@ -2972,7 +2978,7 @@ function renderDiet() {
   const tips = (d && d.tips) || [];
   // Live figures redraw this list, so focus goes back to the same control.
   const key = document.activeElement?.closest("#diet [data-key]")?.dataset.key;
-  setRoomHtml($("diet"), tips.length ? '<ol class="tiplist">' + tips.map((t) => `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}">` +
+  setRoomHtml($("diet"), tips.length ? (tips.some((t) => t.save) ? '<p class="tipnote">Savings are estimates at API list prices, not money off a bill.</p>' : "") + '<ol class="tiplist">' + tips.map((t) => `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}">` +
     `<div class="tiphead"><h3>${esc(t.advice)}</h3>${tipSaving(t)}</div>` +
     `<div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${tipThreads(t, d.day)}</div></li>`).join("") + "</ol>" +
     (tips.filter((t) => t.save).length > 1 ? '<p class="tipnote">Each saving stands on its own. They overlap, so do not add them up.</p>' : "")
@@ -3021,13 +3027,9 @@ function renderProjects() {
     setRoomHtml($("projects"), '<p class="tipempty">No project usage in the last 30 days.</p>');
     return;
   }
-  const money = (w) => {
-    const d = (Number(w) || 0) / 1e6;
-    return "$" + d.toFixed(d >= 100 ? 0 : 2);
-  };
   const total = rows.reduce((a, p) => a + (Number(p.w30) || 0), 0);
   const share = (p) => total > 0 ? (((Number(p.w30) || 0) / total) * 100).toFixed(0) + "%" : "0%";
-  let h = '<div class="tablewrap"><table><thead><tr>' +
+  let h = '<p class="fine">Dollars are estimates at API list prices, not a bill.</p><div class="tablewrap"><table><thead><tr>' +
     '<th style="text-align:left" data-tip="<b>Project</b><br>T3 project title, or the session folder name">Project</th>' +
     '<th data-tip="<b>30-day dollars</b><br>API-equivalent cost at list prices, an estimate">Dollars, 30d</th>' +
     '<th data-tip="<b>Share</b><br>This project as a share of the projects below">Share</th>' +
@@ -3042,14 +3044,14 @@ function renderProjects() {
   for (const p of rows) {
     const w30 = Number(p.w30) || 0;
     const merged = Number(p.merged) || 0;
-    const tip = "<b>" + String(p.name) + "</b><br>" + money(w30) + " over the last 30 days<br>" + full(p.out30) + " output tokens, " + full(p.n30) + " requests";
+    const tip = "<b>" + String(p.name) + "</b><br>" + usd(w30) + " over the last 30 days<br>" + full(p.out30) + " output tokens, " + full(p.n30) + " requests";
     const rough = merged > 0
-      ? `<span data-tip="<b>Rough</b><br>30-day API-equivalent dollars divided by merged PRs, not a real per-PR bill">${esc(money(w30 / merged))}</span>`
+      ? `<span data-tip="<b>Rough</b><br>30-day API-equivalent dollars divided by merged PRs, not a real per-PR bill">${esc(usd(w30 / merged))}</span>`
       : '<span class="muted" data-tip="No merged PRs in this project over the last 30 days">n/a</span>';
     h += `<tr data-key="${esc(p.name)}"><td class="projname" data-tip="${esc(tip)}">${esc(p.name)}</td>` +
-      `<td class="num">${esc(money(p.w30))}</td>` +
+      `<td class="num">${esc(usd(p.w30))}</td>` +
       `<td class="num">${esc(share(p))}</td>` +
-      `<td class="num">${esc(money(p.w7))}</td>` +
+      `<td class="num">${esc(usd(p.w7))}</td>` +
       `<td class="num">${esc(full(p.n30))}</td>` +
       `<td class="num">${esc(compact(p.out30))}</td>` +
       `<td class="num">${esc(p.prs)}</td>` +
@@ -3057,7 +3059,10 @@ function renderProjects() {
       `<td class="num rough">${rough}</td>` +
       `<td>${projectSpark(p.days)}</td></tr>`;
   }
-  h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs. Each 30-day trend runs oldest to newest, with a dot on the latest day, scaled to that project\'s busiest day.</p>';
+  const sum = (key) => rows.reduce((a, p) => a + (Number(p[key]) || 0), 0);
+  h += `</tbody><tfoot><tr><td>All projects</td><td class="num">${esc(usd(total))}</td><td class="num">100%</td><td class="num">${esc(usd(sum("w7")))}</td>` +
+    `<td class="num">${esc(full(sum("n30")))}</td><td class="num">${esc(compact(sum("out30")))}</td><td></td><td></td><td></td><td></td></tr></tfoot>`;
+  h += '</table></div><p class="fine">The totals are the same seven days as the week on Overview and the same 30 days as the month on Days. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs. Each 30-day trend runs oldest to newest, with a dot on the latest day, scaled to that project\'s busiest day.</p>';
   morphHtml($("projects"), h, labelSpendCells);
 }
 
@@ -3073,15 +3078,6 @@ function labelSpendCells(section) {
 }
 
 // ------------------------------------------------------------------ ledger
-(function apiToggle() {
-  try { S.apiPrices = localStorage.getItem("wamt-api") === "1"; } catch (_) {}
-  if (new URLSearchParams(location.search).has("api")) S.apiPrices = true;
-  $("apiBtn").addEventListener("click", () => {
-    S.apiPrices = !S.apiPrices;
-    try { localStorage.setItem("wamt-api", S.apiPrices ? "1" : "0"); } catch (_) {}
-    renderLedger();
-  });
-})();
 function renderLedger() {
   const D = S.days; if (!D || !D.days) return;
   const tabs = $("ledgerTabs");
@@ -3105,20 +3101,16 @@ function renderLedger() {
   if (!d || !d.total.n) { setRoomHtml($("ledger"), `<p class="muted">Nothing on the bill for this day.</p>`); return; }
   const totalW = d.total.w || 1;
   const hit = (t) => { const inAll = t[0] + t[2] + t[3] + t[4]; return inAll ? Math.round((t[2] / inAll) * 100) + "%" : ""; };
-  // API view: weights are list prices per million tokens times tokens, so
-  // dollars are weight / 1e6. Rates come from the server with the days.
-  const api = S.apiPrices;
-  const btn = $("apiBtn"); btn.setAttribute("aria-pressed", api ? "true" : "false");
-  const usd = (w) => { const v = w / 1e6; return "$" + v.toLocaleString("en-US", { minimumFractionDigits: v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 }); };
-  const lastCol = (u) => u.w > 0 || !u.n ? (api ? usd(u.w) : Math.round((u.w / totalW) * 100) + "%") : '<span data-tip="Codex has no list price here, so no share or cost">n/a</span>';
-  const row = (label, u, extra, attrs) => `<tr${attrs || ""}><td>${label}${extra || ""}</td><td>${full(u.n)}</td><td>${compact(u.t[0])}</td><td>${compact(u.t[2])}</td><td>${compact(u.t[3] + u.t[4])}</td><td>${compact(u.t[1])}</td><td>${hit(u.t)}</td><td>${lastCol(u)}</td></tr>`;
+  // The rates come from the server with the days.
+  const none = '<span data-tip="Codex has no list price here, so no share or cost">n/a</span>';
+  const cost = (u) => u.w > 0 || !u.n ? `<td>${usd(u.w)}</td><td>${Math.round((u.w / totalW) * 100)}%</td>` : `<td>${none}</td><td>${none}</td>`;
+  const row = (label, u, extra, attrs) => `<tr${attrs || ""}><td>${label}${extra || ""}</td><td>${full(u.n)}</td><td>${compact(u.t[0])}</td><td>${compact(u.t[2])}</td><td>${compact(u.t[3] + u.t[4])}</td><td>${compact(u.t[1])}</td><td>${hit(u.t)}</td>${cost(u)}</tr>`;
   const rates = Object.entries(D.prices || {}).map(([m, p]) => `<b>${esc(modelName(m))}</b>: $${p[0]} in, $${p[1]} out, $${p[2]} cache read`).join("<br>");
-  const lastHead = api
-    ? `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. Claude API cost</th>`
-    : `<th data-tip="Share of the day's estimated Claude API cost">Claude cost share</th>`;
+  const lastHead = `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. cost</th>` +
+    `<th data-tip="Share of the day's estimated cost">Share</th>`;
   const head = `<thead><tr><th><span class="vh">Model</span></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
-  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
+  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost is an estimate at Claude API list prices, not a bill. GPT usage counts toward tokens only.</p>
     <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u, "", ` data-key="${esc(m)}"`)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="vh">Model</span></th>', "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
@@ -3127,7 +3119,6 @@ function renderLedger() {
     }).join("") + `</tbody></table></div>` +
     (d.sources_more ? `<p class="fine">${count(d.sources_more, "smaller source is", "smaller sources are")} not listed.</p>` : "") +
     (models.some(([m]) => family(m) === 4) ? `<p class="fine">Codex rows count tokens only: no GPT prices are assumed, so they get no share, and Codex does not count toward Claude's limit.</p>` : "") +
-    (api ? `<p class="fine">API-equivalent, estimated: what these tokens would cost at API list prices. Your plan is not billed this way.</p>` : "") +
     '<p class="norefunds">no refunds.</p>';
   morphHtml($("ledger"), h, labelSpendCells);
 }
@@ -3387,7 +3378,7 @@ function endOfDay() {
   try { localStorage.setItem("wamt-eod", d.day); } catch (_) {}
   const t3 = d.t3 || {};
   const prs = new Set((t3.prs || []).map((p) => p.repo + "#" + p.n)).size;
-  const body = `${compact(d.total.t[1])} output tokens over ${count(d.total.n, "request")}` + (t3.runs ? `; ${count(t3.runs, "run")} in ${count(t3.threads_touched, "thread")}` : "") + (prs ? `, ${count(prs, "PR")}` : "") + `; about $${(d.total.w / 1e6).toFixed(0)} at API prices. Copy it for standup from Three days.`;
+  const body = `${compact(d.total.t[1])} output tokens over ${count(d.total.n, "request")}` + (t3.runs ? `; ${count(t3.runs, "run")} in ${count(t3.threads_touched, "thread")}` : "") + (prs ? `, ${count(prs, "PR")}` : "") + `; about ${usd(d.total.w)} at API list prices. Copy it for standup from Three days.`;
   try { new Notification("Today, so far", { body, tag: "eod:" + d.day, icon: "/assets/favicon.png" }); } catch (_) {}
 }
 // When the browser refuses the clipboard, say why and show the text, selected,
@@ -3826,7 +3817,7 @@ function drillTimeline(d) {
   const ticks = n <= 6 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1];
   ticks.forEach((i, j) => { svg += `<text x="${(padL + i * colW + (j === ticks.length - 1 && ticks.length > 1 ? colW : 0)).toFixed(1)}" y="${H - 4}" text-anchor="${j === 0 ? "start" : j === ticks.length - 1 ? "end" : "middle"}">${hhmm(d.day_start + (from + i) * B)}</text>`; });
   svg += "</svg>";
-  const legend = '<div class="legend">' + used.map((u, k) => (u ? `<span>${sw(k)}${FAM[k]}</span>` : "")).join("") + `<span class="muted">bar height is weighted usage, ${tl.sessions} session${tl.sessions === 1 ? "" : "s"}</span></div>`;
+  const legend = '<div class="legend">' + used.map((u, k) => (u ? `<span>${sw(k)}${FAM[k]}</span>` : "")).join("") + `<span class="muted">bar height is cost at API list prices, ${tl.sessions} session${tl.sessions === 1 ? "" : "s"}</span></div>`;
   return svg + legend;
 }
 

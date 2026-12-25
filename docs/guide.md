@@ -219,7 +219,7 @@ The forecast text says either that you empty before reset, or that you make it t
 
 A note-taker is a helper that writes memory notes after sessions. Its share shows how much of the window it used.
 
-Below the plate, the week box shows the week so far. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
+Below the plate, the week box shows the week so far, led by its estimated cost at API list prices. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
 
 The line at the bottom of every Spend tab says WAMT is read-only and reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
 
@@ -299,7 +299,7 @@ Projects opens at `#/spend/projects`. It answers who ate it, by project, over 30
 
 Projects outside T3 are grouped by working folder name. T3 projects use the T3 project title.
 
-Columns are project, dollars for 30 days, share of the listed projects, dollars for 7 days, requests, output tokens, PRs linked, merged PRs, rough dollars per merged PR, and a 30 day trend sparkline. A sparkline is a tiny line chart.
+Columns are project, dollars for 30 days, share of the listed projects, dollars for 7 days, requests, output tokens, PRs linked, merged PRs, rough dollars per merged PR, and a 30 day trend sparkline. The last row adds the projects up. A sparkline is a tiny line chart.
 
 Rough dollars per merged PR divides the 30 day estimate by merged PR count. It is a rough guide, not a real price per PR.
 
@@ -307,9 +307,7 @@ Rough dollars per merged PR divides the 30 day estimate by merged PR count. It i
 
 Ledger opens at `#/spend/ledger`. It is the bill view for one day at a time. Day buttons cover today, yesterday and the day before.
 
-The first table totals by model. The second table itemises by thread and session. Click a T3 thread there to open that thread's day. Columns are requests, input tokens, cache read tokens, cache write tokens, output tokens and cache hits. The last column is either Claude cost share, or estimated Claude API cost when API prices is on.
-
-API prices is a toggle button. It switches the last column between share percent and dollar estimate. The choice is saved in this browser.
+The first table totals by model. The second table itemises by thread and session. Click a T3 thread there to open that thread's day. Columns are requests, input tokens, cache read tokens, cache write tokens, output tokens and cache hits. The last two columns are the estimated cost at Claude API list prices and its share of the day.
 
 Codex rows show tokens only. They get no share and no dollar figure, because no GPT price is assumed here.
 

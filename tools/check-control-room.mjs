@@ -1796,11 +1796,6 @@ async function run(cdp, outputDir) {
         renderSpark();
       }
     })()`), true, 'Window-open annotation fits near the right edge of the chart');
-    await findSpendControl('#apiBtn', spend);
-    const pressed = await attr('#apiBtn', 'aria-pressed');
-    const ledger = await html('#ledger');
-    await click('#apiBtn', async () => (await attr('#apiBtn', 'aria-pressed')) !== pressed &&
-      (await html('#ledger')) !== ledger, 'API pricing and ledger change');
     for (const [tabs, panel] of [['ledgerTabs', 'ledger'], ['dietTabs', 'diet'], ['whenTabs', 'when']]) {
       const next = `#${tabs} button[aria-selected="false"]`;
       await findSpendControl(next, spend);
@@ -2117,6 +2112,42 @@ async function run(cdp, outputDir) {
     assert.equal(ledger[5], await evaluate(`compact(${tx.dayOut})`), 'Ledger output matches');
   });
 
+  await check('Spend leads with dollars, says they are estimates, and its totals agree', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    await waitVisible('#weekFigures .weektot .big');
+    const sums = await evaluate(`(() => {
+      const add = (rows, of) => rows.reduce((a, row) => a + of(row), 0), D = S.days;
+      return { week: usd(add(D.week, (d) => d.total.w)), week7: usd(add(D.projects, (p) => p.w7)),
+        month: usd(add(D.month, (d) => d.w)), month30: usd(add(D.projects, (p) => p.w30)), today: usd(D.days[0].total.w),
+        forms: [0, 4.2e5, 99.994e6, 99.996e6, 2122.21e6, 1234567e6].map(usd) };
+    })()`);
+    assert.deepEqual(sums.forms, ['$0.00', '$0.42', '$99.99', '$100', '$2,122', '$1,234,567'], 'One way to write money');
+    assert.equal(await text('#weekFigures .weektot .big'), sums.week, 'The week is the sum of its days');
+    assert.equal(sums.week7, sums.week, 'Projects count the same seven days');
+    assert.equal(sums.month30, sums.month, 'Projects count the same 30 days');
+    assert.ok((await text('#readout')).includes(`${sums.today} at Claude API list prices`));
+    for (const hash of await spendTabs()) {
+      await openSpendTab(hash);
+      const says = (await dom(() => q('#spendBody').innerText)).replace(/\s+/g, ' ');
+      assert.ok(!/weighted/i.test(says), `${hash} explains weighted units in tooltips only`);
+      assert.ok(!/\$\d{4}/.test(says), `${hash} separates thousands`);
+      const first = says.search(/\$\d/);
+      if (first < 0) continue;
+      const near = says.slice(Math.max(0, first - 450), first + 120);
+      assert.match(near, /estimate/i, `${hash} says its dollars are an estimate: ${near}`);
+      assert.match(near, /not (a|money off a) bill/, `${hash} says its dollars are not a bill: ${near}`);
+    }
+    await openSpendTab('#/spend/days');
+    assert.equal(await text('#monthBox .monthtot .big'), sums.month);
+    await openSpendTab('#/spend/projects');
+    assert.deepEqual(await dom(() => [1, 3].map((i) => q('#projects tfoot tr').cells[i].textContent)), [sums.month, sums.week]);
+    await openSpendTab('#/spend/ledger');
+    const bill = await dom(() => ({ head: [...q('#ledger thead tr').cells].slice(-2).map((cell) => cell.textContent), total: [...q('#ledger tfoot tr').cells].slice(-2).map((cell) => cell.textContent) }));
+    assert.deepEqual(bill, { head: ['Est. cost', 'Share'], total: [sums.today, '100%'] }, 'The Ledger shows cost and share together');
+  });
+
   await check('The header count explains itself, and Now, Spend and Board agree on who waits and works', async () => {
     const lead = demo.root_id;
     for (const viewport of [sizes[0], sizes[2]]) {
@@ -2272,9 +2303,9 @@ async function run(cdp, outputDir) {
       assert.deepEqual(rows.map((row) => row.kind), ['context', 'cold', 'concurrency'], 'Biggest saving first');
       for (const row of rows) {
         assert.ok(row.advice && row.threads, `${row.kind} says what to do and links its threads`);
-        assert.match(row.save, /^saves (about|up to) \$[\d.]+ a week$/);
+        assert.match(row.save, /^saves (about|up to) \$[\d.,]+ a week$/);
         assert.match(row.how, /That day:.*A week:.*list prices/);
-        assert.ok(row.how.includes(row.save.match(/\$[\d.]+/)[0]), `${row.kind} explains the same figure it shows`);
+        assert.ok(row.how.includes(row.save.match(/\$[\d.,]+/)[0]), `${row.kind} explains the same figure it shows`);
         assert.ok(row.fits, `${row.kind} fits at ${viewport[0]}`);
       }
       const shown = () => dom(() => q('#tip').classList.contains('show') && q('#tip').textContent);
