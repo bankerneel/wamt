@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util';
 let origin = 'http://127.0.0.1:17317';
 let demoRun = false;
 let docsRun = false;
+let walkRun = false;
 let outOfTime = false;
 let context = '';
 const lineagePath = '/assets/demo/lineage.json';
@@ -711,6 +712,102 @@ async function run(cdp, outputDir) {
     await frames();
   }
 
+  // What a reader meets on one screen: its lines in page order, and the numbers a review asks for.
+  async function readView() {
+    return dom(() => {
+      const shown = (el) => visible(el) && !el.closest('[hidden], [inert], .vh, .room-sr, .attention-notice') &&
+        !/inset\(50%\)/.test(getComputedStyle(el).clipPath);
+      const root = [q('#drill:not([hidden]) .sheet'), all('.agents-page[data-sheet] .agent-detail').find(shown),
+        all('.room-page').find(shown)].find(Boolean);
+      const tidy = (value) => value.replace(/\s+/g, ' ').trim();
+      const inline = (el) => /^inline|^contents$/.test(getComputedStyle(el).display);
+      const lines = [], cut = new Set(), tiny = new Map();
+      let block = null, line = '';
+      const flush = () => { if (tidy(line)) lines.push(tidy(line)); line = ''; };
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode, el = node.parentElement;
+        if (!tidy(node.data) || el.closest('script, style') || !shown(el)) continue;
+        let near = el;
+        while (near !== root && inline(near)) near = near.parentElement;
+        if (near !== block) { flush(); block = near; }
+        line += ' ' + node.data;
+        const px = parseFloat(getComputedStyle(el).fontSize);
+        if (px < 11) tiny.set(px, (tiny.get(px) || new Set()).add(tidy(node.data).slice(0, 18)));
+        for (let box = el; box && box !== root; box = box.parentElement) {
+          const style = getComputedStyle(box);
+          if (style.overflowX === 'hidden' && box.scrollWidth > box.clientWidth + 1 && box.clientWidth > 1 &&
+              (style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none')) cut.add(tidy(box.textContent).slice(0, 60));
+        }
+      }
+      flush();
+      const scrollers = [root, ...root.querySelectorAll('*')].filter((el) => shown(el) &&
+        /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1);
+      const name = (el) => el.id ? '#' + el.id : '.' + [...el.classList].join('.');
+      const controls = 'a[href], button, input, select, summary, [role="button"], [tabindex="0"]';
+      const targets = [...root.querySelectorAll(controls)].filter(shown).map((el) => ({ el, box: el.getBoundingClientRect() }));
+      // A hint in data-tip shows for a mouse. Without data-tip-focus no key can open it.
+      const hints = [...root.querySelectorAll('[data-tip]')].filter((el) => shown(el) && el.dataset.tip);
+      return {
+        lines, cut: [...cut], tiny: [...tiny].map(([px, words]) => `${px}px ${[...words].slice(0, 4).join(' | ')}`),
+        screens: scrollers.map((el) => `${name(el)} ${(el.scrollHeight / el.clientHeight).toFixed(1)}`),
+        controls: targets.length, under44: targets.filter(({ box }) => box.height < 44 || box.width < 44).length,
+        under32: targets.filter(({ box }) => box.height < 32).slice(0, 8)
+          .map(({ el, box }) => `${tidy(el.getAttribute('aria-label') || el.textContent).slice(0, 22)} ${Math.round(box.width)}x${Math.round(box.height)}`),
+        hints: hints.length, mouseOnly: hints.filter((el) => !el.matches('[data-tip-focus]')).length,
+        firstScreen: Math.round(root.getBoundingClientRect().top),
+      };
+    });
+  }
+
+  async function walkViews() {
+    const stage = (name) => () => click(`[data-board-stage="${name}"]`,
+      async () => (await attr(`[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', `${name} column`);
+    const phone = ([width]) => width < 600;
+    const stops = [
+      ['now', 'now'],
+      ['now-rules', 'now', () => click('#rulesBtn', () => visible('#rulesPanel'), 'alert rules open')],
+      ['now-project', 'now?project=acme-web'],
+      ['agents', 'agents'], ['agents-history', 'agents', () => switchView('history')], ['agents-open', 'agents', openAgent],
+      ...['overview', 'live', 'days', 'when', 'diet', 'projects', 'ledger'].map((tab) => [`spend-${tab}`, `spend/${tab}`,
+        tab === 'when' ? () => waitVisible('#when .when-peak') : undefined]),
+      ['drill-down', 'spend/diet', () => click('#diet .tipthread', () => visible('#drillTitle'), 'drill-down opens')],
+      ['prs', 'prs'], ['board', 'board'],
+      ['board-week', 'board', () => click('[data-board-window="week"]',
+        async () => (await attr('[data-board-window="week"]', 'aria-selected')) === 'true', 'Seven days')],
+      ...['waiting', 'review', 'done', 'error'].map((name) => [`board-${name}`, 'board', stage(name), phone]),
+    ];
+    for (const viewport of [sizes[0], [420, 844], sizes[2]]) {
+      for (const theme of ['light', 'dark']) {
+        for (const [name, route, prepare, only] of stops) {
+          if (only && !only(viewport)) continue;
+          const title = `${name} ${viewport[0]} ${theme}`;
+          await check(`walk ${title}`, async () => {
+            await size(...viewport);
+            await load('demo', route, theme);
+            await routeReady(routeName(route), 'demo');
+            if (prepare) await prepare();
+            await evaluate('document.fonts.ready.then(() => true)');
+            await frames();
+            const view = await readView();
+            report.walk ??= {};
+            report.walk[title] = view;
+            const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true });
+            const path = join(outputDir, `${title.replaceAll(' ', '-')}.webp`);
+            await writeFile(path, Buffer.from(data, 'base64'));
+            report.screenshots.push(path);
+            assert.ok(view.lines.length, 'The view says something');
+            // The words are the same in both themes, so print each width once.
+            if (theme === 'dark') return;
+            const { lines, ...measures } = view;
+            console.log(`WALK ${title}\n${lines.map((line) => `  ${line}`).join('\n')}`);
+            for (const [key, found] of Object.entries(measures)) console.log(`  = ${key}: ${Array.isArray(found) ? found.join('; ') || 'none' : found}`);
+          });
+        }
+      }
+    }
+  }
+
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
   assert.ok(response.ok, `Could not read demo lineage: HTTP ${response.status}`);
   const demo = await response.json();
@@ -756,6 +853,14 @@ async function run(cdp, outputDir) {
         });
       }
     }
+    assert.equal(liveReads.length, 0, `Requested ${[...new Set(liveReads)].join(', ')}`);
+    return;
+  }
+
+  // A UX review reads every view as a person would. This prints what each one says and
+  // how it measures at desktop, companion and phone width, and saves a picture of each.
+  if (walkRun) {
+    await walkViews();
     assert.equal(liveReads.length, 0, `Requested ${[...new Set(liveReads)].join(', ')}`);
     return;
   }
@@ -2910,6 +3015,7 @@ async function run(cdp, outputDir) {
 const usage = `Usage: node tools/check-control-room.mjs [options]
   --demo             only the checks that need the demo fixtures
   --docs             no checks: save the 12 demo pictures the README, guide and site use
+  --walk             no checks: print what every view says and measures, for a UX review
   --url URL          running WAMT (env WAMT_CHECK_URL, default ${origin})
   --port PORT        short for --url http://127.0.0.1:PORT
   --browser PATH     Edge, Chrome or Chromium (env WAMT_BROWSER, else detected)
@@ -2930,7 +3036,7 @@ function summaryTable() {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    demo: { type: 'boolean' }, docs: { type: 'boolean' }, url: { type: 'string' }, port: { type: 'string' },
+    demo: { type: 'boolean' }, docs: { type: 'boolean' }, walk: { type: 'boolean' }, url: { type: 'string' }, port: { type: 'string' },
     browser: { type: 'string' }, edge: { type: 'string' }, viewport: { type: 'string', multiple: true },
     budget: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' },
   } });
@@ -2939,7 +3045,8 @@ async function main() {
     return;
   }
   docsRun = Boolean(values.docs);
-  demoRun = docsRun || Boolean(values.demo);
+  walkRun = Boolean(values.walk);
+  demoRun = docsRun || walkRun || Boolean(values.demo);
   report.mode = demoRun ? 'demo' : 'real';
   const base = new URL(values.url ||
     (values.port ? `http://127.0.0.1:${values.port}` : process.env.WAMT_CHECK_URL || origin));
