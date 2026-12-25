@@ -3064,7 +3064,10 @@ function renderLedger() {
 // ------------------------------------------------------------------ who ate when
 // A day as lanes, fetched on demand from /api/timeline. One lane per T3 thread
 // that ran that day, nested under its parent, plus outside Claude sessions.
-const WHEN = { seq: 0, day: null };
+// Today keeps up while it is open: the now line moves by itself, and the lanes
+// are read again when agents change or run, at most once a minute.
+const WHEN = { seq: 0, day: null, data: null, at: 0, key: "", back: false, pinned: false, left: "" };
+const WHEN_AGE = 60000;
 
 function whenTabs() {
   const D = S.days; if (!D || !D.days) return;
@@ -3074,25 +3077,72 @@ function whenTabs() {
   tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.whenDay = Number(b.dataset.i); loadWhen(); }));
 }
 
-function loadWhen(dayOverride) {
+// `quiet` keeps the drawing on screen while its next version is read.
+function loadWhen(dayOverride, quiet = false) {
   const D = S.days; if (!D || !D.days) return;
+  WHEN.pinned = false;
   if (dayOverride) {
     const i = D.days.findIndex((d) => d.day === dayOverride);
-    if (i >= 0) S.whenDay = i;
+    if (i >= 0) S.whenDay = i; else WHEN.pinned = true;
   }
   const day = dayOverride || (D.days[S.whenDay] || D.days[0]).day;
+  const redrawTabs = !quiet || day !== WHEN.day;
   WHEN.day = day;
-  whenTabs();
+  WHEN.at = now();
+  WHEN.key = whenKey();
+  if (redrawTabs) whenTabs();
   const box = $("when");
-  box.innerHTML = '<p class="muted">Reading that day.</p>';
+  if (!quiet) { WHEN.data = null; setRoomHtml(box, '<p class="muted">Reading that day.</p>'); }
   const seq = ++WHEN.seq;
   const url = DEMO ? "/assets/demo/timeline.json" : "/api/timeline?day=" + encodeURIComponent(day);
   fetch(url).then((r) => {
     if (!r.ok) throw new Error("That day could not be read (" + r.status + ").");
     return r.json();
-  }).then((t) => { if (seq === WHEN.seq) box.innerHTML = whenHtml(t); })
-    .catch((e) => { if (seq === WHEN.seq) box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
+  }).then((t) => {
+    if (seq !== WHEN.seq) return;
+    WHEN.data = t;
+    morphHtml(box, whenHtml(t));
+    WHEN.left = "";
+    moveWhenNow();
+  }).catch((e) => {
+    if (seq !== WHEN.seq) return;
+    WHEN.key = "";
+    if (!WHEN.data) setRoomHtml(box, `<p class="muted">${esc(e.message)}</p>`);
+  });
 }
+// Everything about the agents that a live update carries.
+const whenKey = () => S.live ? JSON.stringify([S.live.threads, S.live.subs, S.live.outside, S.live.notetaker]) : "";
+function refreshWhen() {
+  const back = WHEN.back;
+  WHEN.back = false;
+  const days = S.days?.days;
+  if (!days?.length || WHEN.pinned) return;
+  if (days[S.whenDay]?.day !== WHEN.day) {
+    // Past midnight Today is the new day. An earlier day moves down one tab.
+    const at = S.whenDay ? days.findIndex((d) => d.day === WHEN.day) : 0;
+    S.whenDay = Math.max(0, at);
+    if (days[S.whenDay].day !== WHEN.day) { loadWhen(null, true); return; }
+    whenTabs();
+  }
+  moveWhenNow();
+  if (Math.abs(now() - WHEN.at) < WHEN_AGE) return;
+  // Earlier days do not change, so they are read again only after a failure.
+  if (S.whenDay ? !WHEN.data && back : back || !WHEN.data || S.live?.today.runs_live || whenKey() !== WHEN.key) loadWhen(null, true);
+}
+function whenNowLeft(t) {
+  return Math.max(0, Math.min(100, (now() - t.day_start) / (t.day_end - t.day_start) * 100)).toFixed(2) + "%";
+}
+function moveWhenNow() {
+  if (!WHEN.data?.is_today) return;
+  const left = whenNowLeft(WHEN.data);
+  if (left === WHEN.left) return;
+  WHEN.left = left;
+  for (const line of $("when").querySelectorAll(".when-now")) line.style.left = left;
+}
+// A quiet page gets no live updates, and its line still has to move.
+setInterval(() => {
+  if (!document.hidden && ROOM.route?.name === "spend" && ROOM.route.tab === "when" && WHEN.day) refreshWhen();
+}, 15000);
 
 function whenHtml(t) {
   const span = t.day_end - t.day_start;
@@ -3102,7 +3152,7 @@ function whenHtml(t) {
   // The payload carries the local UTC offset, so this section does not depend
   // on the live board having arrived.
   const whhmm = (ms) => { const d = new Date(ms + t.off * 60000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
-  const nowLine = t.is_today ? `<i class="when-now" style="left:${pc(t.now).toFixed(3)}%"></i>` : "";
+  const nowLine = t.is_today ? `<i class="when-now" style="left: ${whenNowLeft(t)};"></i>` : "";
   if (!t.lanes.length) {
     return `<p class="when-empty">Nothing ran on ${esc(t.day)}.</p>` +
       (t.sessions_available ? "" : '<p class="fine">Per-session detail is kept for the last three days only.</p>');
@@ -3168,9 +3218,9 @@ function whenHtml(t) {
       const tip = `<b>${esc(l.title)}</b><br>active ${whhmm(l.span[0])} to ${whhmm(l.span[1])}`;
       segs += `<i class="span" style="left:${p.l.toFixed(3)}%;width:${p.w.toFixed(3)}%" data-tip="${esc(tip)}"></i>`;
     }
-    if (t.is_today) segs += `<i class="when-now" style="left:${pc(t.now).toFixed(3)}%"></i>`;
+    segs += nowLine;
     const indent = d ? ` style="padding-left:${Math.min(d, 8) * 12}px"` : "";
-    h += `<div class="when-row when-lane"${click}><div class="lbl"${indent}>${branch}<span class="nm">${esc(l.title)}</span>${tag}</div><div class="track">${segs}</div></div>`;
+    h += `<div class="when-row when-lane" data-key="${esc(l.id)}"${click}><div class="lbl"${indent}>${branch}<span class="nm">${esc(l.title)}</span>${tag}</div><div class="track">${segs}</div></div>`;
   }
 
   const notes = [];
@@ -3805,7 +3855,7 @@ function drawSpend(force = false) {
   }
   if (!S.days) return;
   if (tab === "days") renderDays(force);
-  else if (tab === "when" && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+  else if (tab === "when") WHEN.day ? refreshWhen() : loadWhen(PARAMS.get("timeline"));
   else if (tab === "diet") renderDiet();
   else if (tab === "projects") renderProjects();
   else if (tab === "ledger") renderLedger();
@@ -3821,6 +3871,7 @@ function drawAll() {
 let resumeStream = null;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  WHEN.back = true;
   resumeStream?.();
   drawAll();
 });
@@ -4103,7 +4154,7 @@ function changeRoute() {
   const spendChanged = route.name === "spend" && (previous?.name !== "spend" || previous.tab !== route.tab);
   if (route.name !== previous?.name || spendChanged) {
     window.scrollTo(0, 0);
-    if (spendChanged) $("spendBody").scrollTop = 0;
+    if (spendChanged) { $("spendBody").scrollTop = 0; WHEN.back = true; }
   }
   if (route.name === "agents") {
     if (previous?.name !== "agents" || route.family !== previous.family) ROOM.autoAgent = ROOM.viewFamily = null;
@@ -4159,6 +4210,55 @@ function setRoomHtml(el, html) {
   el._roomHtml = html;
   if (key) [...el.querySelectorAll("a, button, [tabindex='-1']")].find((item) =>
     (item.id || item.getAttribute("href")) === key)?.focus({ preventScroll: true });
+}
+// Bring an element to new HTML by changing only what differs, so the parts that
+// stay keep their focus, selection, scroll position and open tooltip. Children
+// with a data-key are matched by it, the rest by order. `prepare` may finish the
+// new content before the two are compared.
+function morphHtml(el, html, prepare) {
+  if (el._roomHtml === html) return;
+  const next = el.cloneNode(false);
+  next.innerHTML = html;
+  prepare?.(next);
+  const focused = el.contains(document.activeElement) ? document.activeElement : null;
+  const picked = getSelection(), words = String(picked);
+  const range = words && el.contains(picked.anchorNode) && el.contains(picked.focusNode)
+    ? [picked.anchorNode, picked.anchorOffset, picked.focusNode, picked.focusOffset] : null;
+  morphChildren(el, next);
+  el._roomHtml = html;
+  // Moving a row takes its focus and its selection away, even in the same document.
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  if (range && String(picked) !== words && range[0].isConnected && range[2].isConnected
+      && range[1] <= (range[0].length ?? range[0].childNodes.length) && range[3] <= (range[2].length ?? range[2].childNodes.length)) {
+    picked.setBaseAndExtent(...range);
+    if (String(picked) !== words) picked.removeAllRanges();
+  }
+}
+function morphChildren(old, next) {
+  const wanted = [...next.childNodes];
+  const keys = new Set(wanted.map((node) => node.dataset?.key).filter(Boolean));
+  const keyed = new Map();
+  for (const node of [...old.children]) {
+    const key = node.dataset.key;
+    if (!key) continue;
+    if (keys.has(key)) keyed.set(key, node); else node.remove();
+  }
+  let at = old.firstChild;
+  for (const want of wanted) {
+    const key = want.dataset?.key;
+    let have = key ? keyed.get(key) : at;
+    keyed.delete(key);
+    while (!key && have?.dataset?.key) have = have.nextSibling;
+    if (have?.nodeName !== want.nodeName) { old.insertBefore(want, at); continue; }
+    if (have === at) at = at.nextSibling; else old.insertBefore(have, at);
+    if (have.nodeType !== Node.ELEMENT_NODE) { if (have.data !== want.data) have.data = want.data; continue; }
+    if (have.isEqualNode(want)) continue;
+    for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value);
+    // The page itself sets some tab stops, so a missing one is not a change.
+    for (const { name } of [...have.attributes]) if (name !== "tabindex" && !want.hasAttribute(name)) have.removeAttribute(name);
+    morphChildren(have, want);
+  }
+  while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
 }
 function setRoomText(el, value) {
   if (el.textContent !== String(value)) el.textContent = value;

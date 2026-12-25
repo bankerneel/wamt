@@ -1821,6 +1821,63 @@ async function run(cdp, outputDir) {
     }), true, 'Spend leaves the browser Alt+Left shortcut available');
   });
 
+  await check("Today's timeline follows live updates and keeps your place", async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/when');
+    await spendReady();
+    await waitVisible('#when .when-peak');
+    const asked = () => evaluate(`performance.getEntriesByType('resource').filter((item) => item.name.endsWith('/timeline.json')).length`);
+    const line = () => dom(() => parseFloat(q('#when .when-now').style.left));
+    // Agents work on for a while: the clock and one thread move.
+    const later = (ms) => evaluate(`onLive({ ...S.live, now: now() + ${ms},
+      threads: S.live.threads.map((t, i) => (i ? t : { ...t, updated: t.updated + ${ms} })) })`);
+    const lane = '#when .when-lane[data-thread]:nth-of-type(6)';
+    await waitVisible(lane);
+    await dom((selector) => { const el = q(selector); el.dataset.checkSame = ''; el.focus(); }, lane);
+    assert.equal(await asked(), 1);
+    const start = await line();
+    await later(5000);
+    await frames();
+    assert.equal(await asked(), 1, 'Not read again within a minute');
+    await later(2 * 3600000);
+    await until(async () => (await asked()) === 2, 'a new timeline request');
+    assert.ok(Math.abs(await line() - start - 100 / 12) < 0.1, `Two hours move the line from ${start}% to ${await line()}%`);
+    assert.ok(!/Reading that day/.test(await text('#when')), 'The drawing stays while the next one is read');
+    await frames();
+    assert.ok(await dom(() => document.activeElement?.matches('#when .when-lane[data-check-same]')), 'The same lane keeps the focus');
+    // The answer can differ. Only what differs is replaced, wherever the lane lands.
+    const kept = await evaluate(`(() => {
+      const lane = document.activeElement, scroller = document.querySelector('.when-scroll');
+      const data = structuredClone(WHEN.data);
+      data.lanes.reverse();
+      data.lanes.unshift({ ...data.lanes[0], id: 'thread:check:new', title: 'A new lane' });
+      const bar = lane.querySelector('.bar');
+      showTip(bar, 300, 300);
+      morphHtml(document.querySelector('#when'), whenHtml(data));
+      return { first: document.querySelector('#when .when-lane .nm').textContent, focus: document.activeElement === lane && lane.isConnected,
+        bar: bar.isConnected, tip: document.querySelector('#tip').classList.contains('show') };
+    })()`);
+    assert.deepEqual(kept, { first: 'A new lane', focus: true, bar: true, tip: true });
+    // Coming back to the tab reads it again once what it holds is old.
+    await openSpendTab('#/spend/live');
+    await evaluate('S.skew += 90000');
+    await openSpendTab('#/spend/when');
+    await until(async () => (await asked()) === 3, 'a request on returning to the tab');
+    // An earlier day does not change.
+    await click('#whenTabs button[data-i="1"]', async () => (await asked()) === 4, 'yesterday is read');
+    await later(3600000);
+    await frames();
+    assert.equal(await asked(), 4, 'Yesterday is not read again');
+    await click('#whenTabs button[data-i="0"]', async () => (await asked()) === 5, 'today is read');
+    const cost = await evaluate(`(() => {
+      const started = performance.now();
+      for (let i = 0; i < 200; i++) onLive({ ...S.live, now: S.live.now + 100 });
+      return (performance.now() - started) / 200;
+    })()`);
+    console.log(`A live update with When open takes ${cost.toFixed(2)} ms`);
+    assert.ok(cost < 10, `A live update with When open takes ${cost.toFixed(2)} ms`);
+  });
+
   await check('Spend search, exports and calibration', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend');

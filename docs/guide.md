@@ -259,7 +259,7 @@ Use Copy yesterday and Copy today to copy a short standup summary. A standup is 
 
 When opens at `#/spend/when`. It answers who ate when during one day.
 
-Each lane is one thread or session across the local day. Helper lanes nest under their parent lane. A top strip shows how many lanes were busy at once in each 10 minute slot, with the busiest count.
+Each lane is one thread or session across the local day. Helper lanes nest under their parent lane. A top strip shows how many lanes were busy at once in each 10 minute slot, with the busiest count. Today keeps up while it is open: the now line moves, and the lanes are read again at most once a minute while agents work.
 
 Solid segments are runs. Hatched segments are waits on you. The key above the lanes explains the colors. Click a thread lane to open its runs for that day. Day buttons switch between today, yesterday and the day before. Per session detail is kept for the last three days only.
 

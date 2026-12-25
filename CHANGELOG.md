@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Spend's weekly meter shows the right reset day and time when Claude Code reports its weekly limit, and gets its split by model, its forecast and the 80% alert back. It used to read the reset as Thursday 00:00 and find no usage. An open Set from /usage form keeps what you typed while the figures change, and the demo now shows a weekly meter.
+- Who ate when keeps up while it is open: the now line moves, and today's lanes are read again when agents change or run, at most once a minute, or when you come back to them. Your focus, scroll position and tooltip stay, and after midnight Today is the new day. It used to stop at the moment it first loaded.
 
 ## 0.1.3 (25 Dec 2026)
 
