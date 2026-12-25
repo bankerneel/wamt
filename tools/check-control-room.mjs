@@ -761,8 +761,9 @@ async function run(cdp, outputDir) {
   }
 
   async function walkViews() {
-    const stage = (name) => () => click(`[data-board-stage="${name}"]`,
-      async () => (await attr(`[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', `${name} column`);
+    // The page carries the chosen stage too, so name the button.
+    const stage = (name) => () => click(`button[data-board-stage="${name}"]`,
+      async () => (await attr(`button[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', `${name} column`);
     const phone = ([width]) => width < 600;
     const stops = [
       ['now', 'now'],
@@ -819,128 +820,64 @@ async function run(cdp, outputDir) {
     // One ordinary live update, as the server pushes while agents work.
     const pulse = (ms = 1500) => evaluate(`(() => { const L = structuredClone(S.live); L.now += ${ms}; onLive(L); })()`);
 
-    await check('probe weekly limit from Claude Code', async () => {
-      await open('spend/overview');
-      const expected = await evaluate(`(() => {
-        S.live.cc_limits = { at: now() - 60000, five_hour: { pct: 41, resets_ms: now() + 2 * 3600e3 }, seven_day: { pct: 55, resets_ms: now() + 3 * 86400e3 } };
-        renderWindow(); renderWeekBox();
-        return weekWdTime(now() + 3 * 86400e3);
-      })()`);
-      say('weekly', { expectedReset: expected, meter: await text('#weekBox .wkmeter'), calib: await text('#weekCalib'), plate: (await text('#window')).slice(0, 160) });
-    });
-    await check('probe When refresh', async () => {
-      await open('spend/when');
-      await waitVisible('#when .when-peak');
-      await evaluate(`(() => { const real = window.fetch; window.asked = 0; window.fetch = (...a) => { if (String(a[0]).includes('timeline')) asked++; return real(...a); }; })()`);
-      const line = () => dom(() => q('#when .when-now')?.style.left);
-      const before = await line();
-      await pulse(2 * 3600e3);
-      await evaluate(`onDays(JSON.stringify({ ...S.days, now: S.days.now + 7200000, probe: 1 }))`);
-      await evaluate('loadLineage({ update: true })');
-      await delay(500);
-      const live = { asked: await evaluate('asked'), line: await line() };
-      await evaluate("location.hash = '#/spend/overview'");
-      await delay(200);
-      await evaluate("location.hash = '#/spend/when'");
-      await delay(500);
-      say('when', { before, twoHoursLater: live, afterLeavingAndReturning: { asked: await evaluate('asked'), line: await line() }, clock: await evaluate('hhmm(now())') });
-    });
-    for (const [tab, row] of [['ledger', '#ledger tr[data-thread]'], ['days', '#days [data-thread]'], ['live', '#board [data-thread]'], ['when', '#when [data-thread]'], ['diet', '#diet .tipthread']]) {
-      await check(`probe focus on ${tab}`, async () => {
-        await open(`spend/${tab}`);
-        await waitVisible(row);
-        await dom((sel) => { const el = all(sel)[1]; el.focus(); getSelection().selectAllChildren(el); }, row);
-        const before = await active();
-        await pulse();
-        const afterLive = await active(), selected = await evaluate('String(getSelection()).length');
-        await dom((sel) => all(sel)[1].focus(), row);
-        await evaluate(`(() => { const d = structuredClone(S.days); d.days[0].total.n += 1; onDays(JSON.stringify(d)); })()`);
-        const afterDays = await active();
-        await dom((sel) => { getSelection().removeAllRanges(); all(sel)[1].focus(); }, row);
-        await press('Enter');
-        await until(() => visible('#drillTitle'), 'drill opens');
-        await pulse();
-        await key('Escape', 27);
-        await until(async () => !(await visible('#drill')), 'drill closes');
-        say(`focus ${tab}`, { before, afterLive, selected, afterDays, afterDrillAndUpdate: await active() });
-      });
-    }
-    await check('probe header count', async () => {
-      await open('now');
-      say('header', await dom(() => ({ header: q('.room-summary').innerText, title: q('#topAttention').title, tip: q('#topAttention').dataset.tip || null,
-        waiting: ROOM.summary.attention.filter((n) => n.status === 'waiting').length, failed: visibleAttention(ROOM.summary).filter((n) => n.status === 'failed').length,
-        rules: ruleRows(visibleAttention(ROOM.summary)).length, tab: document.title })));
-      await evaluate("location.hash = '#/spend/overview'");
-      await delay(300);
-      say('spend says', (await text('#readout')).slice(-120));
-    });
-    await check('probe slash key', async () => {
-      const got = {};
-      for (const route of ['now', 'agents', 'prs', 'board', 'spend/overview', 'spend/ledger']) {
-        await open(route);
-        await key('/', 191);
-        await send('Input.dispatchKeyEvent', { type: 'char', text: '/' });
-        await delay(100);
-        got[route] = [await active(), await evaluate('location.hash')];
-      }
-      say('slash', got);
-    });
     await check('probe phone board', async () => {
       await open('board', sizes[2]);
       const got = {};
       for (const name of ['working', 'waiting', 'review', 'done', 'error']) {
-        if (name !== 'working') await click(`[data-board-stage="${name}"]`, async () => (await attr(`[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', name);
-        got[name] = await dom((stage) => ({ button: q(`[data-board-stage="${stage}"]`).textContent, lanes: all('.board-lane').filter(visible).length,
+        if (name !== 'working') await click(`button[data-board-stage="${name}"]`, async () => (await attr(`button[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', name);
+        got[name] = await dom((stage) => ({ button: q(`button[data-board-stage="${stage}"]`).textContent, lanes: all('.board-lane').filter(visible).length,
           openLanes: all('.board-lane[open]').length, nothingHere: all('.board-cell[data-empty]').filter(visible).length, cards: all('[data-board-card]').filter(visible).length }), name);
       }
       say('phone board', got);
     });
-    await check('probe phone order', async () => {
-      for (const viewport of [[420, 844], sizes[2]]) {
-        await open('now', viewport);
-        say(`now sections ${viewport[0]}`, await dom(() => ['#attentionTitle', '#runningTitle', '#h-feed', '#todayTitle'].map((sel) => [q(sel).textContent, Math.round(q(sel).getBoundingClientRect().top)])));
-        for (const tab of ['overview', 'days', 'projects', 'ledger', 'diet', 'when', 'live']) {
-          await open(`spend/${tab}`, viewport);
-          say(`spend ${tab} ${viewport[0]}`, await dom(() => ({ tabsHeight: Math.round(q('#spendTabs').getBoundingClientRect().height), bodyTop: Math.round(q('#spendBody').getBoundingClientRect().top), body: Math.round(q('#spendBody').clientHeight), content: q('#spendBody').scrollHeight })));
-        }
-        await open('prs', viewport);
-        say(`prs ${viewport[0]}`, await dom(() => ({ filter: Math.round(q('#prsFilter').getBoundingClientRect().height), top: Math.round(q('#prsGroups').getBoundingClientRect().top), content: q('#prsGroups').scrollHeight })));
-      }
+    await check('probe tap on a hint', async () => {
+      await open('spend/overview', sizes[2]);
+      const tap = async (sel) => {
+        await dom((s) => q(s).scrollIntoView({ block: 'center' }), sel);
+        await frames();
+        const [x, y] = await dom((s) => { const r = q(s).getClientRects()[0]; return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await delay(400);
+        return dom(() => q('#tip').classList.contains('show') ? q('#tip').textContent.slice(0, 60) : 'nothing shows');
+      };
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      const got = { overviewTotal: await tap('#readout [data-tip]'), pace: await tap('#readout .pace') };
+      await open('spend/projects', sizes[2]);
+      got.rough = await tap('#projects .rough [data-tip]');
+      await open('spend/diet', sizes[2]);
+      got.saving = await tap('#diet .tipsave');
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      say('tap', got);
     });
-    await check('probe dismiss', async () => {
+    await check('probe week form while days change', async () => {
+      await open('spend/overview');
+      await click('#wkOpen', () => visible('#wkIn'), 'week form opens');
+      await dom(() => { q('#wkIn').value = ''; q('#wkIn').focus(); });
+      await send('Input.insertText', { text: '55' });
+      await evaluate(`(() => { const d = structuredClone(S.days); d.week.at(-1).total.n += 25; onDays(JSON.stringify(d)); })()`);
+      await frames();
+      say('week form', { typed: '55', now: await value('#wkIn'), focus: await active() });
+    });
+    await check('probe one agent, every word for it', async () => {
+      const got = {};
       await open('now');
-      await click('#attentionTickets .attention-more', () => count('#attentionTickets [role="menuitem"]'), 'menu opens');
-      await click('#attentionTickets [data-dismiss-attention]', async () => (await text('#topAttention b')) !== '7', 'dismissed');
-      say('dismiss', { header: await text('#topAttention'), notice: await text('#attentionNotice'), focus: await active(),
-        mentionsHidden: await dom(() => /undo|dismissed|hidden|restore/i.test(q('#nowPage').innerText)) });
+      got.now = await dom(() => all('.work-path').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
+      got.nowAcme = await dom(() => all('.work-path').filter((el) => /Acme release/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
+      await open('agents');
+      got.agentsRunning = await dom(() => all('.agent-row').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
+      await switchView('history');
+      got.agentsHistory = await dom(() => all('.agent-row').filter((el) => /Add billing webhooks/.test(el.textContent)).map((el) => el.innerText.replace(/\s+/g, ' ')));
+      await open('board');
+      got.board = await dom(() => all('[data-board-card]').filter((el) => /^Add billing webhooks/.test(el.title)).map((el) => el.getAttribute('aria-label')));
+      say('words', got);
     });
-    await check('probe narrow reflow', async () => {
-      const wide = {};
-      for (const route of ['now', 'agents', 'spend/overview', 'spend/live', 'spend/days', 'spend/when', 'spend/diet', 'spend/projects', 'spend/ledger', 'prs', 'board']) {
-        await open(route, [320, 640]);
-        wide[route] = await dom(() => ({ page: document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth,
-          inner: all('main *').filter((el) => visible(el) && /auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.id || el.className} ${el.scrollWidth - el.clientWidth}`) }));
-      }
-      say('320', wide);
-    });
-    await check('probe first run', async () => {
-      const get = async (path) => { const r = await fetch(origin + path, { signal: AbortSignal.timeout(10_000) }); return { status: r.status, body: await r.text() }; };
-      const real = await get('/api/state'), line = await get('/api/lineage?summary=1');
-      say('first run server', { state: real.status, lineage: line.status, lineageBody: line.body.slice(0, 200) });
-      const keep = liveFixtures['/api/lineage'];
-      delete liveFixtures['/api/lineage'];
-      snapshotFixture = { state: Buffer.from(real.body).toString('base64'), lineage: line.status === 200 ? Buffer.from(line.body).toString('base64') : undefined };
-      for (const route of ['now', 'agents', 'spend/overview', 'spend/live', 'spend/days', 'spend/diet', 'spend/projects', 'spend/ledger', 'prs', 'board']) {
-        await size(...sizes[0]);
-        await send('Page.navigate', { url: 'about:blank' });
-        await send('Page.navigate', { url: `${origin}/?snapshot&theme=light#/${route}` });
-        await delay(1500);
-        const view = await readView();
-        console.log(`FIRSTRUN ${route} [${await text('.room-summary')}] [${await text('#status')}] [banner: ${await visible('#banner') ? await text('#banner') : 'none'}]\n${view.lines.map((line) => '  ' + line).join('\n')}`);
-      }
-      snapshotFixture = undefined;
-      liveFixtures['/api/lineage'] = keep;
-      liveReads.length = 0;
+    await check('probe project choice', async () => {
+      await open('now');
+      const cards = () => dom(() => ({ cards: all('.attention-card').length, recent: all('#feed > li').length, running: q('#runningProjects').innerText.replace(/\s+/g, ' ').slice(0, 90) }));
+      const before = await cards();
+      await click('.room-project[href*="acme-web"]', async () => (await evaluate('location.hash')).includes('acme-web'), 'project opens');
+      say('project', { before, after: await cards() });
     });
   }
 
