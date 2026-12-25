@@ -1058,7 +1058,8 @@ fn tail_worker(root: PathBuf, codex_root: PathBuf, state_dir: PathBuf, shared: A
                             .unwrap_or_else(|| s.chars().take(8).collect());
                         let app = info.and_then(|i| i.ep.clone());
                         let model = info.and_then(|i| i.model.clone());
-                        feed_items.push(feed::session_item(&s, now, label, app, model));
+                        let project = crate::projects::attribute(false, None, info.and_then(|i| i.cwd.as_deref()));
+                        feed_items.push(feed::session_item(&s, now, label, project, app, model));
                     }
                     for h in hits {
                         feed_items.push(feed::limit_item(h));

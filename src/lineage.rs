@@ -211,7 +211,10 @@ struct Workspace<'a> {
     attention: &'a [Attention],
     projects: &'a BTreeMap<String, ProjectActivity>,
     today_by_provider: &'a BTreeMap<String, i64>,
+    /// Open pull requests per lead, its helpers' included, and how many of
+    /// them the lead linked itself.
     open_prs: &'a BTreeMap<String, usize>,
+    open_prs_own: &'a BTreeMap<String, usize>,
 }
 
 /// One agent before rollups: a T3 thread or a threadless built-in subagent.
@@ -463,6 +466,7 @@ pub struct Prepared {
     today_by_provider: BTreeMap<String, i64>,
     prs: Vec<WorkspacePr>,
     open_prs: BTreeMap<String, usize>,
+    open_prs_own: BTreeMap<String, usize>,
 }
 
 #[derive(Default)]
@@ -767,10 +771,13 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
     }).collect();
     let lines = ancestries(&agents);
     let prs = workspace_prs(threads, &lines);
-    let mut open_prs = BTreeMap::new();
+    let (mut open_prs, mut open_prs_own) = (BTreeMap::new(), BTreeMap::new());
     for row in prs.iter().filter(|row| row.pr.is_open()) {
         if let Some((_, lead)) = row.thread.as_deref().and_then(|id| lines.get(id)) {
             *open_prs.entry(lead.id.clone()).or_insert(0) += 1;
+            if row.thread.as_deref() == Some(lead.id.as_str()) {
+                *open_prs_own.entry(lead.id.clone()).or_insert(0) += 1;
+            }
         }
     }
     // Threads that link the same pull request each keep their own snapshot, and
@@ -782,7 +789,7 @@ fn prepare(inputs: Inputs<'_>, threads: &HashMap<String, ThreadMeta>) -> Prepare
             *pr = Pr { linked: pr.linked, ..fresh.clone() };
         }
     }
-    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs, open_prs }
+    Prepared { now, day_start, day_end, agents, kids, sub_of, roots, default_root, attention, projects, today_by_provider, prs, open_prs, open_prs_own }
 }
 
 // Family walks keep their pending work on the heap. A chain thousands of
@@ -954,6 +961,7 @@ impl Prepared {
             projects: &self.projects,
             today_by_provider: &self.today_by_provider,
             open_prs: &self.open_prs,
+            open_prs_own: &self.open_prs_own,
         }
     }
 
@@ -2491,6 +2499,7 @@ mod tests {
         let prs = json(Ok(prs));
         assert_eq!(prs["prs"][0]["root_id"], "n0");
         assert_eq!(prs["open_prs"], serde_json::json!({ deepest.as_str(): 1 }));
+        assert_eq!(prs["open_prs_own"], prs["open_prs"]);
         let board = json(Ok(board));
         let cards = board["cards"].as_array().unwrap();
         assert_eq!(cards.len(), DEPTH);

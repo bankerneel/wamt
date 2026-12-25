@@ -98,7 +98,8 @@ def big_num(n):
 
 
 def usd_s(w):
-    return "$%.2f" % (w / 1e6)
+    dollars = round(w / 1e6, 2)
+    return "${:,.0f}".format(dollars) if dollars >= 100 else "$%.2f" % dollars
 
 
 def pct_s(share):
@@ -607,7 +608,7 @@ def make_tips(day_i, sessions, day_w, week_w):
                "w": round(w, 2), "share": round(share(w), 4), "usd": round(w / 1e6, 4),
                "save_usd": 0, "save": "", "how": "", "tip": TIP_TEXT[kind]}
         if week >= 10_000:
-            money = "$%.0f" % (week / 1e6) if week >= 1e7 else usd_s(week)
+            money = usd_s(week)
             scale = ("that is %.1f%% of the day, and the same share of the %s recorded over the last 7 days is %s"
                      % (save / day_w * 100, usd_s(max(week_w, day_w)), money)) if week < save * 7 else (
                 "7 days like this one come to %s. The same share of your last 7 days would be more, so the lower figure is shown" % money)
@@ -857,7 +858,7 @@ def make_feed():
             return
         item = {"ts": ts, "k": k}
         if node:
-            item.update({"th": node["thread"], "tt": node["title"],
+            item.update({"th": node["thread"], "tt": node["title"], "project": node["project"],
                          "up": NODE[node["parent"]]["title"] if node["parent"] else None})
         item.update(fields)
         events.append(item)
@@ -1027,7 +1028,7 @@ def make_lineage_fixture():
     families, roots, attention, prs, cards = [], [], [], [], []
     projects = {name: {"last_activity": 0, "working": 0, "waiting": 0}
                 for name in ("Archived lab", "No project")}
-    today, open_prs = {}, {}
+    today, open_prs, open_prs_own = {}, {}, {}
     for family in (root, infra):
         total = rollup(family)
         indexed = list(collect(family))
@@ -1050,6 +1051,8 @@ def make_lineage_fixture():
             opens = sum(p["state"] == "open" for p in node["prs"])
             if opens:
                 open_prs[lead["id"]] = open_prs.get(lead["id"], 0) + opens
+                if lead["id"] == node["id"]:
+                    open_prs_own[node["id"]] = opens
             phase = {"waiting": "waiting", "failed": "error"}.get(node["status"])
             if not phase:
                 phase = ("review" if opens and node["status"] != "live" else
@@ -1083,7 +1086,7 @@ def make_lineage_fixture():
     return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
             "roots": roots, "attention": attention, "projects": projects,
             "today_by_provider": dict(sorted(today.items())), "families": families[1:], "prs": prs,
-            "open_prs": open_prs, "cards": cards} | families[0]
+            "open_prs": open_prs, "open_prs_own": open_prs_own, "cards": cards} | families[0]
 
 
 def main():

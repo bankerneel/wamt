@@ -102,7 +102,7 @@ Colors are hints, not rules. The words next to each item say what is happening.
 
 The left side lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled. Click a project to see only its work under Running now.
 
-The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The needs you count adds up the cards and the alert rows on Now. The browser tab title shows the same count in brackets.
+The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The need you count adds up the cards and the alert rows on Now. Point at it, tab to it or tap it to see its parts, such as 3 waiting, 2 errors, 2 alerts. Clicking it opens Needs you. The browser tab title shows the same count in brackets.
 
 The token total says what it counts. T3 tokens today comes from T3's own records. Transcript tokens today comes from Claude Code and Codex transcripts, and shows when T3's records are not available. Point at it to see what is in it. The Spend page always counts transcripts, so its total differs.
 
@@ -116,7 +116,7 @@ Now answers three questions. What needs me? What is running? What just happened?
 
 Open Now at `#/now`.
 
-Needs you holds cards for agents that are waiting on you, and for errors up to six hours old. Waiting agents come first, the longest wait at the top. An error card stays until the thread succeeds, six hours pass or you dismiss it. Dismissals are saved in this browser only. A dismissed card comes back if the agent asks for something new or fails again.
+Needs you holds cards for agents that are waiting for you, and for errors up to six hours old. Waiting agents come first, the longest wait at the top. An error card stays until the thread succeeds, six hours pass or you dismiss it. Dismissals are saved in this browser only. A dismissed card comes back if the agent asks for something new or fails again.
 
 Each card shows the agent title, what kind of request it is, and how long ago it began:
 
@@ -149,9 +149,9 @@ Rules are saved in this browser only. Demo mode keeps its own set.
 
 Running now groups live work by project and by lead. A lead is the thread that launched the work. Helpers launched by that lead sit under it.
 
-Each row shows the title, a state such as Working, Waiting for you or Idle, and a short step such as running a command or editing files. A cookie means working now. A badge such as 2 PRs open counts the open pull requests of that lead. Click a row to open the agent. Projects with nothing running sit in a folded list below.
+Each row shows the title, a state such as Working, Waiting for you or Idle, and a short step such as running a command or editing files. A cookie means working now. A badge such as 2 PRs open counts the open pull requests of that lead and its helpers, and says when helpers opened them. Click a row to open the agent. Projects with nothing running sit in a folded list below.
 
-To see one project, click it on the left. On a narrow screen, use the project picker at the top of Now. This filters Running now only. Needs you, Recent and the totals still cover all projects.
+To see one project, click it on the left. On a narrow screen, use the project picker at the top of Now. Needs you, Running now and Recent then show that project only, and the heading names it. A line such as 5 more in other projects says what is left out, and one press on it shows everything again. An alert about a project goes with its project, and the 5-hour plate always shows. The header totals and the Today strip still cover all projects. The address keeps your choice, so you can bookmark it, and Back undoes it.
 
 Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser. Click an agent name in Recent to open that agent in Agents. On a phone width screen Recent shows twelve rows, and a button shows the rest.
 
@@ -184,7 +184,7 @@ The details pane on the right explains the selected agent:
 - Lifetime tokens. Itself shows tokens this agent used. When the agent has helpers, With its helpers shows this agent plus its helpers together, and a bar splits the two parts with a key, each share in percent and the total.
 - Today's timeline. A strip from midnight to midnight showing when the agent worked or waited today.
 - Helpers. A table of direct helpers with name, status, tokens and last seen time. Use Show more helpers for longer lists. Click a helper to open it.
-- Pull requests linked to this agent, with their recorded checks and review state.
+- Pull requests linked to this agent and to its helpers, each with the helper's name, with their recorded checks and review state.
 - Recent milestones for this agent.
 - Helpers, pull requests and milestones show only when there are some. One short line lists the ones that are empty.
 - Open drill-down and Open in T3 buttons, when available.
@@ -219,7 +219,7 @@ The forecast text says either that you empty before reset, or that you make it t
 
 A note-taker is a helper that writes memory notes after sessions. Its share shows how much of the window it used.
 
-Below the plate, the week box shows the week so far. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
+Below the plate, the week box shows the week so far, led by its estimated cost at API list prices. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
 
 The line at the bottom of every Spend tab says WAMT is read-only and reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
 
@@ -261,7 +261,7 @@ When opens at `#/spend/when`. It answers who ate when during one day.
 
 Each lane is one thread or session across the local day. Helper lanes nest under their parent lane. A top strip shows how many lanes were busy at once in each 10 minute slot, with the busiest count. Today keeps up while it is open: the now line moves, and the lanes are read again at most once a minute while agents work.
 
-Solid segments are runs. Hatched segments are waits on you. The key above the lanes explains the colors. Click a thread lane to open its runs for that day. Day buttons switch between today, yesterday and the day before. Per session detail is kept for the last three days only.
+Solid segments are runs. Hatched segments are waits for you. The key above the lanes explains the colors. Click a thread lane to open its runs for that day. Day buttons switch between today, yesterday and the day before. Per session detail is kept for the last three days only.
 
 #### Diet
 
@@ -299,7 +299,7 @@ Projects opens at `#/spend/projects`. It answers who ate it, by project, over 30
 
 Projects outside T3 are grouped by working folder name. T3 projects use the T3 project title.
 
-Columns are project, dollars for 30 days, share of the listed projects, dollars for 7 days, requests, output tokens, PRs linked, merged PRs, rough dollars per merged PR, and a 30 day trend sparkline. A sparkline is a tiny line chart.
+Columns are project, dollars for 30 days, share of the listed projects, dollars for 7 days, requests, output tokens, PRs linked, merged PRs, rough dollars per merged PR, and a 30 day trend sparkline. The last row adds the projects up. A sparkline is a tiny line chart.
 
 Rough dollars per merged PR divides the 30 day estimate by merged PR count. It is a rough guide, not a real price per PR.
 
@@ -307,9 +307,7 @@ Rough dollars per merged PR divides the 30 day estimate by merged PR count. It i
 
 Ledger opens at `#/spend/ledger`. It is the bill view for one day at a time. Day buttons cover today, yesterday and the day before.
 
-The first table totals by model. The second table itemises by thread and session. Click a T3 thread there to open that thread's day. Columns are requests, input tokens, cache read tokens, cache write tokens, output tokens and cache hits. The last column is either Claude cost share, or estimated Claude API cost when API prices is on.
-
-API prices is a toggle button. It switches the last column between share percent and dollar estimate. The choice is saved in this browser.
+The first table totals by model. The second table itemises by thread and session. Click a T3 thread there to open that thread's day. Columns are requests, input tokens, cache read tokens, cache write tokens, output tokens and cache hits. The last two columns are the estimated cost at Claude API list prices and its share of the day.
 
 Codex rows show tokens only. They get no share and no dollar figure, because no GPT price is assumed here.
 
@@ -424,7 +422,7 @@ Once on, WAMT can notify you when:
 
 Each event notifies once. Things already true when the page loads, or made true by editing a rule, are not treated as news. A dismissed card or row does not notify. Alerts need a WAMT tab open, in front or not. The end of day summary needs token use today.
 
-Even with notifications off, the browser tab title shows a needs you count. The favicon, the small icon in the tab, draws a ring for the plate and a red dot when a thread waits.
+Even with notifications off, the browser tab title shows the need you count. The favicon, the small icon in the tab, draws a ring for the plate and a red dot when a thread waits.
 
 ## Demo mode
 

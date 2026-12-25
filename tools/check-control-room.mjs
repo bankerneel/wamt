@@ -1364,7 +1364,7 @@ async function run(cdp, outputDir) {
     await click(quiet, async () => !(await visible('.quiet-projects[open] li')), 'quiet project disclosure closes');
     await click('.room-project', () => visible('#clearProject'), 'project filter opens');
     assert.equal(await text('#topAttention b'), countBeforeFilter, 'Attention stays global with a project filter');
-    assert.ok(await visible('#nowScope'), 'The scoped page explains which panels use the filter');
+    assert.match(await text('#nowTitle'), /^Now: ./, 'The heading names the project');
     await click('#clearProject', async () => !(await visible('#clearProject')), 'returns to all projects');
     await click('.current-work', () => visible('#agentSelectedTitle'), 'running thread opens agent details');
     await click('.room-brand', () => visible('#nowPage'), 'WAMT mark opens Now');
@@ -1373,6 +1373,76 @@ async function run(cdp, outputDir) {
       /^#\/now\?project=/.test(await evaluate('location.hash')), 'phone project filter selects a named project', {
         afterInput: async () => { await key('Escape', 27); await key('End', 35); },
       });
+  });
+
+  await check('Choosing a project filters Needs you and Recent too, and says what it hides', async () => {
+    const seen = () => dom(() => {
+      const shown = (selector) => all(selector).filter((el) => el.getClientRects().length);
+      const more = (selector) => Number(shown(selector + ' a')[0]?.textContent.match(/^(\d+) more in other projects$/)?.[1] || 0);
+      return { title: q('#nowTitle').textContent, head: q('#topAttention b').textContent, picked: q('#nowProject').value,
+        cards: all('#attentionTickets .attention-card').map((card) => card.dataset.attentionId), rules: all('#ruleAlerts > li').map((row) => row.dataset.ruleAlert),
+        events: all('#feed > li').map((row) => row.dataset.key).filter((id) => id !== 'none'), hiddenNeeds: more('#attentionElsewhere'), hiddenEvents: more('#feedElsewhere'),
+        empty: shown('#attentionEmpty')[0]?.textContent || '', wide: q('#nowPage').scrollWidth - q('#nowPage').clientWidth };
+    });
+    const expected = (project) => evaluate(`({ cards: visibleAttention(ROOM.summary).filter((node) => node.project === ${JSON.stringify(project)}).map((node) => node.id).sort(),
+      events: [...S.feed.values()].filter((item) => KEY_KINDS.has(item.k) && item.project === ${JSON.stringify(project)}).map((item) => item.id).sort() })`);
+    for (const viewport of [sizes[0], sizes[1], sizes[2]]) {
+      await size(...viewport);
+      await load('demo');
+      await click('#attentionMore', async () => (await count('#attentionTickets .attention-card')) === 5, 'every card shows');
+      const before = await seen();
+      assert.equal(before.title, 'Now');
+      assert.equal(before.cards.length + before.rules.length, Number(before.head));
+      assert.equal(before.hiddenNeeds + before.hiddenEvents, 0, 'Nothing is hidden without a project');
+      await evaluate(`location.hash = '#/now?project=acme-web'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web', 'the heading names the project');
+      const web = await seen(), want = await expected('acme-web');
+      assert.equal(want.cards.length, 2);
+      assert.ok(want.events.length > 3);
+      assert.deepEqual([[...web.cards].sort(), [...web.events].sort()], [want.cards, want.events], 'Only its own cards and events stay');
+      assert.deepEqual(web.rules, [], 'Alerts about other projects are left out');
+      assert.equal(web.hiddenNeeds, Number(before.head) - web.cards.length, 'The hidden requests and alerts are counted');
+      assert.equal(web.hiddenEvents, before.events.length - web.events.length, 'The hidden events are counted');
+      assert.equal(web.head, before.head, 'The header still counts every project');
+      assert.ok(web.wide <= 0, `Now is ${web.wide} px too wide`);
+      // The address keeps the choice.
+      await load('demo', 'now?project=acme-web');
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web' && (await count('#feed > li')) === web.events.length, 'the address alone brings the project back');
+      assert.deepEqual((await seen()).cards, web.cards);
+      assert.equal((await seen()).picked, 'acme-web');
+      // One press shows all, and its focus has somewhere to go.
+      await click('#attentionElsewhere a', async () => (await text('#nowTitle')) === 'Now', 'one press shows every project');
+      assert.equal(await evaluate('document.activeElement?.id'), 'nowTitle');
+      const after = await seen();
+      assert.deepEqual([after.events, after.rules, after.hiddenNeeds, after.hiddenEvents], [before.events, before.rules, 0, 0], 'All projects brings back the rest');
+      // Back undoes a choice, whichever way it went.
+      await evaluate('history.back()');
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web', 'Back returns to the project');
+      await evaluate(`location.hash = '#/now'`);
+      await until(async () => (await text('#nowTitle')) === 'Now', 'every project');
+      await evaluate(`location.hash = '#/now?project=acme-api'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-api', 'a project chosen from every project');
+      await evaluate('history.back()');
+      await until(async () => (await text('#nowTitle')) === 'Now', 'Back undoes the choice');
+      // An alert goes with its project; the 5-hour plate belongs to all of them.
+      await evaluate(`location.hash = '#/now?project=acme-api'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-api', 'another project');
+      const api = await seen();
+      assert.deepEqual(api.rules, before.rules, 'Its context and budget alerts show');
+      assert.equal(api.hiddenNeeds, Number(before.head) - api.cards.length - api.rules.length);
+      await evaluate(`location.hash = '#/now?project=data-pipeline'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: data-pipeline', 'a quiet project');
+      const quiet = await seen();
+      assert.equal(quiet.empty, 'Nothing in data-pipeline needs you');
+      assert.equal(quiet.hiddenNeeds, Number(before.head), 'A quiet project still says others need you');
+      const plate = await evaluate(`(() => {
+        const matches = RULES.matches;
+        RULES.matches = [...matches, { rule: 'plate', key: 'plate:check', value: .9, end: now() + 3600000 }];
+        try { drawNow(); return [...document.querySelectorAll('#ruleAlerts > li')].map((row) => row.dataset.ruleAlert); }
+        finally { RULES.matches = matches; drawNow(); }
+      })()`);
+      assert.deepEqual(plate, ['plate'], 'The 5-hour plate shows with any project');
+    }
   });
 
   await check('A delayed Now update leaves the current Board populated', async () => {
@@ -1414,7 +1484,7 @@ async function run(cdp, outputDir) {
       try {
         onLive({ ...live, threads: [...live.threads, thread] });
         onLive(live);
-        return captured.includes('A thread needs you');
+        return captured.includes('An agent is waiting for you');
       } finally {
         A.on = false;
         delete document.hidden;
@@ -1515,7 +1585,7 @@ async function run(cdp, outputDir) {
         }
       });
       assert.deepEqual(sent.quiet, [], 'What already holds is not news');
-      assert.deepEqual(sent.first, ['wait|A thread needs you', 'fails|Second check failed 2 times in a row', 'ctx|Context 90% full',
+      assert.deepEqual(sent.first, ['wait|An agent is waiting for you', 'fails|Second check failed 2 times in a row', 'ctx|Context 90% full',
         'plate|The plate is 90% eaten', 'budget|infra is over its daily budget']);
       assert.deepEqual(sent.again, [], 'Each event notifies once');
 
@@ -1796,11 +1866,6 @@ async function run(cdp, outputDir) {
         renderSpark();
       }
     })()`), true, 'Window-open annotation fits near the right edge of the chart');
-    await findSpendControl('#apiBtn', spend);
-    const pressed = await attr('#apiBtn', 'aria-pressed');
-    const ledger = await html('#ledger');
-    await click('#apiBtn', async () => (await attr('#apiBtn', 'aria-pressed')) !== pressed &&
-      (await html('#ledger')) !== ledger, 'API pricing and ledger change');
     for (const [tabs, panel] of [['ledgerTabs', 'ledger'], ['dietTabs', 'diet'], ['whenTabs', 'when']]) {
       const next = `#${tabs} button[aria-selected="false"]`;
       await findSpendControl(next, spend);
@@ -2117,6 +2182,95 @@ async function run(cdp, outputDir) {
     assert.equal(ledger[5], await evaluate(`compact(${tx.dayOut})`), 'Ledger output matches');
   });
 
+  await check('Spend leads with dollars, says they are estimates, and its totals agree', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    await waitVisible('#weekFigures .weektot .big');
+    const sums = await evaluate(`(() => {
+      const add = (rows, of) => rows.reduce((a, row) => a + of(row), 0), D = S.days;
+      return { week: usd(add(D.week, (d) => d.total.w)), week7: usd(add(D.projects, (p) => p.w7)),
+        month: usd(add(D.month, (d) => d.w)), month30: usd(add(D.projects, (p) => p.w30)), today: usd(D.days[0].total.w),
+        forms: [0, 4.2e5, 99.994e6, 99.996e6, 2122.21e6, 1234567e6].map(usd) };
+    })()`);
+    assert.deepEqual(sums.forms, ['$0.00', '$0.42', '$99.99', '$100', '$2,122', '$1,234,567'], 'One way to write money');
+    assert.equal(await text('#weekFigures .weektot .big'), sums.week, 'The week is the sum of its days');
+    assert.equal(sums.week7, sums.week, 'Projects count the same seven days');
+    assert.equal(sums.month30, sums.month, 'Projects count the same 30 days');
+    assert.ok((await text('#readout')).includes(`${sums.today} at Claude API list prices`));
+    for (const hash of await spendTabs()) {
+      await openSpendTab(hash);
+      const says = (await dom(() => q('#spendBody').innerText)).replace(/\s+/g, ' ');
+      assert.ok(!/weighted/i.test(says), `${hash} explains weighted units in tooltips only`);
+      assert.ok(!/\$\d{4}/.test(says), `${hash} separates thousands`);
+      const first = says.search(/\$\d/);
+      if (first < 0) continue;
+      const near = says.slice(Math.max(0, first - 450), first + 120);
+      assert.match(near, /estimate/i, `${hash} says its dollars are an estimate: ${near}`);
+      assert.match(near, /not (a|money off a) bill/, `${hash} says its dollars are not a bill: ${near}`);
+    }
+    await openSpendTab('#/spend/days');
+    assert.equal(await text('#monthBox .monthtot .big'), sums.month);
+    await openSpendTab('#/spend/projects');
+    assert.deepEqual(await dom(() => [1, 3].map((i) => q('#projects tfoot tr').cells[i].textContent)), [sums.month, sums.week]);
+    await openSpendTab('#/spend/ledger');
+    const bill = await dom(() => ({ head: [...q('#ledger thead tr').cells].slice(-2).map((cell) => cell.textContent), total: [...q('#ledger tfoot tr').cells].slice(-2).map((cell) => cell.textContent) }));
+    assert.deepEqual(bill, { head: ['Est. cost', 'Share'], total: [sums.today, '100%'] }, 'The Ledger shows cost and share together');
+  });
+
+  await check('The header count explains itself, and Now, Spend and Board agree on who waits and works', async () => {
+    const lead = demo.root_id;
+    for (const viewport of [sizes[0], sizes[2]]) {
+      await size(...viewport);
+      await load('demo', 'spend/overview');
+      await spendReady();
+      const link = '#topAttention';
+      await until(async () => (await attr(link, 'data-tip')) && /waiting/.test(await text('#topAttentionParts')), 'the parts of the count');
+      const head = await dom(() => ({ total: Number(q('#topAttention b').textContent), said: q('#topAttention').textContent, tip: q('#topAttention').dataset.tip,
+        working: Number(q('#topWorking b').textContent), readout: q('#readout').textContent }));
+      const parts = Object.fromEntries([...head.said.matchAll(/(\d+) (waiting|error|alert)/g)].map(([, n, kind]) => [kind, Number(n)]));
+      assert.equal(parts.waiting + parts.error + parts.alert, head.total, `${head.said} adds up`);
+      assert.match(head.said, /^\d+ need you: 3 waiting, 2 errors, 2 alerts$/);
+      assert.ok(head.tip.startsWith('<b>3 waiting, 2 errors, 2 alerts</b>'), head.tip);
+      assert.match(head.readout, new RegExp(`Right now: ${head.working} agents working, 1 of them a subagent, and ${parts.waiting} agents waiting for you\\.$`));
+      // A key opens the explanation, a press goes to what it counts.
+      const shown = () => dom(() => q('#tip').classList.contains('show') && q('#tip').textContent);
+      await key('Tab', 9);
+      await dom((selector) => q(selector).focus(), link);
+      await until(async () => /3 waiting, 2 errors/.test(await shown()), 'focus opens the explanation');
+      await press('Enter');
+      await until(async () => (await evaluate('location.hash')) === '#/now', 'the count leads to Now');
+      await routeIs('now');
+      assert.equal(await evaluate('document.activeElement?.id'), 'attentionTitle');
+      assert.equal(await shown(), false, 'The explanation closes once the focus has moved on');
+      const now = await dom(() => ({ alerts: all('#ruleAlerts > li').length, badges: Object.fromEntries(all('.work-lead .room-pr-badge')
+        .map((el) => [el.closest('[data-work-lead]').dataset.workLead, el.textContent])) }));
+      assert.equal(now.alerts, parts.alert);
+      assert.equal(now.badges[lead], '2 PRs open by helpers');
+      await openRoute('board', () => routeReady('board'));
+      const board = await evaluate(`({ waiting: ROOM.board.cards.filter((card) => card.status === 'waiting').length, working: ROOM.board.cards.filter((card) => card.status === 'working').length })`);
+      assert.deepEqual(board, { waiting: parts.waiting, working: head.working });
+      // The two pull requests are listed with the helper that opened each one.
+      await load('demo', `agents?${new URLSearchParams({ family: demo.root_id, agent: lead })}`);
+      await waitVisible('[data-agent-pr-list]');
+      const listed = await dom(() => ({ badge: q('[data-agent-pr-list] .room-pr-badge').textContent,
+        rows: all('[data-agent-pr-list] li').map((row) => [row.querySelector('strong').textContent.split(' ')[0], row.querySelector('small').textContent, row.querySelector('.agent-pr-by')?.textContent || '']) }));
+      assert.equal(listed.badge, now.badges[lead], 'Agent details says the same as Now');
+      assert.deepEqual(listed.rows.filter(([, state]) => state === 'Open'), [['#57', 'Open', 'by helper Refactor auth middleware'], ['#60', 'Open', 'by helper Map the service boundaries']]);
+      assert.deepEqual(listed.rows[0], ['#54', 'Merged', ''], 'Its own pull request comes first, unmarked');
+    }
+    // One of each, and nothing at all.
+    const words = await evaluate(`(() => {
+      const attention = ROOM.summary.attention, matches = RULES.matches;
+      const say = (nodes, rules) => { ROOM.summary.attention = nodes; RULES.matches = rules; drawShell(); return document.querySelector('#topAttention').textContent; };
+      try {
+        return [say(attention.filter((node) => node.status === 'waiting').slice(0, 1), []), say([], []),
+          say(attention.filter((node) => node.status === 'failed').slice(0, 1), matches.filter((match) => match.rule === 'budget'))];
+      } finally { ROOM.summary.attention = attention; RULES.matches = matches; drawShell(); }
+    })()`);
+    assert.deepEqual(words, ['1 needs you: 1 waiting', '0 need you', '2 need you: 1 error, 1 alert']);
+  });
+
   await check('Unknown views, Spend tabs, PR filters and projects say what is shown', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend/nope');
@@ -2219,9 +2373,9 @@ async function run(cdp, outputDir) {
       assert.deepEqual(rows.map((row) => row.kind), ['context', 'cold', 'concurrency'], 'Biggest saving first');
       for (const row of rows) {
         assert.ok(row.advice && row.threads, `${row.kind} says what to do and links its threads`);
-        assert.match(row.save, /^saves (about|up to) \$[\d.]+ a week$/);
+        assert.match(row.save, /^saves (about|up to) \$[\d.,]+ a week$/);
         assert.match(row.how, /That day:.*A week:.*list prices/);
-        assert.ok(row.how.includes(row.save.match(/\$[\d.]+/)[0]), `${row.kind} explains the same figure it shows`);
+        assert.ok(row.how.includes(row.save.match(/\$[\d.,]+/)[0]), `${row.kind} explains the same figure it shows`);
         assert.ok(row.fits, `${row.kind} fits at ${viewport[0]}`);
       }
       const shown = () => dom(() => q('#tip').classList.contains('show') && q('#tip').textContent);

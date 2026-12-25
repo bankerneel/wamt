@@ -23,6 +23,10 @@ pub struct FeedItem {
     pub th: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tt: Option<String>,
+    /// Project of the thread, or the working folder of a session outside T3.
+    /// Missing for a thread without a project and for the 5-hour limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub up: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -97,6 +101,7 @@ impl FeedBuilder {
             th: Some(ev.thread.clone()),
             tt: title_of(threads, &ev.thread),
             up: up_of(threads, &ev.thread),
+            project: threads.get(&ev.thread).and_then(|t| t.project.clone()),
             ..Default::default()
         }
     }
@@ -253,12 +258,13 @@ pub fn limit_item(ts: i64) -> FeedItem {
     FeedItem { id: format!("l:{ts}"), ts, k: "limit", ..Default::default() }
 }
 
-pub fn session_item(session: &str, ts: i64, label: String, app: Option<String>, model: Option<String>) -> FeedItem {
+pub fn session_item(session: &str, ts: i64, label: String, project: String, app: Option<String>, model: Option<String>) -> FeedItem {
     FeedItem {
         id: format!("x:{session}:{}", ts / 600_000),
         ts,
         k: "session",
         title: Some(label),
+        project: Some(project),
         app,
         model,
         ..Default::default()
@@ -316,5 +322,17 @@ mod tests {
         let third = f.on_event(&c, &th).unwrap();
         assert_ne!(third.id, first.id);
         assert_eq!(third.tools.unwrap()[0].0, "Edit");
+    }
+
+    #[test]
+    fn events_name_the_project_they_belong_to() {
+        let mut f = FeedBuilder::default();
+        let meta = |project: Option<&str>| ThreadMeta { project: project.map(Into::into), ..Default::default() };
+        let named = HashMap::from([("t1".to_string(), meta(Some("demo")))]);
+        let bare = HashMap::from([("t1".to_string(), meta(None))]);
+        assert_eq!(f.on_event(&ev(1, 0, "run.updated", "r1", "running"), &named).unwrap().project.as_deref(), Some("demo"));
+        assert_eq!(f.on_event(&ev(2, 1, "run.updated", "r2", "running"), &bare).unwrap().project, None);
+        assert_eq!(session_item("s", 0, "Notes".into(), "tools".into(), None, None).project.as_deref(), Some("tools"));
+        assert!(!serde_json::to_string(&limit_item(0)).unwrap().contains("project"));
     }
 }
