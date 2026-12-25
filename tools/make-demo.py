@@ -568,7 +568,8 @@ def make_live():
         "failing": failing(),
         "codex_limit": {"ts": NOW - 6 * HOUR, "pct": 18.0, "win_min": 10080,
                         "resets_ms": NOW + 4 * DAY, "plan": "plus"},
-        "cc_limits": None,
+        # Claude Code reports its week only, so the plate keeps its own estimate.
+        "cc_limits": {"seven_day": {"pct": 55.0, "resets_ms": NOW + 3 * DAY}, "at": NOW - 3 * MIN},
     }
 
 

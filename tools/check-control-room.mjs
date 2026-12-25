@@ -771,6 +771,7 @@ async function run(cdp, outputDir) {
       ['agents', 'agents'], ['agents-history', 'agents', () => switchView('history')], ['agents-open', 'agents', openAgent],
       ...['overview', 'live', 'days', 'when', 'diet', 'projects', 'ledger'].map((tab) => [`spend-${tab}`, `spend/${tab}`,
         tab === 'when' ? () => waitVisible('#when .when-peak') : undefined]),
+      ['spend-week', 'spend/overview', () => dom(() => q('#weekBox').scrollIntoView({ block: 'end', behavior: 'instant' }))],
       ['drill-down', 'spend/diet', () => click('#diet .tipthread', () => visible('#drillTitle'), 'drill-down opens')],
       ['prs', 'prs'], ['board', 'board'],
       ['board-week', 'board', () => click('[data-board-window="week"]',
@@ -1862,6 +1863,8 @@ async function run(cdp, outputDir) {
       await click('#calOpen', () => visible('#calClose'), '5-hour calibration opens again');
       await click('#calClose', async () => !(await visible('#calIn')), '5-hour calibration cancels');
     }
+    // The demo's own weekly reading leaves nothing to set by hand.
+    await evaluate('onLive({ ...S.live, cc_limits: null })');
     if (await findSpendControl('#wkOpen', spend, true)) {
       await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens');
       await click('#wkIn', async () => (await value('#wkIn')) === '45', 'weekly calibration accepts percent', {
@@ -1883,6 +1886,45 @@ async function run(cdp, outputDir) {
         await click('#drillClose', async () => !(await visible('#drill')), 'Spend thread closes');
       }
     }
+  });
+
+  await check('The weekly meter shows the reset, split and forecast behind the percent Claude Code reports', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    const meter = () => dom(() => {
+      const box = q('#weekFigures .wkmeter');
+      return { text: box?.textContent.replace(/\s+/g, ' ') || '', forecast: box?.querySelector('.forecast')?.textContent || '',
+        models: box ? [...box.querySelectorAll('.wbar i')].filter(visible).map((el) => el.dataset.tip) : [] };
+    });
+    const demoWeek = await meter();
+    assert.match(demoWeek.text, /^55% ?of the weekly limit; resets Saturday 16:20 /, 'The demo shows its weekly reading');
+    // A newer reading alone, with the same day figures, moves the meter.
+    await evaluate(`onLive({ ...S.live, cc_limits: { at: now(), seven_day: { pct: 40, resets_ms: now() + (2 * 24 + 1) * 3600000 } } })`);
+    const { text: said, forecast, models } = await meter();
+    assert.match(said, /^40% ?of the weekly limit; resets Friday 17:20 /);
+    assert.ok(!/No usage in this window/.test(said), said);
+    assert.ok(models.length >= 2 && models.every((tip) => /% of the weekly cap$/.test(tip)), `The bar splits by model: ${models.join(', ')}`);
+    assert.match(forecast, /^At this pace \(.+% of the week a day.+\), (out by|about)/);
+    assert.equal(await evaluate('Math.round(weekState().pct * 100)'), 40, 'The 80% alert reads the same percent');
+  });
+
+  await check('An open weekly form keeps what is typed while the day figures change', async () => {
+    await size(...sizes[0]);
+    await load('demo', 'spend/overview');
+    await spendReady();
+    await evaluate('onLive({ ...S.live, cc_limits: null })');
+    await click('#wkOpen', () => visible('#wkIn'), 'weekly calibration opens');
+    await click('#wkIn', async () => (await value('#wkIn')) === '55', 'weekly calibration accepts percent', {
+      afterInput: () => send('Input.insertText', { text: '55' }),
+    });
+    const total = '#weekFigures .weektot .big';
+    const before = await text(total);
+    await evaluate('onDays(JSON.stringify({ ...S.days, week_info: { ...S.days.week_info, total_w: S.days.week_info.total_w * 2 } }))');
+    await until(async () => (await text(total)) !== before, 'the week figures follow the new data');
+    assert.equal(await value('#wkIn'), '55', 'The typed percent stays');
+    assert.equal(await evaluate('document.activeElement?.id'), 'wkIn', 'The field keeps the focus');
+    await click('#wkCancel', () => visible('#wkOpen'), 'weekly calibration cancels');
   });
 
   await check('Totals that claim the same scope agree and say which scope they count', async () => {

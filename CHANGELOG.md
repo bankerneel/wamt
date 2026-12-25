@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Spend's weekly meter shows the right reset day and time when Claude Code reports its weekly limit, and gets its split by model, its forecast and the 80% alert back. It used to read the reset as Thursday 00:00 and find no usage. An open Set from /usage form keeps what you typed while the figures change, and the demo now shows a weekly meter.
+
 ## 0.1.3 (25 Dec 2026)
 
 - Summaries stay small for very deep families. Each waiting, working or failed agent used to carry its whole chain of parents, so 100 waiting agents near the bottom of a 10,000-deep family made a 187 MB response; it is now about 0.25 MB. A chain of up to 12 parents is sent exactly as before. A longer one keeps the main thread, the lead and the nearest parents, and the tooltip on Now counts the levels left out.

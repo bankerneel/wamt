@@ -1324,7 +1324,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
               <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
             </div>
           </div>
-          <section class="weekbox" id="weekBox" aria-label="The week so far"></section>
+          <section class="weekbox" id="weekBox" aria-label="The week so far"><div id="weekFigures"></div><div class="wcal" id="weekCalib"></div></section>
         </div>
         <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
           <section class="plate big board-plate" aria-labelledby="h-board">
@@ -2567,10 +2567,10 @@ function weekState() {
   const D = S.days; if (!D || !D.week || !D.week.length) return null;
   const cc = ccWeek();
   if (cc) {
-    const reset = weekReset(cc.reset_ms), start = reset - WEEK_MS;
+    const reset = weekReset(cc.resets_ms), start = reset - WEEK_MS;
     const u = weekUsage(start, reset);
     const hitCap = weekHitCap();
-    const cap = u.used > 0 ? u.used / (cc.pct / 100) : 0;
+    const cap = u.used > 0 && cc.pct > 0 ? u.used / (cc.pct / 100) : 0;
     const pct = cc.pct / 100;
     const rate = u.used > 0 ? weekUsage(now() - 24 * 3600e3, now()).used / 24 : 0;
     let forecast = "";
@@ -2584,7 +2584,7 @@ function weekState() {
         forecast = `At this pace (${esc(perDay)} of the week a day, from the last 24 hours), <b>about ${esc(Math.round(projected / cap * 100))}% by the reset</b>.`;
       }
     } else if (cap > 0) forecast = "No usage in the last 24 hours, so no run-out in sight.";
-    return { cal: { pct: cc.pct, reset_ms: cc.reset_ms, at: cc.at, used_at_cal: u.used, fromCC: true },
+    return { cal: { pct: cc.pct, reset_ms: cc.resets_ms, at: cc.at, used_at_cal: u.used, fromCC: true },
       reset, start, used: u.used, fam: u.fam, cap, pct, earlier: false, hit: null, rate, forecast,
       total: (D.week_info && D.week_info.total_w) || 0, auto: true,
       estimate: hitCap > 0 ? (u.used / hitCap) * 100 : null };
@@ -2638,12 +2638,12 @@ function weekCalibHtml(st) {
 function bindWeekCalib() {
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener("click", f); };
   on("wkOpen", () => {
-    WEEKCAL.open = true; renderWeekBox();
+    WEEKCAL.open = true; renderWeekCalib();
     const c = WEEKCAL.v;
     if (c) { $("wkIn").value = String(c.pct); $("wkReset").value = weekInputTime(c.reset_ms); }
     if ($("wkIn")) $("wkIn").focus();
   });
-  on("wkCancel", () => { WEEKCAL.open = false; renderWeekBox(); });
+  on("wkCancel", () => { WEEKCAL.open = false; renderWeekCalib(); });
   on("wkClear", () => {
     WEEKCAL.v = null; try { localStorage.removeItem("wamt-week"); } catch (_) {}
     WEEKCAL.open = false; renderWeekBox(); alerts(S.live);
@@ -2657,7 +2657,7 @@ function bindWeekCalib() {
     WEEKCAL.open = false; renderWeekBox(); alerts(S.live);
   });
   const inp = $("wkIn");
-  if (inp) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("wkSet"); if (b) b.click(); } if (e.key === "Escape") { WEEKCAL.open = false; renderWeekBox(); } });
+  if (inp) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("wkSet"); if (b) b.click(); } if (e.key === "Escape") { WEEKCAL.open = false; renderWeekCalib(); } });
 }
 
 // The 7-day strip: totals per day, oldest left. Days 4 to 7 have no thread detail.
@@ -2701,7 +2701,7 @@ function weekInner(D) {
       ? `${segs}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The weekly cap"></span>`
       : `<i style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i>`;
     const detail = st.auto && !(st.cap > 0)
-      ? `${note} No usage in this window on this device yet.`
+      ? `${note} ${st.used > 0 ? "Too little of the week is used to work out its cap." : "No usage in this window on this device yet."}`
       : `${note} ${esc(compact(st.used))} weighted units this week on this device, cap ${esc(compact(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
     meterHtml = `<div class="wkmeter"><div class="hero"><span class="big din num">${esc(pctText(pct))}</span><span class="pct din">%</span><span class="of">of the weekly limit; resets ${esc(weekWdTime(st.reset))}</span></div>
       <div class="wbar">${bar}</div>
@@ -2712,14 +2712,19 @@ function weekInner(D) {
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
   }
-  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
-    <div class="weekcols">${cols}</div>${meterHtml}<div class="wcal" id="weekCalib">${weekCalibHtml(st)}</div>`;
+  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num">${compact(totW)}</span><span>weighted units, last 7 days</span>${plate >= 0.05 ? `<span data-tip="Weighted 7-day total divided by what the last 5-hour limit hit used">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
+    <div class="weekcols">${cols}</div>${meterHtml}`;
 }
 function renderWeekBox() {
   if (!S.days) return;
-  const box = $("weekBox");
   const html = weekInner(S.days);
-  box.hidden = !html;
+  $("weekBox").hidden = !html;
+  setRoomHtml($("weekFigures"), html);
+  // An open form keeps what is typed in it while the figures above change.
+  if (!WEEKCAL.open) renderWeekCalib();
+}
+function renderWeekCalib() {
+  const box = $("weekCalib"), html = weekCalibHtml(weekState());
   if (box._roomHtml === html) return;
   setRoomHtml(box, html);
   bindWeekCalib();
@@ -3784,8 +3789,10 @@ function drawSpend(force = false) {
       renderReadout();
       renderWindow();
       renderTodayApps();
-      if (S.days && (force || S.rawWeekRendered !== S.rawDays)) {
+      const weekLimit = JSON.stringify(live.cc_limits?.seven_day && live.cc_limits);
+      if (S.days && (force || S.rawWeekRendered !== S.rawDays || S.weekLimitRendered !== weekLimit)) {
         S.rawWeekRendered = S.rawDays;
+        S.weekLimitRendered = weekLimit;
         renderWeekBox();
       }
     } else if (tab === "live") {
