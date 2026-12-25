@@ -1414,7 +1414,7 @@ async function run(cdp, outputDir) {
       try {
         onLive({ ...live, threads: [...live.threads, thread] });
         onLive(live);
-        return captured.includes('A thread needs you');
+        return captured.includes('An agent is waiting for you');
       } finally {
         A.on = false;
         delete document.hidden;
@@ -1515,7 +1515,7 @@ async function run(cdp, outputDir) {
         }
       });
       assert.deepEqual(sent.quiet, [], 'What already holds is not news');
-      assert.deepEqual(sent.first, ['wait|A thread needs you', 'fails|Second check failed 2 times in a row', 'ctx|Context 90% full',
+      assert.deepEqual(sent.first, ['wait|An agent is waiting for you', 'fails|Second check failed 2 times in a row', 'ctx|Context 90% full',
         'plate|The plate is 90% eaten', 'budget|infra is over its daily budget']);
       assert.deepEqual(sent.again, [], 'Each event notifies once');
 
@@ -2115,6 +2115,59 @@ async function run(cdp, outputDir) {
     const ledger = await dom(() => [...q('#ledger tfoot tr').cells].map((cell) => cell.textContent.trim()));
     assert.equal(ledger[1], tx.n.toLocaleString('en-US'), 'Ledger requests match');
     assert.equal(ledger[5], await evaluate(`compact(${tx.dayOut})`), 'Ledger output matches');
+  });
+
+  await check('The header count explains itself, and Now, Spend and Board agree on who waits and works', async () => {
+    const lead = demo.root_id;
+    for (const viewport of [sizes[0], sizes[2]]) {
+      await size(...viewport);
+      await load('demo', 'spend/overview');
+      await spendReady();
+      const link = '#topAttention';
+      await until(async () => (await attr(link, 'data-tip')) && /waiting/.test(await text('#topAttentionParts')), 'the parts of the count');
+      const head = await dom(() => ({ total: Number(q('#topAttention b').textContent), said: q('#topAttention').textContent, tip: q('#topAttention').dataset.tip,
+        working: Number(q('#topWorking b').textContent), readout: q('#readout').textContent }));
+      const parts = Object.fromEntries([...head.said.matchAll(/(\d+) (waiting|error|alert)/g)].map(([, n, kind]) => [kind, Number(n)]));
+      assert.equal(parts.waiting + parts.error + parts.alert, head.total, `${head.said} adds up`);
+      assert.match(head.said, /^\d+ need you: 3 waiting, 2 errors, 2 alerts$/);
+      assert.ok(head.tip.startsWith('<b>3 waiting, 2 errors, 2 alerts</b>'), head.tip);
+      assert.match(head.readout, new RegExp(`Right now: ${head.working} agents working, 1 of them a subagent, and ${parts.waiting} agents waiting for you\\.$`));
+      // A key opens the explanation, a press goes to what it counts.
+      const shown = () => dom(() => q('#tip').classList.contains('show') && q('#tip').textContent);
+      await key('Tab', 9);
+      await dom((selector) => q(selector).focus(), link);
+      await until(async () => /3 waiting, 2 errors/.test(await shown()), 'focus opens the explanation');
+      await press('Enter');
+      await until(async () => (await evaluate('location.hash')) === '#/now', 'the count leads to Now');
+      await routeIs('now');
+      assert.equal(await evaluate('document.activeElement?.id'), 'attentionTitle');
+      assert.equal(await shown(), false, 'The explanation closes once the focus has moved on');
+      const now = await dom(() => ({ alerts: all('#ruleAlerts > li').length, badges: Object.fromEntries(all('.work-lead .room-pr-badge')
+        .map((el) => [el.closest('[data-work-lead]').dataset.workLead, el.textContent])) }));
+      assert.equal(now.alerts, parts.alert);
+      assert.equal(now.badges[lead], '2 PRs open by helpers');
+      await openRoute('board', () => routeReady('board'));
+      const board = await evaluate(`({ waiting: ROOM.board.cards.filter((card) => card.status === 'waiting').length, working: ROOM.board.cards.filter((card) => card.status === 'working').length })`);
+      assert.deepEqual(board, { waiting: parts.waiting, working: head.working });
+      // The two pull requests are listed with the helper that opened each one.
+      await load('demo', `agents?${new URLSearchParams({ family: demo.root_id, agent: lead })}`);
+      await waitVisible('[data-agent-pr-list]');
+      const listed = await dom(() => ({ badge: q('[data-agent-pr-list] .room-pr-badge').textContent,
+        rows: all('[data-agent-pr-list] li').map((row) => [row.querySelector('strong').textContent.split(' ')[0], row.querySelector('small').textContent, row.querySelector('.agent-pr-by')?.textContent || '']) }));
+      assert.equal(listed.badge, now.badges[lead], 'Agent details says the same as Now');
+      assert.deepEqual(listed.rows.filter(([, state]) => state === 'Open'), [['#57', 'Open', 'by helper Refactor auth middleware'], ['#60', 'Open', 'by helper Map the service boundaries']]);
+      assert.deepEqual(listed.rows[0], ['#54', 'Merged', ''], 'Its own pull request comes first, unmarked');
+    }
+    // One of each, and nothing at all.
+    const words = await evaluate(`(() => {
+      const attention = ROOM.summary.attention, matches = RULES.matches;
+      const say = (nodes, rules) => { ROOM.summary.attention = nodes; RULES.matches = rules; drawShell(); return document.querySelector('#topAttention').textContent; };
+      try {
+        return [say(attention.filter((node) => node.status === 'waiting').slice(0, 1), []), say([], []),
+          say(attention.filter((node) => node.status === 'failed').slice(0, 1), matches.filter((match) => match.rule === 'budget'))];
+      } finally { ROOM.summary.attention = attention; RULES.matches = matches; drawShell(); }
+    })()`);
+    assert.deepEqual(words, ['1 needs you: 1 waiting', '0 need you', '2 need you: 1 error, 1 alert']);
   });
 
   await check('Unknown views, Spend tabs, PR filters and projects say what is shown', async () => {

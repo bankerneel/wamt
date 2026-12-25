@@ -560,7 +560,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-main { min-width: 0; }
 .room-top { height: var(--top); padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); background: var(--ground); }
 .room-summary, .room-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.room-summary span { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary :is(span, a) { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary a { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.room-summary b { display: inline-block; }
 .room-summary b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .room-summary [data-urgent] b { color: var(--need); }
 .room-actions .iconbtn { box-shadow: none; border-width: 1px; font-size: 11px; line-height: 1; padding: 5px 7px; }
@@ -973,7 +975,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-mobile-brand { display: flex; flex: none; }
   .room-mobile-brand img { width: 24px; height: 24px; }
   .room-summary, .room-actions { gap: 6px; }
-  .room-summary span { font-size: 10px; }
+  .room-summary :is(span, a) { font-size: 10px; }
   .room-summary b { font-size: 12px; }
   .room-actions .iconbtn { font-size: 10px; padding: 5px; }
   .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
@@ -1152,8 +1154,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
       </a>
       <div class="room-summary" aria-label="Totals across all projects">
-        <span id="topAttention"><b>-</b> needs you<span class="vh" data-t3-why></span></span>
-        <span id="topWorking"><b>-</b> working<span class="vh" data-t3-why></span></span>
+        <a id="topAttention" href="#/now" data-tip-focus><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
+        <span id="topWorking"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
         <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
       </div>
       <div class="room-actions">
@@ -1179,7 +1181,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <div class="now-stack">
           <section class="room-panel now-panel" id="attentionBar" aria-labelledby="attentionTitle">
             <div class="room-heading">
-              <h2 id="attentionTitle">Needs you</h2>
+              <h2 id="attentionTitle" tabindex="-1">Needs you</h2>
               <div class="room-heading-actions">
                 <button type="button" class="iconbtn" id="attentionMore" aria-expanded="false" aria-controls="attentionTickets ruleAlerts" hidden></button>
                 <button type="button" class="iconbtn" id="rulesBtn" aria-expanded="false" aria-controls="rulesPanel">Alert rules</button>
@@ -1444,6 +1446,8 @@ function compact(n) {
   return String(n);
 }
 const full = (n) => (Number(n) || 0).toLocaleString("en-US");
+const word = (n, one, more = one + "s") => Number(n) === 1 ? one : more;
+const count = (n, one, more) => `${full(n)} ${word(n, one, more)}`;
 function dur(ms, precise) {
   ms = Math.max(0, ms || 0);
   const s = Math.floor(ms / 1000);
@@ -1675,10 +1679,15 @@ function pinTip(el) {
   const r = el.getBoundingClientRect();
   showTip(el, r.left - 14, r.bottom - 8);
 }
-document.addEventListener("focusin", (e) => { if (e.target.matches("[data-tip-focus]:focus-visible")) pinTip(e.target); });
+document.addEventListener("focusin", (e) => {
+  if (e.target.matches("[data-tip-focus]:focus-visible")) pinTip(e.target);
+  else if (tipFor && tipFor !== e.target) pinTip(null);
+});
 document.addEventListener("focusout", (e) => { if (e.target === tipFor) pinTip(null); });
 document.addEventListener("click", (e) => {
   const el = e.target.closest && e.target.closest("[data-tip-focus]");
+  // A link followed from the keyboard has moved the focus on already.
+  if (el?.matches("a") && !e.detail) return;
   if (el || tipFor) pinTip(el);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") pinTip(null); });
@@ -1762,12 +1771,6 @@ function syncT3() {
     el.hidden = !h;
     setRoomHtml(el, h ? t3NoticeHtml(h) : "");
   }
-  const why = h ? ": not known while T3 cannot be read" : "";
-  for (const el of document.querySelectorAll("[data-t3-why]")) {
-    setRoomText(el, why);
-    if (h) el.parentElement.dataset.tip = "<b>Not known.</b> This comes from T3 Code's database, which WAMT cannot read right now.";
-    else delete el.parentElement.dataset.tip;
-  }
   if (Boolean(h) === ROOM.t3Down) return;
   ROOM.t3Down = Boolean(h);
   // What was read before may no longer hold, so none of it stays on screen.
@@ -1814,7 +1817,7 @@ function renderReadout() {
   const parts = [];
   const estimate = S.days?.days?.[0]?.total?.w;
   const scopeTip = `<b>${full(t.tokens)} transcript tokens today</b><br>Input, output, cache reads and cache writes from Claude Code and Codex transcripts, including sessions outside T3 and the note-taker. The same total as Today by app, Days and the Ledger. The header counts T3's own turn records instead.`;
-  let first = `Claude Code and Codex transcripts recorded <span data-tip="${esc(scopeTip)}">${n(t.tokens)} tokens</span> today, including ${n(t.output)} output tokens, across ${n(t.calls)} requests and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  let first = `Claude Code and Codex transcripts recorded <span data-tip="${esc(scopeTip)}">${n(t.tokens)} tokens</span> today, including ${n(t.output)} output tokens, across ${n(t.calls)} ${word(t.calls, "request")} and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
   const ps = S.days ? paceStats(S.days.week, paceHourFrac(now(), off())) : null;
   if (ps) {
     const hh = esc(hhmm(now()));
@@ -1828,14 +1831,16 @@ function renderReadout() {
   }
   parts.push(first + ".");
   if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices.`);
-  if (L.health.t3 === "ok") parts.push(`T3 ran ${n(t.runs)} runs in ${n(t.threads)} threads and ${n(t.subagents)} subagents, and linked ${n(t.prs)} PRs.`);
+  if (L.health.t3 === "ok") parts.push(`T3 ran ${n(t.runs)} ${word(t.runs, "run")} in ${n(t.threads)} ${word(t.threads, "thread")} and ${n(t.subagents)} ${word(t.subagents, "subagent")}, and linked ${n(t.prs)} ${word(t.prs, "PR")}.`);
   else parts.push("T3 thread data is unavailable right now.");
   if (t.hits) parts.push(`You reached the usage limit ${t.hits === 1 ? "once" : t.hits + " times"} today.`);
   const live = [];
-  if (t.runs_live) live.push(`<span class="live-n">${t.runs_live} run${t.runs_live === 1 ? "" : "s"} going</span>`);
-  if (t.subagents_live) live.push(`<span class="live-n">${t.subagents_live} subagent${t.subagents_live === 1 ? "" : "s"} working</span>`);
-  if (t.waiting) live.push(`<span class="live-n" style="color:var(--need)">${t.waiting} waiting on you</span>`);
-  parts.push(live.length ? "Right now: " + live.join(", ") + "." : "Nobody is eating right now.");
+  const { working, waiting } = agentsNow();
+  const subs = Math.min(working, t.subagents_live);
+  if (working) live.push(`<span class="live-n">${count(working, "agent")} working</span>` +
+    (subs ? `, ${subs === working ? working === 1 ? "a subagent" : "all of them subagents" : `${full(subs)} of them ${word(subs, "a subagent", "subagents")}`}` : ""));
+  if (waiting) live.push(`<span class="live-n" style="color:var(--need)">${count(waiting, "agent")} waiting for you</span>`);
+  if (L.health.t3 === "ok") parts.push(live.length ? "Right now: " + live.join(", and ") + "." : "Nobody is eating right now.");
   setRoomHtml($("readout"), parts.join(" "));
 }
 
@@ -1935,13 +1940,13 @@ function threadRow(n, depth, trail, last, L) {
   if (waiting) {
     const since = (t.waiting && t.waiting.since) || (run && run.step && run.step.since) || t.updated;
     const kind = t.waiting ? t.waiting.kind.replace(/[_-]/g, " ") : "a";
-    nowHtml = `<span class="need">Needs you</span> <span class="clock">for <span data-since="${since}"></span></span><span class="line2">${esc(kind)} request since ${esc(hhmm(since))}${t.ctx && t.ctx.cache_exp > now() ? `, cache warm <span data-until="${t.ctx.cache_exp}"></span>` : ""}</span>`;
+    nowHtml = `<span class="need">Waiting for you</span> <span class="clock"><span data-since="${since}"></span></span><span class="line2">${esc(kind)} request since ${esc(hhmm(since))}${t.ctx && t.ctx.cache_exp > now() ? `, cache warm <span data-until="${t.ctx.cache_exp}"></span>` : ""}</span>`;
   } else if (run) {
     const st = run.step;
     const label = st ? st.label : run.status;
     const since = st ? st.since : run.started || run.requested;
     const runFor = run.started ? `run ${run.ordinal} for <span data-since="${run.started}"></span>` : `run ${run.ordinal} ${esc(run.status)}`;
-    nowHtml = `<span class="step">${esc(label)}</span> <span class="clock">for <span data-since="${since}"></span></span><span class="line2">${runFor}, ${run.tools} tool calls</span>`;
+    nowHtml = `<span class="step">${esc(label)}</span> <span class="clock">for <span data-since="${since}"></span></span><span class="line2">${runFor}, ${count(run.tools, "tool call")}</span>`;
   } else if (failed) {
     nowHtml = `<span class="need">Error</span> <span class="clock">at ${esc(hhmm(failed.since))}</span><span class="line2">${esc(attentionReason(failed))}</span>`;
   } else {
@@ -2091,7 +2096,7 @@ function renderBoard() {
   if (L.notetaker) {
     const nt = L.notetaker;
     out.push({ key: "o:notetaker", depth: 0, html: `<span class="lamp ${nt.active ? "on" : ""}" aria-hidden="true"></span>
-      <div class="who"><div class="names"><div class="t">claude-mem note-taker</div><div class="sub">writes memory notes after your sessions, ${full(nt.today.n)} calls today</div></div></div>
+      <div class="who"><div class="names"><div class="t">claude-mem note-taker</div><div class="sub">writes memory notes after your sessions, ${count(nt.today.n, "call")} today</div></div></div>
       <div class="model">${chip(nt.model)}</div>
       <div class="now">${nt.active ? '<span class="step">Writing notes</span>' : '<span class="ink2">Idle</span>'} <span class="muted" data-ago="${nt.last}"></span></div>
       <div class="ctx"></div>
@@ -2319,7 +2324,7 @@ function feedText(f, roots = null) {
       if (f.status === "completed") return { k: "end", t: `${who} finished run ${f.n ?? ""}${f.dur ? " in " + dur(f.dur) : ""}` };
       return { k: "alert", t: `${who} run ${f.n ?? ""} ${esc(f.status)}${f.dur ? " after " + dur(f.dur) : ""}` };
     }
-    case "waiting": return { k: "alert", t: `${who} is waiting on you` };
+    case "waiting": return { k: "alert", t: `${who} is waiting for you` };
     case "approval": return { k: "alert", t: `${who} asks for ${esc(f.title || "approval")}` };
     case "sub_start": return { k: "start", t: `${who} started subagent <b>${esc(f.title || "")}</b>${m}` };
     case "sub_end": {
@@ -2810,7 +2815,7 @@ function monthHtml(D) {
   const avgInfo = paceAverageActive(M);
   const avg = avgInfo.avg;
   const avgLine = avg > 0 ? `<i class="avgline" style="bottom:calc(15px + ${((avg / maxW) * 40).toFixed(1)}px)"></i>` : "";
-  const avgTip = `The dashed line is your average <b>active</b> day over the last 30 days: <b>${compact(avg)}</b> weighted units across <b>${avgInfo.count}</b> days with usage.`;
+  const avgTip = `The dashed line is your average <b>active</b> day over the last 30 days: <b>${compact(avg)}</b> weighted units across <b>${avgInfo.count}</b> ${word(avgInfo.count, "day")} with usage.`;
   const legend = avg > 0 ? `<span class="avgkey" data-tip="${esc(avgTip)}"><i></i>${esc(compact(avg))} avg active day</span>` : "";
   const cols = M.map((m, i) => {
     const p = dayParts(m.day);
@@ -3120,7 +3125,7 @@ function renderLedger() {
       const open = sourceKey(s) + (s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "");
       return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
     }).join("") + `</tbody></table></div>` +
-    (d.sources_more ? `<p class="fine">${d.sources_more} smaller sources are not listed.</p>` : "") +
+    (d.sources_more ? `<p class="fine">${count(d.sources_more, "smaller source is", "smaller sources are")} not listed.</p>` : "") +
     (models.some(([m]) => family(m) === 4) ? `<p class="fine">Codex rows count tokens only: no GPT prices are assumed, so they get no share, and Codex does not count toward Claude's limit.</p>` : "") +
     (api ? `<p class="fine">API-equivalent, estimated: what these tokens would cost at API list prices. Your plan is not billed this way.</p>` : "") +
     '<p class="norefunds">no refunds.</p>';
@@ -3238,7 +3243,7 @@ function whenHtml(t) {
     .map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
   let h = `<div class="legend when-key"><span><i class="k-done"></i>run finished</span><span><i class="k-run"></i>running</span>` +
     `<span><i class="k-ask"></i>stopped to ask you</span><span><i class="k-fail"></i>failed or stopped</span>` +
-    `<span><i class="k-wait"></i>waiting on you</span><span><i class="k-cli"></i>active outside T3</span>` +
+    `<span><i class="k-wait"></i>waiting for you</span><span><i class="k-cli"></i>active outside T3</span>` +
     `<span><i class="k-stripe"></i>top stripe: model</span>${famKey}</div>`;
   h += `<div class="when-row when-peak"><div class="p-label" data-tip="The most lanes, T3 threads and sessions outside T3, active in one 10-minute slot">busiest<br><b class="big num">${esc(t.peak_max)}</b> at once</div><div class="p-bars">${peakBars}${nowLine}</div></div>`;
 
@@ -3271,7 +3276,7 @@ function whenHtml(t) {
       }
       for (const w of l.waits) {
         const p = pos(w.at, w.to);
-        const tip = `<b>${esc(l.title)}</b><br>waiting on you<br>${whhmm(w.at)} to ${whhmm(w.to)}<br>${dur(w.to - w.at)}<br>${esc(w.kind)} request`;
+        const tip = `<b>${esc(l.title)}</b><br>waiting for you<br>${whhmm(w.at)} to ${whhmm(w.to)}<br>${dur(w.to - w.at)}<br>${esc(w.kind)} request`;
         segs += `<i class="wait" style="left:${p.l.toFixed(3)}%;width:${p.w.toFixed(3)}%" data-tip="${esc(tip)}"></i>`;
       }
     } else if (t.is_today) {
@@ -3305,7 +3310,7 @@ function renderFoot() {
   const h = L.health;
   setRoomHtml($("foot"), `<span><b>Read-only.</b> Reads T3, Claude Code and Codex files and never writes them.</span>${folderFaults(h).map((f) =>
     `\n    <span class="foot-fault"><b>New ${f.app} usage is not counted:</b> ${f.why}.</span>`).join("")}
-    <span class="foot-t3">T3 event <span class="num">${full(h.seq)}</span>, ${full(h.files)} transcript files tracked, ${h.launch_links} launch links.</span>
+    <span class="foot-t3">T3 event <span class="num">${full(h.seq)}</span>, ${count(h.files, "transcript file")} tracked, ${count(h.launch_links, "launch link")}.</span>
     <span title="${h.cpu}% of one core in the last sample">WAMT itself: <b>${(h.mem / 1048576).toFixed(1)} MiB</b>, ${h.cpu_machine ?? 0}% of this PC<span class="foot-detail"> (1 min avg ${h.cpu_minute ?? 0}%, peak ${h.cpu_peak ?? 0}%), up ${dur(h.uptime * 1000)}</span>.</span>`);
 }
 
@@ -3338,7 +3343,7 @@ function standupText(i) {
   const t3 = d.t3;
   if (t3 && t3.threads && t3.threads.length) {
     const th = [...t3.threads].sort((a, b) => b.runs - a.runs || b.run_ms - a.run_ms);
-    L.push("", `Threads (${th.length}, ${t3.runs} runs):`);
+    L.push("", `Threads (${th.length}, ${count(t3.runs, "run")}):`);
     for (const t of th) L.push(`- ${t.title || "Untitled thread"}: ${t.runs} run${t.runs === 1 ? "" : "s"}${t.run_ms ? ", " + dur(t.run_ms) : ""}${t.failed ? `, ${t.failed} failed` : ""}`);
   }
   if (t3 && t3.prs && t3.prs.length) {
@@ -3350,7 +3355,7 @@ function standupText(i) {
   const hh = (h) => String(h % 24).padStart(2, "0") + ":00";
   if (busy.length) L.push("", `Busy: ${busy.map(([a, b]) => hh(a) + " to " + hh(b)).join(", ")} (${dur(d.active_min * 60000)} active)`);
   const t = d.total || { t: [0, 0], n: 0 };
-  L.push(`Output: ${compact(t.t[1] || 0)} tokens over ${full(t.n)} requests`);
+  L.push(`Output: ${compact(t.t[1] || 0)} tokens over ${count(t.n, "request")}`);
   return L.join("\n");
 }
 // Every day available as CSV: the month when present, otherwise the week.
@@ -3382,7 +3387,7 @@ function endOfDay() {
   try { localStorage.setItem("wamt-eod", d.day); } catch (_) {}
   const t3 = d.t3 || {};
   const prs = new Set((t3.prs || []).map((p) => p.repo + "#" + p.n)).size;
-  const body = `${compact(d.total.t[1])} output tokens over ${full(d.total.n)} requests` + (t3.runs ? `; ${t3.runs} runs in ${t3.threads_touched || 0} threads` : "") + (prs ? `, ${prs} PRs` : "") + `; about $${(d.total.w / 1e6).toFixed(0)} at API prices. Copy it for standup from Three days.`;
+  const body = `${compact(d.total.t[1])} output tokens over ${count(d.total.n, "request")}` + (t3.runs ? `; ${count(t3.runs, "run")} in ${count(t3.threads_touched, "thread")}` : "") + (prs ? `, ${count(prs, "PR")}` : "") + `; about $${(d.total.w / 1e6).toFixed(0)} at API prices. Copy it for standup from Three days.`;
   try { new Notification("Today, so far", { body, tag: "eod:" + d.day, icon: "/assets/favicon.png" }); } catch (_) {}
 }
 // When the browser refuses the clipboard, say why and show the text, selected,
@@ -3513,7 +3518,7 @@ function alerts(L) {
   }
   for (const t of waiting) {
     const exp = t.ctx && t.ctx.cache_exp;
-    if (exp && exp > now() && exp - now() <= 5 * 60e3) events.push([`cold:${t.id}:${exp}`, "Cache going cold", `${t.title || "A thread"} waits on you; its prompt cache expires at ${hhmm(exp)}. Answer before then to avoid paying to rebuild it.`]);
+    if (exp && exp > now() && exp - now() <= 5 * 60e3) events.push([`cold:${t.id}:${exp}`, "Cache going cold", `${t.title || "A thread"} is waiting for you; its prompt cache expires at ${hhmm(exp)}. Answer before then to avoid paying to rebuild it.`]);
   }
   if (pct != null && pct < 1 && w.eta_ms != null) events.push([`eta:${w.start_ms}`, `At this pace, empty by ${hhmm(w.eta_ms)}`, `That is before the reset at ${hhmm(w.end_ms)}. Estimate.`]);
   for (const [k, title, body] of events) {
@@ -3557,7 +3562,7 @@ function ruleText(match) {
   const name = match.title || "A thread";
   const pct = Math.round((match.value || 0) * 100);
   switch (match.rule) {
-    case "wait": return { head: "A thread needs you", body: match.limit ? `${name} has waited ${Math.floor((now() - match.since) / 60000)} min` : match.title || "A T3 thread is waiting on you",
+    case "wait": return { head: "An agent is waiting for you", body: match.limit ? `${name} has waited ${Math.floor((now() - match.since) / 60000)} min` : match.title || "A T3 thread",
       line: match.limit ? `Waiting over ${match.limit} min` : "" };
     case "fails": return { head: `${name} failed ${match.value} times in a row`, body: `The latest failure was at ${hhmm(match.since)}.`, line: `Failed ${match.value} times in a row` };
     case "context": return { head: `Context ${pct}% full`, body: `${name} is near its context limit; compaction or a fresh thread is close, and every request now resends a lot.`,
@@ -3842,7 +3847,7 @@ function drillHtml(d) {
     const shown = d.runs.slice(-30);
     h += `<div class="tablewrap"><table><thead><tr><th class="l">Run</th><th class="l">Started</th><th>Length</th><th class="l">Status</th><th class="l">Model</th></tr></thead><tbody>` +
       shown.map((r) => `<tr><td class="l num">${r.n}${r.delegated ? ' <span class="muted">delegated</span>' : ""}</td><td class="l num">${hhmm(r.at)}</td><td class="num">${r.ms != null ? dur(r.ms) : "-"}</td><td class="l"><span class="st ${esc(r.status)}">${esc(r.status)}</span></td><td class="l">${r.model ? chip(r.model) : ""}</td></tr>`).join("") +
-      "</tbody></table></div>" + (d.runs.length > shown.length ? `<p class="fine">and ${d.runs.length - shown.length} earlier runs</p>` : "");
+      "</tbody></table></div>" + (d.runs.length > shown.length ? `<p class="fine">and ${count(d.runs.length - shown.length, "earlier run")}</p>` : "");
   }
 
   h += `<h3>Tool calls ${when} <span class="sub2">${full(d.tools.reduce((a, t) => a + t.n, 0))}</span></h3>`;
@@ -3850,7 +3855,7 @@ function drillHtml(d) {
   else {
     const mx = d.tools[0].n || 1;
     h += '<ul class="bars">' + d.tools.slice(0, 12).map((t) => `<li><div><div class="nm" title="${esc(t.name)}">${esc(t.name)}</div><div class="bar"><i style="width:${((t.n / mx) * 100).toFixed(1)}%"></i></div></div><div class="v num">${full(t.n)}</div></li>`).join("") + "</ul>" +
-      (d.tools.length > 12 ? `<p class="fine">and ${d.tools.length - 12} more tools</p>` : "");
+      (d.tools.length > 12 ? `<p class="fine">and ${count(d.tools.length - 12, "more tool")}</p>` : "");
   }
 
   h += `<h3>Turn items ${when}</h3>`;
@@ -4137,11 +4142,23 @@ try {
 } catch (_) { dismissedAttention.clear(); }
 
 const attentionState = (node) => JSON.stringify([node.status, node.since, node.waiting_kind, node.failure]);
+const needsYou = (node) => node.status === "waiting" || node.status === "failed" && node.since > 0 && now() - node.since <= ERROR_AGE;
 function visibleAttention(summary) {
-  const at = now();
-  return summary.attention.filter((node) =>
-    (node.status === "waiting" || node.status === "failed" && node.since > 0 && at - node.since <= ERROR_AGE)
-    && dismissedAttention.get(node.id) !== attentionState(node));
+  return summary.attention.filter((node) => needsYou(node) && dismissedAttention.get(node.id) !== attentionState(node));
+}
+// How many agents work and wait right now. The header, the Spend sentence and
+// the Board all count them from T3's lineage, so they cannot disagree. Until it
+// has loaded, the live runs stand in, plus the subagents that have no T3 run.
+function agentsNow() {
+  const live = S.live;
+  if (ROOM.summary) {
+    const of = (status) => ROOM.summary.attention.filter((node) => node.status === status).length;
+    return { working: of("live"), waiting: of("waiting") };
+  }
+  if (!live) return null;
+  const waits = (t) => t.waiting || t.run?.status === "waiting";
+  return { working: live.threads.filter((t) => t.run && !waits(t)).length + live.subs.filter((s) => s.status === "running" && !s.child).length,
+    waiting: live.today.waiting };
 }
 const SHEET = matchMedia("(max-width: 690px)");
 const ROW_HEIGHT = 43;
@@ -4390,7 +4407,7 @@ function populateSummary(data) {
     setRoomText($("attentionNotice"), names + (added.length === 1 ? " is waiting for you." : " are waiting for you."));
   }
   ROOM.summary = { attention, projects: data.projects ?? fallbackProjects,
-    today: data.today_by_provider ?? {}, openPrs: data.open_prs ?? {} };
+    today: data.today_by_provider ?? {}, openPrs: data.open_prs ?? {}, openPrsOwn: data.open_prs_own };
   if (!document.hidden) drawShell();
   if (!document.hidden && ROOM.route?.name === "spend") drawSpend();
 }
@@ -4418,10 +4435,10 @@ function drawShell() {
   const summary = ROOM.summary;
   const attention = summary && visibleAttention(summary);
   const rows = ruleRows(attention);
-  const requests = t3Fault() ? null : attention?.length ?? S.live?.today.waiting;
+  const down = Boolean(t3Fault());
+  const requests = down ? null : attention?.length ?? S.live?.today.waiting;
   const urgent = requests == null ? requests : requests + rows.length;
-  const working = summary?.attention.filter((node) => node.status === "live").length ??
-    (S.live && !t3Fault() ? S.live.today.runs_live + S.live.today.subagents_live : null);
+  const working = down ? null : agentsNow()?.working;
   const providers = providerToday();
   const tokens = (summary && Object.keys(summary.projects).length) || providers.length
     ? providers.reduce((total, provider) => total + provider.tokens, 0) : S.live?.today.tokens;
@@ -4429,6 +4446,19 @@ function drawShell() {
     setRoomText($(id).firstElementChild, value ?? "-");
   }
   $("topAttention").toggleAttribute("data-urgent", Boolean(urgent));
+  setRoomText($("topAttentionWord"), urgent === 1 ? "needs you" : "need you");
+  // What the number adds up from, for a pointer, a tap, the keyboard and a screen reader.
+  const errors = attention?.filter((node) => node.status === "failed").length || 0;
+  const parts = urgent == null ? [] : [[requests - errors, "waiting", "waiting"], [errors, "error"], [rows.length, "alert"]]
+    .filter(([n]) => n).map(([n, one, more]) => count(n, one, more));
+  const hidden = attention ? summary.attention.filter(needsYou).length - attention.length : 0;
+  const unknown = "<b>Not known.</b> This comes from T3 Code's database, which WAMT cannot read right now.";
+  $("topAttention").dataset.tip = down ? unknown : urgent == null ? "" : `<b>${parts.join(", ") || "Nothing needs you"}</b><br>` +
+    "Agents waiting for you, errors from the last six hours and alerts from your rules, across all projects." +
+    (hidden ? `<br>${count(hidden, "dismissed card is", "dismissed cards are")} not counted.` : "");
+  setRoomText($("topAttentionParts"), down ? ": not known while T3 cannot be read" : parts.length ? ": " + parts.join(", ") : "");
+  if (down) $("topWorking").dataset.tip = unknown; else delete $("topWorking").dataset.tip;
+  setRoomText($("topWorkingWhy"), down ? ": not known while T3 cannot be read" : "");
   if (S.loaded || summary) $("roomTop").removeAttribute("data-loading");
   const t3Scope = Boolean(summary && Object.keys(summary.projects).length);
   setRoomText($("topTokenScope"), t3Scope ? " T3 tokens today" : " transcript tokens today");
@@ -4453,7 +4483,7 @@ function drawShell() {
     const rail = $("roomProjectList");
     const open = rail.querySelector("#quietRail")?.open || quiet.some(([name]) => ROOM.route?.project === name);
     setRoomHtml(rail, currentProjects.map(projectLink).join("") + (quiet.length
-      ? `<details id="quietRail"><summary>${quiet.length} quiet projects</summary>${quiet.map(projectLink).join("")}</details>` : ""));
+      ? `<details id="quietRail"><summary>${count(quiet.length, "quiet project")}</summary>${quiet.map(projectLink).join("")}</details>` : ""));
     if ($("quietRail")) $("quietRail").open = Boolean(open);
     for (const [, value] of currentProjects) if (rank(value) === 1) expiring.push(value.last_activity + PROJECT_AGE);
     ROOM.nextExpiry = expiring.reduce((soon, expiry) => expiry > at ? Math.min(expiry, soon) : soon, Infinity);
@@ -4649,7 +4679,7 @@ function workingLead(node) {
   if (node.edge === "launched") return node;
   return node.path.findLast((entry) => entry.edge === "launched") || node.path[0] || node;
 }
-function workRow(node, root, helper = false, open = 0) {
+function workRow(node, root, helper = false, open = 0, own = open) {
   const live = node.status === "live";
   const state = live || node.status === "waiting" ? statusText[node.status] : "Idle";
   const step = live && stepText(node);
@@ -4661,7 +4691,7 @@ function workRow(node, root, helper = false, open = 0) {
     <a class="${live ? "current-work" : "work-idle"}" href="${esc(agentHref(root, node.id))}" title="${esc(title)}">
       ${live ? '<span class="work-cookie" aria-hidden="true">🍪</span>' : roomLamp(node.status === "waiting" ? "need" : "")}
       <span class="room-truncate work-title">${esc(node.title)}</span><span class="work-meta"><span class="work-state">${state}</span>
-      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}</span>${prBadge(open)}
+      ${step ? `<span class="room-truncate work-step">${esc(step)}</span>` : ""}</span>${prBadge(open, own)}
     </a></div>`;
 }
 function drawRunning(summary, scope) {
@@ -4679,12 +4709,12 @@ function drawRunning(summary, scope) {
   }
   const lanes = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([project, groups]) =>
     `<section class="project-lane"><h3>${esc(projectName(project))}</h3>${[...groups.values()].map(({ lead, root, helpers }) =>
-      workRow(lead, root, false, summary.openPrs[lead.id]) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
+      workRow(lead, root, false, summary.openPrs[lead.id], summary.openPrsOwn ? summary.openPrsOwn[lead.id] || 0 : undefined) + helpers.map((node) => workRow(node, root, true)).join("")).join("")}</section>`).join("");
   const quiet = Object.entries(summary.projects).filter(([name, state]) => !state.working && (!scope || name === scope))
     .sort(([a], [b]) => a.localeCompare(b));
   const quietText = ([name, state]) => `${esc(projectName(name))}: ${state.waiting ? "waiting for you" : state.last_activity ? "quiet since " + timeLabel(state.last_activity) : "quiet"}`;
   const quietHtml = scope && quiet.length ? `<p class="room-empty">${quietText(quiet[0])}</p>` : quiet.length ?
-    `<details class="quiet-projects"><summary>${quiet.length} quiet or waiting projects</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
+    `<details class="quiet-projects"><summary>${count(quiet.length, "quiet or waiting project")}</summary><ul>${quiet.map((row) => `<li>${quietText(row)}</li>`).join("")}</ul></details>` : "";
   const box = $("runningProjects");
   const expanded = box.querySelector("details")?.open;
   // With no projects at all T3 may simply be unreadable, so do not call it unknown.
@@ -4922,8 +4952,25 @@ function prStateLabel(pr) {
   const state = prState(pr);
   return state ? state[0].toUpperCase() + state.slice(1) : pr.draft ? "Draft, state unavailable" : "State unavailable";
 }
-function prBadge(count) {
-  return count ? `<span class="room-pr-badge">${count} ${count === 1 ? "PR" : "PRs"} open</span>` : "";
+// `own` of them were linked by the agent itself, the others by its helpers.
+function prBadge(open, own = open) {
+  if (!open) return "";
+  const helpers = open - own;
+  return `<span class="room-pr-badge">${count(open, "PR")} open${helpers ? own ? `, ${helpers} by helpers` : " by helpers" : ""}</span>`;
+}
+// The pull requests of an agent and, after them, of its helpers, each once. A
+// lead launched from here keeps its own, as in the counts on Now.
+function familyPrs(node) {
+  const all = new Map(), stack = [[node, null]];
+  while (stack.length) {
+    const [at, by] = stack.pop();
+    for (const pr of at.prs || []) {
+      const key = pr.repo + "#" + pr.n;
+      if (!all.has(key) || !by) all.set(key, { ...pr, by });
+    }
+    for (const kid of [...(at.kids || [])].reverse()) if (kid.edge !== "launched") stack.push([kid, kid]);
+  }
+  return [...all.values()].sort((a, b) => Number(Boolean(a.by)) - Number(Boolean(b.by)));
 }
 function prUrl(pr) {
   try {
@@ -5078,7 +5125,7 @@ function drawAgentDetail(node, ready) {
       <p class="split-scale"><span><i class="split-key" style="background:${hatch}"></i>Itself ${pct(ownPct)}</span>
       <span><i class="split-key" style="background:${tint}"></i>Helpers ${pct(100 - ownPct)}</span>
       <span class="split-total">of <b class="num">${compact(node.subtree)}</b> tokens</span></p>` : "";
-  const prs = node.prs || [];
+  const prs = familyPrs(node), openPrs = prs.filter(isOpenPr);
   const milestones = agentMilestones(node.thread);
   const missing = [!kids.length && "helpers", !prs.length && "pull requests", !milestones && "recent milestones"].filter(Boolean);
   const openInT3 = t3Href(node.thread);
@@ -5099,9 +5146,9 @@ function drawAgentDetail(node, ready) {
     ${kids.length ? `<section class="agent-detail-section"><h3>Helpers (${kids.length})</h3>
       <table class="agent-helpers"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Tokens</th><th scope="col">Last seen</th></tr></thead><tbody>${helpers}</tbody></table>
       ${kids.length > ROOM.displayCount ? '<button class="iconbtn agent-helper-more" id="agentHelperMore" type="button">Show more helpers</button>' : ""}</section>` : ""}
-    ${prs.length ? `<section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge(prs.filter(isOpenPr).length)}</h3>
+    ${prs.length ? `<section class="agent-detail-section" data-agent-pr-list><h3>Pull requests ${prBadge(openPrs.length, openPrs.filter((pr) => !pr.by).length)}</h3>
       <ul class="agent-prs">${prs.map((pr) => `<li>
-        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small><span class="pr-marks">${prMarks(pr)}</span></span>
+        <span><strong>#${esc(pr.n)} ${esc(pr.title || pr.repo)}</strong> <small>${esc(prStateLabel(pr))}</small>${pr.by ? ` <small class="agent-pr-by">by helper <a href="${esc(agentHref(data.root_id, pr.by.id))}">${esc(pr.by.title)}</a></small>` : ""}<span class="pr-marks">${prMarks(pr)}</span></span>
         ${prExternalLink(pr)}</li>`).join("")}</ul></section>` : ""}
     ${milestones ? `<section class="agent-detail-section"><h3>Recent milestones</h3><div id="agentMilestones">${milestones}</div></section>` : ""}
     ${missing.length ? `<p class="room-empty agent-detail-section agent-none">No ${missing.length > 1
@@ -5468,6 +5515,14 @@ $("boardLanes").addEventListener("click", (event) => {
 });
 
 window.addEventListener("hashchange", changeRoute);
+// The number in the header leads to what it counts.
+$("topAttention").addEventListener("click", (event) => {
+  if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  if (ROOM.route.name !== "now" || ROOM.route.project) { location.hash = "#/now"; changeRoute(); }
+  $("attentionBar").scrollIntoView({ block: "nearest" });
+  $("attentionTitle").focus({ preventScroll: true });
+});
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const link = event.target.closest('a[href^="#/agents?"]');

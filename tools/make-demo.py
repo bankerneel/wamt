@@ -1027,7 +1027,7 @@ def make_lineage_fixture():
     families, roots, attention, prs, cards = [], [], [], [], []
     projects = {name: {"last_activity": 0, "working": 0, "waiting": 0}
                 for name in ("Archived lab", "No project")}
-    today, open_prs = {}, {}
+    today, open_prs, open_prs_own = {}, {}, {}
     for family in (root, infra):
         total = rollup(family)
         indexed = list(collect(family))
@@ -1050,6 +1050,8 @@ def make_lineage_fixture():
             opens = sum(p["state"] == "open" for p in node["prs"])
             if opens:
                 open_prs[lead["id"]] = open_prs.get(lead["id"], 0) + opens
+                if lead["id"] == node["id"]:
+                    open_prs_own[node["id"]] = opens
             phase = {"waiting": "waiting", "failed": "error"}.get(node["status"])
             if not phase:
                 phase = ("review" if opens and node["status"] != "live" else
@@ -1083,7 +1085,7 @@ def make_lineage_fixture():
     return {"now": NOW, "day_start": TODAY_START, "day_end": TODAY_START + DAY,
             "roots": roots, "attention": attention, "projects": projects,
             "today_by_provider": dict(sorted(today.items())), "families": families[1:], "prs": prs,
-            "open_prs": open_prs, "cards": cards} | families[0]
+            "open_prs": open_prs, "open_prs_own": open_prs_own, "cards": cards} | families[0]
 
 
 def main():
