@@ -68,6 +68,9 @@ jobs:
           node tools/check-control-room.mjs --demo
           --viewport 1440x900 --viewport 390x844
           --out "$WAMT_CHECK_ROOT/report"
+      - name: Walk every view for a UX review
+        timeout-minutes: 5
+        run: node tools/check-control-room.mjs --walk --out "$WAMT_CHECK_ROOT/report/walk"
       - name: Pictures for the README, guide and site
         timeout-minutes: 2
         run: node tools/check-control-room.mjs --docs --out "$WAMT_CHECK_ROOT/report/pictures"
