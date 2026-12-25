@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3 (24 Dec 2026)
+## 0.1.3 (25 Dec 2026)
 
 - Summaries stay small for very deep families. Each waiting, working or failed agent used to carry its whole chain of parents, so 100 waiting agents near the bottom of a 10,000-deep family made a 187 MB response; it is now about 0.25 MB. A chain of up to 12 parents is sent exactly as before. A longer one keeps the main thread, the lead and the nearest parents, and the tooltip on Now counts the levels left out.
 - Diet turns each tip into advice with a projected saving, such as "Cap concurrent sessions at 4, saves up to $X a week". The saving's tooltip shows how it was worked out, on hover, keyboard focus or a tap. A week is the same share of your last seven days, and never more than seven days like the one shown. Tips are ordered by saving, and every T3 thread behind a tip links to its day, even when two share a title. Opus subagents now count only what subagents themselves used on Opus, so the up to three days read before the update show no Opus subagent tip.
