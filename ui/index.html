@@ -572,6 +572,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-page h1 { width: fit-content; font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
 .now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
 .now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+#nowTitle { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-head #status { margin-left: auto; }
+.now-head #clearProject { align-self: center; box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
 .now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
 #status { color: var(--ink-soft); font-size: 11px; }
 .now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
@@ -582,6 +585,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-heading h2, .agent-detail h3 { margin: 0; font-family: "Archivo", sans-serif; color: var(--ink); font-size: 14px; font-weight: 850; line-height: 1.2; transform: none; }
 .room-heading .ticket { margin: 0; padding: 5px 7px 4px; font-size: 11px; border-width: 1px; box-shadow: 2px 2px 0 var(--shadow); }
 .room-heading .iconbtn { box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
+/* With one project chosen, what the panel leaves out and the way back to it. */
+.room-elsewhere { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+.room-elsewhere a { display: inline-block; padding-block: 4px; color: var(--accent-ink); }
 .room-empty { margin: 6px 0 1px; color: var(--ink-soft); font-size: 13px; }
 /* Needs you: one card per request. The body opens the agent, the labelled
    button opens the thread in T3 and the more button holds the secondary actions.
@@ -705,6 +711,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-recent li .what .muted { font-size: 11px; color: var(--ink-soft); }
 .room-recent .seg button { padding: 3px 6px; font-size: 10px; }
 .room-today { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 44px; margin-top: auto; padding: 9px 14px; }
+.room-today-scope { color: var(--ink-soft); font-size: 12px; }
 .room-today h2 { font-family: "Caveat", cursive; color: var(--accent-ink); line-height: 1; font-size: 23px; margin: 0; }
 .today-providers { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 .today-provider { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); }
@@ -934,6 +941,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .room-projects { display: none; }
   .now-project-picker { display: block; margin-left: auto; }
+  #nowTitle { max-width: 46%; }
+  .now-head #status { margin-left: 0; }
   #clearProject { display: none; }
 }
 @media (max-width: 850px) {
@@ -1171,10 +1180,10 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
     <section class="room-page now-page" id="nowPage" aria-labelledby="nowTitle" data-loading>
       <div class="now-head">
         <h1 id="nowTitle" tabindex="-1">Now</h1>
+        <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
       </div>
-      <p class="room-empty" id="nowScope" hidden>Project filter applies to Running now. Totals, Needs you and Recent cover all projects.</p>
       <div class="banner" id="banner" hidden></div>
       <div class="t3-notice" data-t3-notice hidden></div>
       <div class="now-grid">
@@ -1212,11 +1221,11 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
             <p class="room-empty" id="attentionEmpty" tabindex="-1">Checking for requests</p>
             <div class="attention-list" id="attentionTickets"><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:62%"></i><i class="skel" style="width:38%"></i></span><i class="skel skel-button"></i></div><div class="attention-skel" aria-hidden="true"><i class="skel skel-tile"></i><span class="skel-lines"><i class="skel" style="width:54%"></i><i class="skel" style="width:44%"></i></span><i class="skel skel-button"></i></div></div>
             <ul class="rule-list" id="ruleAlerts" aria-label="Alerts from your rules"></ul>
+            <p class="room-elsewhere" id="attentionElsewhere" hidden></p>
           </section>
           <section class="room-panel now-panel" aria-labelledby="runningTitle">
             <div class="room-heading">
               <h2 id="runningTitle">Running now</h2>
-              <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
             </div>
             <div id="runningProjects"><p class="room-sr">Reading T3 projects</p><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:34%"></i><i class="skel" style="width:18%"></i></div><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:46%"></i><i class="skel" style="width:14%"></i></div><div class="work-skel" aria-hidden="true"><i class="skel skel-tile"></i><i class="skel" style="width:28%"></i><i class="skel" style="width:20%"></i></div></div>
           </section>
@@ -1231,10 +1240,12 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
           </div>
           <ol id="feed" aria-live="off" tabindex="-1" aria-labelledby="h-feed" data-phone-limit="12"><li class="feed-skel" data-key="skel-64" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:64%"></i></li><li class="feed-skel" data-key="skel-48" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:48%"></i></li><li class="feed-skel" data-key="skel-70" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:70%"></i></li><li class="feed-skel" data-key="skel-56" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:56%"></i></li><li class="feed-skel" data-key="skel-42" aria-hidden="true"><i class="skel" style="width:30px"></i><i class="skel" style="width:42%"></i></li></ol>
           <button type="button" class="iconbtn feed-more" id="feedMore" aria-expanded="false" aria-controls="feed" hidden></button>
+          <p class="room-elsewhere" id="feedElsewhere" hidden></p>
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
         <h2 id="todayTitle" data-tip="<b>Tokens today by provider</b>, the same scope as the header total: input and output from T3's own turn records, or Claude Code and Codex transcripts while T3 cannot be read. Spend always counts transcripts.">Today</h2>
+        <span class="room-today-scope" id="todayScope" hidden>All projects</span>
         <div class="today-providers" id="todayProviders"><i class="skel today-skel" aria-hidden="true"></i><i class="skel today-skel" aria-hidden="true"></i></div>
       </section>
     </section>
@@ -2372,6 +2383,10 @@ function renderFeed() {
   const roots = agentRoots();
   let items = [...S.feed.values()];
   if (S.feedFilter === "key") items = items.filter((f) => KEY_KINDS.has(f.k));
+  const scope = ROOM.route?.name === "now" ? ROOM.route.project : null;
+  const every = items.length;
+  items = items.filter((f) => inScope(f.project, scope) || f.k === "limit");
+  drawElsewhere($("feedElsewhere"), scope, every - items.length);
   items.sort((a, b) => b.ts - a.ts);
   items = items.slice(0, 50);
   const existing = new Map();
@@ -2392,7 +2407,7 @@ function renderFeed() {
     prev = el;
   }
   for (const [k, el] of existing) if (!seen.has(k)) el.remove();
-  if (!items.length) list.innerHTML = '<li class="muted" data-key="none"><span></span><span></span><span>No crumbs yet. Events show up here as your agents work.</span></li>';
+  if (!items.length) list.innerHTML = '<li class="muted" data-key="none"><span></span><span></span><span>' + (scope && every ? `Nothing recent in ${esc(projectName(scope))}.` : "No crumbs yet. Events show up here as your agents work.") + '</span></li>';
   syncFeedMore();
 }
 // On a phone Recent shows twelve rows in the page and the rest on request,
@@ -4254,7 +4269,12 @@ function changeRoute() {
     if (route.name === "spend") { syncSpendTabs(); drawSpend(); }
     else if (route.name === "prs") drawPullRequests();
     else if (route.name === "board") drawControlBoard(ROOM.board);
-    else { drawNow(); renderFeed(); }
+    else {
+      // The way back to all projects goes away once used, so its focus moves on.
+      const used = document.activeElement?.closest?.("#clearProject, .room-elsewhere");
+      drawNow(); renderFeed();
+      if (used && !route.project) $("nowTitle").focus({ preventScroll: true });
+    }
   }
   drawShell();
   queueScrollStops();
@@ -4489,20 +4509,35 @@ function drawShell() {
   }
   if (ROOM.route?.name === "now") drawNow(attention, providers);
 }
+// One chosen project narrows all of Now but the header and the Today strip.
+// What belongs to no single project, such as the 5-hour plate, always shows.
+function inScope(project, scope) { return !scope || (project || UNFILED) === scope; }
+function drawElsewhere(el, scope, hidden) {
+  el.hidden = !scope || !hidden;
+  setRoomHtml(el, el.hidden ? "" : `<a href="#/now">${hidden > 99 ? "99+" : hidden} more in other projects</a>`);
+}
 function drawNow(attention = null, providers = providerToday()) {
   const summary = ROOM.summary;
   const scope = ROOM.route.project;
   $("clearProject").hidden = !scope;
-  $("nowScope").hidden = !scope;
+  $("todayScope").hidden = !scope;
+  const title = $("nowTitle");
+  setRoomText(title, scope ? `Now: ${projectName(scope)}` : "Now");
+  if (scope) title.title = projectName(scope); else title.removeAttribute("title");
+  const ofScope = (match) => match.rule === "plate" || inScope(match.project, scope);
   if (summary) {
     attention ||= visibleAttention(summary);
     attention.sort((a, b) => Number(b.status === "waiting") - Number(a.status === "waiting") || a.since - b.since);
+    const everyRow = ruleRows(attention);
+    const rows = everyRow.filter(ofScope);
+    const every = attention.length + everyRow.length;
+    attention = attention.filter((node) => inScope(node.project, scope));
+    drawElsewhere($("attentionElsewhere"), scope, every - attention.length - rows.length);
     const list = $("attentionTickets");
     const activeId = document.activeElement?.closest(".attention-card")?.dataset.attentionId;
     if (activeId && attention.findIndex((node) => node.id === activeId) >= 4) ROOM.queueOpen = true;
-    const rows = ruleRows(attention);
     $("attentionEmpty").hidden = attention.length + rows.length > 0;
-    setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : "Nothing needs you");
+    setRoomText($("attentionEmpty"), ROOM.lineageError ? "Could not read agent requests" : scope ? `Nothing in ${projectName(scope)} needs you` : "Nothing needs you");
     const more = $("attentionMore");
     const folded = Math.max(0, attention.length - 4) + Math.max(0, rows.length - RULES_SHOWN);
     more.hidden = !folded;
@@ -4519,7 +4554,9 @@ function drawNow(attention = null, providers = providerToday()) {
     setRoomText($("attentionEmpty"), "Could not read agent requests");
     syncAttentionCards($("attentionTickets"), []);
     // The plate and the budgets come from transcripts, so they work without T3.
-    drawRuleRows(ruleRows([]));
+    const everyRow = ruleRows([]), rows = everyRow.filter(ofScope);
+    drawRuleRows(rows);
+    drawElsewhere($("attentionElsewhere"), scope, everyRow.length - rows.length);
     setRoomHtml($("runningProjects"), '<p class="room-empty">T3 project activity is unavailable.</p>');
     $("nowPage").removeAttribute("data-loading");
   }

@@ -1364,7 +1364,7 @@ async function run(cdp, outputDir) {
     await click(quiet, async () => !(await visible('.quiet-projects[open] li')), 'quiet project disclosure closes');
     await click('.room-project', () => visible('#clearProject'), 'project filter opens');
     assert.equal(await text('#topAttention b'), countBeforeFilter, 'Attention stays global with a project filter');
-    assert.ok(await visible('#nowScope'), 'The scoped page explains which panels use the filter');
+    assert.match(await text('#nowTitle'), /^Now: ./, 'The heading names the project');
     await click('#clearProject', async () => !(await visible('#clearProject')), 'returns to all projects');
     await click('.current-work', () => visible('#agentSelectedTitle'), 'running thread opens agent details');
     await click('.room-brand', () => visible('#nowPage'), 'WAMT mark opens Now');
@@ -1373,6 +1373,76 @@ async function run(cdp, outputDir) {
       /^#\/now\?project=/.test(await evaluate('location.hash')), 'phone project filter selects a named project', {
         afterInput: async () => { await key('Escape', 27); await key('End', 35); },
       });
+  });
+
+  await check('Choosing a project filters Needs you and Recent too, and says what it hides', async () => {
+    const seen = () => dom(() => {
+      const shown = (selector) => all(selector).filter((el) => el.getClientRects().length);
+      const more = (selector) => Number(shown(selector + ' a')[0]?.textContent.match(/^(\d+) more in other projects$/)?.[1] || 0);
+      return { title: q('#nowTitle').textContent, head: q('#topAttention b').textContent, picked: q('#nowProject').value,
+        cards: all('#attentionTickets .attention-card').map((card) => card.dataset.attentionId), rules: all('#ruleAlerts > li').map((row) => row.dataset.ruleAlert),
+        events: all('#feed > li').map((row) => row.dataset.key).filter((id) => id !== 'none'), hiddenNeeds: more('#attentionElsewhere'), hiddenEvents: more('#feedElsewhere'),
+        empty: shown('#attentionEmpty')[0]?.textContent || '', wide: q('#nowPage').scrollWidth - q('#nowPage').clientWidth };
+    });
+    const expected = (project) => evaluate(`({ cards: visibleAttention(ROOM.summary).filter((node) => node.project === ${JSON.stringify(project)}).map((node) => node.id).sort(),
+      events: [...S.feed.values()].filter((item) => KEY_KINDS.has(item.k) && item.project === ${JSON.stringify(project)}).map((item) => item.id).sort() })`);
+    for (const viewport of [sizes[0], sizes[1], sizes[2]]) {
+      await size(...viewport);
+      await load('demo');
+      await click('#attentionMore', async () => (await count('#attentionTickets .attention-card')) === 5, 'every card shows');
+      const before = await seen();
+      assert.equal(before.title, 'Now');
+      assert.equal(before.cards.length + before.rules.length, Number(before.head));
+      assert.equal(before.hiddenNeeds + before.hiddenEvents, 0, 'Nothing is hidden without a project');
+      await evaluate(`location.hash = '#/now?project=acme-web'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web', 'the heading names the project');
+      const web = await seen(), want = await expected('acme-web');
+      assert.equal(want.cards.length, 2);
+      assert.ok(want.events.length > 3);
+      assert.deepEqual([[...web.cards].sort(), [...web.events].sort()], [want.cards, want.events], 'Only its own cards and events stay');
+      assert.deepEqual(web.rules, [], 'Alerts about other projects are left out');
+      assert.equal(web.hiddenNeeds, Number(before.head) - web.cards.length, 'The hidden requests and alerts are counted');
+      assert.equal(web.hiddenEvents, before.events.length - web.events.length, 'The hidden events are counted');
+      assert.equal(web.head, before.head, 'The header still counts every project');
+      assert.ok(web.wide <= 0, `Now is ${web.wide} px too wide`);
+      // The address keeps the choice.
+      await load('demo', 'now?project=acme-web');
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web' && (await count('#feed > li')) === web.events.length, 'the address alone brings the project back');
+      assert.deepEqual((await seen()).cards, web.cards);
+      assert.equal((await seen()).picked, 'acme-web');
+      // One press shows all, and its focus has somewhere to go.
+      await click('#attentionElsewhere a', async () => (await text('#nowTitle')) === 'Now', 'one press shows every project');
+      assert.equal(await evaluate('document.activeElement?.id'), 'nowTitle');
+      const after = await seen();
+      assert.deepEqual([after.events, after.rules, after.hiddenNeeds, after.hiddenEvents], [before.events, before.rules, 0, 0], 'All projects brings back the rest');
+      // Back undoes a choice, whichever way it went.
+      await evaluate('history.back()');
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-web', 'Back returns to the project');
+      await evaluate(`location.hash = '#/now'`);
+      await until(async () => (await text('#nowTitle')) === 'Now', 'every project');
+      await evaluate(`location.hash = '#/now?project=acme-api'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-api', 'a project chosen from every project');
+      await evaluate('history.back()');
+      await until(async () => (await text('#nowTitle')) === 'Now', 'Back undoes the choice');
+      // An alert goes with its project; the 5-hour plate belongs to all of them.
+      await evaluate(`location.hash = '#/now?project=acme-api'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: acme-api', 'another project');
+      const api = await seen();
+      assert.deepEqual(api.rules, before.rules, 'Its context and budget alerts show');
+      assert.equal(api.hiddenNeeds, Number(before.head) - api.cards.length - api.rules.length);
+      await evaluate(`location.hash = '#/now?project=data-pipeline'`);
+      await until(async () => (await text('#nowTitle')) === 'Now: data-pipeline', 'a quiet project');
+      const quiet = await seen();
+      assert.equal(quiet.empty, 'Nothing in data-pipeline needs you');
+      assert.equal(quiet.hiddenNeeds, Number(before.head), 'A quiet project still says others need you');
+      const plate = await evaluate(`(() => {
+        const matches = RULES.matches;
+        RULES.matches = [...matches, { rule: 'plate', key: 'plate:check', value: .9, end: now() + 3600000 }];
+        try { drawNow(); return [...document.querySelectorAll('#ruleAlerts > li')].map((row) => row.dataset.ruleAlert); }
+        finally { RULES.matches = matches; drawNow(); }
+      })()`);
+      assert.deepEqual(plate, ['plate'], 'The 5-hour plate shows with any project');
+    }
   });
 
   await check('A delayed Now update leaves the current Board populated', async () => {

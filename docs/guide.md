@@ -151,7 +151,7 @@ Running now groups live work by project and by lead. A lead is the thread that l
 
 Each row shows the title, a state such as Working, Waiting for you or Idle, and a short step such as running a command or editing files. A cookie means working now. A badge such as 2 PRs open counts the open pull requests of that lead and its helpers, and says when helpers opened them. Click a row to open the agent. Projects with nothing running sit in a folded list below.
 
-To see one project, click it on the left. On a narrow screen, use the project picker at the top of Now. This filters Running now only. Needs you, Recent and the totals still cover all projects.
+To see one project, click it on the left. On a narrow screen, use the project picker at the top of Now. Needs you, Running now and Recent then show that project only, and the heading names it. A line such as 5 more in other projects says what is left out, and one press on it shows everything again. An alert about a project goes with its project, and the 5-hour plate always shows. The header totals and the Today strip still cover all projects. The address keeps your choice, so you can bookmark it, and Back undoes it.
 
 Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser. Click an agent name in Recent to open that agent in Agents. On a phone width screen Recent shows twelve rows, and a button shows the rest.
 

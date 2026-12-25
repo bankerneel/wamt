@@ -858,7 +858,7 @@ def make_feed():
             return
         item = {"ts": ts, "k": k}
         if node:
-            item.update({"th": node["thread"], "tt": node["title"],
+            item.update({"th": node["thread"], "tt": node["title"], "project": node["project"],
                          "up": NODE[node["parent"]]["title"] if node["parent"] else None})
         item.update(fields)
         events.append(item)
