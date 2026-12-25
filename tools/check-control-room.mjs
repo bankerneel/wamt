@@ -1833,7 +1833,7 @@ async function run(cdp, outputDir) {
       threads: S.live.threads.map((t, i) => (i ? t : { ...t, updated: t.updated + ${ms} })) })`);
     const lane = '#when .when-lane[data-thread]:nth-of-type(6)';
     await waitVisible(lane);
-    await dom((selector) => { const el = q(selector); el.dataset.checkSame = ''; el.focus(); }, lane);
+    await dom((selector) => { window.checkLane = q(selector); checkLane.focus(); }, lane);
     assert.equal(await asked(), 1);
     const start = await line();
     await later(5000);
@@ -1844,7 +1844,7 @@ async function run(cdp, outputDir) {
     assert.ok(Math.abs(await line() - start - 100 / 12) < 0.1, `Two hours move the line from ${start}% to ${await line()}%`);
     assert.ok(!/Reading that day/.test(await text('#when')), 'The drawing stays while the next one is read');
     await frames();
-    assert.ok(await dom(() => document.activeElement?.matches('#when .when-lane[data-check-same]')), 'The same lane keeps the focus');
+    assert.ok(await dom(() => document.activeElement === checkLane), 'The same lane keeps the focus');
     // The answer can differ. Only what differs is replaced, wherever the lane lands.
     const kept = await evaluate(`(() => {
       const lane = document.activeElement, scroller = document.querySelector('.when-scroll');
