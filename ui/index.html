@@ -1046,7 +1046,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .board-window-wrap { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .board-window-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
-.board-stages { display: none; }
+.board-stages, .board-lane-here, .board-leftout { display: none; }
 .board-colheads, .board-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .board-colheads { position: sticky; top: 0; z-index: 2; border: 1px solid transparent; border-bottom-color: var(--rule); background: var(--ground); }
 .board-colheads span { min-width: 0; padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 850; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); }
@@ -1098,10 +1098,18 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-loading { padding: 16px 4px; }
 @media (max-width: 690px) {
   .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
-  .board-stages { display: inline-flex; }
+  .board-stages { display: flex; flex: 1 1 100%; }
   .board-search { flex: 1 1 100%; margin-left: 0; }
-  .board-cell[data-empty]::before { content: "Nothing here"; font-size: 11px; color: var(--muted); }
-  .board-stages button { padding: 4px 7px; font-size: 11px; }
+  /* One column at a time: each button counts its cards, and a lane without one steps aside. */
+  .board-stages button { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 4px 2px; font-size: 11px; line-height: 1.2; }
+  .board-stages b { display: block; font-size: 14px; }
+  .board-leftout:not([hidden]) { display: block; margin: 8px 2px 4px; }
+  .board-lane-here { display: inline; margin-left: auto; flex: none; font-size: 11px; color: var(--ink-soft); }
+  .board-page[data-board-stage="working"] .board-lane:not([data-stages~="working"]),
+  .board-page[data-board-stage="waiting"] .board-lane:not([data-stages~="waiting"]),
+  .board-page[data-board-stage="review"] .board-lane:not([data-stages~="review"]),
+  .board-page[data-board-stage="done"] .board-lane:not([data-stages~="done"]),
+  .board-page[data-board-stage="error"] .board-lane:not([data-stages~="error"]) { display: none; }
   .board-colheads { display: none; }
   .board-cells { grid-template-columns: minmax(0, 1fr); border-top-width: 2px; }
   .board-cell { display: none; }
@@ -1306,16 +1314,17 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <input type="search" id="boardSearch" class="board-search" placeholder="Filter by title, project or lead  ( / )"
           aria-label="Filter board cards by title, project or lead" autocomplete="off">
         <div class="seg board-stages" role="group" aria-label="Board column">
-          <button type="button" data-board-stage="working" aria-pressed="true">Working</button>
-          <button type="button" data-board-stage="waiting" aria-pressed="false">Waiting</button>
-          <button type="button" data-board-stage="review" aria-pressed="false">Review</button>
-          <button type="button" data-board-stage="done" aria-pressed="false">Done</button>
-          <button type="button" data-board-stage="error" aria-pressed="false">Error</button>
+          <button type="button" data-board-stage="working" aria-pressed="true">Working<span data-board-count></span></button>
+          <button type="button" data-board-stage="waiting" aria-pressed="false">Waiting<span data-board-count></span></button>
+          <button type="button" data-board-stage="review" aria-pressed="false">Review<span data-board-count></span></button>
+          <button type="button" data-board-stage="done" aria-pressed="false">Done<span data-board-count></span></button>
+          <button type="button" data-board-stage="error" aria-pressed="false">Error<span data-board-count></span></button>
         </div>
       </div>
       <div class="board-lanes" id="boardLanes" role="tabpanel">
         <div class="board-colheads" aria-hidden="true"><span>Working</span><span>Waiting for you</span><span>In review</span><span>Done</span><span>Error</span></div>
         <div id="boardProjects"></div>
+        <p class="room-empty board-leftout" id="boardLeftOut" hidden></p>
       </div>
     </section>
 
@@ -4268,7 +4277,10 @@ function changeRoute() {
     syncSheet(false);
     if (route.name === "spend") { syncSpendTabs(); drawSpend(); }
     else if (route.name === "prs") drawPullRequests();
-    else if (route.name === "board") drawControlBoard(ROOM.board);
+    else if (route.name === "board") {
+      if (previous?.name !== "board") BOARD.picked = false;
+      drawControlBoard(ROOM.board);
+    }
     else {
       // The way back to all projects goes away once used, so its focus moves on.
       const used = document.activeElement?.closest?.("#clearProject, .room-elsewhere");
@@ -5277,10 +5289,15 @@ async function loadLineage({ update = false } = {}) {
 const BOARD_PR_LIMIT = 3;
 const BOARD_STAGES = ["working", "waiting", "review", "done", "error"];
 const BOARD_STAGE_LABEL = { working: "Working", waiting: "Waiting for you", review: "In review", done: "Done", error: "Error" };
+// What a phone's column button counts, for a screen reader.
+const BOARD_STAGE_MEANS = { working: ["agent working", "agents working"], waiting: ["agent waiting for you", "agents waiting for you"],
+  review: ["agent with a pull request in review", "agents with a pull request in review"], done: ["agent done", "agents done"], error: ["agent stopped by an error", "agents stopped by an error"] };
+// The columns that need you, first to last. Working is where nothing does.
+const BOARD_FIRST = ["waiting", "error", "working"];
 const BOARD_LIMIT = 20;
 const BOARD_LANE_KEY = "wamt.board.lanes";
 const BOARD = { data: null, window: "today", stage: "working", sig: null, groups: new Map(), open: new Map(), more: new Map(),
-  query: "", filterClosed: new Set(), leads: new Map(), dayStart: 0 };
+  query: "", filterClosed: new Set(), leads: new Map(), dayStart: 0, chosen: false, picked: false };
 try {
   const saved = JSON.parse(readPreference(BOARD_LANE_KEY) || "{}");
   if (saved && typeof saved === "object") for (const [key, value] of Object.entries(saved)) BOARD.open.set(key, Boolean(value));
@@ -5405,7 +5422,7 @@ function boardLane(lane, name, cards, from, open) {
     lane = document.createElement("details");
     lane.className = "board-lane";
     lane.dataset.project = name;
-    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-lead"></span><span class="board-lane-counts"></span></summary>`
+    lane.innerHTML = `<summary data-board-lane data-project="${esc(name)}"><span class="board-lane-name">${esc(projectName(name))}</span><span class="board-lane-lead"></span><span class="board-lane-counts"></span><span class="board-lane-here"></span></summary>`
       + '<div class="board-cells"></div>';
   }
   lane.open = open;
@@ -5413,6 +5430,7 @@ function boardLane(lane, name, cards, from, open) {
   setRoomText(leadLine, laneLead ? "mostly under " + laneLead : "");
   leadLine.title = laneLead ? "Cards without a lead line belong to " + laneLead : "";
   setRoomText(lane.querySelector(".board-lane-counts"), counts);
+  lane.dataset.stages = BOARD_STAGES.filter((stage) => byStage[stage].length).join(" ");
   syncBoardLane(lane);
   return lane;
 }
@@ -5425,7 +5443,33 @@ function syncBoardLane(lane) {
     `<div class="board-cell" role="group" aria-label="${BOARD_STAGE_LABEL[stage]}" data-stage="${stage}" data-board-cell="${esc(JSON.stringify([name, stage]))}"></div>`).join("");
   for (const cell of host.children) syncBoardCell(cell, byStage[cell.dataset.stage]);
 }
+// The column a phone shows, one at a time. The Board opens on the first one
+// that needs you and then stays put; a press of yours holds until a reload.
+function syncBoardStages() {
+  const lanes = [...$("boardProjects").querySelectorAll(".board-lane")];
+  const totals = Object.fromEntries(BOARD_STAGES.map((stage) => [stage, 0]));
+  for (const lane of lanes) for (const stage of BOARD_STAGES) totals[stage] += BOARD.groups.get(lane.dataset.project)[stage].length;
+  if (lanes.length && !BOARD.chosen && !BOARD.picked) {
+    BOARD.picked = true;
+    BOARD.stage = BOARD_FIRST.find((stage) => totals[stage]) || "working";
+  }
+  $("boardPage").dataset.boardStage = BOARD.stage;
+  for (const button of document.querySelectorAll("button[data-board-stage]")) {
+    const stage = button.dataset.boardStage, n = totals[stage];
+    button.setAttribute("aria-pressed", String(stage === BOARD.stage));
+    setRoomHtml(button.querySelector("[data-board-count]"), BOARD.data ? ` <b class="num">${full(n)}</b><span class="vh"> ${BOARD_STAGE_MEANS[stage][n === 1 ? 0 : 1]}</span>` : "");
+  }
+  for (const lane of lanes) setRoomText(lane.querySelector(".board-lane-here"), full(BOARD.groups.get(lane.dataset.project)[BOARD.stage].length));
+  const without = lanes.filter((lane) => !BOARD.groups.get(lane.dataset.project)[BOARD.stage].length).length;
+  $("boardLeftOut").hidden = !without;
+  setRoomText($("boardLeftOut"), without === lanes.length ? "No cards in this column."
+    : `${count(without, "project")} without a card in this column ${without === 1 ? "is" : "are"} left out.`);
+}
 function drawControlBoard(data) {
+  drawBoardLanes(data);
+  syncBoardStages();
+}
+function drawBoardLanes(data) {
   const page = $("boardPage"), host = $("boardProjects");
   if (!page || !host) return;
   BOARD.data = data || null;
@@ -5480,7 +5524,6 @@ function drawControlBoard(data) {
   for (const lane of old.values()) lane.remove();
   if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
-$("boardPage").dataset.boardStage = BOARD.stage;
 for (const button of document.querySelectorAll("[data-board-window]")) button.addEventListener("click", () => {
   const value = button.dataset.boardWindow;
   if (BOARD.window === value) return;
@@ -5489,12 +5532,10 @@ for (const button of document.querySelectorAll("[data-board-window]")) button.ad
   BOARD.sig = null;
   drawControlBoard(BOARD.data);
 });
-for (const button of document.querySelectorAll("[data-board-stage]")) button.addEventListener("click", () => {
-  const value = button.dataset.boardStage;
-  if (BOARD.stage === value) return;
-  BOARD.stage = value;
-  $("boardPage").dataset.boardStage = value;
-  for (const item of document.querySelectorAll("[data-board-stage]")) item.setAttribute("aria-pressed", String(item === button));
+for (const button of document.querySelectorAll("button[data-board-stage]")) button.addEventListener("click", () => {
+  BOARD.chosen = true;
+  BOARD.stage = button.dataset.boardStage;
+  syncBoardStages();
 });
 const boardSearch = $("boardSearch");
 function setBoardQuery(value) {

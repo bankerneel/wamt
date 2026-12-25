@@ -788,7 +788,7 @@ async function run(cdp, outputDir) {
       ['prs', 'prs'], ['board', 'board'],
       ['board-week', 'board', () => click('[data-board-window="week"]',
         async () => (await attr('[data-board-window="week"]', 'aria-selected')) === 'true', 'Seven days')],
-      ...['waiting', 'review', 'done', 'error'].map((name) => [`board-${name}`, 'board', stage(name), phone]),
+      ...['working', 'review', 'done', 'error'].map((name) => [`board-${name}`, 'board', stage(name), phone]),
     ];
     for (const viewport of [sizes[0], [420, 844], sizes[2]]) {
       for (const theme of ['light', 'dark']) {
@@ -2663,7 +2663,8 @@ async function run(cdp, outputDir) {
         await showFolders({});
         await until(async () => (await text('.room-summary')) === before, `${what}: the header comes back`);
         assert.equal(await count('[data-t3-notice]'), 0, `${what}: the message goes`);
-        await until(() => visible({ now: '#attentionTickets .attention-card', agents: agentRows, 'spend/live': '#board [data-thread]',
+        // A phone shows one column of the Board, so any card will do.
+        await until(() => count({ now: '#attentionTickets .attention-card', agents: agentRows, 'spend/live': '#board [data-thread]',
           prs: '#prsPage .prs-row', board: boardCards }[route]), `${what}: the view comes back`);
       }
     }
@@ -2792,9 +2793,10 @@ async function run(cdp, outputDir) {
       const visibleCardTitles = () => dom((selector) => all(selector).filter(visible).map((card) => card.title), laneCards);
       const titlesMatch = async (expected) => JSON.stringify(await visibleCardTitles()) === JSON.stringify(expected);
       await waitVisible(lane);
-      await until(() => titlesMatch([agents[0].title]), 'Today starts with the Working stage');
+      await until(() => titlesMatch([agents[1].title]), 'A phone opens on the stage that waits for you');
       assert.equal(await attr(windowButton('today'), 'aria-selected'), 'true');
-      assert.equal(await attr(stage('working'), 'aria-pressed'), 'true');
+      assert.equal(await attr(stage('waiting'), 'aria-pressed'), 'true');
+      await click(stage('working'), () => titlesMatch([agents[0].title]), 'phone Working stage shows its card');
       assert.equal(await text(`${laneCards} .board-lead`), 'Recorded lead');
       assert.equal(await text('#boardWindowLabel'), 'Show');
       await click(stage('waiting'), async () => (await attr(stage('waiting'), 'aria-pressed')) === 'true' &&
@@ -2848,17 +2850,87 @@ async function run(cdp, outputDir) {
     }
   });
 
+  await check('A phone Board counts each column, opens on the one that needs you and skips empty projects', async () => {
+    const stages = ['working', 'waiting', 'review', 'done', 'error'];
+    const button = (name) => `#boardPage button[data-board-stage="${name}"]`;
+    const read = () => dom((names) => {
+      const lanes = all('#boardProjects > .board-lane');
+      return { counts: Object.fromEntries(names.map((name) => [name, Number(q(`#boardPage button[data-board-stage="${name}"] b`).textContent)])),
+        names: names.map((name) => q(`#boardPage button[data-board-stage="${name}"]`).textContent), pressed: all('button[data-board-stage][aria-pressed="true"]').map((el) => el.dataset.boardStage),
+        height: Math.min(...all('button[data-board-stage]').map((el) => el.getBoundingClientRect().height)), cards: all('#boardLanes [data-board-card]').filter(visible).map((el) => el.dataset.status),
+        lanes: lanes.length, shown: lanes.filter(visible).map((lane) => [lane.open, Number(lane.querySelector('.board-lane-here').textContent), lane.querySelectorAll('[data-board-card]').length && [...lane.querySelectorAll('[data-board-card]')].filter(visible).length]),
+        left: all('#boardLeftOut').filter(visible)[0]?.textContent || '', empty: all('.board-cell').filter(visible).filter((cell) => !cell.querySelector('[data-board-card]')).length,
+        wide: Math.max(q('.board-stages').scrollWidth - q('.board-stages').clientWidth, document.documentElement.scrollWidth - innerWidth) };
+    }, stages);
+    const statuses = (list, from) => Object.fromEntries(stages.map((name) => [name, list.filter((card) => card.status === name &&
+      (name !== 'done' || card.activity >= from) && (name !== 'error' || (card.error_at ?? card.activity) >= from)).length]));
+    try {
+      for (const width of [390, 420]) {
+        fixture = undefined;
+        await size(width, 844);
+        await load('demo', 'board');
+        await until(() => count(boardCards), 'cards in the open column');
+        const first = await read();
+        const from = await evaluate('boardDayStart(BOARD.data)');
+        assert.deepEqual(first.pressed, ['waiting'], 'It opens where agents wait');
+        assert.deepEqual(first.counts, statuses(demo.cards, from), 'Each button counts its cards');
+        assert.equal(first.names[1], 'Waiting 3 agents waiting for you', 'The name says what the number means');
+        assert.ok(first.height >= 40, `The buttons are ${first.height} px tall`);
+        for (const name of stages) {
+          if ((await attr(button(name), 'aria-pressed')) !== 'true') await click(button(name), async () => (await attr(button(name), 'aria-pressed')) === 'true', `${name} column`);
+          const at = await read();
+          assert.ok(at.cards.every((status) => status === name));
+          assert.equal(at.cards.length, at.shown.reduce((sum, [open, , cards]) => sum + (open ? cards : 0), 0));
+          assert.equal(at.shown.reduce((sum, [, here]) => sum + here, 0), at.counts[name], `${name}: the projects shown add up to the button`);
+          assert.ok(at.shown.every(([open, here, cards]) => here > 0 && (!open || cards === here)), `${name}: every project shown has a card`);
+          assert.equal(at.empty, 0, 'No project takes a row to say it has nothing');
+          const without = at.lanes - at.shown.length;
+          assert.ok(without > 0);
+          assert.equal(at.left, `${without} project${without === 1 ? '' : 's'} without a card in this column ${without === 1 ? 'is' : 'are'} left out.`);
+          assert.ok(at.wide <= 0, `${at.wide} px too wide`);
+        }
+        // Your own choice stays, through live updates and other views.
+        await click(button('done'), async () => (await attr(button('done'), 'aria-pressed')) === 'true', 'Done column');
+        await evaluate('drawControlBoard({ ...BOARD.data, cards: [...BOARD.data.cards] })');
+        await click(nav('now'), () => visible('#nowPage'), 'Now');
+        await click(nav('board'), () => visible('#boardPage'), 'back to the Board');
+        assert.deepEqual((await read()).pressed, ['done']);
+        // Without a waiting agent it opens on errors, and without those on working ones.
+        for (const [gone, opens] of [[['waiting'], 'error'], [['waiting', 'error'], 'working'], [stages, 'working']]) {
+          fixture = encode({ ...demo, cards: demo.cards.filter((card) => !gone.includes(card.status)) });
+          await load('demo', 'board');
+          await until(async () => (await evaluate('BOARD.data?.cards.length')) === demo.cards.filter((card) => !gone.includes(card.status)).length, 'the fixture');
+          await frames();
+          const at = await read();
+          assert.deepEqual(at.pressed, [opens]);
+          if (gone === stages) assert.equal(at.left, 'No cards in this column.');
+        }
+      }
+      // It moves only when you open the Board, never under your eyes.
+      fixture = undefined;
+      await load('demo', 'board');
+      await until(() => count(boardCards), 'cards in the open column');
+      await evaluate(`drawControlBoard({ ...BOARD.data, cards: BOARD.data.cards.filter((card) => card.status !== 'waiting') })`);
+      assert.deepEqual((await read()).pressed, ['waiting']);
+      // A wide screen keeps every column, project and count, and none of this.
+      await size(...sizes[0]);
+      await frames();
+      assert.deepEqual(await dom(() => [all('.board-stages, .board-lane-here, #boardLeftOut').filter(visible).length,
+        all('#boardProjects > .board-lane').filter((lane) => !visible(lane)).length, all('.board-lane[open]')[0].querySelectorAll('.board-cell').length]), [0, 0, 5]);
+    } finally { fixture = undefined; }
+  });
+
   await check('Board separators stay aligned and empty cells stay quiet while scrolling', async () => {
     fixture = syntheticBody;
     try {
       for (const viewport of viewports) {
         await size(...viewport);
         await load('synthetic', 'board');
-        await waitVisible(boardCards);
+        await until(() => count(boardCards), 'cards on the Board');
         const layout = await dom(() => {
           const scroller = q('#boardLanes');
           const header = q('.board-colheads');
-          const lane = q('.board-lane[open] .board-cells');
+          const lane = all('.board-lane[open]').find(visible).querySelector('.board-cells');
           const cells = [...lane.children].filter(visible);
           const scrollerTop = scroller.getBoundingClientRect().top;
           scroller.scrollTop = 75;
