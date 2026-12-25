@@ -20,6 +20,7 @@
 - CI clicks through the five views in a real browser on demo data for every pull request, and `AGENTS.md` sets the house rules for coding agents.
 - The user guide and README describe the current page, including alert rules and budgets, cost advice, pull request checks and the Board filter.
 - Spend, PRs and labels: every token total names what it counts, and totals with the same scope match. Spend adds Today by app, an outside T3 count on Live, narrow-screen layouts for Live and Days, and a read-only and health line on every tab. Diet thread names open that thread's day. PRs filter by state and say what the linked agent is doing. The theme button names what it does, and an unknown address says which page is shown instead.
+- Homebrew: prebuilt bottles for Apple Silicon on macOS 15, 26 and 27, so those Macs install without Rust. Each bottle is poured and run on its own macOS version before the tap changes, and the bottle block now reaches the tap: the release job used to finish without pushing it.
 
 ## 0.1.2 (16 Dec 2026)
 

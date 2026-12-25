@@ -1,0 +1,27 @@
+name: Bottle steps
+
+# The bottle jobs in release.yml only run for a release. This runs their steps
+# on Linux with a stand-in formula whenever they change. It publishes nothing.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/bottles.yml
+      - .github/workflows/release.yml
+      - packaging/homebrew/**
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Bottle steps on a stand-in formula
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash packaging/homebrew/test-bottles.sh

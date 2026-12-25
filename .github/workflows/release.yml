@@ -233,128 +233,273 @@ jobs:
           git commit -m "Update wamt to $GITHUB_REF_NAME"
           git push
 
-  homebrew-bottle:
-    name: Build and verify the Homebrew bottle
+  # The bottle jobs build and pour one Homebrew bottle on each macOS version,
+  # merge them into a single `bottle do` block, and check every download before
+  # the tap changes. A manual dry run takes the same path with local files: it
+  # skips bottle-upload and bottle-publish, the only bottle jobs that write.
+  # Their steps live in packaging/homebrew/bottles.sh, which CI also tests.
+  bottle-plan:
+    name: Plan the Homebrew bottles
     needs: homebrew
     if: ${{ !cancelled() && ((github.event_name == 'push' && needs.homebrew.result == 'success' && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run && needs.homebrew.result == 'skipped')) }}
-    runs-on: macos-latest
-    timeout-minutes: 30
-    concurrency:
-      group: homebrew-tap
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: write
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      version: ${{ steps.plan.outputs.version }}
+      root_url: ${{ steps.plan.outputs.root_url }}
+      tap_sha: ${{ steps.plan.outputs.tap_sha }}
+      prefix: ${{ steps.plan.outputs.prefix }}
+      bottles: ${{ steps.plan.outputs.bottles }}
+      missing: ${{ steps.plan.outputs.missing }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: bankerneel/homebrew-tap
+          path: tap
+          persist-credentials: false
+      - name: Settle the version, bottle URL, tap commit and macOS list
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          # One line per macOS version. The runner label and the Homebrew tag
+          # must agree; bottle-build stops if they ever drift apart. GitHub has
+          # no macos-27 label: xcode-27 is its macOS 27 image.
+          bottles='[
+            {"os": "macos-15", "tag": "arm64_sequoia"},
+            {"os": "macos-26", "tag": "arm64_tahoe"},
+            {"os": "xcode-27", "tag": "arm64_golden_gate"}
+          ]'
+          in_tap=$(sed -n 's|.*archive/refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz.*|\1|p' tap/Formula/wamt.rb | head -n 1)
+          test -n "$in_tap"
+          run=true
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            dry_run=true
+            version=$in_tap
+            root_url=file:///tmp/wamt-bottles
+          else
+            dry_run=false
+            version=${GITHUB_REF_NAME#v}
+            root_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+            if [[ "$HAS_TAP_TOKEN" != true ]]; then
+              run=false
+              echo 'Homebrew bottles skipped because HOMEBREW_TAP_TOKEN is unavailable.' >> "$GITHUB_STEP_SUMMARY"
+            elif [[ "$in_tap" != "$version" ]]; then
+              run=false
+              echo "Homebrew bottles skipped because the tap has $in_tap, not $version." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          # GitHub cancels a macOS job when no Mac is free for it. A bottle that
+          # an earlier attempt of this run finished is kept, so running it again
+          # only builds what is missing. The name carries the formula's git hash:
+          # a bottle of any other formula is never picked up.
+          prefix="bottle-$(git -C tap rev-parse HEAD:Formula/wamt.rb | cut -c 1-12)-"
+          kept=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .name')
+          missing=$(jq -c --arg prefix "$prefix" --arg kept "$kept" \
+            'map(select(($prefix + .tag) as $name | $kept | split("\n") | index($name) | not))' <<< "$bottles")
+          echo "Still to build: $missing"
+          {
+            echo "run=$run"
+            echo "dry_run=$dry_run"
+            echo "version=$version"
+            echo "root_url=$root_url"
+            echo "tap_sha=$(git -C tap rev-parse HEAD)"
+            echo "prefix=$prefix"
+            echo "bottles=$(jq -c . <<< "$bottles")"
+            echo "missing=$missing"
+          } >> "$GITHUB_OUTPUT"
+
+  bottle-build:
+    name: Build and pour the ${{ matrix.bottle.tag }} bottle
+    needs: bottle-plan
+    if: ${{ !cancelled() && needs.bottle-plan.result == 'success' && needs.bottle-plan.outputs.run == 'true' && needs.bottle-plan.outputs.missing != '[]' }}
+    runs-on: ${{ matrix.bottle.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        bottle: ${{ fromJSON(needs.bottle-plan.outputs.missing) }}
     env:
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_FROM_API: '1'
     steps:
-      - name: Decide whether to build a bottle
-        id: mode
-        env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          DRY_RUN_INPUT: ${{ inputs.dry_run }}
-        run: |
-          dry_run=false
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DRY_RUN_INPUT" == true ]]; then
-            dry_run=true
-          fi
-          run_bottle=true
-          if [[ "$dry_run" != true && -z "$TAP_TOKEN" ]]; then
-            run_bottle=false
-            echo 'Homebrew bottle skipped because HOMEBREW_TAP_TOKEN is unavailable.' >> "$GITHUB_STEP_SUMMARY"
-          fi
-          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
-          echo "run_bottle=$run_bottle" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: steps.mode.outputs.run_bottle == 'true'
+        with:
+          persist-credentials: false
+      # Every leg uses the same tap commit, so all bottles share one formula
+      # and one rebuild number. Homebrew reads the history to pick that number.
+      - uses: actions/checkout@v4
+        with:
+          repository: bankerneel/homebrew-tap
+          ref: ${{ needs.bottle-plan.outputs.tap_sha }}
+          path: tap
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Link the tap checkout into Homebrew
+        run: bash packaging/homebrew/bottles.sh link
+      - name: Build the bottle with Homebrew
+        env:
+          ROOT_URL: ${{ needs.bottle-plan.outputs.root_url }}
+          BOTTLE_TAG: ${{ matrix.bottle.tag }}
+        run: bash packaging/homebrew/bottles.sh build
+      - name: Pour the bottle from a scratch folder and run it
+        env:
+          BOTTLE_TAG: ${{ matrix.bottle.tag }}
+          VERSION: ${{ needs.bottle-plan.outputs.version }}
+        run: bash packaging/homebrew/bottles.sh pour
+      # Uploaded last: a bottle counts as finished only once it has poured.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.bottle-plan.outputs.prefix }}${{ matrix.bottle.tag }}
+          path: |
+            wamt--*.bottle*.tar.gz
+            wamt--*.bottle.json
+          if-no-files-found: error
+          overwrite: true
+
+  bottle-merge:
+    name: Merge the bottles into one formula
+    needs: [bottle-plan, bottle-build]
+    # A missing bottle stops here, so a release gets every bottle or none.
+    if: ${{ !cancelled() && (needs.bottle-build.result == 'success' || (needs.bottle-build.result == 'skipped' && needs.bottle-plan.outputs.run == 'true' && needs.bottle-plan.outputs.missing == '[]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
-        if: steps.mode.outputs.run_bottle == 'true'
+        with:
+          repository: bankerneel/homebrew-tap
+          ref: ${{ needs.bottle-plan.outputs.tap_sha }}
+          path: tap
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ needs.bottle-plan.outputs.prefix }}*
+          path: built
+          merge-multiple: true
+      - name: Link the tap checkout into Homebrew
+        run: bash packaging/homebrew/bottles.sh link
+      - name: Check the bottles belong together and merge their blocks
+        env:
+          BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
+          ROOT_URL: ${{ needs.bottle-plan.outputs.root_url }}
+          VERSION: ${{ needs.bottle-plan.outputs.version }}
+        run: bash packaging/homebrew/bottles.sh merge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: merged-bottles
+          path: merged
+          if-no-files-found: error
+          overwrite: true
+
+  bottle-upload:
+    name: Upload the bottles to the release
+    needs: [bottle-plan, bottle-merge]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.bottle-merge.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: merged-bottles
+          path: merged
+      - name: Upload under the names Homebrew downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber merged/bottles/*
+
+  bottle-check:
+    name: Check every bottle downloads
+    needs: [bottle-plan, bottle-merge, bottle-upload]
+    if: ${{ !cancelled() && needs.bottle-merge.result == 'success' && (needs.bottle-upload.result == 'success' || (needs.bottle-plan.outputs.dry_run == 'true' && needs.bottle-upload.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bankerneel/homebrew-tap
+          ref: ${{ needs.bottle-plan.outputs.tap_sha }}
+          path: tap
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: merged-bottles
+          path: merged
+      - name: Link the tap checkout into Homebrew
+        run: bash packaging/homebrew/bottles.sh link
+      - name: Download each bottle through the merged formula
+        env:
+          BOTTLES: ${{ needs.bottle-plan.outputs.bottles }}
+          DRY_RUN: ${{ needs.bottle-plan.outputs.dry_run }}
+        run: bash packaging/homebrew/bottles.sh check
+
+  bottle-publish:
+    name: Push the bottle block to the tap
+    needs: [bottle-plan, bottle-merge, bottle-check]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.bottle-check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: homebrew-tap
+    steps:
+      - uses: actions/checkout@v4
         with:
           repository: bankerneel/homebrew-tap
           path: tap
           fetch-depth: 0
-          persist-credentials: false
-      - name: Work out the version and bottle URL
-        id: version
-        if: steps.mode.outputs.run_bottle == 'true'
-        env:
-          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
-        run: |
-          if [[ "$DRY_RUN" == true ]]; then
-            version=$(sed -n 's|.*archive/refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz.*|\1|p' tap/Formula/wamt.rb | head -n 1)
-            test -n "$version"
-            root_url="file://$RUNNER_TEMP/bottles"
-          else
-            version=${GITHUB_REF_NAME#v}
-            root_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "root_url=$root_url" >> "$GITHUB_OUTPUT"
-      - name: Link the tap checkout into Homebrew
-        if: steps.mode.outputs.run_bottle == 'true'
-        run: |
-          taps="$(brew --repository)/Library/Taps/bankerneel"
-          mkdir -p "$taps" "$RUNNER_TEMP/bottles"
-          if [[ ! -e "$taps/homebrew-tap" ]]; then
-            ln -s "$PWD/tap" "$taps/homebrew-tap"
-          fi
-          git -C tap symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || true
-      - name: Build the bottle with Homebrew
-        if: steps.mode.outputs.run_bottle == 'true'
-        env:
-          ROOT_URL: ${{ steps.version.outputs.root_url }}
-        run: |
-          set -euo pipefail
-          brew install --build-bottle bankerneel/tap/wamt
-          brew bottle --skip-relocation --json --root-url="$ROOT_URL" bankerneel/tap/wamt
-          ls -l wamt--*.bottle*.tar.gz wamt--*.bottle.json
-      - name: Stage the bottle and add its block to the local tap formula
-        if: steps.mode.outputs.run_bottle == 'true'
-        env:
-          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          # brew writes the bottle as name--version... but downloads it as
-          # name-version... (its JSON "filename"), so stage it under that name.
-          command -v jq >/dev/null
-          stage="$RUNNER_TEMP/stage"
-          mkdir -p "$stage"
-          staged=()
-          while IFS=$'\t' read -r local_name remote_name; do
-            test -f "$local_name"
-            test -n "$remote_name"
-            cp "$local_name" "$stage/$remote_name"
-            staged+=("$stage/$remote_name")
-          done < <(jq -r '.[].bottle.tags[] | [.local_filename, .filename] | @tsv' wamt--*.bottle.json)
-          test "${#staged[@]}" -gt 0
-          ls -l "${staged[@]}"
-          if [[ "$DRY_RUN" == true ]]; then
-            cp "${staged[@]}" "$RUNNER_TEMP/bottles/"
-          else
-            gh release upload "$TAG" --clobber "${staged[@]}"
-          fi
-          brew bottle --merge --write wamt--*.bottle.json
-      - name: Verify the bottle pours and runs
-        if: steps.mode.outputs.run_bottle == 'true'
-        run: |
-          set -euo pipefail
-          brew uninstall --ignore-dependencies wamt || true
-          brew install bankerneel/tap/wamt
-          "$(brew --prefix)/bin/wamt" --version
-      - name: Push the tap formula with the bottle block
-        if: steps.mode.outputs.run_bottle == 'true' && steps.mode.outputs.dry_run != 'true'
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: merged-bottles
+          path: merged
+      - name: Commit the formula with its bottle block
         env:
           TAG: ${{ github.ref_name }}
+          TAP_SHA: ${{ needs.bottle-plan.outputs.tap_sha }}
         run: |
           set -euo pipefail
           cd tap
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- Formula/wamt.rb
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Add wamt $TAG bottle"
-          git push
+          for attempt in 1 2 3; do
+            # Other formulas may have moved on. If wamt's own formula did, these
+            # bottles no longer match it, so stop rather than overwrite it.
+            git fetch origin main
+            git reset --hard origin/main
+            if ! git diff --quiet "$TAP_SHA" HEAD -- Formula/wamt.rb; then
+              echo '::error::Formula/wamt.rb changed in the tap after these bottles were built, so it was left alone.'
+              exit 1
+            fi
+            cp ../merged/wamt.rb Formula/wamt.rb
+            git add -- Formula/wamt.rb
+            git commit -m "Add wamt $TAG bottles"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Push $attempt was refused; trying again."
+            sleep 5
+          done
+          echo '::error::The bottle block could not be pushed to the tap.'
+          exit 1
