@@ -10,6 +10,7 @@
 - Spend speaks in dollars. The week and the month lead with their estimated cost at API list prices, and weighted units move to a tooltip and the CSV. Every tab says once that its dollars are an estimate and not a bill. Money looks the same everywhere, such as $47.20 and $2,122. The Ledger shows cost and share side by side, so its API prices button is gone, and Projects gains a total row that matches the week and the month.
 - Choosing a project on Now filters Needs you and Recent as well as Running now. The heading names the project, and each panel says how much it leaves out, such as "5 more in other projects", with one press to show all. The 5-hour plate alert always shows. Feed events gain an optional `project`.
 - On a phone the Board says where you are needed: each column button carries its count, the Board opens on Waiting, else Error, else Working, and then keeps the column you pick. Projects without a card in that column are left out and counted once, instead of each saying Nothing here. The buttons are taller. The wide Board is unchanged.
+- Explanations no longer need a mouse. One question mark button beside a heading or table says what its figures count, on hover, Tab or a tap, and so does the token total in the header. Every chart has a line that gives its point in words, and its columns answer a tap. A pull request's cost on Days is headed Share of thread cost and says how it is shared out, Diet shows the reason behind each tip, and the list of who ate shows requests and subagent share in the row.
 
 ## 0.1.3 (25 Dec 2026)
 

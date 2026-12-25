@@ -203,6 +203,8 @@ Spend has seven tabs. Each tab has its own link, such as `#/spend/live`. A tab i
 
 Every token total in Spend counts the same thing: Claude Code and Codex transcripts, including cache reads and sessions outside T3. Overview, Days and the Ledger show the same total for the same day, and a short caption on each says so.
 
+A round question mark button beside a heading or table explains its figures and columns. Hover over it, tap it, or move to it with Tab. Escape closes the explanation. The token total and the needs you count in the header open the same way. Under each chart a line says its point in words, and hovering over a column or tapping it shows that column's numbers.
+
 #### Overview
 
 ![Spend overview in the light theme](screenshots/spend-light.webp)
@@ -243,7 +245,7 @@ Work outside T3 appears in a group at the bottom, and a button at the top counts
 
 Days opens at `#/spend/days`. It compares the last three days in detail.
 
-At the top is a 30 day strip. Each thin column is one day total, stacked by model family. A dashed line marks your average active day. Hover over a column to see that day numbers.
+At the top is a 30 day strip. Each thin column is one day total, stacked by model family. A dashed line marks your average active day. Hover over a column or tap it to see that day's numbers.
 
 Then come hourly strips for today, yesterday and the day before. A comparison table follows. It lists output tokens, all tokens, cache share, requests, active time, pace by this time of day, model mix, T3 runs, run time, threads worked in, subagents, PRs linked, spoiled leftovers and limit times.
 
@@ -251,7 +253,7 @@ A spoiled leftover is a request that had to rebuild over 50K tokens of expired c
 
 A who ate list follows for each day. It ranks the biggest sources for that day. The top source can carry a prime suspect label.
 
-Pull requests linked in those three days appear in a table. It shows PR number, title, repository, linked threads, state, CI checks and review state, an API cost estimate, and link time. CI means automated checks on the code change.
+Pull requests linked in those three days appear in a table. It shows PR number, title, repository, linked threads, state, CI checks and review state, a share of thread cost, and link time. A pull request has no cost of its own: the figure is its even share of the estimated cost of the threads that linked it. CI means automated checks on the code change.
 
 Use Copy yesterday and Copy today to copy a short standup summary. A standup is a brief update for your team.
 
@@ -384,6 +386,7 @@ These shortcuts are built into the page:
 - Up and Down arrows in the Agents list or search box move the selection.
 - Enter in the Agents list opens the selected agent.
 - Enter or Space on a focused thread row opens the drill-down sheet.
+- Tab to a round question mark button, or to a thread row in Live, shows its explanation or exact figures. Escape closes it.
 - Escape closes the drill-down sheet. Escape also closes agent details on a phone width screen.
 - Tab from the top of the page shows a "Skip to main content" link. Enter on it moves to the page heading. Opening another view moves there too.
 - Left and Right arrows on focused tabs move between them: the Spend sections, Running and History, the Board's Today and Seven days, and the day pickers on When, Diet and Ledger. Home goes to the first tab. End goes to the last tab.
