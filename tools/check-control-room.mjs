@@ -298,6 +298,27 @@ async function run(cdp, outputDir) {
     const visible = (el) => !!el && getComputedStyle(el).visibility === 'visible'
       && !el.closest('details:not([open]) > :not(summary)')
       && [...el.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
+    // Explanations that only a mouse can open. Outside charts a word is itself a
+    // stop, sits in a row that is one, or names what says the same words. A chart
+    // has its point in words beside it.
+    const unreachableTips = (root) => {
+      const say = (tip) => tip.replace(/<br>/g, ' ').replace(/<\\/?b>/g, '').replace(/\\s+/g, ' ').trim();
+      const name = (el) => (el.id ? '#' + el.id : el.className?.baseVal ?? el.className) + ' "' + el.textContent.trim().slice(0, 30) + '"';
+      const found = new Set();
+      for (const el of root.querySelectorAll('[data-tip]')) {
+        if (!visible(el) || !el.dataset.tip) continue;
+        const chart = el.closest('[data-chart]')?.dataset.chart;
+        if (chart) {
+          if (!all('[data-chart-text]').some((words) => words.dataset.chartText === chart && visible(words) && /\\d/.test(words.textContent))) found.add('chart ' + chart);
+          continue;
+        }
+        const stop = el.closest('[data-tip-focus]');
+        if (stop && stop.tabIndex >= 0 && (stop === el || stop.dataset.thread)) continue;
+        const by = all('[data-explains]').find((item) => item.dataset.explains === el.dataset.tipIn);
+        if (!by || !visible(by) || by.tabIndex < 0 || !say(by.dataset.tip).includes(say(el.dataset.tip))) found.add(name(el));
+      }
+      return [...found];
+    };
     return (${fn})(...${JSON.stringify(args)});
   })()`);
   const visible = (selector) => dom((sel) => visible(q(sel)), selector);
@@ -746,7 +767,6 @@ async function run(cdp, outputDir) {
       const name = (el) => el.id ? '#' + el.id : '.' + [...el.classList].join('.');
       const controls = 'a[href], button, input, select, summary, [role="button"], [tabindex="0"]';
       const targets = [...root.querySelectorAll(controls)].filter(shown).map((el) => ({ el, box: el.getBoundingClientRect() }));
-      // A hint in data-tip shows for a mouse. Without data-tip-focus no key can open it.
       const hints = [...root.querySelectorAll('[data-tip]')].filter((el) => shown(el) && el.dataset.tip);
       return {
         lines, cut: [...cut], tiny: [...tiny].map(([px, words]) => `${px}px ${[...words].slice(0, 4).join(' | ')}`),
@@ -754,7 +774,7 @@ async function run(cdp, outputDir) {
         controls: targets.length, under44: targets.filter(({ box }) => box.height < 44 || box.width < 44).length,
         under32: targets.filter(({ box }) => box.height < 32).slice(0, 8)
           .map(({ el, box }) => `${tidy(el.getAttribute('aria-label') || el.textContent).slice(0, 22)} ${Math.round(box.width)}x${Math.round(box.height)}`),
-        hints: hints.length, mouseOnly: hints.filter((el) => !el.matches('[data-tip-focus]')).length,
+        hints: hints.length, unreachable: unreachableTips(root).length,
       };
     });
   }
@@ -2139,7 +2159,7 @@ async function run(cdp, outputDir) {
         .reduce((a, el) => a + Number(el.getAttribute('title').replace(/\\D/g, '')), 0);
       return { sum, strip, compactSum: compact(sum), header: document.querySelector('#topTokens b').textContent,
         scope: document.querySelector('#topTokenScope').textContent, tip: document.querySelector('#topTokens').dataset.tip,
-        stripTip: document.querySelector('#todayTitle').dataset.tip };
+        stripTip: document.querySelector('#info-today').dataset.tip };
     })()`);
     assert.equal(t3.strip, t3.sum, 'The Now Today strip adds up to the header total');
     assert.equal(t3.header, t3.compactSum, 'The header shows the T3 total');
@@ -2171,11 +2191,10 @@ async function run(cdp, outputDir) {
     await openSpendTab('#/spend/days');
     const daysCell = await dom(() => {
       const row = all('#days .cmpt tbody tr').find((tr) => tr.cells[0].textContent.startsWith('All tokens'));
-      return { value: row.cells[1].firstChild.textContent, tip: row.cells[0].dataset.tip, scope: q('#days .scope')?.textContent || '' };
+      return { value: row.cells[1].firstChild.textContent, scope: q('#days .scope')?.textContent || '' };
     });
     assert.equal(daysCell.value, tx.compactDay, 'Days All tokens matches the readout');
-    assert.match(daysCell.tip, /same scope as the Overview total and the Ledger/);
-    assert.match(daysCell.scope, /Token rows count Claude Code and Codex transcripts/);
+    assert.match(daysCell.scope, /Token rows count Claude Code and Codex transcripts.* the same totals as Overview and the Ledger/);
     await openSpendTab('#/spend/ledger');
     const ledger = await dom(() => [...q('#ledger tfoot tr').cells].map((cell) => cell.textContent.trim()));
     assert.equal(ledger[1], tx.n.toLocaleString('en-US'), 'Ledger requests match');
@@ -2200,7 +2219,12 @@ async function run(cdp, outputDir) {
     assert.ok((await text('#readout')).includes(`${sums.today} at Claude API list prices`));
     for (const hash of await spendTabs()) {
       await openSpendTab(hash);
-      const says = (await dom(() => q('#spendBody').innerText)).replace(/\s+/g, ' ');
+      // Without the words that only a screen reader gets, which repeat the tooltips.
+      const says = (await dom(() => {
+        const spoken = all('#spendBody .vh:not([hidden])');
+        for (const el of spoken) el.hidden = true;
+        try { return q('#spendBody').innerText; } finally { for (const el of spoken) el.hidden = false; }
+      })).replace(/\s+/g, ' ');
       assert.ok(!/weighted/i.test(says), `${hash} explains weighted units in tooltips only`);
       assert.ok(!/\$\d{4}/.test(says), `${hash} separates thousands`);
       const first = says.search(/\$\d/);
@@ -2269,6 +2293,79 @@ async function run(cdp, outputDir) {
       } finally { ROOM.summary.attention = attention; RULES.matches = matches; drawShell(); }
     })()`);
     assert.deepEqual(words, ['1 needs you: 1 waiting', '0 need you', '2 need you: 1 error, 1 alert']);
+  });
+
+  await check('Every explanation opens with a key and a tap, and every chart says its point in words', async () => {
+    const found = [], listed = {};
+    const routes = ['now', 'agents', 'prs', 'prs?state=unavailable', 'board', ...['overview', 'live', 'days', 'when', 'diet', 'projects', 'ledger'].map((tab) => `spend/${tab}`)];
+    const shown = () => dom(() => q('#tip').classList.contains('show') ? q('#tip').textContent : '');
+    for (const viewport of [sizes[0], sizes[2]]) {
+      await size(...viewport);
+      for (const route of routes) {
+        const where = `${route} at ${viewport[0]}`;
+        await load('demo', route);
+        await routeReady(route.split(/[/?]/)[0]);
+        if (route === 'spend/when') await waitVisible('#when .when-peak');
+        await frames();
+        const view = await dom(() => ({ words: all('[data-tip]').filter((el) => visible(el) && el.dataset.tip && !el.closest('[data-chart]')).length,
+          charts: [...new Set(all('[data-tip]').filter(visible).map((el) => el.closest('[data-chart]')?.dataset.chart).filter(Boolean))], bad: unreachableTips(document),
+          infos: all('.info').filter(visible).map((el) => el.id) }));
+        listed[where] = `${view.words} explained words, ${view.infos.length} buttons, ${view.charts.length} charts`;
+        found.push(...view.bad.map((text) => `${where}: ${text}`));
+        // One button for each heading or table, not a stop for every figure.
+        assert.ok(view.infos.length <= 3, `${where} has ${view.infos.length} buttons`);
+        for (const id of view.infos) {
+          // A key opens it, Escape puts it away, a tap opens it again.
+          await dom(() => { document.activeElement?.blur(); });
+          await key('Tab', 9);
+          await dom((name) => q('#' + name).focus(), id);
+          const said = await dom((name) => q('#' + document.getElementById(name).getAttribute('aria-describedby')).textContent, id);
+          const same = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
+          await until(async () => same(await shown(), said), `${where}: focus opens ${id}`);
+          await key('Escape', 27);
+          assert.equal(await shown(), '', `${where}: Escape closes ${id}`);
+          await click('#' + id, async () => same(await shown(), said), `${where}: a press opens ${id}`);
+          const box = await dom(() => { const { left, top, right, bottom } = q('#tip').getBoundingClientRect(); return { left, top, right, bottom, w: innerWidth, h: innerHeight }; });
+          assert.ok(box.left >= 0 && box.right <= box.w && box.top >= 0 && box.bottom <= box.h, `${where}: ${id} opens inside the window ${JSON.stringify(box)}`);
+          await key('Escape', 27);
+        }
+      }
+      // The three that a phone could not open before.
+      await load('demo', 'spend/overview');
+      await spendReady();
+      for (const [target, says] of [['#topTokens', /T3 tokens today/], ['#readout .pace', /median cost/]]) {
+        await dom((selector) => q(selector).click(), target);
+        assert.match(await shown(), says, `${target} answers a tap`);
+        await key('Escape', 27);
+      }
+      await load('demo', 'spend/days');
+      await spendReady();
+      await waitVisible('#days .cmpt');
+      const prs = await dom(() => ({ head: all('#days th').map((el) => el.textContent), note: q('#prCostNote').innerText, columns: all('#days td[data-column="Share of thread cost"]').length }));
+      assert.ok(prs.head.includes('Share of thread cost') && prs.columns > 0, 'The cost column says that it is a share');
+      assert.match(prs.note, /share of the cost of the threads that linked it/);
+      // A row of the live table gathers its figures on focus.
+      await load('demo', 'spend/live');
+      await spendReady();
+      await waitVisible('#board .row[data-thread]');
+      await key('Tab', 9);
+      await dom(() => all('#board .row[data-thread]').find((row) => row.querySelector('.ctx[data-tip]')).focus());
+      await until(async () => /Context in use: [\d,]+ of [\d,]+ tokens/.test(await shown()), 'a focused row shows its exact figures');
+      await key('Escape', 27);
+    }
+    report.explanations = listed;
+    console.log(Object.entries(listed).map(([where, what]) => `Explanations, ${where}: ${what}`).join('\n'));
+    assert.deepEqual(found, []);
+    // The rule itself fires on a word that only a mouse can open, and on a chart without words.
+    const planted = await dom(() => {
+      const word = Object.assign(document.createElement('span'), { textContent: 'planted' }), bar = Object.assign(document.createElement('i'), { textContent: 'bar' });
+      word.dataset.tip = 'Planted words'; bar.dataset.tip = 'Planted bar'; bar.dataset.chart = 'planted';
+      q('.spend-panel:not([hidden])').append(word, bar);
+      const caught = unreachableTips(document);
+      word.remove(); bar.remove();
+      return caught.length;
+    });
+    assert.equal(planted, 2, 'A planted word and a planted chart are both caught');
   });
 
   await check('Unknown views, Spend tabs, PR filters and projects say what is shown', async () => {

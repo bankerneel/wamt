@@ -283,6 +283,8 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .dlabel small { display: block; font-size: 12px; color: var(--muted); }
 .dsum { text-align: right; }
 .dsum .big { font-size: 28px; font-weight: 900; line-height: 1; display: block; }
+.withinfo { display: flex; align-items: center; gap: 8px; }
+.sparktop { display: block; white-space: nowrap; font-size: 11px; color: var(--ink-soft); }
 .dsum small { font-size: 12px; color: var(--muted); }
 .dsum.zero .big { color: var(--muted); }
 .daxis { display: grid; grid-template-columns: 112px minmax(0, 1fr) 132px; gap: 14px; }
@@ -357,7 +359,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .list li { display: grid; grid-template-columns: minmax(0, 1fr) 66px; gap: 8px; font-size: 13px; align-items: center; }
 .list .lbl { min-width: 0; }
 .list .lbl .nm { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
-.list .lbl .nm em { font-style: normal; font-weight: 650; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list .lbl .nm em { font-style: normal; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
 .list .lbl .nm .prime { flex: none; }
 .prs .lbl span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list .lbl small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -447,6 +449,7 @@ tfoot td { font-weight: 900; border-top: 3px double var(--border); }
 .tipsave { min-height: 26px; border: 2px solid var(--border); border-radius: 2px; background: var(--c3); color: var(--chip-ink); padding: 3px 9px; font: inherit; font-size: 13px; font-weight: 800; cursor: help; text-align: left; }
 .tipline b { font-weight: 800; margin-right: 4px; }
 .tipnote { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
+.tipwhy { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-soft); overflow-wrap: anywhere; }
 .tipwho { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
 .tipempty { font-family: "Caveat", cursive; font-size: 22px; color: var(--muted); padding: 10px 4px; margin: 0; }
 
@@ -469,6 +472,10 @@ footer b { font-weight: 800; }
 
 #tip { position: fixed; z-index: 10; pointer-events: none; background: var(--panel); color: var(--ink); border: 2px solid var(--border); border-radius: 2px; padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 4px 4px 0 var(--shadow); max-width: 300px; opacity: 0; transition: opacity .08s; }
 #tip.show { opacity: 1; }
+/* One per heading or table: opens on a hover, a tap, or a press or focus from the keyboard. */
+.info { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0; padding: 0; border: 1.5px solid var(--ink-soft); border-radius: 50%; background: var(--panel); color: var(--ink-soft); font: 800 12px/1 "Archivo", sans-serif; vertical-align: middle; cursor: help; }
+.info:hover { color: var(--ink); border-color: var(--ink); }
+.chart-head .info { margin: 2px auto 0 0; }
 #tip b { font-weight: 800; }
 
 /* Thread drill-down: a side sheet, a full-screen sheet on phones. */
@@ -560,8 +567,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .room-main { min-width: 0; }
 .room-top { height: var(--top); padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); background: var(--ground); }
 .room-summary, .room-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.room-summary :is(span, a) { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
-.room-summary a { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.room-summary button { margin-inline: 0; padding-inline: 0; border: 0; background: none; font: inherit; cursor: help; }
+.room-summary :is(span, a, button) { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary :is(a, button) { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .room-summary b { display: inline-block; }
 .room-summary b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .room-summary [data-urgent] b { color: var(--need); }
@@ -984,7 +992,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-mobile-brand { display: flex; flex: none; }
   .room-mobile-brand img { width: 24px; height: 24px; }
   .room-summary, .room-actions { gap: 6px; }
-  .room-summary :is(span, a) { font-size: 10px; }
+  .room-summary :is(span, a, button) { font-size: 10px; }
   .room-summary b { font-size: 12px; }
   .room-actions .iconbtn { font-size: 10px; padding: 5px; }
   .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
@@ -1171,9 +1179,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
       </a>
       <div class="room-summary" aria-label="Totals across all projects">
-        <a id="topAttention" href="#/now" data-tip-focus><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
-        <span id="topWorking"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
-        <span id="topTokens"><b>-</b><span id="topTokenScope"> tokens today</span></span>
+        <a id="topAttention" href="#/now" data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
+        <span id="topWorking" data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
+        <button type="button" id="topTokens" data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
       </div>
       <div class="room-actions">
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
@@ -1252,7 +1260,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         </section>
       </div>
       <section class="room-panel room-today" aria-labelledby="todayTitle">
-        <h2 id="todayTitle" data-tip="<b>Tokens today by provider</b>, the same scope as the header total: input and output from T3's own turn records, or Claude Code and Codex transcripts while T3 cannot be read. Spend always counts transcripts.">Today</h2>
+        <h2 id="todayTitle">Today</h2>
+        <button type="button" class="info" id="info-today" data-tip="<b>Tokens today by provider</b>, the same scope as the header total: input and output from T3's own turn records, or Claude Code and Codex transcripts while T3 cannot be read. Spend always counts transcripts." data-tip-focus aria-label="What Today counts" aria-describedby="why-today">?</button><span class="vh" id="why-today">Tokens today by provider, the same scope as the header total: input and output from T3's own turn records, or Claude Code and Codex transcripts while T3 cannot be read. Spend always counts transcripts.</span>
         <span class="room-today-scope" id="todayScope" hidden>All projects</span>
         <div class="today-providers" id="todayProviders"><i class="skel today-skel" aria-hidden="true"></i><i class="skel today-skel" aria-hidden="true"></i></div>
       </section>
@@ -1343,15 +1352,18 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
       </div>
       <div class="spend-body" id="spendBody">
         <div class="spend-panel" id="spendOverview" data-spend-tab="overview" role="tabpanel" aria-labelledby="spend-tab-overview">
-          <section class="plate readout" id="readout" aria-label="Today so far">Counting crumbs</section>
+          <section class="plate readout" aria-label="Today so far"><span id="readout">Counting crumbs</span>
+            <button type="button" class="info" id="info-readout" data-explains="readout" data-tip="" data-tip-focus aria-label="What these figures count" aria-describedby="why-readout" hidden>?</button><span class="vh" id="why-readout"></span></section>
           <div class="grid">
             <div class="col">
               <section class="plate spark-plate" aria-labelledby="h-spark">
                 <div class="chart-head"><h2 class="ticket t-butter" id="h-spark">Last six hours</h2><div class="legend" id="sparkLegend"></div></div>
-                <div class="chart" id="spark"></div>
+                <div class="chart" id="spark" data-chart="spark"></div>
+                <p class="fine" id="sparkText" data-chart-text="spark"></p>
               </section>
               <section class="plate apps-plate" aria-labelledby="h-apps">
-                <div class="chart-head"><h2 class="ticket t-sage" id="h-apps">Today by app</h2></div>
+                <div class="chart-head"><h2 class="ticket t-sage" id="h-apps">Today by app</h2>
+                  <button type="button" class="info" id="info-apps" data-explains="apps" data-tip="" data-tip-focus aria-label="Exact figures for each app" aria-describedby="why-apps" hidden>?</button><span class="vh" id="why-apps"></span></div>
                 <div id="todayApps"></div>
               </section>
             </div>
@@ -1366,7 +1378,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
             <div class="board-top"><h2 class="ticket t-sky" id="h-board">Who's eating right now</h2><input type="search" id="liveFilter" class="filter" placeholder="Filter threads  ( / )" aria-label="Filter threads by title, project, branch or model" autocomplete="off"></div>
             <p class="live-sum" id="liveSum"></p>
             <div class="t3-notice" data-t3-notice hidden></div>
-            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span>Context</span><span data-tip="Output tokens today from this thread's Claude Code or Codex transcript, with the total including cache reads underneath">Today</span><span data-tip="Last active: the thread's latest request or step">Last active</span></div>
+            <div class="board-head" aria-hidden="true"><span></span><span>Thread</span><span>Model</span><span>Doing</span><span data-tip-in="live" data-tip="How much of the model's context limit the thread has in use.">Context</span><span data-tip-in="live" data-tip="Output tokens today, with the total including cache reads underneath.">Today</span><span data-tip-in="live" data-tip="The thread's latest request or step.">Last active</span></div>
             <div class="rows" id="board" role="list"></div>
             <div class="rows" id="outside" role="list"></div>
           </section>
@@ -1382,7 +1394,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <div class="spend-panel" id="spendWhen" data-spend-tab="when" role="tabpanel" aria-labelledby="spend-tab-when" hidden>
           <section class="plate when" aria-labelledby="h-when">
             <div class="chart-head"><h2 class="ticket t-butter" id="h-when">Who ate when</h2><div class="tabs" role="tablist" id="whenTabs" aria-label="Day" data-panel="whenPanel"></div></div>
-            <div class="when-scroll" role="tabpanel" id="whenPanel"><div class="when-inner" id="when"></div></div>
+            <div class="when-scroll" role="tabpanel" id="whenPanel"><div class="when-inner" id="when" data-chart="when"></div></div>
           </section>
         </div>
         <div class="spend-panel" id="spendDiet" data-spend-tab="diet" role="tabpanel" aria-labelledby="spend-tab-diet" hidden>
@@ -1684,11 +1696,26 @@ document.addEventListener("pointermove", (e) => {
   if (!el) { tip.classList.remove("show"); return; }
   showTip(el, e.clientX, e.clientY);
 });
+// A row without an explanation of its own gathers those of its cells.
+const tipText = (el) => el.dataset.tip || [...el.querySelectorAll("[data-tip]")].map((cell) => cell.dataset.tip).join("<br>");
+const plainTip = (tip) => String(tip).replace(/<br>/g, " ").replace(/<\/?b>/g, "");
+// The one button that explains a heading or a table. What it says is also read
+// out. Words that a mouse can hover name it in data-tip-in; it says what they say.
+function infoButton(key, label, tip) {
+  return `<button type="button" class="info" id="info-${key}" data-key="info-${key}" data-explains="${key}" data-tip="${esc(tip)}" data-tip-focus aria-label="${esc(label)}" aria-describedby="why-${key}">?</button><span class="vh" id="why-${key}" data-key="why-${key}">${esc(plainTip(tip))}</span>`;
+}
+function setInfo(key, tip) {
+  const button = $("info-" + key);
+  button.hidden = !tip;
+  if (button.dataset.tip === tip) return;
+  button.dataset.tip = tip;
+  $("why-" + key).textContent = plainTip(tip);
+}
 function showTip(el, atX, atY) {
   // Tooltip text is plain text plus <b>, </b> and <br> only. Escaping
   // everything first and re-allowing those three tags means no tooltip
   // string, wherever its data came from, can inject markup.
-  tip.innerHTML = esc(el.getAttribute("data-tip") || "").replace(/&lt;(\/?b|br)&gt;/g, "<$1>");
+  tip.innerHTML = esc(tipText(el)).replace(/&lt;(\/?b|br)&gt;/g, "<$1>");
   tip.classList.add("show");
   const r = tip.getBoundingClientRect();
   let x = atX + 14, y = atY + 14;
@@ -1702,7 +1729,7 @@ document.addEventListener("pointerleave", () => tip.classList.remove("show"));
 let tipFor = null;
 function pinTip(el) {
   tipFor = el;
-  if (!el) { tip.classList.remove("show"); return; }
+  if (!el || !tipText(el)) { tip.classList.remove("show"); return; }
   const r = el.getBoundingClientRect();
   showTip(el, r.left - 14, r.bottom - 8);
 }
@@ -1712,7 +1739,12 @@ document.addEventListener("focusin", (e) => {
 });
 document.addEventListener("focusout", (e) => { if (e.target === tipFor) pinTip(null); });
 document.addEventListener("click", (e) => {
-  const el = e.target.closest && e.target.closest("[data-tip-focus]");
+  const near = (selector) => e.target.closest && e.target.closest(selector);
+  let el = near("[data-tip-focus]");
+  // A row that shows its figures on focus opens on a tap instead.
+  if (el && !el.dataset.tip) el = null;
+  // Any other explained word or bar answers a tap too, where a tap does nothing else.
+  else if (!el && !near("a, button, summary, label, [data-thread]")) el = near("[data-tip]");
   // A link followed from the keyboard has moved the focus on already.
   if (el?.matches("a") && !e.detail) return;
   if (el || tipFor) pinTip(el);
@@ -1839,12 +1871,13 @@ function renderStatus() {
 function renderReadout() {
   const L = S.live; if (!L) return;
   const t = L.today;
-  if (!L.health.tx_ready) { $("readout").textContent = "Reading today's transcripts"; return; }
+  if (!L.health.tx_ready) { setRoomHtml($("readout"), "Reading today's transcripts"); setInfo("readout", ""); return; }
   const n = (v) => `<span class="din num">${compact(v)}</span>`;
   const parts = [];
   const estimate = S.days?.days?.[0]?.total?.w;
   const scopeTip = `<b>${full(t.tokens)} transcript tokens today</b><br>Input, output, cache reads and cache writes from Claude Code and Codex transcripts, including sessions outside T3 and the note-taker. The same total as Today by app, Days and the Ledger. The header counts T3's own turn records instead.`;
-  let first = `Claude Code and Codex transcripts recorded <span data-tip="${esc(scopeTip)}">${n(t.tokens)} tokens</span> today, including ${n(t.output)} output tokens, across ${n(t.calls)} ${word(t.calls, "request")} and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  let first = `Claude Code and Codex transcripts recorded <span data-tip-in="readout" data-tip="${esc(scopeTip)}">${n(t.tokens)} tokens</span> today, including ${n(t.output)} output tokens, across ${n(t.calls)} ${word(t.calls, "request")} and <span class="din num">${(t.active_min / 60).toFixed(1)}</span> busy hours`;
+  let explain = scopeTip;
   const ps = S.days ? paceStats(S.days.week, paceHourFrac(now(), off())) : null;
   if (ps) {
     const hh = esc(hhmm(now()));
@@ -1854,7 +1887,8 @@ function renderReadout() {
     else if (ps.ratio >= 0.45 && ps.ratio <= 0.6) cmp = "about half your usual";
     else cmp = `about ${esc(Math.round(ps.ratio * 100))}% of your usual`;
     const tip = `<b>Your usual by ${hh}</b> is the median cost at list prices of your <b>${esc(ps.daysUsed)}</b> earlier active days at this time, counting whole hours plus a slice of the current hour. Today is <b>${rtxt}</b> times that.`;
-    first += `; <span class="pace" data-tip="${esc(tip)}">${cmp} by ${hh}</span>`;
+    explain += "<br>" + tip;
+    first += `; <span class="pace" data-tip-in="readout" data-tip="${esc(tip)}">${cmp} by ${hh}</span>`;
   }
   parts.push(first + ".");
   if (estimate != null) parts.push(`<strong>${usd(estimate)}</strong> at Claude API list prices, an estimate and not a bill.`);
@@ -1869,6 +1903,7 @@ function renderReadout() {
   if (waiting) live.push(`<span class="live-n" style="color:var(--need)">${count(waiting, "agent")} waiting for you</span>`);
   if (L.health.t3 === "ok") parts.push(live.length ? "Right now: " + live.join(", and ") + "." : "Nobody is eating right now.");
   setRoomHtml($("readout"), parts.join(" "));
+  setInfo("readout", explain);
 }
 
 // Today's transcript tokens by app: the same total as the readout, Days and
@@ -1877,21 +1912,25 @@ const APP_LABEL = { t3: "T3 threads", cli: "Claude CLI, outside T3", desktop: "C
   notetaker: "Note-taker (claude-mem)", codex: "Codex, outside T3", other: "Other, outside T3" };
 function renderTodayApps() {
   const d = S.days?.days?.[0], box = $("todayApps");
-  if (!d) { setRoomHtml(box, '<p class="muted">Reading today.</p>'); return; }
+  if (!d) { setRoomHtml(box, '<p class="muted">Reading today.</p>'); setInfo("apps", ""); return; }
   const apps = Object.entries(d.apps || {}).filter(([, u]) => u.n || tokTotal(u.t));
-  if (!apps.length) { setRoomHtml(box, '<p class="tipempty">Nothing eaten yet today.</p>'); return; }
+  if (!apps.length) { setRoomHtml(box, '<p class="tipempty">Nothing eaten yet today.</p>'); setInfo("apps", ""); return; }
   apps.sort((a, b) => tokTotal(b[1].t) - tokTotal(a[1].t));
   const total = tokTotal(d.total.t);
   const max = Math.max(1, ...apps.map(([, u]) => tokTotal(u.t)));
+  const tips = [];
   const rows = apps.map(([app, u]) => {
     const tok = tokTotal(u.t);
-    const money = u.w > 0 ? esc(usd(u.w)) : '<span data-tip="Codex has no list price here, so it counts tokens only">no price</span>';
+    const money = u.w > 0 ? esc(usd(u.w)) : "no list price here";
     const tip = `<b>${esc(APP_LABEL[app] || APPS[app] || app)}</b><br>${full(tok)} tokens: ${full(u.t[1])} output, ${full(u.t[2])} cache read<br>${full(u.n)} requests`;
-    return `<li class="${app === "t3" ? "" : "outside"}" data-tip="${esc(tip)}"><span class="nm">${esc(APP_LABEL[app] || APPS[app] || app)}</span>` +
+    tips.push(tip);
+    return `<li class="${app === "t3" ? "" : "outside"}" data-tip-in="apps" data-tip="${esc(tip)}"><span class="nm">${esc(APP_LABEL[app] || APPS[app] || app)}</span>` +
       `<span class="v"><b class="num">${esc(compact(tok))}</b> tokens, ${money}</span><span class="bar"><i style="width:${(tok / max * 100).toFixed(1)}%"></i></span></li>`;
   }).join("");
+  const allTip = `<b>All transcripts today</b><br>${full(total)} tokens`;
+  setInfo("apps", [...tips, allTip].join("<br>"));
   setRoomHtml(box, `<ol class="apps-list">${rows}</ol>
-    <div class="apps-total"><span>All transcripts today</span><span><b class="num" data-tip="${esc(full(total) + " tokens")}">${esc(compact(total))}</b> tokens, ${esc(usd(d.total.w))} at API list prices</span></div>
+    <div class="apps-total"><span>All transcripts today</span><span><b class="num" data-tip-in="apps" data-tip="${esc(allTip)}">${esc(compact(total))}</b> tokens, ${esc(usd(d.total.w))} at API list prices</span></div>
     <p class="scope">Claude Code and Codex transcripts, including cache reads. The same total as the line above, Days and the Ledger.</p>`);
 }
 
@@ -2053,6 +2092,7 @@ function keyed(container, items) {
     }
     el.classList.toggle("depth0", it.depth === 0);
     if (it.thread) { el.dataset.thread = it.thread; el.tabIndex = 0; } else { delete el.dataset.thread; el.removeAttribute("tabindex"); }
+    el.toggleAttribute("data-tip-focus", Boolean(it.thread));
     if (el._html !== it.html) { el.innerHTML = it.html; el._html = it.html; }
     const want = prev ? prev.nextSibling : container.firstChild;
     if (want !== el) container.insertBefore(el, want);
@@ -2145,14 +2185,16 @@ function renderBoard() {
 function renderLiveSum(L) {
   const outs = L.outside.map((o) => ({ label: o.label, u: o.today }))
     .concat(L.notetaker ? [{ label: "claude-mem note-taker", u: L.notetaker.today }] : []);
-  const scope = '<span>Today columns count Claude Code and Codex transcripts.</span>';
-  if (!outs.length) { setRoomHtml($("liveSum"), scope); return; }
+  const scope = "<span>Today columns count Claude Code and Codex transcripts.</span>" + infoButton("live", "What the columns mean",
+    "<b>Context</b>: How much of the model's context limit the thread has in use.<br><b>Today</b>: Output tokens today, with the total including cache reads underneath.<br>" +
+    "<b>Last active</b>: The thread's latest request or step.<br><b>Cache warm</b>: Resuming before the prompt cache expires reuses it, which is far cheaper.");
+  if (!outs.length) { morphHtml($("liveSum"), scope); return; }
   const out = outs.reduce((a, o) => a + o.u.t[1], 0);
   const all = outs.reduce((a, o) => a + tokTotal(o.u.t), 0);
   const w = outs.reduce((a, o) => a + (o.u.w || 0), 0);
   const tip = "<b>Outside T3 today</b><br>" + outs.map((o) => `${o.label}: ${compact(o.u.t[1])} output, ${compact(tokTotal(o.u.t))} in all`).join("<br>") +
     `<br>Together ${compact(all)} tokens, about ${usd(w)} at Claude API list prices. Codex has no list price here.`;
-  setRoomHtml($("liveSum"), `<button type="button" class="outchip" id="outsideChip" aria-controls="outside" data-tip="${esc(tip)}">+${outs.length} outside T3, ${compact(out)} output today</button>${scope}`);
+  morphHtml($("liveSum"), `<button type="button" class="outchip" id="outsideChip" data-key="outside" aria-controls="outside" data-tip="${esc(tip)}" data-tip-focus aria-describedby="why-outside">+${outs.length} outside T3, ${compact(out)} output today</button><span class="vh" id="why-outside" data-key="why-outside">${esc(plainTip(tip))}</span>${scope}`);
 }
 $("liveSum").addEventListener("click", (e) => {
   if (!e.target.closest("#outsideChip")) return;
@@ -2260,7 +2302,7 @@ function renderWindow() {
   // Whole-percent shares can add up to 99% or 101%; say so when they do.
   const rounding = (vals, total) => {
     const sum = vals.reduce((a, v) => a + (v > 0 ? Math.round((v / total) * 100) : 0), 0);
-    return total > 0 && sum !== 100 ? `<span class="muted" data-tip="Each share is rounded to a whole percent, so together they show ${sum}% instead of 100%.">rounded, adds up to ${sum}%</span>` : "";
+    return total > 0 && sum !== 100 ? `<span class="muted">rounded, adds up to ${sum}%</span>` : "";
   };
   const famRow = (vals, total) => vals.map((v, i) => v > 0 ? `<span>${sw(i)}${FAM[i]} ${share(v, total)}</span>` : "").join("") + rounding(vals, total);
   let h = '<h2 class="ticket t-rose">The 5-hour plate</h2>';
@@ -2288,9 +2330,9 @@ function renderWindow() {
       const projPct = ((used + (w.rate_per_min || 0) * minsLeft) / cap.used) * 100;
       const ghost = Math.max(0, Math.min(projPct, scaleMax) - pct);
       const proj = ghost > 0.5 ? `<i class="proj" style="width:${(ghost / scaleMax * 100).toFixed(2)}%" data-tip="Where the plate lands at the reset if you keep this pace"></i>` : "";
-      h += `<div class="wbar">${segs}${proj}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The level at which you hit the limit last time"></span></div>
+      h += `<div class="wbar" data-chart="plate">${segs}${proj}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The level at which you hit the limit last time"></span></div>
         <div class="wscale"><span>0</span><span>limit, last time</span></div>`;
-      h += `<div class="legend">${famRow(w.by_family, used)}</div>`;
+      h += `<div class="legend" data-chart-text="plate">${famRow(w.by_family, used)}</div>`;
       const perHour = ((w.rate_per_min || 0) * 60 / cap.used) * 100;
       const tag = '<span class="tag">estimate</span>';
       if (w.pct >= 1) {
@@ -2329,7 +2371,7 @@ function renderWindow() {
     const left = cl.resets_ms - now();
     const when = left < 20 * 3600e3 ? hhmm(cl.resets_ms) : dayParts(new Date(cl.resets_ms + off() * 60000).toISOString().slice(0, 10)).short;
     const pct = cl.pct < 10 && cl.pct > 0 ? cl.pct.toFixed(1) : Math.round(cl.pct);
-    h += `<p class="fine codexline" data-tip="Codex's own number, read from its session files at ${hhmm(cl.ts)}. It does not count toward the Claude plate above.">Codex says: ${pct}% of its ${win} limit used, resets ${when}.</p>`;
+    h += `<p class="fine codexline">Codex says: ${pct}% of its ${win} limit used, resets ${when}. Its own number, read at ${hhmm(cl.ts)}, and no part of this plate.</p>`;
   }
   setRoomHtml(el, h);
 }
@@ -2513,12 +2555,18 @@ function renderSpark() {
   s += "</svg>";
   box.innerHTML = s;
   const fams = [0, 1, 2, 3].filter((f) => L.spark.w.some((c) => c[f] > 0));
+  const top = totals.indexOf(Math.max(...totals)), busy = totals.filter((v) => v > 0).length;
+  setRoomText($("sparkText"), busy ? `Busiest from ${hhmm(start + top * step)} to ${hhmm(start + (top + 1) * step)}, with ${unit ? (totals[top] / unit).toFixed(1) + "% of the last limit" : usd(totals[top]) + " at API list prices"}. Something ran in ${busy} of ${n} columns.` : "Nothing eaten in the last six hours.");
   $("sparkLegend").innerHTML = (unit ? '<span class="muted">Each column is five minutes, as a share of the last limit</span>' : '<span class="muted">Each column is five minutes, by cost at API list prices</span>') + fams.map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("");
 }
 let resizeT = 0;
 addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { redrawSpendCharts(); }, 150); });
 
 // ------------------------------------------------------------------ days
+function busiest(d) {
+  const totals = d.hours.map((cell) => cell.reduce((a, b) => a + b, 0)), most = Math.max(...totals);
+  return most > 0 ? `, busiest ${String(totals.indexOf(most)).padStart(2, "0")}:00` : "";
+}
 function stripSvg(d, isToday, maxW, width) {
   const H = 46, n = 24, colW = width / n, barW = Math.min(16, Math.max(3, colW - 3));
   let s = `<svg viewBox="0 0 ${width} ${H}" height="${H}" role="img" aria-label="Usage by hour">`;
@@ -2801,22 +2849,25 @@ function weekInner(D) {
       ? `${note} ${st.used > 0 ? "Too little of the week is used to work out its cap." : "No usage in this window on this device yet."}`
       : `${note} ${esc(usd(st.used))} at API list prices this week on this device, and the cap comes to ${esc(usd(st.cap))}. claude.ai chat and other devices are invisible here, so all figures are estimates.`;
     meterHtml = `<div class="wkmeter"><div class="hero"><span class="big din num">${esc(pctText(pct))}</span><span class="pct din">%</span><span class="of">of the weekly limit; resets ${esc(weekWdTime(st.reset))}</span></div>
-      <div class="wbar">${bar}</div>
+      <div class="wbar" data-chart="weekmeter">${bar}</div>
       <div class="wscale"><span>0</span><span>weekly cap</span></div>
       ${st.forecast ? `<p class="forecast">${st.forecast}<span class="tag">estimate</span></p>` : ""}
       ${st.auto && st.estimate != null ? `<p class="fine muted">this device's estimate: ${esc(pctText(st.estimate))}%</p>` : ""}
-      <p class="fine">${detail}</p></div>`;
+      <p class="fine" data-chart-text="weekmeter">${st.cap > 0 ? st.fam.map((v, i) => v > 0 ? `${FAM[i]} ${((v / st.cap) * 100).toFixed(1)}%` : "").filter(Boolean).join(", ") + " of the weekly cap. " : ""}${detail}</p></div>`;
   } else {
     meterHtml = `<p class="fine">Set the weekly % from /usage to see a weekly meter.</p>`;
   }
-  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num" data-tip="${esc(`<b>${full(totW)} weighted units</b><br>${LIST_TIP}`)}">${esc(usd(totW))}</span><span>last 7 days, estimated at API list prices</span>${plate >= 0.05 ? `<span data-tip="The 7-day total divided by what the last 5-hour limit hit used, both at list prices">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}</div></div>
-    <div class="weekcols">${cols}</div>${meterHtml}`;
+  const most = W.reduce((a, d) => d.total.w > a.total.w ? d : a);
+  const unitsTip = `<b>${full(Math.round(totW))} weighted units</b><br>${LIST_TIP}`;
+  const platesTip = "<b>5-hour plates</b><br>The 7-day total divided by what the last 5-hour limit hit used, both at list prices.";
+  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num" data-tip-in="week" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>last 7 days, estimated at API list prices</span>${plate >= 0.05 ? `<span data-tip-in="week" data-tip="${esc(platesTip)}">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}${infoButton("week", "What the week's total means", unitsTip + (plate >= 0.05 ? "<br>" + platesTip : ""))}</div></div>
+    <div class="weekcols" data-chart="week">${cols}</div>${most.total.w > 0 ? `<p class="fine" data-chart-text="week">Busiest day: ${esc(dayParts(most.day).short)}, ${Math.round((most.total.w / totW) * 100)}% of the week's cost, ${esc(usd(most.total.w))}.</p>` : ""}${meterHtml}`;
 }
 function renderWeekBox() {
   if (!S.days) return;
   const html = weekInner(S.days);
   $("weekBox").hidden = !html;
-  setRoomHtml($("weekFigures"), html);
+  morphHtml($("weekFigures"), html);
   // An open form keeps what is typed in it while the figures above change.
   if (!WEEKCAL.open) renderWeekCalib();
 }
@@ -2845,8 +2896,7 @@ function monthHtml(D) {
   const avgInfo = paceAverageActive(M);
   const avg = avgInfo.avg;
   const avgLine = avg > 0 ? `<i class="avgline" style="bottom:calc(15px + ${((avg / maxW) * 40).toFixed(1)}px)"></i>` : "";
-  const avgTip = `The dashed line is your average <b>active</b> day over the last 30 days: <b>${esc(usd(avg))}</b> at API list prices across <b>${avgInfo.count}</b> ${word(avgInfo.count, "day")} with usage.`;
-  const legend = avg > 0 ? `<span class="avgkey" data-tip="${esc(avgTip)}"><i></i>${esc(usd(avg))} avg active day</span>` : "";
+  const legend = avg > 0 ? `<span class="avgkey"><i></i>${esc(usd(avg))} avg active day</span>` : "";
   const cols = M.map((m, i) => {
     const p = dayParts(m.day);
     const today = i === M.length - 1;
@@ -2858,8 +2908,10 @@ function monthHtml(D) {
     const label = i % 5 === 0 ? esc(p.short.split(" ")[1] || "") : "";
     return `<div class="mcol${today ? " today" : ""}${m.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}"><div class="mbars">${segs}</div><div class="mlab">${label}</div></div>`;
   }).join("");
-  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num" data-tip="${esc(`<b>${full(totW)} weighted units</b><br>${LIST_TIP}`)}">${esc(usd(totW))}</span><span>at API list prices, an estimate and not a bill</span>${legend}</div></div>
-    <div class="monthcols">${avgLine}${cols}</div><p class="fine">The chart shows the estimated cost of each day.</p></div>`;
+  const most = M.reduce((a, m) => m.w > a.w ? m : a);
+  const unitsTip = `<b>${full(Math.round(totW))} weighted units</b><br>${LIST_TIP}`;
+  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num" data-tip-in="month" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>at API list prices, an estimate and not a bill</span>${legend}${infoButton("month", "What the month's total means", unitsTip)}</div></div>
+    <div class="monthcols" data-chart="month">${avgLine}${cols}</div><p class="fine" data-chart-text="month">The chart shows the estimated cost of each day.${most.w > 0 ? ` The busiest was ${esc(dayParts(most.day).short)}, ${esc(usd(most.w))}.` : ""}${avg > 0 ? ` The dashed line is your average over the ${count(avgInfo.count, "day")} with usage.` : ""}</p></div>`;
 }
 
 function renderDays(force) {
@@ -2878,12 +2930,21 @@ function renderDays(force) {
     const p = dayParts(d.day);
     const out = d.total.t[1];
     h += `<div class="dayrow"><div class="dlabel"><b>${esc(names[i])}</b><small>${esc(p.short)}</small></div>
-      <div class="dstrip chart" data-i="${i}" data-w=""></div>
-      <div class="dsum${out ? "" : " zero"}"><span class="big din num">${compact(out)}</span><small>output tokens</small></div></div>`;
+      <div class="dstrip chart" data-i="${i}" data-w="" data-chart="day${i}"></div>
+      <div class="dsum${out ? "" : " zero"}" data-chart-text="day${i}"><span class="big din num">${compact(out)}</span><small>output tokens${busiest(d)}</small></div></div>`;
   });
   h += `<div class="daxis"><div></div><div>${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((x) => `<span style="left:${(x / 24) * 100}%">${String(x % 24).padStart(2, "0")}</span>`).join("")}</div><div></div></div>`;
 
-  // Comparison table: one column per day.
+  // Comparison table: one column per day. One button above it explains the rows
+  // whose cells hold more than they show.
+  const mixOf = (d) => { const f = famsOf(d), fw = f.reduce((a, b) => a + b, 0); return f.map((v, k) => (v > 0 ? `${FAM[k]} ${Math.round((v / fw) * 100)}%` : "")).filter(Boolean).join(", "); };
+  const subsOf = (d) => {
+    const outside = Object.values(d.outside_subs).reduce((a, b) => a + b, 0);
+    const by = Object.entries(d.t3.sub_models).map(([m, c]) => `${modelName(m)} ${c}`).join(", ");
+    return (by || "none in T3") + (outside ? `, ${outside} outside T3` : "");
+  };
+  const each = (what, of) => `<b>${what}</b><br>` + days.map((d, i) => `${esc(names[i])}: ${esc(of(d)) || "none"}`).join("<br>");
+  const T3_UP = !(S.live && S.live.health.t3 !== "ok");
   const at = hhmm(now());
   const todayNow = days[0] ? days[0].by_now : 0;
   const cell = (v, zero, extra) => `<td class="${zero ? "zero" : ""}">${v}${extra ? `<small>${extra}</small>` : ""}</td>`;
@@ -2901,8 +2962,8 @@ function renderDays(force) {
     ["Model mix", (d) => {
       const f = famsOf(d); const fw = f.reduce((a, b) => a + b, 0);
       if (!fw) return cell("none", true);
-      const tipTxt = f.map((v, k) => (v > 0 ? `${FAM[k]} ${Math.round((v / fw) * 100)}%` : "")).filter(Boolean).join("<br>");
-      return `<td data-tip="${esc(tipTxt)}"><span class="split" role="img" aria-label="${esc(tipTxt.replace(/<br>/g, ", "))}">` + f.map((v, k) => (v > 0 ? `<i style="width:${(v / fw) * 100}%;background:var(--m${k})"></i>` : "")).join("") + "</span></td>";
+      const tipTxt = mixOf(d);
+      return `<td data-tip-in="compare" data-tip="${esc(tipTxt)}"><span class="split" role="img" aria-label="${esc(tipTxt)}">` + f.map((v, k) => (v > 0 ? `<i style="width:${(v / fw) * 100}%;background:var(--m${k})"></i>` : "")).join("") + "</span></td>";
     }],
     ["T3 runs", (d) => { const bad = (d.t3.by_status.failed || 0) + (d.t3.by_status.interrupted || 0); return cell(full(d.t3.runs), !d.t3.runs, bad ? bad + " failed" : ""); }, true],
     ["Run time", (d) => cell(d.t3.run_ms ? dur(d.t3.run_ms) : "none", !d.t3.run_ms), true],
@@ -2910,30 +2971,25 @@ function renderDays(force) {
     ["Subagents", (d) => {
       const outside = Object.values(d.outside_subs).reduce((a, b) => a + b, 0);
       const n = d.t3.subagents + outside;
-      const by = Object.entries(d.t3.sub_models).map(([m, c]) => `${modelName(m)} ${c}`).join(", ");
-      return `<td class="${n ? "" : "zero"}" data-tip="${esc((by || "none in T3") + (outside ? "<br>" + outside + " outside T3" : ""))}">${full(n)}${d.t3.sub_failed ? `<small>${d.t3.sub_failed} failed</small>` : ""}</td>`;
+      return `<td class="${n ? "" : "zero"}" data-tip-in="compare" data-tip="${esc(subsOf(d))}">${full(n)}${d.t3.sub_failed ? `<small>${d.t3.sub_failed} failed</small>` : ""}</td>`;
     }, true],
     ["PRs linked", (d) => { const n = new Set(d.t3.prs.map((p) => p.repo + "#" + p.n)).size; return cell(full(n), !n); }, true],
     ["Spoiled leftovers", (d) => {
       const c = d.cold; if (!c || !c.n) return cell("none", true);
       const share = d.total.w ? Math.max(1, Math.round((c.w / d.total.w) * 100)) : 0;
-      return `<td data-tip="${esc(COLD_TIP)}">${full(c.n)} cold restart${c.n === 1 ? "" : "s"}<small>${compact(c.tok)} tokens rebuilt, ${share}% of the day</small></td>`;
+      return `<td data-tip-in="compare" data-tip="${esc(COLD_TIP)}">${full(c.n)} cold restart${c.n === 1 ? "" : "s"}<small>${compact(c.tok)} tokens rebuilt, ${share}% of the day</small></td>`;
     }],
     ["Limit reached", (d) => cell(d.hits.length ? d.hits.map(hhmm).join(", ") : "no", !d.hits.length)],
   ];
-  // Token rows say which records they count; the model mix carries its own key.
-  const fromTranscripts = "From Claude Code and Codex transcripts, including sessions outside T3: the same scope as the Overview total and the Ledger.";
-  const rowTips = { "Output tokens": "<b>Output tokens</b><br>" + fromTranscripts,
-    "All tokens": "<b>All tokens</b>: input, output, cache reads and cache writes.<br>" + fromTranscripts };
+  const compareTip = [each("Model mix", mixOf), T3_UP && each("Subagents", subsOf), "<b>Spoiled leftovers</b><br>" + COLD_TIP].filter(Boolean).join("<br>");
   const mixKey = `<span class="mixkey" aria-hidden="true">${allFams.filter((f) => f < 4).map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("")}</span>`;
-  h += `<div class="cmpwrap"><table class="cmpt"><thead><tr><th><span class="vh">Measure</span></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
+  h += `<h3 class="withinfo">the days side by side ${infoButton("compare", "Model mix, subagents and spoiled leftovers for each day", compareTip)}</h3><div class="cmpwrap"><table class="cmpt"><thead><tr><th><span class="vh">Measure</span></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
     rows.map(([label, fn, fromT3]) => {
       // T3 rows say "unavailable" while T3 can't be read, never a false zero.
       const t3Down = fromT3 && S.live && S.live.health.t3 !== "ok";
-      const tip = rowTips[label] ? ` data-tip="${esc(rowTips[label])}"` : "";
-      return `<tr><td${tip}>${esc(label)}${label === "Model mix" ? mixKey : ""}</td>${days.map((d, i) => (t3Down ? `<td class="zero">unavailable</td>` : fn(d, i))).join("")}</tr>`;
+      return `<tr><td>${esc(label)}${label === "Model mix" ? mixKey : ""}</td>${days.map((d, i) => (t3Down ? `<td class="zero">unavailable</td>` : fn(d, i))).join("")}</tr>`;
     }).join("") + "</tbody></table></div>" +
-    `<p class="scope">Token rows count Claude Code and Codex transcripts, including cache reads and sessions outside T3, the same totals as Overview and the Ledger. T3 rows count T3's own records.</p>`;
+    `<p class="scope">Token rows count Claude Code and Codex transcripts, including sessions outside T3, the same totals as Overview and the Ledger. All tokens are input, output, cache reads and cache writes. T3 rows count T3's own records.</p>`;
 
   // Where the usage went, per day.
   h += `<div class="dcols">` + days.map((d, i) => {
@@ -2945,18 +3001,19 @@ function renderDays(force) {
     // weighted ones, show tokens only, and read "n/a" for a share.
     const shown = [...d.sources.filter((s) => s.total.w > 0).slice(0, 7), ...d.sources.filter((s) => !(s.total.w > 0)).slice(0, 2)];
     col += `<ol class="list">` + shown.map((s, rank) => {
-      const ctx = s.app === "t3" ? (s.up ? "under " + s.up : s.project || "T3") : (APPS[s.app] || s.app) + (s.project && s.project !== s.label ? ", " + s.project : "");
-      const tipTxt = `<b>${s.label}</b><br>${full(s.total.t[1])} output tokens, ${full(s.total.n)} requests${s.sub.n && s.total.w ? "<br>" + Math.round((s.sub.w / s.total.w) * 100) + "% by subagents" : ""}${s.sessions > 1 ? "<br>" + s.sessions + " sessions" : ""}`;
+      const ctx = [s.app === "t3" ? (s.up ? "under " + s.up : s.project || "T3") : (APPS[s.app] || s.app) + (s.project && s.project !== s.label ? ", " + s.project : ""),
+        count(s.total.n, "request"), s.sub.n && s.total.w ? Math.round((s.sub.w / s.total.w) * 100) + "% by subagents" : "", s.sessions > 1 ? s.sessions + " sessions" : ""].filter(Boolean).join(", ");
       // The bar takes the colour of the model that did most of the eating.
       const fams = [0, 0, 0, 0, 0];
       for (const [m, u] of Object.entries(s.models)) fams[family(m)] += u.w;
       const top = Math.max(...fams) > 0 ? fams.indexOf(Math.max(...fams)) : family(Object.keys(s.models)[0]);
       const suspect = rank === 0 && d.sources.length > 1 ? '<span class="prime">prime suspect</span>' : "";
       const open = s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
-      return `<li${sourceKey(s)} data-tip="${esc(tipTxt)}"${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : '<span data-tip="Codex has no list price here, so it gets no share of the cost">n/a</span>'}<br>${compact(s.total.t[1])} out</div></li>`;
+      return `<li${sourceKey(s)}${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : 'n/a'}<br>${compact(s.total.t[1])} out</div></li>`;
     }).join("") + "</ol>";
     const hidden = d.sources.length - shown.length + d.sources_more;
     if (hidden > 0) col += `<p class="fine">${hidden} more on the bill</p>`;
+    if (shown.some((s) => !(s.total.w > 0))) col += '<p class="fine">n/a: Codex has no list price here, so it gets no share.</p>';
     return col + "</div>";
   }).join("") + "</div>";
 
@@ -2967,13 +3024,13 @@ function renderDays(force) {
   for (const d of days) for (const src of d.sources || []) if (src.app === "t3" && src.total.w > 0) threadW.set(src.label, (threadW.get(src.label) || 0) + src.total.w);
   for (const pr of prs) for (const title of pr.threads) prsPer.set(title, (prsPer.get(title) || 0) + 1);
   if (prs.length) {
-    h += `<h3>Pull requests linked</h3><div class="tablewrap"><table><thead><tr><th>PR</th><th style="text-align:left">Title</th><th style="text-align:left">Repository</th><th style="text-align:left">Threads</th><th>State</th><th style="text-align:left">CI and review</th><th data-tip="API-equivalent of the threads that linked this PR over these days, split evenly when a thread linked several PRs. An estimate.">API cost</th><th>Linked</th></tr></thead><tbody>` +
+    h += `<h3>Pull requests linked</h3><p class="fine" id="prCostNote">A pull request has no cost of its own. What shows is its share of the cost of the threads that linked it, split evenly where a thread linked several: an estimate at API list prices. n/a means those threads are too small to be listed in these days.</p><div class="tablewrap"><table><thead><tr><th>PR</th><th style="text-align:left">Title</th><th style="text-align:left">Repository</th><th style="text-align:left">Threads</th><th>State</th><th style="text-align:left">CI and review</th><th>Share of thread cost</th><th>Linked</th></tr></thead><tbody>` +
       prs.slice(0, 12).map((pr) => {
         let cost = 0, known = false;
         for (const title of pr.threads) { const w = threadW.get(title); if (w != null) { cost += w / (prsPer.get(title) || 1); known = true; } }
         const st = pr.draft ? "draft" : (pr.state || "").toLowerCase();
         const open = pr.thread_id ? ` data-thread="${esc(pr.thread_id)}" data-day="${esc(days[pr.day].day)}" tabindex="0" title="Open this thread's day"` : "";
-        return `<tr data-key="${esc(pr.repo + "#" + pr.n)}"${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? usd(cost) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
+        return `<tr data-key="${esc(pr.repo + "#" + pr.n)}"${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? usd(cost) : '<span class="muted">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
       }).join("") + "</tbody></table></div>" + (prs.length > 12 ? `<p class="fine">and ${prs.length - 12} more</p>` : "");
   }
   // The strips are drawn to the width they have on screen, so the first draw,
@@ -3002,9 +3059,9 @@ function renderDiet() {
   const tips = (d && d.tips) || [];
   // Live figures redraw this list, so focus goes back to the same control.
   const key = document.activeElement?.closest("#diet [data-key]")?.dataset.key;
-  setRoomHtml($("diet"), tips.length ? (tips.some((t) => t.save) ? '<p class="tipnote">Savings are estimates at API list prices, not money off a bill.</p>' : "") + '<ol class="tiplist">' + tips.map((t) => `<li class="tiprow" data-kind="${esc(t.kind)}" data-tip="${esc(t.tip)}">` +
+  setRoomHtml($("diet"), tips.length ? (tips.some((t) => t.save) ? '<p class="tipnote">Savings are estimates at API list prices, not money off a bill.</p>' : "") + '<ol class="tiplist">' + tips.map((t) => `<li class="tiprow" data-kind="${esc(t.kind)}">` +
     `<div class="tiphead"><h3>${esc(t.advice)}</h3>${tipSaving(t)}</div>` +
-    `<div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><div class="tipwho">${tipThreads(t, d.day)}</div></li>`).join("") + "</ol>" +
+    `<div class="tipline"><b>${esc(t.label)}:</b> ${esc(t.text)}</div><p class="tipwhy">${esc(plainTip(String(t.tip).split("<br>").slice(1).join(" ") || t.tip))}</p><div class="tipwho">${tipThreads(t, d.day)}</div></li>`).join("") + "</ol>" +
     (tips.filter((t) => t.save).length > 1 ? '<p class="tipnote">Each saving stands on its own. They overlap, so do not add them up.</p>' : "")
     : `<p class="tipempty">Nothing to trim ${S.dietDay ? "that day" : "today"}.</p>`);
   if (key && !document.activeElement?.closest("#diet")) [...$("diet").querySelectorAll("[data-key]")].find((el) => el.dataset.key === key)?.focus({ preventScroll: true });
@@ -3015,7 +3072,7 @@ function tipSaving(t) {
   if (!t.save) return "";
   const id = `tipsave-${esc(t.kind)}`;
   return `<button type="button" class="tipsave" data-key="${id}" data-tip="${esc(t.how)}" data-tip-focus aria-describedby="${id}">${esc(t.save)}</button>` +
-    `<span class="vh" id="${id}">${esc(String(t.how).replace(/<br>/g, " ").replace(/<\/?b>/g, ""))}</span>`;
+    `<span class="vh" id="${id}">${esc(plainTip(t.how))}</span>`;
 }
 // A T3 thread's name opens that thread's day, like the Ledger rows.
 function tipThreads(t, day) {
@@ -3039,9 +3096,10 @@ function projectSpark(days) {
   }).join(" ");
   const last = v.length ? v[v.length - 1] : 0;
   // Day values are weighted units (list-price micro-dollars), oldest first.
-  const tip = "<b>Last 30 days</b>, oldest on the left<br>Busiest day: about " + usd(max > 1e-9 ? max : 0) + " at API list prices<br>Latest day (the dot): about " + usd(last);
+  const top = usd(max > 1e-9 ? max : 0);
+  const tip = "<b>Last 30 days</b>, oldest on the left<br>Busiest day: about " + top + " at API list prices<br>Latest day (the dot): about " + usd(last);
   const end = pts ? pts.split(" ").pop().split(",") : [String(pad), String(h - pad)];
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day trend" data-tip="${esc(tip)}"><polyline points="${esc(pts)}"/><circle cx="${esc(end[0])}" cy="${esc(end[1])}" r="1.8"/></svg>`;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day trend" data-tip="${esc(tip)}" data-chart="trend"><polyline points="${esc(pts)}"/><circle cx="${esc(end[0])}" cy="${esc(end[1])}" r="1.8"/></svg><small class="sparktop" data-chart-text="trend">busiest ${esc(top)}</small>`;
 }
 
 function renderProjects() {
@@ -3053,26 +3111,19 @@ function renderProjects() {
   }
   const total = rows.reduce((a, p) => a + (Number(p.w30) || 0), 0);
   const share = (p) => total > 0 ? (((Number(p.w30) || 0) / total) * 100).toFixed(0) + "%" : "0%";
-  let h = '<p class="fine">Dollars are estimates at API list prices, not a bill.</p><div class="tablewrap"><table><thead><tr>' +
-    '<th style="text-align:left" data-tip="<b>Project</b><br>T3 project title, or the session folder name">Project</th>' +
-    '<th data-tip="<b>30-day dollars</b><br>API-equivalent cost at list prices, an estimate">Dollars, 30d</th>' +
-    '<th data-tip="<b>Share</b><br>This project as a share of the projects below">Share</th>' +
-    '<th data-tip="<b>Last 7 days</b><br>API-equivalent dollars over the seven kept days">Dollars, 7d</th>' +
-    '<th data-tip="<b>Requests</b><br>API responses over the 30 days">Requests</th>' +
-    '<th data-tip="<b>Output tokens</b><br>Generated tokens over the 30 days">Output</th>' +
-    '<th data-tip="<b>PRs linked</b><br>From T3 threads in the last 30 days">PRs</th>' +
-    '<th data-tip="<b>Merged</b><br>Linked PRs whose state is merged">Merged</th>' +
-    '<th data-tip="<b>Rough dollars per merged PR</b><br>The 30-day cost divided by merged PRs">rough $/merged</th>' +
-    '<th data-tip="<b>Last 30 days</b><br>One point per day, oldest on the left; the dot is the latest day. Each line is scaled to that project\'s own busiest day.">30-day trend</th>' +
-    '</tr></thead><tbody>';
+  const columns = [["Project", "T3 project title, or the session folder name.", ' style="text-align:left"'], ["Dollars, 30d", "Cost over 30 days at API list prices, an estimate."],
+    ["Share", "This project as a share of the projects below."], ["Dollars, 7d", "The same over the seven kept days."], ["Requests", "API responses over the 30 days."],
+    ["Output", "Tokens generated over the 30 days."], ["PRs", "Pull requests linked by T3 threads in the last 30 days."], ["Merged", "Those whose state is merged."],
+    ["rough $/merged", "The 30-day cost divided by merged PRs, not a real bill for each. n/a where none merged."],
+    ["30-day trend", "One point per day, oldest on the left; the dot is the latest day. Each line is scaled to that project's own busiest day."]];
+  let h = `<p class="fine">Dollars are estimates at API list prices, not a bill. ${infoButton("projects", "What the columns mean", columns.map(([name, why]) => `<b>${name}</b>: ${why}`).join("<br>"))}</p><div class="tablewrap"><table><thead><tr>` +
+    columns.map(([name, why, more = ""]) => `<th${more} data-tip-in="projects" data-tip="${esc(why)}">${name}</th>`).join("") + "</tr></thead><tbody>";
   for (const p of rows) {
     const w30 = Number(p.w30) || 0;
     const merged = Number(p.merged) || 0;
-    const tip = "<b>" + String(p.name) + "</b><br>" + usd(w30) + " over the last 30 days<br>" + full(p.out30) + " output tokens, " + full(p.n30) + " requests";
     const rough = merged > 0
-      ? `<span data-tip="<b>Rough</b><br>30-day API-equivalent dollars divided by merged PRs, not a real per-PR bill">${esc(usd(w30 / merged))}</span>`
-      : '<span class="muted" data-tip="No merged PRs in this project over the last 30 days">n/a</span>';
-    h += `<tr data-key="${esc(p.name)}"><td class="projname" data-tip="${esc(tip)}">${esc(p.name)}</td>` +
+      ? esc(usd(w30 / merged)) : '<span class="muted">n/a</span>';
+    h += `<tr data-key="${esc(p.name)}"><td class="projname">${esc(p.name)}</td>` +
       `<td class="num">${esc(usd(p.w30))}</td>` +
       `<td class="num">${esc(share(p))}</td>` +
       `<td class="num">${esc(usd(p.w7))}</td>` +
@@ -3126,20 +3177,23 @@ function renderLedger() {
   const totalW = d.total.w || 1;
   const hit = (t) => { const inAll = t[0] + t[2] + t[3] + t[4]; return inAll ? Math.round((t[2] / inAll) * 100) + "%" : ""; };
   // The rates come from the server with the days.
-  const none = '<span data-tip="Codex has no list price here, so no share or cost">n/a</span>';
+  const noneTip = "Codex has no list price here, so no share or cost.";
+  const none = `<span data-tip-in="ledger" data-tip="${noneTip}">n/a</span>`;
   const cost = (u) => u.w > 0 || !u.n ? `<td>${usd(u.w)}</td><td>${Math.round((u.w / totalW) * 100)}%</td>` : `<td>${none}</td><td>${none}</td>`;
   const row = (label, u, extra, attrs) => `<tr${attrs || ""}><td>${label}${extra || ""}</td><td>${full(u.n)}</td><td>${compact(u.t[0])}</td><td>${compact(u.t[2])}</td><td>${compact(u.t[3] + u.t[4])}</td><td>${compact(u.t[1])}</td><td>${hit(u.t)}</td>${cost(u)}</tr>`;
   const rates = Object.entries(D.prices || {}).map(([m, p]) => `<b>${esc(modelName(m))}</b>: $${p[0]} in, $${p[1]} out, $${p[2]} cache read`).join("<br>");
-  const lastHead = `<th data-tip="${esc("Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.")}">Est. cost</th>` +
-    `<th data-tip="Share of the day's estimated cost">Share</th>`;
+  const ratesTip = "Claude API list prices per million tokens:<br>" + rates + "<br>Cache writes cost 1.25x input (5 min) or 2x (1 hour); fast mode 2x.";
+  const shareTip = "Share of the day's estimated cost.";
+  const lastHead = `<th data-tip-in="ledger" data-tip="${esc(ratesTip)}">Est. cost</th><th data-tip-in="ledger" data-tip="${esc(shareTip)}">Share</th>`;
+  const ledgerTip = `${ratesTip}<br><b>Share</b>: ${shareTip}<br><b>Cold restart</b>: ${COLD_TIP}<br><b>n/a</b>: ${noneTip}`;
   const head = `<thead><tr><th><span class="vh">Model</span></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
-  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost is an estimate at Claude API list prices, not a bill. GPT usage counts toward tokens only.</p>
+  let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost is an estimate at Claude API list prices, not a bill. GPT usage counts toward tokens only. ${infoButton("ledger", "List prices, shares and cold restarts", ledgerTip)}</p>
     <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u, "", ` data-key="${esc(m)}"`)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="vh">Model</span></th>', "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
       const open = sourceKey(s) + (s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "");
-      return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
+      return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip-in="ledger" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
     }).join("") + `</tbody></table></div>` +
     (d.sources_more ? `<p class="fine">${count(d.sources_more, "smaller source is", "smaller sources are")} not listed.</p>` : "") +
     (models.some(([m]) => family(m) === 4) ? `<p class="fine">Codex rows count tokens only: no GPT prices are assumed, so they get no share, and Codex does not count toward Claude's limit.</p>` : "") +
@@ -3260,7 +3314,7 @@ function whenHtml(t) {
     `<span><i class="k-ask"></i>stopped to ask you</span><span><i class="k-fail"></i>failed or stopped</span>` +
     `<span><i class="k-wait"></i>waiting for you</span><span><i class="k-cli"></i>active outside T3</span>` +
     `<span><i class="k-stripe"></i>top stripe: model</span>${famKey}</div>`;
-  h += `<div class="when-row when-peak"><div class="p-label" data-tip="The most lanes, T3 threads and sessions outside T3, active in one 10-minute slot">busiest<br><b class="big num">${esc(t.peak_max)}</b> at once</div><div class="p-bars">${peakBars}${nowLine}</div></div>`;
+  h += `<div class="when-row when-peak"><div class="p-label">busiest<br><b class="big num">${esc(t.peak_max)}</b> at once</div><div class="p-bars">${peakBars}${nowLine}</div></div>`;
 
   let ticks = "";
   for (let hr = 0; hr <= 24; hr += 3) ticks += `<span style="left:${(hr / 24 * 100).toFixed(3)}%">${String(hr).padStart(2, "0")}:00</span>`;
@@ -3313,7 +3367,13 @@ function whenHtml(t) {
   if (!t.wait_available) notes.push("T3 recorded no waits on this day, so there are no hatched segments.");
   if (!t.sessions_available) notes.push("Per-session detail is kept for the last three days only.");
   if (t.omitted) notes.push(`${t.omitted} quieter lane${t.omitted === 1 ? "" : "s"} left out to keep this small.`);
-  h += `<div class="when-foot">${notes.map(esc).join(" ")} Click a thread lane for its runs on that day.</div>`;
+  // The chart in words, for who cannot hover over its bars.
+  const threads = t.lanes.filter((l) => l.kind === "t3"), runs = threads.flatMap((l) => l.runs);
+  const bad = runs.filter((r) => ["failed", "interrupted", "cancelled"].includes(r.status)).length;
+  const waits = threads.reduce((a, l) => a + l.waits.length, 0), outs = t.lanes.length - threads.length;
+  notes.unshift([threads.length && `${count(threads.length, "T3 thread")} with ${count(runs.length, "run")}${bad ? `, ${bad} of them failed or stopped` : ""}${waits ? `, and ${count(waits, "wait")} for you` : ""}`,
+    outs && `${count(outs, "session")} outside T3`].filter(Boolean).join("; ") + `. Busiest at ${slotTime(Math.max(0, t.peak.indexOf(t.peak_max)))}, with ${count(t.peak_max, "lane")} active in ten minutes.`);
+  h += `<div class="when-foot" data-chart-text="when">${notes.map(esc).join(" ")} Click a thread lane for its runs on that day.</div>`;
   return h;
 }
 
@@ -3819,7 +3879,7 @@ function drillTimeline(d) {
   const sum = (b) => b.w[0] + b.w[1] + b.w[2] + b.w[3];
   const max = Math.max(...bs.map(sum)) || 1, all = bs.reduce((a, b) => a + sum(b), 0) || 1;
   const W = 560, H = 120, padL = 4, padB = 18, plotH = H - padB, colW = (W - padL) / n, gap = Math.min(2, colW / 4);
-  let svg = `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Token usage for this thread today, per 10 minutes">`;
+  let svg = `<svg class="tl" data-chart="thread" viewBox="0 0 ${W} ${H}" role="img" aria-label="Token usage for this thread today, per 10 minutes">`;
   const used = [false, false, false, false];
   for (let i = 0; i < n; i++) {
     const t = d.day_start + (from + i) * B, b = byT.get(t), x = padL + i * colW;
@@ -3841,8 +3901,10 @@ function drillTimeline(d) {
   const ticks = n <= 6 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1];
   ticks.forEach((i, j) => { svg += `<text x="${(padL + i * colW + (j === ticks.length - 1 && ticks.length > 1 ? colW : 0)).toFixed(1)}" y="${H - 4}" text-anchor="${j === 0 ? "start" : j === ticks.length - 1 ? "end" : "middle"}">${hhmm(d.day_start + (from + i) * B)}</text>`; });
   svg += "</svg>";
+  const most = bs.reduce((a, b) => sum(b) > sum(a) ? b : a);
+  const said = `<p class="fine" data-chart-text="thread">Busiest from ${hhmm(most.t)} to ${hhmm(most.t + B)}: ${Math.round((sum(most) / all) * 100)}% of this thread today, ${full(most.out)} output tokens.</p>`;
   const legend = '<div class="legend">' + used.map((u, k) => (u ? `<span>${sw(k)}${FAM[k]}</span>` : "")).join("") + `<span class="muted">bar height is cost at API list prices, ${tl.sessions} session${tl.sessions === 1 ? "" : "s"}</span></div>`;
-  return svg + legend;
+  return svg + said + legend;
 }
 
 function drillHtml(d) {
@@ -4489,6 +4551,7 @@ function drawShell() {
   $("topTokens").dataset.tip = tokens == null ? "" : t3Scope
     ? `<b>${full(tokens)} T3 tokens today</b><br>Input and output tokens from T3's own turn records, across ${providers.map((p) => p.label).join(", ") || "every provider"}. The Today strip on Now splits this by provider.<br>Spend counts Claude Code and Codex transcripts instead, including cache reads and sessions outside T3, so its total differs.`
     : `<b>${full(tokens)} transcript tokens today</b><br>From Claude Code and Codex transcripts, including cache reads and sessions outside T3. T3's own records are not available yet.`;
+  setRoomText($("topTokensWhy"), plainTip($("topTokens").dataset.tip));
   document.title = `${urgent ? "(" + urgent + ") " : ""}Who Ate My Tokens`;
   if (summary) {
     const at = now();
@@ -5075,7 +5138,8 @@ function drawPullRequests() {
   }
   const filter = ROOM.route?.state || "all";
   setRoomHtml($("prsFilter"), PR_FILTERS.map(([key, label]) =>
-    `<button type="button" id="prsFilter-${key}" data-pr-filter="${key}" aria-pressed="${filter === key}"${PR_FILTER_TIPS[key] ? ` data-tip="${esc(PR_FILTER_TIPS[key])}"` : ""}>${label}<span class="num">${ROOM.prs.filter((pr) => prMatches(pr, key)).length}</span></button>`).join(""));
+    `<button type="button" id="prsFilter-${key}" data-pr-filter="${key}" aria-pressed="${filter === key}"${PR_FILTER_TIPS[key] ? ` data-tip="${esc(PR_FILTER_TIPS[key])}" data-tip-focus aria-describedby="prsWhy-${key}"` : ""}${key === "unavailable" ? ' data-explains="unavailable"' : ""}>${label}<span class="num">${ROOM.prs.filter((pr) => prMatches(pr, key)).length}</span></button>`).join("") +
+    Object.entries(PR_FILTER_TIPS).map(([key, why]) => `<span class="vh" id="prsWhy-${key}">${esc(why)}</span>`).join(""));
   const shown = ROOM.prs.filter((pr) => prMatches(pr, filter));
   if (ROOM.prs.length && !shown.length) {
     const empty = PR_FILTER_EMPTY[filter] || `No pull requests with state ${PR_FILTERS.find(([key]) => key === filter)[1].toLowerCase()}.`;
@@ -5096,7 +5160,7 @@ function drawPullRequests() {
       return `<article class="prs-row">
         <div><strong>#${esc(pr.n)} ${esc(pr.title || "Title unavailable")}</strong><span class="prs-repo">${esc(pr.repo)}</span>
           <span class="pr-marks">${prMarks(pr)}</span></div>
-        <span class="prs-state" data-state="${esc(prState(pr))}"${prState(pr) ? "" : ` data-tip="${esc(PR_UNAVAILABLE_TIP)}"`}>${esc(prStateLabel(pr))}</span>
+        <span class="prs-state" data-state="${esc(prState(pr))}"${prState(pr) ? "" : ` data-tip-in="unavailable" data-tip="${esc(PR_UNAVAILABLE_TIP)}"`}>${esc(prStateLabel(pr))}</span>
         ${pr.linked ? `<span class="prs-state" title="${esc(new Date(pr.linked).toLocaleString())}">Linked ${timeLabel(pr.linked)}</span>` : '<span class="prs-state">Link time unavailable</span>'}
         <div class="prs-actions">${pr.root_id && pr.thread
           ? `<span class="prs-by">by <a data-pr-agent href="${esc(agentHref(pr.root_id, pr.thread))}" title="First thread that linked this PR">${esc(pr.thread_title || "View agent")}</a></span>`
