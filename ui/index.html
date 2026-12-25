@@ -3099,7 +3099,7 @@ function projectSpark(days) {
   const top = usd(max > 1e-9 ? max : 0);
   const tip = "<b>Last 30 days</b>, oldest on the left<br>Busiest day: about " + top + " at API list prices<br>Latest day (the dot): about " + usd(last);
   const end = pts ? pts.split(" ").pop().split(",") : [String(pad), String(h - pad)];
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day trend" data-tip="${esc(tip)}" data-chart="trend"><polyline points="${esc(pts)}"/><circle cx="${esc(end[0])}" cy="${esc(end[1])}" r="1.8"/></svg><small class="sparktop" data-chart-text="trend">busiest day ${esc(top)}</small>`;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day trend" data-tip="${esc(tip)}" data-chart="trend"><polyline points="${esc(pts)}"/><circle cx="${esc(end[0])}" cy="${esc(end[1])}" r="1.8"/></svg><small class="sparktop" data-chart-text="trend">busiest ${esc(top)}</small>`;
 }
 
 function renderProjects() {
