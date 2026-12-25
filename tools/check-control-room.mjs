@@ -1878,6 +1878,75 @@ async function run(cdp, outputDir) {
     assert.ok(cost < 10, `A live update with When open takes ${cost.toFixed(2)} ms`);
   });
 
+  await check('Ledger, Days and Projects keep your place through live updates', async () => {
+    await size(...sizes[0]);
+    // One source eats a lot more today, which also moves its row up.
+    const eatMore = (thread) => evaluate(`(() => {
+      const days = structuredClone(S.days), day = days.days[0], id = ${JSON.stringify(thread)};
+      const source = day.sources.find((s) => s.thread === id);
+      day.total.w += source.total.w * 4; day.total.n += 7;
+      source.total.w *= 5; source.total.n += 7;
+      day.sources.sort((a, b) => b.total.w - a.total.w);
+      onDays(JSON.stringify(days));
+    })()`);
+    for (const [tab, pick] of [['ledger', 'td'], ['days', 'em']]) {
+      await load('demo', `spend/${tab}`);
+      await spendReady();
+      const rows = `#${tab} [data-thread]`;
+      await waitVisible(rows);
+      // The focus goes on the third row and the selection on the first.
+      const start = await dom((selector, part) => {
+        const row = all(selector)[2], words = all(selector)[0].querySelector(part).firstChild;
+        row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        row.focus({ preventScroll: true });
+        window.checkRow = row;
+        getSelection().setBaseAndExtent(words, 0, words, 6);
+        return { thread: row.dataset.thread, words: String(getSelection()), top: q('#spendBody').scrollTop, text: q('#spendBody').textContent };
+      }, rows, pick);
+      const place = () => dom(() => ({ thread: document.activeElement?.dataset?.thread, same: document.activeElement === checkRow,
+        words: String(getSelection()), top: q('#spendBody').scrollTop }));
+      const kept = { thread: start.thread, same: true, words: start.words, top: start.top };
+      assert.equal(start.words.length, 6, 'Some text is selected');
+      await evaluate(`(() => { window.checkChanges = 0;
+        new MutationObserver((records) => { checkChanges += records.length; }).observe(document.querySelector('#${tab}'), { childList: true, characterData: true, subtree: true }); })()`);
+      await evaluate('onLive({ ...S.live, now: S.live.now + 1000 })');
+      await frames();
+      assert.deepEqual(await place(), kept, `${tab}: an update that changes nothing shown`);
+      assert.equal(await evaluate('checkChanges'), 0, `${tab} is not drawn again for nothing`);
+      await eatMore(start.thread);
+      await frames();
+      assert.ok(await evaluate('checkChanges') > 0, `${tab} shows the new figures`);
+      assert.deepEqual(await place(), kept, `${tab}: an update that changes the figures`);
+      // Enter opens the row's day. Whatever happens to the row, Escape comes back to it.
+      await evaluate('getSelection().removeAllRanges()');
+      await key('Enter', 13);
+      await until(() => visible('#drillTitle'), `${tab} row opens its drill-down`);
+      await eatMore(start.thread);
+      await dom((name, id) => {
+        const box = q('#' + name);
+        box.querySelector(`[data-thread=${JSON.stringify(id)}]`).remove();
+        box._roomHtml = null;
+        drawSpend(true);
+      }, tab, start.thread);
+      await key('Escape', 27);
+      await until(async () => !(await visible('#drill')), 'the drill-down closes');
+      assert.equal((await place()).thread, start.thread, `${tab}: Escape goes back to the row that was opened`);
+    }
+    await load('demo', 'spend/projects');
+    await spendReady();
+    await waitVisible('#projects tbody tr');
+    assert.ok(await evaluate(`(() => {
+      const cell = document.querySelector('#projects .projname').firstChild;
+      getSelection().setBaseAndExtent(cell, 0, cell, 4);
+      const words = String(getSelection());
+      onLive({ ...S.live, now: S.live.now + 1000 });
+      const days = structuredClone(S.days);
+      days.projects.at(-1).n30 += 1;
+      onDays(JSON.stringify(days));
+      return words.length === 4 && cell.isConnected && String(getSelection()) === words;
+    })()`), 'Projects keeps the selected text');
+  });
+
   await check('Spend search, exports and calibration', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend');
