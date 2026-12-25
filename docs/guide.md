@@ -351,7 +351,7 @@ Use Show to pick the window:
 
 Working, Waiting and In review show current work. The window does not hide current cards.
 
-On a phone width screen, the board shows one column at a time. Buttons above the lanes pick which column shows, and an empty column says Nothing here.
+On a phone width screen, the board shows one column at a time. The buttons above the lanes pick the column, and each says how many cards it holds. The board opens on Waiting when an agent waits for you, else on Error, else on Working. Once you press a button, that column stays until you reload the page. Projects without a card in the column are left out, and a line under the lanes says how many. Each lane header counts its cards in the column.
 
 ## What token and dollar numbers mean
 
