@@ -2782,7 +2782,7 @@ function renderDays(force) {
     const p = dayParts(d.day);
     const out = d.total.t[1];
     h += `<div class="dayrow"><div class="dlabel"><b>${esc(names[i])}</b><small>${esc(p.short)}</small></div>
-      <div class="dstrip chart" data-i="${i}"></div>
+      <div class="dstrip chart" data-i="${i}" data-w=""></div>
       <div class="dsum${out ? "" : " zero"}"><span class="big din num">${compact(out)}</span><small>output tokens</small></div></div>`;
   });
   h += `<div class="daxis"><div></div><div>${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((x) => `<span style="left:${(x / 24) * 100}%">${String(x % 24).padStart(2, "0")}</span>`).join("")}</div><div></div></div>`;
@@ -2857,7 +2857,7 @@ function renderDays(force) {
       const top = Math.max(...fams) > 0 ? fams.indexOf(Math.max(...fams)) : family(Object.keys(s.models)[0]);
       const suspect = rank === 0 && d.sources.length > 1 ? '<span class="prime">prime suspect</span>' : "";
       const open = s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
-      return `<li data-tip="${esc(tipTxt)}"${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : '<span data-tip="Codex has no list price here, so it gets no share of the weighted total">n/a</span>'}<br>${compact(s.total.t[1])} out</div></li>`;
+      return `<li${sourceKey(s)} data-tip="${esc(tipTxt)}"${open}><div class="lbl"><div class="nm"><em>${esc(s.label)}</em>${suspect}</div><small>${esc(ctx)}</small><div class="bar"><i style="width:${(s.total.w / maxS) * 100}%;background:var(--m${top})"></i></div></div><div class="v num">${s.total.w > 0 ? Math.round((s.total.w / fw) * 100) + "%" : '<span data-tip="Codex has no list price here, so it gets no share of the weighted total">n/a</span>'}<br>${compact(s.total.t[1])} out</div></li>`;
     }).join("") + "</ol>";
     const hidden = d.sources.length - shown.length + d.sources_more;
     if (hidden > 0) col += `<p class="fine">${hidden} more on the bill</p>`;
@@ -2877,15 +2877,20 @@ function renderDays(force) {
         for (const title of pr.threads) { const w = threadW.get(title); if (w != null) { cost += w / (prsPer.get(title) || 1); known = true; } }
         const st = pr.draft ? "draft" : (pr.state || "").toLowerCase();
         const open = pr.thread_id ? ` data-thread="${esc(pr.thread_id)}" data-day="${esc(days[pr.day].day)}" tabindex="0" title="Open this thread's day"` : "";
-        return `<tr${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
+        return `<tr data-key="${esc(pr.repo + "#" + pr.n)}"${open}><td class="num">#${pr.n}</td><td style="text-align:left">${esc(pr.title || "")}</td><td style="text-align:left">${esc(pr.repo.split("/").pop())}</td><td style="text-align:left">${esc([...pr.threads].join(", "))}</td><td><span class="state ${esc(st)}">${esc(st)}</span></td><td style="text-align:left">${prBadges(pr)}</td><td class="num">${known ? "$" + (cost / 1e6).toFixed(cost >= 1e8 ? 0 : 2) : '<span class="muted" data-tip="Its threads are too small to be listed in these days">n/a</span>'}</td><td>${esc(names[pr.day])} ${hhmm(pr.linked)}</td></tr>`;
       }).join("") + "</tbody></table></div>" + (prs.length > 12 ? `<p class="fine">and ${prs.length - 12} more</p>` : "");
   }
-  $("days").innerHTML = h;
-  labelSpendCells($("days"));
-  for (const el of document.querySelectorAll(".dstrip")) {
-    const i = Number(el.dataset.i);
-    el.innerHTML = stripSvg(days[i], i === 0, maxW, Math.max(200, el.clientWidth));
-  }
+  // The strips are drawn to the width they have on screen, so the first draw,
+  // which has none yet, is followed by a second.
+  const box = $("days");
+  const wide = () => Math.max(200, box.querySelector(".dstrip")?.clientWidth || 0);
+  const draw = (width) => morphHtml(box, h.replaceAll('data-w=""', `data-w="${width}"`), (next) => {
+    labelSpendCells(next);
+    for (const el of next.querySelectorAll(".dstrip")) el.innerHTML = stripSvg(days[el.dataset.i], el.dataset.i === "0", maxW, width);
+  });
+  const width = wide();
+  draw(width);
+  if (wide() !== width) draw(wide());
 }
 
 // ------------------------------------------------------------------ diet tips
@@ -2947,7 +2952,7 @@ function renderProjects() {
   const D = S.days; if (!D) return;
   const rows = Array.isArray(D.projects) ? D.projects : [];
   if (!rows.length) {
-    $("projects").innerHTML = '<p class="tipempty">No project usage in the last 30 days.</p>';
+    setRoomHtml($("projects"), '<p class="tipempty">No project usage in the last 30 days.</p>');
     return;
   }
   const money = (w) => {
@@ -2975,7 +2980,7 @@ function renderProjects() {
     const rough = merged > 0
       ? `<span data-tip="<b>Rough</b><br>30-day API-equivalent dollars divided by merged PRs, not a real per-PR bill">${esc(money(w30 / merged))}</span>`
       : '<span class="muted" data-tip="No merged PRs in this project over the last 30 days">n/a</span>';
-    h += `<tr><td class="projname" data-tip="${esc(tip)}">${esc(p.name)}</td>` +
+    h += `<tr data-key="${esc(p.name)}"><td class="projname" data-tip="${esc(tip)}">${esc(p.name)}</td>` +
       `<td class="num">${esc(money(p.w30))}</td>` +
       `<td class="num">${esc(share(p))}</td>` +
       `<td class="num">${esc(money(p.w7))}</td>` +
@@ -2987,10 +2992,11 @@ function renderProjects() {
       `<td>${projectSpark(p.days)}</td></tr>`;
   }
   h += '</tbody></table></div><p class="fine">Dollars are API-equivalent estimates at list prices, not what the plan bills. PRs come from T3 thread metadata; "rough" divides a project\'s 30-day dollars by its merged PRs. Each 30-day trend runs oldest to newest, with a dot on the latest day, scaled to that project\'s busiest day.</p>';
-  $("projects").innerHTML = h;
-  labelSpendCells($("projects"));
+  morphHtml($("projects"), h, labelSpendCells);
 }
 
+// Names a row by its source, so a redraw finds the same row again.
+const sourceKey = (s) => ` data-key="${esc(s.app + ":" + (s.thread || s.label))}"`;
 function labelSpendCells(section) {
   for (const table of section.querySelectorAll("table")) {
     const labels = [...table.querySelectorAll("thead th")].map((cell) => cell.textContent.trim());
@@ -3030,7 +3036,7 @@ function renderLedger() {
     button.setAttribute("aria-selected", String(i === S.ledgerDay));
   });
   const d = D.days[S.ledgerDay];
-  if (!d || !d.total.n) { $("ledger").innerHTML = `<p class="muted">Nothing on the bill for this day.</p>`; return; }
+  if (!d || !d.total.n) { setRoomHtml($("ledger"), `<p class="muted">Nothing on the bill for this day.</p>`); return; }
   const totalW = d.total.w || 1;
   const hit = (t) => { const inAll = t[0] + t[2] + t[3] + t[4]; return inAll ? Math.round((t[2] / inAll) * 100) + "%" : ""; };
   // API view: weights are list prices per million tokens times tokens, so
@@ -3047,24 +3053,26 @@ function renderLedger() {
   const head = `<thead><tr><th><span class="vh">Model</span></th><th>Requests</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Cache hits</th>${lastHead}</tr></thead>`;
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
   let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost and share use Claude API list prices. GPT usage counts toward tokens.</p>
-    <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
+    <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u, "", ` data-key="${esc(m)}"`)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
   h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="vh">Model</span></th>', "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
-      const open = s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "";
+      const open = sourceKey(s) + (s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "");
       return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
     }).join("") + `</tbody></table></div>` +
     (d.sources_more ? `<p class="fine">${d.sources_more} smaller sources are not listed.</p>` : "") +
     (models.some(([m]) => family(m) === 4) ? `<p class="fine">Codex rows count tokens only: no GPT prices are assumed, so they get no share, and Codex does not count toward Claude's limit.</p>` : "") +
     (api ? `<p class="fine">API-equivalent, estimated: what these tokens would cost at API list prices. Your plan is not billed this way.</p>` : "") +
     '<p class="norefunds">no refunds.</p>';
-  $("ledger").innerHTML = h;
-  labelSpendCells($("ledger"));
+  morphHtml($("ledger"), h, labelSpendCells);
 }
 
 // ------------------------------------------------------------------ who ate when
 // A day as lanes, fetched on demand from /api/timeline. One lane per T3 thread
 // that ran that day, nested under its parent, plus outside Claude sessions.
-const WHEN = { seq: 0, day: null };
+// Today keeps up while it is open: the now line moves by itself, and the lanes
+// are read again when agents change or run, at most once a minute.
+const WHEN = { seq: 0, day: null, data: null, at: 0, key: "", back: false, pinned: false, left: "" };
+const WHEN_AGE = 60000;
 
 function whenTabs() {
   const D = S.days; if (!D || !D.days) return;
@@ -3074,25 +3082,72 @@ function whenTabs() {
   tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.whenDay = Number(b.dataset.i); loadWhen(); }));
 }
 
-function loadWhen(dayOverride) {
+// `quiet` keeps the drawing on screen while its next version is read.
+function loadWhen(dayOverride, quiet = false) {
   const D = S.days; if (!D || !D.days) return;
+  WHEN.pinned = false;
   if (dayOverride) {
     const i = D.days.findIndex((d) => d.day === dayOverride);
-    if (i >= 0) S.whenDay = i;
+    if (i >= 0) S.whenDay = i; else WHEN.pinned = true;
   }
   const day = dayOverride || (D.days[S.whenDay] || D.days[0]).day;
+  const redrawTabs = !quiet || day !== WHEN.day;
   WHEN.day = day;
-  whenTabs();
+  WHEN.at = now();
+  WHEN.key = whenKey();
+  if (redrawTabs) whenTabs();
   const box = $("when");
-  box.innerHTML = '<p class="muted">Reading that day.</p>';
+  if (!quiet) { WHEN.data = null; setRoomHtml(box, '<p class="muted">Reading that day.</p>'); }
   const seq = ++WHEN.seq;
   const url = DEMO ? "/assets/demo/timeline.json" : "/api/timeline?day=" + encodeURIComponent(day);
   fetch(url).then((r) => {
     if (!r.ok) throw new Error("That day could not be read (" + r.status + ").");
     return r.json();
-  }).then((t) => { if (seq === WHEN.seq) box.innerHTML = whenHtml(t); })
-    .catch((e) => { if (seq === WHEN.seq) box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
+  }).then((t) => {
+    if (seq !== WHEN.seq) return;
+    WHEN.data = t;
+    morphHtml(box, whenHtml(t));
+    WHEN.left = "";
+    moveWhenNow();
+  }).catch((e) => {
+    if (seq !== WHEN.seq) return;
+    WHEN.key = "";
+    if (!WHEN.data) setRoomHtml(box, `<p class="muted">${esc(e.message)}</p>`);
+  });
 }
+// Everything about the agents that a live update carries.
+const whenKey = () => S.live ? JSON.stringify([S.live.threads, S.live.subs, S.live.outside, S.live.notetaker]) : "";
+function refreshWhen() {
+  const back = WHEN.back;
+  WHEN.back = false;
+  const days = S.days?.days;
+  if (!days?.length || WHEN.pinned) return;
+  if (days[S.whenDay]?.day !== WHEN.day) {
+    // Past midnight Today is the new day. An earlier day moves down one tab.
+    const at = S.whenDay ? days.findIndex((d) => d.day === WHEN.day) : 0;
+    S.whenDay = Math.max(0, at);
+    if (days[S.whenDay].day !== WHEN.day) { loadWhen(null, true); return; }
+    whenTabs();
+  }
+  moveWhenNow();
+  if (Math.abs(now() - WHEN.at) < WHEN_AGE) return;
+  // Earlier days do not change, so they are read again only after a failure.
+  if (S.whenDay ? !WHEN.data && back : back || !WHEN.data || S.live?.today.runs_live || whenKey() !== WHEN.key) loadWhen(null, true);
+}
+function whenNowLeft(t) {
+  return Math.max(0, Math.min(100, (now() - t.day_start) / (t.day_end - t.day_start) * 100)).toFixed(2) + "%";
+}
+function moveWhenNow() {
+  if (!WHEN.data?.is_today) return;
+  const left = whenNowLeft(WHEN.data);
+  if (left === WHEN.left) return;
+  WHEN.left = left;
+  for (const line of $("when").querySelectorAll(".when-now")) line.style.left = left;
+}
+// A quiet page gets no live updates, and its line still has to move.
+setInterval(() => {
+  if (!document.hidden && ROOM.route?.name === "spend" && ROOM.route.tab === "when" && WHEN.day) refreshWhen();
+}, 15000);
 
 function whenHtml(t) {
   const span = t.day_end - t.day_start;
@@ -3102,7 +3157,7 @@ function whenHtml(t) {
   // The payload carries the local UTC offset, so this section does not depend
   // on the live board having arrived.
   const whhmm = (ms) => { const d = new Date(ms + t.off * 60000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
-  const nowLine = t.is_today ? `<i class="when-now" style="left:${pc(t.now).toFixed(3)}%"></i>` : "";
+  const nowLine = t.is_today ? `<i class="when-now" style="left: ${whenNowLeft(t)};"></i>` : "";
   if (!t.lanes.length) {
     return `<p class="when-empty">Nothing ran on ${esc(t.day)}.</p>` +
       (t.sessions_available ? "" : '<p class="fine">Per-session detail is kept for the last three days only.</p>');
@@ -3168,9 +3223,9 @@ function whenHtml(t) {
       const tip = `<b>${esc(l.title)}</b><br>active ${whhmm(l.span[0])} to ${whhmm(l.span[1])}`;
       segs += `<i class="span" style="left:${p.l.toFixed(3)}%;width:${p.w.toFixed(3)}%" data-tip="${esc(tip)}"></i>`;
     }
-    if (t.is_today) segs += `<i class="when-now" style="left:${pc(t.now).toFixed(3)}%"></i>`;
+    segs += nowLine;
     const indent = d ? ` style="padding-left:${Math.min(d, 8) * 12}px"` : "";
-    h += `<div class="when-row when-lane"${click}><div class="lbl"${indent}>${branch}<span class="nm">${esc(l.title)}</span>${tag}</div><div class="track">${segs}</div></div>`;
+    h += `<div class="when-row when-lane" data-key="${esc(l.id)}"${click}><div class="lbl"${indent}>${branch}<span class="nm">${esc(l.title)}</span>${tag}</div><div class="track">${segs}</div></div>`;
   }
 
   const notes = [];
@@ -3631,7 +3686,7 @@ setInterval(() => { if (S.live && S.connected) alerts(S.live); }, 15000);
 // ------------------------------------------------------------------ drill-down
 // One thread's day: runs, tool counts, subagents and a 10-minute token
 // timeline, fetched on demand from /api/thread (counts and names only).
-const D = { id: null, day: null, opener: null, fetchedAt: 0, seq: 0 };
+const D = { id: null, day: null, opener: null, from: null, fetchedAt: 0, seq: 0 };
 const drillEl = $("drill"), drillBody = $("drillBody");
 
 function openDrill(id, opener, day) {
@@ -3639,6 +3694,7 @@ function openDrill(id, opener, day) {
   day = day || null;
   const again = D.id === id && D.day === day && !drillEl.hidden;
   D.id = id; D.day = day; D.opener = opener || null;
+  D.from = opener?.closest(".spend-panel, .room-page") || null;
   drillEl.hidden = false;
   document.body.style.overflow = "hidden";
   if (!again) drillBody.innerHTML = '<span class="ticket t-sky">Thread</span><p class="none">Loading the day for this thread.</p>';
@@ -3647,10 +3703,13 @@ function openDrill(id, opener, day) {
 }
 function closeDrill() {
   if (drillEl.hidden) return;
-  drillEl.hidden = true; D.id = null; D.day = null; D.seq++;
+  const { id, day, opener, from } = D;
+  drillEl.hidden = true; D.id = D.day = D.opener = D.from = null; D.seq++;
   document.body.style.overflow = "";
-  const o = D.opener; D.opener = null;
-  if (o && o.isConnected) o.focus({ preventScroll: true });
+  // A row that was redrawn meanwhile is found again by its thread and day.
+  const back = opener?.isConnected ? opener : from && [...from.querySelectorAll("[data-thread]")].find((el) =>
+    el.dataset.thread === id && (el.dataset.day || null) === day);
+  back?.focus({ preventScroll: true });
 }
 function loadDrill(id, first, day) {
   D.fetchedAt = performance.now();
@@ -3805,7 +3864,7 @@ function drawSpend(force = false) {
   }
   if (!S.days) return;
   if (tab === "days") renderDays(force);
-  else if (tab === "when" && !WHEN.day) loadWhen(PARAMS.get("timeline"));
+  else if (tab === "when") WHEN.day ? refreshWhen() : loadWhen(PARAMS.get("timeline"));
   else if (tab === "diet") renderDiet();
   else if (tab === "projects") renderProjects();
   else if (tab === "ledger") renderLedger();
@@ -3821,6 +3880,7 @@ function drawAll() {
 let resumeStream = null;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  WHEN.back = true;
   resumeStream?.();
   drawAll();
 });
@@ -4103,7 +4163,7 @@ function changeRoute() {
   const spendChanged = route.name === "spend" && (previous?.name !== "spend" || previous.tab !== route.tab);
   if (route.name !== previous?.name || spendChanged) {
     window.scrollTo(0, 0);
-    if (spendChanged) $("spendBody").scrollTop = 0;
+    if (spendChanged) { $("spendBody").scrollTop = 0; WHEN.back = true; }
   }
   if (route.name === "agents") {
     if (previous?.name !== "agents" || route.family !== previous.family) ROOM.autoAgent = ROOM.viewFamily = null;
@@ -4159,6 +4219,55 @@ function setRoomHtml(el, html) {
   el._roomHtml = html;
   if (key) [...el.querySelectorAll("a, button, [tabindex='-1']")].find((item) =>
     (item.id || item.getAttribute("href")) === key)?.focus({ preventScroll: true });
+}
+// Bring an element to new HTML by changing only what differs, so the parts that
+// stay keep their focus, selection, scroll position and open tooltip. Children
+// with a data-key are matched by it, the rest by order. `prepare` may finish the
+// new content before the two are compared.
+function morphHtml(el, html, prepare) {
+  if (el._roomHtml === html) return;
+  const next = el.cloneNode(false);
+  next.innerHTML = html;
+  prepare?.(next);
+  const focused = el.contains(document.activeElement) ? document.activeElement : null;
+  const picked = getSelection(), words = String(picked);
+  const range = words && el.contains(picked.anchorNode) && el.contains(picked.focusNode)
+    ? [picked.anchorNode, picked.anchorOffset, picked.focusNode, picked.focusOffset] : null;
+  morphChildren(el, next);
+  el._roomHtml = html;
+  // Moving a row takes its focus and its selection away, even in the same document.
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  if (range && String(picked) !== words && range[0].isConnected && range[2].isConnected
+      && range[1] <= (range[0].length ?? range[0].childNodes.length) && range[3] <= (range[2].length ?? range[2].childNodes.length)) {
+    picked.setBaseAndExtent(...range);
+    if (String(picked) !== words) picked.removeAllRanges();
+  }
+}
+function morphChildren(old, next) {
+  const wanted = [...next.childNodes];
+  const keys = new Set(wanted.map((node) => node.dataset?.key).filter(Boolean));
+  const keyed = new Map();
+  for (const node of [...old.children]) {
+    const key = node.dataset.key;
+    if (!key) continue;
+    if (keys.has(key)) keyed.set(key, node); else node.remove();
+  }
+  let at = old.firstChild;
+  for (const want of wanted) {
+    const key = want.dataset?.key;
+    let have = key ? keyed.get(key) : at;
+    keyed.delete(key);
+    while (!key && have?.dataset?.key) have = have.nextSibling;
+    if (have?.nodeName !== want.nodeName) { old.insertBefore(want, at); continue; }
+    if (have === at) at = at.nextSibling; else old.insertBefore(have, at);
+    if (have.nodeType !== Node.ELEMENT_NODE) { if (have.data !== want.data) have.data = want.data; continue; }
+    if (have.isEqualNode(want)) continue;
+    for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value);
+    // The page itself sets some tab stops, so a missing one is not a change.
+    for (const { name } of [...have.attributes]) if (name !== "tabindex" && !want.hasAttribute(name)) have.removeAttribute(name);
+    morphChildren(have, want);
+  }
+  while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
 }
 function setRoomText(el, value) {
   if (el.textContent !== String(value)) el.textContent = value;
