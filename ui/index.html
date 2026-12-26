@@ -933,6 +933,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .spend-page .tablewrap .prb { white-space: normal; }
 .spend-page .projects th:first-child { width: 22%; }
 .spend-page .projects .spark { max-width: calc(100% - 4px); }
+.spend-page .projects .sparktop { white-space: normal; }
+.spend-page .projects tr > :last-child { overflow: clip; }
 .spend-page .bill th:first-child { width: 29%; }
 .spend-page .tablewrap table { table-layout: fixed; }
 .spend-page .tablewrap :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
@@ -993,7 +995,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .now-panel .attention-copy { font-size: 13.5px; }
   .now-panel .rule-copy, .now-panel .rule-copy b { font-size: 13.5px; }
   .now-panel :is(.attention-open, .attention-review) { padding-inline: 13px; font-size: 13px; }
-  .now-panel .work-path a { font-size: 14px; }
+  .now-panel .work-path a { flex-wrap: wrap; row-gap: 0; font-size: 14px; }
+  .now-panel .work-path:has(.work-step) .work-title { max-width: 100%; }
+  .now-panel .work-meta { max-width: 100%; }
   .now-panel #feed li { font-size: 13.5px; }
   /* Beside its button, so the open menu leaves the next request in reach. */
   .attention-pop, .attention-pop[data-up] { top: 0; right: calc(100% + 6px); bottom: auto; }
