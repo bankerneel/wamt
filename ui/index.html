@@ -119,8 +119,8 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 /* Readout */
 .readout { font-size: 17px; line-height: 1.8; color: var(--ink-soft); padding: 0; }
 .readout .din { font-size: 22px; color: var(--ink); margin: 0 1px; text-decoration: none; }
-.readout .live-n { color: var(--ink); font-weight: 400; font-family: var(--display); letter-spacing: -.01em; text-transform: none; line-height: 1.1; }
-.readout .pace { color: var(--ink); font-weight: 400; text-decoration: none; font-family: var(--display); letter-spacing: -.01em; text-transform: none; line-height: 1.1; }
+.readout .live-n { color: var(--ink); font-weight: 700; }
+.readout .pace { color: var(--ink); font-weight: 700; text-decoration: underline 2px var(--marker-line); text-underline-offset: 5px; }
 .readout [data-tip] { cursor: help; }
 
 /* Main grid */
@@ -281,14 +281,15 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .split i { display: block; height: 100%; }
 .weekbox { margin: 0 0 20px; }
 .weekhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
-.weekhead .handhead { margin: 0; }
+.weekhead .handhead { margin: 0; font-size: 26px; }
+.handhead::first-letter { text-transform: uppercase; }
 .weektot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; color: var(--ink-soft); }
 .weektot .big { font-size: 26px; line-height: 1.1; color: var(--ink); font-family: var(--display); font-weight: 400; letter-spacing: -.01em; text-transform: none; }
 .weekcols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .wcol { min-width: 0; text-align: center; font-size: 11px; }
 .wcol .wnum { margin-top: 5px; font-size: 12px; white-space: nowrap; }
 .wcol .wnum b { font: 400 17px/1.1 var(--display); }
-.wcol .wsky { height: 104px; border-radius: 10px; overflow: hidden; }
+.wcol .wsky { height: 122px; border-radius: 10px; overflow: hidden; }
 .wcol .wsky svg { display: block; width: 100%; height: 100%; }
 .wcol .wbars { display: flex; gap: 1px; height: 5px; margin-top: 4px; border-radius: 3px; overflow: hidden; }
 .wcol .wbars i { display: block; height: 100%; min-width: 1px; }
@@ -537,6 +538,7 @@ body[data-route="now"] .sky-sub { display: block; }
 [data-tone="cloud"] { background: #f5f8f8; border-radius: 22px; }
 .sky-say[data-tone="cloud"] { padding: 3px 18px 8px; }
 .sky-sub[data-tone="cloud"] { padding: 5px 14px 7px; }
+.room-summary [data-tone="cloud"] { background: #f5f8f8; margin-inline: -8px; padding-inline: 8px; }
 .sky-marks { position: absolute; inset: auto 0 0; height: 40px; }
 .sky-marks span { position: absolute; bottom: 9px; padding: 0 2px; background: #17304a; color: #ffffff; font-size: 14px; white-space: nowrap; }
 .sky-marks b { margin-right: 3px; font: 400 21px/1 var(--display); }
@@ -586,7 +588,7 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-link[aria-disabled="true"] { opacity: 1; }
 .room-link svg { display: none; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .room-link small { font-size: 11px; }
-.room-projects { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.room-projects { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
 .room-projects h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
 .room-project-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 #quietRail[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -599,7 +601,8 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-summary, .room-actions { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 34px; padding-inline: 10px; }
 .room-actions { gap: 7px; }
 .room-summary button { margin-inline: 0; padding-inline: 0; border: 0; background: none; font: inherit; cursor: help; }
-.room-summary :is(span, a, button) { color: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.room-summary :is(span span, a span, button span) { color: inherit; }
+.room-summary :is(span, a, button) { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .room-summary :is(a, button) { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .room-summary b { display: inline-block; }
 .room-summary b { font: 400 20px/1 var(--display); color: inherit; }
@@ -613,7 +616,7 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-page h1 { width: fit-content; margin: 0; font: 400 30px/1.1 var(--display); letter-spacing: -.01em; }
 .now-page { padding: 16px 36px 18px; display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
 .now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
-#nowTitle { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nowTitle { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-head #status { margin-left: auto; }
 .now-head #clearProject { align-self: center; padding: 4px 11px 5px; font-size: 13px; }
 .now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid color-mix(in srgb, var(--ink) 45%, var(--rule)); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; font-weight: 500; }
@@ -980,6 +983,12 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .now-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: 34px; }
   .now-stack { display: contents; }
   .attention-list, .rule-list { grid-template-columns: minmax(0, 1fr); }
+  .now-panel .attention-name { font-size: 16px; }
+  .now-panel .attention-copy { font-size: 13.5px; }
+  .now-panel .rule-copy, .now-panel .rule-copy b { font-size: 13.5px; }
+  .now-panel :is(.attention-open, .attention-review) { padding-inline: 13px; font-size: 13px; }
+  .now-panel .work-path a { font-size: 14px; }
+  .now-panel #feed li { font-size: 13.5px; }
   /* Beside its button, so the open menu leaves the next request in reach. */
   .attention-pop, .attention-pop[data-up] { top: 0; right: calc(100% + 6px); bottom: auto; }
 }
@@ -1281,10 +1290,10 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
       <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
         <svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark"/></svg>
       </a>
-      <div class="room-summary" aria-label="Totals across all projects" data-on-sky>
-        <a id="topAttention" href="#/now" data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
-        <span id="topWorking" data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
-        <button type="button" id="topTokens" data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
+      <div class="room-summary" aria-label="Totals across all projects">
+        <a id="topAttention" href="#/now" data-on-sky data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
+        <span id="topWorking" data-on-sky data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
+        <button type="button" id="topTokens" data-on-sky data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
       </div>
       <div class="room-actions" data-on-sky>
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
@@ -3048,10 +3057,10 @@ function bindWeekCalib() {
 // A day as a small sky: the more it cost beside the week's dearest day, the
 // lower the sun and the later the light. A day without use keeps its morning.
 function daySky(share) {
-  const used = share > 0 ? Math.min(1, share) : 0, y = 16 + used * 58, n = 5;
-  const strips = Array.from({ length: n }, (_, i) => `<rect x="${i * 24}" width="24.5" height="110" fill="${skyMix(SKY_LIGHT, 0.2 + used * 0.72 * (i + 0.5) / n)}"/>`).join("");
-  return `<svg viewBox="0 0 120 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${strips}<circle cx="60" cy="${y.toFixed(1)}" r="13" fill="#fff6dd"/><circle cx="60" cy="${y.toFixed(1)}" r="10.4" fill="#ffdf94"/>` +
-    '<path fill="#3f7284" d="M0 88C20 78 40 80 60 87S100 80 120 85V110H0Z"/><path fill="#17304a" d="M0 96C22 90 40 97 62 98S100 91 120 95V110H0Z"/></svg>';
+  const used = share > 0 ? Math.min(1, share) : 0, y = 20 + used * 56, n = 5;
+  const strips = Array.from({ length: n }, (_, i) => `<rect x="${i * 32}" width="32.5" height="110" fill="${skyMix(SKY_LIGHT, 0.2 + used * 0.72 * (i + 0.5) / n)}"/>`).join("");
+  return `<svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${strips}<circle cx="80" cy="${y.toFixed(1)}" r="14" fill="#fff6dd"/><circle cx="80" cy="${y.toFixed(1)}" r="11.2" fill="#ffdf94"/>` +
+    '<path fill="#3f7284" d="M0 88C27 77 53 80 80 87S133 79 160 85V110H0Z"/><path fill="#17304a" d="M0 96C29 89 53 97 83 98S133 90 160 95V110H0Z"/></svg>';
 }
 // The 7-day strip: totals per day, oldest left. Days 4 to 7 have no thread detail.
 function weekInner(D) {

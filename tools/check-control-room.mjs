@@ -2414,10 +2414,10 @@ async function run(cdp, outputDir) {
             const marks = all('#skyMarks span:not([data-crowded])').map((el) => el.getBoundingClientRect());
             const bars = all('.room-top > *, .room-nav').filter(visible).map((el) => el.getBoundingClientRect());
             return { inside: words.every((say) => say.left >= 0 && say.right <= sky.right + 1 && say.bottom <= sky.bottom + 1),
-              sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].some((bar) => words.some((say) => meets(bar, say))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
+              sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].filter((bar) => words.some((say) => meets(bar, say))).map((bar) => [bar, ...words].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
               wide: document.documentElement.scrollWidth - innerWidth };
           });
-          assert.deepEqual(layout, { inside: true, sun: false, bars: false, marks: false, wide: 0 }, `${what}: the words, the sun and the times keep clear of each other`);
+          assert.deepEqual(layout, { inside: true, sun: false, bars: [], marks: false, wide: 0 }, `${what}: the words, the sun and the times keep clear of each other`);
           if (viewport === sizes[0] || viewport === sizes[2]) await captureScreenshot(`sky-${name}-${route}-${viewport[0]}-${theme}`, viewport, '#sky');
         }
       }
