@@ -1065,7 +1065,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-actions .iconbtn { font-size: 12px; padding: 5px 7px; }
   .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
   .sky-say { left: 12px; top: 43px; max-width: calc(100% - 24px); }
-  .sky-title { font-size: 20px; }
+  .sky-title { font-size: 19px; }
   body[data-route="now"] .sky-say { top: 46px; }
   body[data-route="now"] .sky-title { font-size: 28px; }
   /* On a phone the sentence sits on the land, under the times. */
@@ -4898,7 +4898,10 @@ function renderSky() {
   const plate = L && plateOf(L), codex = L?.codex_limit;
   const state = skyState({ now: at, ready: Boolean(L?.health.tx_ready && (S.days || plate?.active || L.today.tokens)), blind: L?.health.claude_root_ok === false, plate, codex,
     used: Boolean(L?.today.tokens || S.days?.month?.some((day) => day.w > 0 || day.codex_tokens > 0)) });
-  const [title, sub] = skyWords(state, plate, codex);
+  let [title, sub] = skyWords(state, plate, codex);
+  // The thin bar on a phone, or a narrow one, has room for the sun and a few words.
+  if (phone && (!big || W < 360)) title = title.replace(" of light left", " left").replace(" so far", "").replace("last time's", "last").replace("Codex has", "Codex");
+  if (W < 360) sub = sub.replace(" No Claude window is open.", "");
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
   // The totals in the bar change width with their numbers, and what is behind them with it.
   const onSky = [...document.querySelectorAll("[data-on-sky]")];
@@ -4924,19 +4927,19 @@ function renderSky() {
   // title may take two lines for that, and a cloud behind it is the last resort.
   const behind = (from, to) => strips.filter((_, i) => (i + 1) * sw > from && i * sw < to);
   const parts = big && !phone ? [say, more] : [say];
-  const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8;
+  const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8, apart = phone ? 8 : 12;
   let best = null;
   const em = parseFloat(getComputedStyle($("skyTitle")).fontSize);
-  for (const [wrap, price] of big ? [["", 0], [em * 6.6 + "px", 1], [em * 5.2 + "px", 2]] : [["", 0]]) {
+  for (const [wrap, price] of big ? [["", 0], [em * 6.6 + "px", 1], [em * 5 + "px", 2]] : [["", 0]]) {
     say.style.maxWidth = wrap;
     if (say.offsetHeight > em * 3) continue;
     if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px";
     const boxes = parts.map((el) => ({ w: el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
     const width = Math.max(...boxes.map((box) => box.w));
-    for (const left of [edge, sun.x + reach + 22, W - width - edge, W * 0.5 - width / 2]) {
-      if (left < edge || left + width > W - 10) continue;
+    for (const left of [edge, sun.x + reach + apart + (phone ? 2 : 10), W - width - edge, W * 0.5 - width / 2]) {
+      if (left < edge || left + width > W - (phone ? 4 : 10)) continue;
       const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? 3 : 0) +
-        (sun.x + reach + 12 > left && sun.x - reach - 12 < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), price);
+        (sun.x + reach + apart > left && sun.x - reach - apart < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), price);
       if (!best || cost < best.cost) best = { cost, left, wrap };
     }
   }

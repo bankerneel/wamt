@@ -2381,19 +2381,20 @@ async function run(cdp, outputDir) {
       S.live = live; S.connected = !live.offline; SKY.key = ''; renderSky();
     })()`);
     const states = {
-      dusk: ['dusk', /minutes? of light left$|h \d+ min of light left$/, /runs out at \d\d:\d\d/, '() => {}'],
+      dusk: ['dusk', /minutes?( of light)? left$|h \d+ min( of light)? left$/, /runs out at \d\d:\d\d/, '() => {}'],
       day: ['day', /^Light until \d\d:\d\d$/, /about \d+% is used by then/, '(L, w) => { w.eta_ms = null; w.rate_per_min /= 6; }'],
       still: ['day', /^Light until/, /no pace to go by/, '(L, w) => { w.eta_ms = null; w.rate_per_min = 0; }'],
       reset: ['closed', /^A new day is ready$/, /No 5-hour window is open/, '(L, w, at) => { w.end_ms = at - 1000; }'],
-      fresh: ['dusk', /of light left$/, /^2\.0% of this/, `(L, w, at) => { w.start_ms = at - 6 * 60000; w.end_ms = at + ${5 * HOUR} - 6 * 60000; w.pct = 0.02; w.used = w.cap.used * 0.02; w.rate_per_min = w.cap.used / 240; w.eta_ms = at + 235 * 60000; }`],
+      fresh: ['dusk', /( of light)? left$/, /^2\.0% of this/, `(L, w, at) => { w.start_ms = at - 6 * 60000; w.end_ms = at + ${5 * HOUR} - 6 * 60000; w.pct = 0.02; w.used = w.cap.used * 0.02; w.rate_per_min = w.cap.used / 240; w.eta_ms = at + 235 * 60000; }`],
       night: ['night', /^Dark until \d\d:\d\d$/, /is used up/, '(L, w, at) => { w.cap = { ...w.cap, used: w.used, hit_ms: at - 20 * 60000 }; w.pct = 1; w.eta_ms = at; }'],
-      past: ['night', /^Past last time's limit$/, /108% of the usage/, '(L, w, at) => { w.cap.used = w.used / 1.08; w.pct = 1.08; w.eta_ms = at; }'],
-      overcast: ['overcast', /^364 requests so far$/, /cannot tell how much light is left/, '(L, w) => { w.cap = null; w.pct = null; w.eta_ms = null; }'],
-      codex: ['day', /^Codex has \d+% left$/, /^Of its weekly limit\. Codex's own number/, `(L, w, at) => { w.active = false; w.cap = null; L.codex_limit = { pct: 12, win_min: 10080, resets_ms: at + ${72 * HOUR}, ts: at - ${HOUR} }; }`],
+      past: ['night', /^Past last( time's)? limit$/, /108% of the usage/, '(L, w, at) => { w.cap.used = w.used / 1.08; w.pct = 1.08; w.eta_ms = at; }'],
+      overcast: ['overcast', /^364 requests( so far)?$/, /cannot tell how much light is left/, '(L, w) => { w.cap = null; w.pct = null; w.eta_ms = null; }'],
+      codex: ['day', /^Codex( has)? \d+% left$/, /^Of its weekly limit\. Codex's own number/, `(L, w, at) => { w.active = false; w.cap = null; L.codex_limit = { pct: 12, win_min: 10080, resets_ms: at + ${72 * HOUR}, ts: at - ${HOUR} }; }`],
       blind: ['blind', /^No window to show$/, /cannot read Claude Code's transcripts/, '(L, w) => { w.active = false; w.cap = null; L.codex_limit = null; L.health.claude_root_ok = false; L.today.tokens = 0; S.days = { ...S.days, month: [] }; }'],
       reading: ['reading', /^Reading your window$/, /once today's transcripts are read/, '(L) => { L.health.tx_ready = false; }'],
-      offline: ['dusk', /of light left$/, /^Not connected\. This is how it stood at/, '(L) => { L.offline = true; }'],
+      offline: ['dusk', /( of light)? left$/, /^Not connected\. This is how it stood at/, '(L) => { L.offline = true; }'],
     };
+    const crowded = [];
     for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark'], [[1000, 800], 'light'], [[320, 700], 'light']]) {
       await size(...viewport);
       for (const route of ['now', 'spend']) {
@@ -2417,11 +2418,12 @@ async function run(cdp, outputDir) {
               sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].filter((bar) => words.some((say) => meets(bar, say))).map((bar) => [bar, ...words].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
               wide: document.documentElement.scrollWidth - innerWidth };
           });
-          assert.deepEqual(layout, { inside: true, sun: false, bars: [], marks: false, wide: 0 }, `${what}: the words, the sun and the times keep clear of each other`);
+          if (layout.sun || layout.marks || layout.wide || layout.bars.length || !layout.inside) crowded.push(`${what}: ${JSON.stringify(layout)}`);
           if (viewport === sizes[0] || viewport === sizes[2]) await captureScreenshot(`sky-${name}-${route}-${viewport[0]}-${theme}`, viewport, '#sky');
         }
       }
     }
+    assert.deepEqual(crowded, [], 'the words, the sun and the times keep clear of each other');
   });
 
   await check('First light shows once in a new browser and says what was found', async () => {
