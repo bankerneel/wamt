@@ -1066,6 +1066,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
   .sky-say { left: 12px; top: 43px; max-width: calc(100% - 24px); }
   .sky-title { font-size: 19px; }
+  .sky-say[data-tone="cloud"] { padding: 3px 12px 6px; }
   body[data-route="now"] .sky-say { top: 46px; }
   body[data-route="now"] .sky-title { font-size: 28px; }
   /* On a phone the sentence sits on the land, under the times. */
@@ -4930,22 +4931,27 @@ function renderSky() {
   const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8, apart = phone ? 8 : 12;
   let best = null;
   const em = parseFloat(getComputedStyle($("skyTitle")).fontSize);
-  for (const [wrap, price] of big ? [["", 0], [em * 6.6 + "px", 1], [em * 5 + "px", 2]] : [["", 0]]) {
+  // Measured without a cloud from last time, which would pad them.
+  for (const el of [say, more]) delete el.dataset.tone;
+  const under = () => { more.style.top = parts[1] ? say.offsetTop + say.offsetHeight + 7 + "px" : ""; };
+  for (const [wrap, narrow, price] of [["", "", 0], ...(big ? [[em * 6.6 + "px", "", 1], [em * 5 + "px", "", 2]] : []), ...(parts[1] ? [["", "19em", 1], ["", "13.5em", 2]] : [])]) {
     say.style.maxWidth = wrap;
+    more.style.maxWidth = narrow;
     if (say.offsetHeight > em * 3) continue;
-    if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px";
+    under();
     const boxes = parts.map((el) => ({ w: el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
     const width = Math.max(...boxes.map((box) => box.w));
     for (const left of [edge, sun.x + reach + apart + (phone ? 2 : 10), W - width - edge, W * 0.5 - width / 2]) {
-      if (left < edge || left + width > W - (phone ? 4 : 10)) continue;
-      const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? 3 : 0) +
-        (sun.x + reach + apart > left && sun.x - reach - apart < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), price);
-      if (!best || cost < best.cost) best = { cost, left, wrap };
+      if (left < edge || left + width > W - 5) continue;
+      const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? left + box.w + (phone ? 22 : 34) > W ? 9 : 3 : 0) + (parts[1] && box.bottom > horizon - 6 ? 9 : 0) +
+        (sun.x + reach + apart > left && sun.x - reach - apart < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 9 : 0), price);
+      if (!best || cost < best.cost) best = { cost, left, wrap, narrow };
     }
   }
-  best ??= { left: edge, wrap: "" };
+  best ??= { left: edge, wrap: "", narrow: "" };
   say.style.maxWidth = best.wrap;
-  if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px"; else more.style.top = "";
+  more.style.maxWidth = best.narrow;
+  under();
   for (const el of [say, more]) el.style.left = parts.includes(el) ? best.left + "px" : "";
   const origin = box.getBoundingClientRect().left;
   for (const el of onSky) {
@@ -4953,6 +4959,7 @@ function renderSky() {
     if (to > from && top < H - land) el.dataset.tone = skyTone(behind(from - origin, to - origin));
     else delete el.dataset.tone;
   }
+  under();
 
   const n1 = (v) => v.toFixed(1);
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;

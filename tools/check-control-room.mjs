@@ -2395,7 +2395,7 @@ async function run(cdp, outputDir) {
       offline: ['dusk', /( of light)? left$/, /^Not connected\. This is how it stood at/, '(L) => { L.offline = true; }'],
     };
     const crowded = [];
-    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark'], [[1000, 800], 'light'], [[320, 700], 'light']]) {
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark'], [[1000, 800], 'light'], [[740, 800], 'light'], [[320, 700], 'light']]) {
       await size(...viewport);
       for (const route of ['now', 'spend']) {
         await load('demo', route, theme);
@@ -2418,7 +2418,7 @@ async function run(cdp, outputDir) {
               sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].filter((bar) => words.some((say) => meets(bar, say))).map((bar) => [bar, ...words].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
               wide: document.documentElement.scrollWidth - innerWidth };
           });
-          if (layout.sun || layout.marks || layout.wide || layout.bars.length || !layout.inside) crowded.push(`${what}: ${JSON.stringify(layout)}`);
+          if (layout.sun || layout.marks || layout.wide > 0 || layout.bars.length || !layout.inside) crowded.push(`${what}: ${JSON.stringify(layout)}`);
           if (viewport === sizes[0] || viewport === sizes[2]) await captureScreenshot(`sky-${name}-${route}-${viewport[0]}-${theme}`, viewport, '#sky');
         }
       }
