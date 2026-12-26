@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 24
       - name: Alert rule and control mode logic
-        run: node --test tools/check-alert-rules.mjs tools/check-control-mode.mjs
+        run: node --test tools/check-alert-rules.mjs tools/check-control-mode.mjs tools/check-sky.mjs
       - name: Release build
         run: cargo build --release
       - name: Start WAMT with empty data folders
