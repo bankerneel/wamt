@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who Ate My Tokens? Your agents, caught snacking live</title>
-<meta name="description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
+<title>Who Ate My Tokens? See how much daylight is left</title>
+<meta name="description" content="Track agents, token limits and costs for T3 Code, Claude Code and Codex. Local and read-only by default. One Rust binary, five views, and nothing leaves your machine.">
 <link rel="canonical" href="https://whoatemytokens.neelbanker.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://whoatemytokens.neelbanker.com/">
-<meta property="og:title" content="Who Ate My Tokens? Your agents, caught snacking live">
-<meta property="og:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
+<meta property="og:title" content="Who Ate My Tokens? See how much daylight is left">
+<meta property="og:description" content="Track agents, token limits and costs for T3 Code, Claude Code and Codex. Local and read-only by default. One Rust binary, five views, and nothing leaves your machine.">
 <meta property="og:image" content="https://whoatemytokens.neelbanker.com/img/social-preview.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Who Ate My Tokens? Your agents, caught snacking live">
-<meta name="twitter:description" content="A local, read-only token observation layer for T3 Code, Claude Code and Codex. One Rust binary, five views, and nothing leaves your machine.">
+<meta name="twitter:title" content="Who Ate My Tokens? See how much daylight is left">
+<meta name="twitter:description" content="Track agents, token limits and costs for T3 Code, Claude Code and Codex. Local and read-only by default. One Rust binary, five views, and nothing leaves your machine.">
 <meta name="twitter:image" content="https://whoatemytokens.neelbanker.com/img/social-preview.jpg">
 <meta name="twitter:image:alt" content="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex">
 <script type="application/ld+json">
@@ -25,408 +25,253 @@
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "Who Ate My Tokens?",
-  "description": "A local, read-only token observation layer for T3 Code, Claude Code and Codex.",
+  "description": "Track agents, token limits and costs for T3 Code, Claude Code and Codex. Local and read-only by default.",
   "codeRepository": "https://github.com/bankerneel/wamt",
   "license": "https://github.com/bankerneel/wamt/blob/main/LICENSE"
 }
 </script>
-<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/caveat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" data-favicon href="/favicon.svg">
+<link rel="preload" href="/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/scene.css">
-<script defer src="/stage.js"></script>
-<script defer src="/crumbs.js"></script>
 <script defer src="/main.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
-
-<header class="site-header">
-  <div class="page-wrap header-inner">
-    <div class="brand">
-      <img class="brand-mark" src="/favicon.svg" alt="" width="44" height="44">
-      <span class="brand-word">wamt</span>
-      <a class="ticket ticket-home" href="https://neelbanker.com">&#8592; Neel Banker</a>
-    </div>
-    <button type="button" class="iconbtn theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false" hidden><span class="theme-moon" aria-hidden="true">&#9789;</span><span class="theme-sun" aria-hidden="true">&#9728;&#65038;</span></button>
-    <button type="button" class="iconbtn menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="main-nav" hidden>Menu</button>
-    <nav id="main-nav" class="main-nav" data-menu aria-label="Main navigation">
-      <a class="ticket t-sky" href="#live">Now &#8594;</a>
-      <a class="ticket t-butter" href="#limits">Spend &#8594;</a>
-      <a class="ticket t-lilac" href="#history">Agents &#8594;</a>
-      <a class="ticket t-sage" href="#saving">Board &#8594;</a>
-      <a class="ticket t-rose" href="#alerts">Alerts &#8594;</a>
-      <a class="ticket" href="#evidence">Evidence &#8594;</a>
-      <a class="ticket ticket-secondary" href="https://github.com/bankerneel/wamt">GitHub &#8599;</a>
-    </nav>
-  </div>
-</header>
-
+<a class="skip" href="#main">Skip to content</a>
 <main id="main">
+  <div class="hero">
+    <svg class="sky" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0.00" y="0" width="58.20" height="900" fill="#f6d3bd"/>
+      <rect x="57.60" y="0" width="58.20" height="900" fill="#f6e2c8"/>
+      <rect x="115.20" y="0" width="58.20" height="900" fill="#dfe9e1"/>
+      <rect x="172.80" y="0" width="58.20" height="900" fill="#c2dfe6"/>
+      <rect x="230.40" y="0" width="58.20" height="900" fill="#acd5e5"/>
+      <rect x="288.00" y="0" width="58.20" height="900" fill="#9fcde3"/>
+      <rect x="345.60" y="0" width="58.20" height="900" fill="#9ccae0"/>
+      <rect x="403.20" y="0" width="58.20" height="900" fill="#a8cedb"/>
+      <rect x="460.80" y="0" width="58.20" height="900" fill="#bcd3d2"/>
+      <rect x="518.40" y="0" width="58.20" height="900" fill="#d6d8bf"/>
+      <rect x="576.00" y="0" width="58.20" height="900" fill="#ecd29e"/>
+      <rect x="633.60" y="0" width="58.20" height="900" fill="#f4bf7a"/>
+      <rect x="691.20" y="0" width="58.20" height="900" fill="#f2a263"/>
+      <rect x="748.80" y="0" width="58.20" height="900" fill="#e6805a"/>
+      <rect x="806.40" y="0" width="58.20" height="900" fill="#c45d61"/>
+      <rect x="864.00" y="0" width="58.20" height="900" fill="#7d466a"/>
+      <rect x="921.60" y="0" width="58.20" height="900" fill="#4b3561"/>
+      <rect x="979.20" y="0" width="58.20" height="900" fill="#302c56"/>
+      <rect x="1036.80" y="0" width="58.20" height="900" fill="#242750"/>
+      <rect x="1094.40" y="0" width="58.20" height="900" fill="#1e2349"/>
+      <rect x="1152.00" y="0" width="58.20" height="900" fill="#1e2349"/>
+      <rect x="1209.60" y="0" width="58.20" height="900" fill="#242750"/>
+      <rect x="1267.20" y="0" width="58.20" height="900" fill="#302c56"/>
+      <rect x="1324.80" y="0" width="58.20" height="900" fill="#4d3c66"/>
+      <rect x="1382.40" y="0" width="58.20" height="900" fill="#8f5777"/>
+      <circle cx="1110" cy="156" r="2.2" fill="#fff"/>
+      <circle cx="999" cy="475" r="1.2" fill="#fff"/>
+      <circle cx="1126" cy="112" r="2.2" fill="#fff"/>
+      <circle cx="1066" cy="125" r="1.6" fill="#fff"/>
+      <circle cx="1008" cy="127" r="1.6" fill="#fff"/>
+      <circle cx="1004" cy="353" r="1.2" fill="#fff"/>
+      <circle cx="1232" cy="362" r="1.2" fill="#fff"/>
+      <circle cx="1211" cy="273" r="1.2" fill="#fff"/>
+      <circle cx="999" cy="493" r="1.6" fill="#fff"/>
+      <circle cx="1148" cy="341" r="2.2" fill="#fff"/>
+      <circle cx="1103" cy="472" r="1.2" fill="#fff"/>
+      <circle cx="1021" cy="356" r="1.2" fill="#fff"/>
+      <circle cx="1129" cy="345" r="1.2" fill="#fff"/>
+      <circle cx="1206" cy="379" r="1.6" fill="#fff"/>
+      <circle cx="1252" cy="288" r="1.6" fill="#fff"/>
+      <circle cx="1166" cy="524" r="1.6" fill="#fff"/>
+      <circle cx="1100" cy="462" r="2.2" fill="#fff"/>
+      <circle cx="1292" cy="123" r="1.6" fill="#fff"/>
+      <circle cx="1190" cy="501" r="2.2" fill="#fff"/>
+      <circle cx="1160" cy="374" r="1.2" fill="#fff"/>
+      <circle cx="1027" cy="283" r="1.6" fill="#fff"/>
+      <circle cx="1041" cy="317" r="1.2" fill="#fff"/>
+      <circle cx="1365" cy="121" r="2.2" fill="#fff"/>
+      <circle cx="1209" cy="501" r="1.6" fill="#fff"/>
+      <circle cx="1116" cy="251" r="1.6" fill="#fff"/>
+      <circle cx="1212" cy="301" r="1.2" fill="#fff"/>
+      <circle cx="1358" cy="310" r="2.2" fill="#fff"/>
+      <circle cx="1006" cy="432" r="1.6" fill="#fff"/>
+      <circle cx="1239" cy="557" r="1.6" fill="#fff"/>
+      <circle cx="1094" cy="268" r="2.2" fill="#fff"/>
+      <circle cx="1119" cy="532" r="1.6" fill="#fff"/>
+      <circle cx="1047" cy="140" r="1.2" fill="#fff"/>
+      <circle cx="1067" cy="221" r="2.2" fill="#fff"/>
+      <circle cx="1079" cy="270" r="1.6" fill="#fff"/>
+      <circle cx="1012" cy="298" r="2.2" fill="#fff"/>
+      <circle cx="1091" cy="149" r="1.6" fill="#fff"/>
+      <circle cx="1326" cy="217" r="1.6" fill="#fff"/>
+      <circle cx="1375" cy="409" r="1.6" fill="#fff"/>
+      <circle cx="1363" cy="156" r="1.2" fill="#fff"/>
+      <circle cx="1041" cy="397" r="1.2" fill="#fff"/>
+      <circle cx="1174" cy="364" r="1.6" fill="#fff"/>
+      <circle cx="1093" cy="153" r="2.2" fill="#fff"/>
+      <circle cx="1128" cy="354" r="1.2" fill="#fff"/>
+      <circle cx="1256" cy="329" r="2.2" fill="#fff"/>
+      <circle cx="1242" cy="436" r="1.6" fill="#fff"/>
+      <circle cx="1340" cy="455" r="2.2" fill="#fff"/>
+    </svg>
+    <header>
+      <span class="brand"><img src="/favicon.svg" alt="" width="38" height="38">WAMT</span>
+      <button hidden id="menu" aria-controls="links" aria-expanded="false">Menu</button>
+      <nav id="links" aria-label="Main">
+        <a href="#live">What it shows</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/bankerneel/wamt">GitHub</a>
+      </nav>
+    </header>
+    <h1>Who <br>ate my <br>tokens?</h1>
+    <p class="lead">It gets dark early when your agents are hungry. WAMT sits beside T3 Code and shows what they are doing, who needs you, and how much light is left.</p>
 
-  <section class="hero" id="hero" data-beat="0" aria-labelledby="hero-title">
-    <div class="page-wrap hero-inner">
-      <div class="hero-copy">
-        <h1 class="hero-title" id="hero-title">
-          <span class="sr-only">Who Ate My Tokens?</span>
-          <span class="wordmark" aria-hidden="true">
-            <img class="wordmark-light" src="/img/wordmark.svg" alt="" width="108" height="33">
-            <img class="wordmark-dark" src="/img/wordmark-dark.svg" alt="" width="108" height="33">
-          </span>
-        </h1>
-        <p class="tagline">your agents, caught snacking live</p>
-        <div class="hero-detail">
-        <p class="hero-sub">A local, read-only token observation layer for T3 Code, Claude Code and Codex. It puts live work in one control room with five views: Now for what needs you and what is running, Agents for families and helpers, Spend for limits and cost, PRs for recorded pull requests, and Board for work by project. One Rust binary, five views, and nothing leaves your machine.</p>
-        <div class="hero-actions">
-          <a class="ticket ticket-secondary" href="#live">See the screenshots &#8595;</a>
-          <a class="ticket ticket-primary" href="https://github.com/bankerneel/wamt">Get wamt on GitHub &#8599;</a>
-        </div>
-        <ul class="badges" aria-label="At a glance">
-          <li class="ticket t-butter">MIT</li>
-          <li class="ticket t-sky">Rust</li>
-          <li class="ticket t-lilac">macOS, Linux and Windows</li>
-          <li class="ticket t-sage">Local only</li>
-        </ul>
-        </div>
+    <div class="horizon">
+      <svg class="trail" viewBox="0 0 264 185" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 10" stroke-linecap="round" d="M0 0L264 185"/>
+      </svg>
+      <svg class="sun" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="50" fill="#fff6dd"/>
+        <circle cx="50" cy="50" r="40" fill="#ffdf94"/>
+      </svg>
+      <svg class="hills" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
+        <g id="ridge">
+          <path fill="#3f7284" d="M0 46C250 -26 376 31 607 41S939 9 1200 68L1440 80V200H0Z"/>
+          <path fill="#235066" d="M0 39C165 35 274 108 511 85S722 61 945 67S1224 16 1440 57V200H0Z"/>
+          <path fill="#17304a" d="M0 92C309 139 363 41 610 76S843 86 1100 99S1340 90 1440 77V200H0Z"/>
+        </g>
+      </svg>
+      <div class="forecast" role="group" aria-label="Example forecast">
+        <span class="phone-time">out of tokens at <time>17:15</time></span>
+        <span class="expiry"><time>17:15</time> out of tokens</span>
+        <span class="reset"><time>19:20</time> they come back</span>
       </div>
-      <div class="hero-scene scene-host" aria-hidden="true">
-        <div class="scene" data-scene="hero">
-          <div class="cam-display">
-            <span class="cam-rec">REC</span>
-            <span>CAM 01</span>
-            <time data-cam-clock hidden></time>
-          </div>
-          <div class="cam-counter"></div>
-          <div class="sprite" data-sprite="plate"></div>
-          <div class="sprite" data-sprite="cookie"></div>
-          <div class="sprite" data-sprite="coral"></div>
-          <div class="sprite" data-sprite="lilac"></div>
-          <div class="sprite" data-sprite="blue"></div>
-        </div>
+      <div class="actions">
+        <a href="#install">Install it, free</a>
+        <a href="https://github.com/bankerneel/wamt">Read the code</a>
       </div>
-    </div>
-  </section>
-
-  <div class="story page-wrap">
-    <div class="stage-rail">
-      <div class="eating-stage">
-        <div class="stage-host scene-host">
-          <div class="scene" data-scene="stage">
-            <div class="sprite" data-sprite="plate" aria-hidden="true"></div>
-            <div class="sprite" data-sprite="cookie" aria-hidden="true"></div>
-            <div class="sprite" data-sprite="burst" aria-hidden="true" hidden></div>
-            <div class="sprite" data-sprite="coral" aria-hidden="true"></div>
-            <div class="sprite" data-sprite="lilac" aria-hidden="true"></div>
-            <div class="sprite" data-sprite="blue" aria-hidden="true"></div>
-          </div>
-        </div>
-        <div class="plate-meter">
-          <label for="plate-left" class="plate-meter-label">Plate left</label>
-          <meter id="plate-left" data-plate-meter min="0" max="7" value="7">7 of 7</meter>
-          <span data-plate-label aria-hidden="true">whole</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="beats">
-
-      <section class="beat beat-facts" id="facts" data-beat="1" aria-labelledby="h-facts">
-        <h2 class="beat-title" id="h-facts">Receipts, not adjectives</h2>
-        <ul class="fact-tickets">
-          <li class="ticket t-butter">One Rust binary</li>
-          <li class="ticket t-sky">Five views</li>
-          <li class="ticket t-lilac">Nothing leaves your machine</li>
-          <li class="ticket t-sage">Free and MIT</li>
-        </ul>
-        <p class="aside">pinned to the wall, slightly crooked</p>
-      </section>
-
-      <section class="beat beat-live" id="live" data-beat="2" aria-labelledby="h-live">
-        <h2 class="beat-title" id="h-live">Now</h2>
-        <p>Now opens first. It groups running work by project and lead, keeps waiting requests and errors up to six hours old under Needs you, and lists recent milestones beside it. Each card says whether it is a question, an approval or an error, and Open in T3 goes straight to the thread.</p>
-        <p>The header totals cover every project and say what they count, and the tab title counts what needs you. On a phone the same panels stack and the main tabs move to the bottom.</p>
-        <figure class="shot shot-wide">
-          <a class="shot-link" href="/img/screenshots/now-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit A: Now" aria-label="Open Exhibit A: Now at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/now-light.webp?v=0.1.3" width="2880" height="1800" alt="Now showing Needs you, Running now and Recent, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit A: Now</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-      </section>
-
-      <section class="beat beat-limits" id="limits" data-beat="3" aria-labelledby="h-limits">
-        <h2 class="beat-title" id="h-limits">Spend</h2>
-        <p>Spend opens on Overview. A 5-hour plate with a run-out forecast from the last 30 minutes sits beside the last six hours, plus Codex's own limit line and a weekly meter.</p>
-        <p>When Claude Code's status line reports <code>rate_limits</code>, those numbers become the hero percentage and reset time, and the local estimate is shown alongside. A manual "Calibrate from /usage" fallback is kept only in this browser. Today's tokens, requests and API-equivalent dollars are summarised at the top, then split by app so usage outside T3 is easy to see, with Live, Days, When, Diet, Projects and Ledger tabs beside Overview.</p>
-        <figure class="shot shot-wide">
-          <a class="shot-link" href="/img/screenshots/spend-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit C: Spend" aria-label="Open Exhibit C: Spend at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/spend-light.webp?v=0.1.3" width="2880" height="1800" alt="Spend Overview with the 5-hour plate and forecast, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit C: Spend</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-      </section>
-
-      <section class="beat beat-history" id="history" data-beat="4" aria-labelledby="h-history">
-        <h2 class="beat-title" id="h-history">Agents and PRs</h2>
-        <p>On a computer, Agents opens on the agent that needs you, or else the first one working. Pick a family, search titles or switch between Running and History, then select a row for ancestry, today's timeline, lifetime tokens and helpers. Agent links carry the family and agent IDs, so they work with browser Back.</p>
-        <p>PRs groups locally recorded pull requests by project, with the recorded state, checks and review, and a link to the first thread that linked each PR. Filters show one state, failing checks or what still needs a review. Spend keeps the history beside them: today against yesterday, the week so far, a 30-day strip by model family, and cost by project.</p>
-        <p class="aside">Dollars are list-price equivalents, an estimate. Plans are not billed this way.</p>
-        <div class="shot-pair">
-          <figure class="shot shot-wide">
-            <a class="shot-link" href="/img/screenshots/agents-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit D: Agents" aria-label="Open Exhibit D: Agents at full size">
-              <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/agents-light.webp?v=0.1.3" width="2880" height="1800" alt="Agents in the Running view with an agent selected, using demo data" loading="lazy" decoding="async">
-            </a>
-            <figcaption><span class="exhibit-tag">Exhibit D: Agents</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-          </figure>
-          <figure class="shot shot-wide">
-            <a class="shot-link" href="/img/screenshots/prs-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit E: PRs" aria-label="Open Exhibit E: PRs at full size">
-              <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/prs-light.webp?v=0.1.3" width="2880" height="1800" alt="Pull requests grouped by project, using demo data" loading="lazy" decoding="async">
-            </a>
-            <figcaption><span class="exhibit-tag">Exhibit E: PRs</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="beat beat-saving" id="saving" data-beat="5" aria-labelledby="h-saving">
-        <h2 class="beat-title" id="h-saving">Board</h2>
-        <p>Board groups working agents, waits, reviews, completed work and errors into lanes by project. It is read only, moves by itself as your agents work, and opens agent details from its cards. Filter the cards by title, project or lead, and show today or seven days.</p>
-        <p>Saving tokens still lives in Spend. Diet tips for today and the two days before cover heavy contexts, too many sessions at once, marathon sessions, Opus subagents, spoiled cache and the note-taker. Each says what to do, what it could save a week and which threads are behind it. No message content is read.</p>
-        <figure class="shot shot-wide">
-          <a class="shot-link" href="/img/screenshots/board-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit F: Board" aria-label="Open Exhibit F: Board at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/board-light.webp?v=0.1.3" width="2880" height="1800" alt="Board with lanes by project, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit F: Board</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-      </section>
-
-      <section class="beat beat-alerts" id="alerts" data-beat="6" aria-labelledby="h-alerts">
-        <h2 class="beat-title" id="h-alerts">Alerts</h2>
-        <p>Alert rules on Now decide what counts as needing you: an agent waiting too long, failing twice in a row, a context 85% full, the plate 80% eaten, or a project over its daily token budget. Each number is yours to change.</p>
-        <p>"Notify me" sends each met rule to your desktop once, plus a cache about to go cold, one thread eating over 25% of the plate in 30 minutes, the plate running out before reset, and a summary after 20:00. At phone width the button is a bell icon.</p>
-
-        <div class="sharing" id="sharing">
-          <h3 class="sharing-title" id="h-sharing">Sharing and privacy</h3>
-          <p>A tiny <code>/api/brief</code> JSON summary for a menu-bar plugin or status line.</p>
-          <p>Screenshots can be taken safely with demo mode: open <code>/?demo</code> and the page loads synthetic fixtures instead of any live data. Read-only on <code>~/.t3</code>, <code>~/.claude</code> and <code>~/.codex</code>. Metadata only. Binds to 127.0.0.1. No outside requests.</p>
-          <p class="aside">Runs on macOS, Linux and Windows. One Rust binary everywhere.</p>
-          <p class="disclaimer">Not affiliated with Anthropic, OpenAI or the T3 Code project.</p>
-          <figure class="shot shot-phone">
-            <a class="shot-link" href="/img/screenshots/now-mobile-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit G: Now on a phone" aria-label="Open Exhibit G: Now on a phone at full size">
-              <span class="tape" aria-hidden="true"></span>
-              <img src="/img/screenshots/now-mobile-light.webp?v=0.1.3" width="840" height="1688" alt="Now at companion width on a phone, using demo data" loading="lazy" decoding="async">
-            </a>
-            <figcaption><span class="exhibit-tag">Exhibit G: Now on a phone</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-          </figure>
-        </div>
-      </section>
-
     </div>
   </div>
 
-  <section data-reveal class="evidence-board board-band" id="evidence" aria-labelledby="h-evidence">
-    <div class="page-wrap">
-      <h2 class="band-title" id="h-evidence">The evidence board</h2>
-      <p class="band-intro">Select a photo to see it full size.</p>
-      <div class="board-pins">
+  <div class="band intro">
+    <p>Think of Claude’s five-hour window as daylight. One agent on a big job can use it up by mid afternoon. WAMT estimates when it will get dark at your current pace.</p>
+  </div>
 
-        <figure class="exhibit ex-a">
-          <a class="exhibit-link" href="/img/screenshots/now-light.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit A: Now" aria-label="Open Exhibit A: Now at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/now-light.webp?v=0.1.3" width="2880" height="1800" alt="Now showing Needs you, Running now and Recent, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit A: Now</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
+  <section class="band" id="live">
+    <div class="title">
+      <h2>See who needs you now.</h2>
+      <p>Now shows who’s working, who’s waiting and what just happened. All five views here use built-in demo data.</p>
+    </div>
+    <a class="shot" href="/img/screenshots/now-light.webp?v=daylight">
+      <img src="/img/screenshots/now-light.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Now with requests for approval, working agents and recent events">
+    </a>
+  </section>
 
-        <figure class="exhibit ex-b">
-          <a class="exhibit-link" href="/img/screenshots/now-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit B: Now after dark" aria-label="Open Exhibit B: Now after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/now-dark.webp?v=0.1.3" width="2880" height="1800" alt="Now showing Needs you, Running now and Recent in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit B: Now after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
-        <figure class="exhibit ex-c">
-          <a class="exhibit-link" href="/img/screenshots/spend-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit C: Spend after dark" aria-label="Open Exhibit C: Spend after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/spend-dark.webp?v=0.1.3" width="2880" height="1800" alt="Spend Overview with the 5-hour plate in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit C: Spend after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
-        <figure class="exhibit ex-d">
-          <a class="exhibit-link" href="/img/screenshots/agents-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit D: Agents after dark" aria-label="Open Exhibit D: Agents after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/agents-dark.webp?v=0.1.3" width="2880" height="1800" alt="Agents in the Running view with an agent selected in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit D: Agents after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
-        <figure class="exhibit ex-e">
-          <a class="exhibit-link" href="/img/screenshots/prs-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit E: PRs after dark" aria-label="Open Exhibit E: PRs after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/prs-dark.webp?v=0.1.3" width="2880" height="1800" alt="Pull requests grouped by project in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit E: PRs after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
-        <figure class="exhibit ex-f">
-          <a class="exhibit-link" href="/img/screenshots/board-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit F: Board after dark" aria-label="Open Exhibit F: Board after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/board-dark.webp?v=0.1.3" width="2880" height="1800" alt="Board with lanes by project in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit F: Board after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
-        <figure class="exhibit ex-g">
-          <a class="exhibit-link" href="/img/screenshots/now-mobile-dark.webp?v=0.1.3" data-exhibit data-exhibit-title="Exhibit G: Now on a phone after dark" aria-label="Open Exhibit G: Now on a phone after dark at full size">
-            <span class="tape" aria-hidden="true"></span>
-            <img src="/img/screenshots/now-mobile-dark.webp?v=0.1.3" width="840" height="1688" alt="Now at companion width on a phone in the dark theme, using demo data" loading="lazy" decoding="async">
-          </a>
-          <figcaption><span class="exhibit-tag">Exhibit G: Now on a phone after dark</span><span class="demo-note">From built-in demo mode, so it contains no real data</span></figcaption>
-        </figure>
-
+  <section class="band" id="limits">
+    <div class="title">
+      <h2>Some days end early.</h2>
+      <p>Spend tracks limits and daily use for Claude Code and Codex. Dollar amounts are estimates at API list prices.</p>
+    </div>
+    <a class="shot" href="/img/screenshots/spend-light.webp?v=daylight">
+      <img src="/img/screenshots/spend-light.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Spend overview with token use, a five-hour forecast and estimated costs">
+    </a>
+    <div class="pair">
+      <div id="history">
+        <h3>Agents</h3>
+        <p>Who was working when, and what each agent used.</p>
+        <a class="shot" href="/img/screenshots/agents-light.webp?v=daylight">
+          <img src="/img/screenshots/agents-light.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Agents grouped by family with details for the selected agent">
+        </a>
+      </div>
+      <div id="saving">
+        <h3>Board</h3>
+        <p>The same work in five columns, by where it stands.</p>
+        <a class="shot" href="/img/screenshots/board-light.webp?v=daylight">
+          <img src="/img/screenshots/board-light.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Board with work grouped by project and status">
+        </a>
       </div>
     </div>
   </section>
 
-  <section data-reveal class="lineup-section" id="suspects" aria-labelledby="h-suspects">
-    <div class="page-wrap">
-      <h2 class="band-title" id="h-suspects">The usual suspects</h2>
-      <p class="band-intro" data-reaction-hint>Hover or focus to see who flinches.</p>
-      <ul class="lineup">
-        <li class="suspect" tabindex="0" data-suspect="coral">
-          <div class="suspect-paper">
-            <span class="tape" aria-hidden="true"></span>
-            <div class="suspect-frame"><div class="sprite" data-sprite="coral" aria-hidden="true"></div></div>
-            <h3 class="suspect-name">T3 Code</h3>
-            <p class="suspect-note">threads and subagents</p>
-            <p class="suspect-alibi">Read-only SQLite state.</p>
-          </div>
-        </li>
-        <li class="suspect" tabindex="0" data-suspect="lilac">
-          <div class="suspect-paper">
-            <span class="tape" aria-hidden="true"></span>
-            <div class="suspect-frame"><div class="sprite" data-sprite="lilac" aria-hidden="true"></div></div>
-            <h3 class="suspect-name">Claude Code</h3>
-            <p class="suspect-note">sessions and limits</p>
-            <p class="suspect-alibi">Transcripts in <code>~/.claude<wbr>/projects</code>.</p>
-          </div>
-        </li>
-        <li class="suspect" tabindex="0" data-suspect="blue">
-          <div class="suspect-paper">
-            <span class="tape" aria-hidden="true"></span>
-            <div class="suspect-frame"><div class="sprite" data-sprite="blue" aria-hidden="true"></div></div>
-            <h3 class="suspect-name">Codex</h3>
-            <p class="suspect-note">sessions and its own line</p>
-            <p class="suspect-alibi">Session files in <code>~/.codex<wbr>/sessions</code>.</p>
-          </div>
-        </li>
-      </ul>
+  <section class="band" id="alerts">
+    <div class="title">
+      <h2>A lamp goes on when it matters.</h2>
+      <p>Five rules flag what needs you. Change any number, and turn on desktop alerts if you want them.</p>
     </div>
+    <dl>
+      <div><dt>An agent waiting on you</dt><dd>right away</dd></div>
+      <div><dt>The same agent failing</dt><dd>2 times in a row</dd></div>
+      <div><dt>Its context filling up</dt><dd>85%</dd></div>
+      <div><dt>Your 5-hour window eaten</dt><dd>80%</dd></div>
+      <div><dt>A project over its daily budget</dt><dd>you set it</dd></div>
+    </dl>
   </section>
 
-  <section data-reveal class="how-band" id="case-notes" aria-labelledby="h-how">
-    <div class="page-wrap">
-      <h2 class="band-title" id="h-how">Case notes: how it works</h2>
-      <div class="how-machine">
-        <span class="how-boundary">This machine</span>
-        <ol class="how-flow">
-          <li class="how-step">
-            <h3>Sources</h3>
-            <p>Read-only metadata from T3 Code, Claude Code and Codex.</p>
-          </li>
-          <li class="how-step">
-            <h3>One Rust binary</h3>
-            <p>Turns local activity into token totals, limits and history.</p>
-          </li>
-          <li class="how-step">
-            <h3>Your browser</h3>
-            <p>Open the dashboard at <code>127.0.0.1</code>. No outside requests.</p>
-          </li>
-        </ol>
-      </div>
-    </div>
-  </section>
+  <div class="band pair" id="evidence">
+    <section>
+      <h2>PRs</h2>
+      <p>Pull requests, checks and agent links recorded by T3.</p>
+      <a class="shot" href="/img/screenshots/prs-light.webp?v=daylight">
+        <img src="/img/screenshots/prs-light.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Pull requests by project with recorded checks and review states">
+      </a>
+    </section>
+    <section>
+      <h2>Dark theme</h2>
+      <p>When night falls, keep an eye on the same work.</p>
+      <a class="shot" href="/img/screenshots/now-dark.webp?v=daylight">
+        <img src="/img/screenshots/now-dark.webp?v=daylight" width="2880" height="1800" loading="lazy" alt="Now in the dark theme with waiting requests and recent activity">
+      </a>
+    </section>
+  </div>
 
-  <section class="install" id="install" data-beat="7" aria-labelledby="h-install">
-    <div class="page-wrap install-inner">
-      <div class="finale-scene scene-host">
-        <div class="scene" data-scene="finale">
-          <div class="sprite" data-sprite="plate" aria-hidden="true"></div>
-          <div class="sprite" data-sprite="cookie" aria-hidden="true"></div>
-          <div class="sprite" data-sprite="coral" aria-hidden="true"></div>
-          <div class="sprite" data-sprite="lilac" aria-hidden="true"></div>
-          <div class="sprite" data-sprite="blue" aria-hidden="true"></div>
-        </div>
-        <div class="plate-meter finale-meter">
-          <label for="finale-plate" class="plate-meter-label">Plate empty</label>
-          <meter id="finale-plate" min="0" max="7" value="0">0 of 7</meter>
-        </div>
-      </div>
-      <div class="install-copy">
-        <h2 class="caught-title" id="h-install">caught in the act</h2>
-        <p class="install-note">Open it at http://127.0.0.1:7317 once it is running. On macOS: <code>brew install bankerneel/tap/wamt</code> (prebuilt bottle on Apple Silicon with macOS 15 or newer from v0.1.3, source build elsewhere). On Windows (PowerShell): <code>irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex</code> then run <code>wamt</code>. Or download a binary from the latest release on GitHub, or build from source:</p>
-        <div class="quickstart">
-          <div class="quickstart-bar"><span class="quickstart-label" id="quickstart-label">Quick start</span><button type="button" class="ticket copy-btn" data-copy hidden>Copy</button></div>
-          <pre aria-labelledby="quickstart-label"><code data-command>cargo build --release
+  <section class="band" id="install">
+    <div class="title">
+      <h2>Set it up tonight.</h2>
+      <p>One Rust binary for macOS, Linux and Windows. Use it with T3 Code, Claude Code or Codex.</p>
+    </div>
+    <ol>
+      <li>
+        <h3>Install it</h3>
+        <div>
+          <div class="command"><span>macOS</span><code>brew install bankerneel/tap/wamt</code></div>
+          <div class="command"><span>Windows, in PowerShell</span><code>irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex</code></div>
+          <p>On Linux or any platform, download a binary from the <a href="https://github.com/bankerneel/wamt/releases/latest">latest release</a>.</p>
+          <div class="command"><span>Or build from the <a href="https://github.com/bankerneel/wamt">source folder</a> with Rust</span><code>cargo build --release
 scripts/wamt start
-scripts/wamt open
-scripts/wamt login on        # optional: start at login, low priority
-scripts/wamt statusline on   # optional: show the plate in Claude Code</code></pre>
-          <span class="copy-status" data-copy-status role="status" aria-live="polite"></span>
+scripts/wamt open</code></div>
+          <details>
+            <summary>Optional setup for a source build</summary>
+            <div class="command"><span>Start at login on macOS</span><code>scripts/wamt login on        # optional: start at login, low priority</code></div>
+            <div class="command"><span>Update Claude Code’s status line</span><code>scripts/wamt statusline on   # optional: show the plate in Claude Code</code></div>
+          </details>
         </div>
-        <div class="hero-actions install-actions">
-          <a class="ticket ticket-primary" href="https://github.com/bankerneel/wamt">Get wamt on GitHub &#8599;</a>
-          <a class="ticket ticket-secondary" href="https://github.com/bankerneel/wamt#readme">Read the README &#8599;</a>
-          <a class="ticket ticket-secondary" href="#evidence">Browse the screenshots &#8593;</a>
+      </li>
+      <li>
+        <h3>Run it</h3>
+        <div>
+          <div class="command"><span>After installing the binary</span><code>wamt</code></div>
+          <p>Open <code>127.0.0.1:7317</code> in your browser. Add <code>/?demo</code> to try demo mode.</p>
         </div>
-      </div>
-    </div>
+      </li>
+      <li>
+        <h3>Leave it beside T3</h3>
+        <p>It fits a 420 pixel column or a second screen, and keeps itself up to date while your agents work.</p>
+      </li>
+    </ol>
   </section>
 
+  <section class="band dawn">
+    <h2>Morning comes, and nothing has left your computer.</h2>
+    <div class="facts">
+      <div><h3>Reads</h3>Titles, models, times, tool names and token counts.</div>
+      <div><h3>Read-only by default</h3>Only you can turn on control mode, from the terminal.</div>
+      <div><h3>Sends</h3>Nothing outside. WAMT listens on 127.0.0.1 and only talks to T3 locally in control mode.</div>
+    </div>
+  </section>
 </main>
-
-<footer class="site-footer">
-  <div class="page-wrap footer-grid">
-    <div class="footer-lead">
-      <p class="footer-headline">Building systems with staying power</p>
-      <p class="footer-position">A local, read-only token observation layer. One Rust binary, five views, nothing leaves your machine.</p>
-    </div>
-    <nav class="footer-col" aria-label="Wander around">
-      <h2>Wander around</h2>
-      <a href="#hero">The scene &#8594;</a>
-      <a href="#evidence">Evidence board &#8594;</a>
-      <a href="#suspects">The usual suspects &#8594;</a>
-      <a href="#install">Install &#8594;</a>
-      <a href="https://neelbanker.com">Neel Banker &#8599;</a>
-    </nav>
-    <nav class="footer-col" aria-label="Elsewhere">
-      <h2>Elsewhere</h2>
-      <a href="https://github.com/bankerneel/wamt">GitHub &#8599;</a>
-      <a href="https://github.com/bankerneel/wamt#readme">README &#8599;</a>
-    </nav>
-    <div class="footer-base">
-      <p>No tracking, no analytics, no cookies. Nothing here phones home.</p>
-      <p>&#169; 2026 Neel Banker &#10022; Proof of work</p>
-    </div>
-  </div>
+<footer>
+  <svg class="hills" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><use href="#ridge"/></svg>
+  <span class="brand"><img src="/favicon.svg" alt="" width="42" height="42" loading="lazy">WAMT</span>
+  <p>Who Ate My Tokens is free under the MIT licence, made by <a href="https://neelbanker.com">Neel Banker</a>. Find the code on <a href="https://github.com/bankerneel/wamt">GitHub</a>. All screenshots show built-in demo data. Not affiliated with Anthropic, OpenAI or the T3 Code project.</p>
 </footer>
-
-<dialog id="evidence-dialog" aria-labelledby="evidence-title">
-  <div class="dialog-bar">
-    <h2 class="dialog-title" id="evidence-title" data-exhibit-title>Demo screenshot</h2>
-    <button type="button" class="ticket dialog-close" data-exhibit-close autofocus aria-label="Close exhibit">Close</button>
-  </div>
-  <figure class="dialog-figure">
-    <img data-exhibit-image src="/img/screenshots/now-light.webp?v=0.1.3" alt="" width="2880" height="1800" loading="lazy">
-    <figcaption>From built-in demo mode, so it contains no real data</figcaption>
-  </figure>
-</dialog>
-
 </body>
 </html>
