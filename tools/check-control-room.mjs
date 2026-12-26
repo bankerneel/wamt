@@ -2429,11 +2429,13 @@ async function run(cdp, outputDir) {
   await check('Every view fits: nothing scrolls sideways, the top bar keeps its gaps and Now fills its height', async () => {
     const wrong = [];
     const spendTabs = ['spend/live', 'spend/days', 'spend/when', 'spend/diet', 'spend/projects', 'spend/ledger'];
-    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[1], 'dark'], [[1000, 800], 'light'], [[740, 800], 'dark'], [[420, 844], 'light'], [sizes[2], 'dark'], [[320, 700], 'light']]) {
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[1], 'dark'], [[1101, 800], 'light'], [[1000, 800], 'light'], [[740, 800], 'dark'], [[420, 844], 'light'], [sizes[2], 'dark'], [[320, 700], 'light']]) {
       await size(...viewport);
       const views = [['now'], ['now', { control: '' }], ['agents'], ['spend'], ['prs'], ['board'], ...spendTabs.map((tab) => [tab])];
       for (const [route, query] of views) {
         await load('demo', route, theme, query);
+        // Outside the demo its tag is gone and the Control on button takes the place.
+        if (query) await dom(() => { q('#demoTag').hidden = true; });
         await evaluate('document.fonts.ready.then(() => true)');
         await frames();
         const found = await dom(() => {
