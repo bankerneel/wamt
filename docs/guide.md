@@ -11,7 +11,7 @@ This guide uses plain words first. Short developer notes appear in boxes marked 
 WAMT is:
 
 - Local. It runs on your computer at `http://127.0.0.1:7317`.
-- Read only. It looks at files that T3 Code, Claude Code and Codex already wrote. It does not change those files.
+- Read only. It looks at files that T3 Code, Claude Code and Codex already wrote. It does not change those files. If you want to act on your agents from here too, see [Control mode](control-mode.md). It is off until you turn it on.
 - Private by design. It makes no requests to outside hosts.
 - For watching. It does not run agents for you.
 
@@ -508,10 +508,10 @@ If the footer shows high CPU after a restart, close extra dashboard tabs and reo
 ## FAQ
 
 **Does this send anything anywhere?**
-No. There are no outgoing requests. The server binds only to loopback.
+No. Nothing leaves your computer. The server binds only to loopback. With control mode on, WAMT also talks to T3 Code on the same computer.
 
 **Can it change my agent settings?**
-No. It never writes to your T3, Claude Code or Codex folders. The status line installer is the one exception. It edits only the status line command, with a backup and an exact restore.
+No. It never writes to your T3, Claude Code or Codex folders. With [control mode](control-mode.md) on it can stop an agent, answer a request or start a task when you press the button, and it asks T3 to do that. The status line installer is the one exception. It edits only the status line command, with a backup and an exact restore.
 
 **Why is my plate different from Claude /usage?**
 The local estimate cannot see claude.ai chat, other devices or other apps. Install the status line integration to use the numbers Claude reports itself when they are fresh. You can also calibrate from /usage by hand.

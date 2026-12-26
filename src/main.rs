@@ -1,5 +1,6 @@
 //! Who Ate My Tokens: a small, local, live dashboard for T3 Code threads
 //! and Claude Code usage. Read-only on its sources; binds to 127.0.0.1.
+//! Control mode (`control.rs`), off by default, can act on T3 agents.
 
 mod agg;
 mod backfill;
@@ -1147,7 +1148,7 @@ fn main() {
         cfg.off,
         cfg.t3_db.display(),
         cfg.claude_root.display(),
-        cfg.state_dir.display()
+        std::path::absolute(&cfg.state_dir).unwrap_or_else(|_| cfg.state_dir.clone()).display()
     ));
     let mut state = Shared::new(cfg.off);
     state.t3_environment = t3::environment_id(&cfg.t3_db);

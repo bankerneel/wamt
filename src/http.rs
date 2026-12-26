@@ -712,7 +712,7 @@ mod tests {
         let off = post("/api/control/prepare", &own, "{}");
         assert!(off.starts_with("HTTP/1.1 403") && off.ends_with("{\"error\":\"off\"}"), "{off}");
         assert!(!off.to_ascii_lowercase().contains("access-control"));
-        assert!(get(port, "/api/control", &h).ends_with("{\"mode\":\"off\"}"));
+        assert!(get(port, "/api/control", &h).contains("\"mode\":\"off\""));
         let cross = post("/api/control/prepare", "Origin: https://evil.example\r\nContent-Length: 2", "{}");
         assert!(cross.ends_with("{\"error\":\"forbidden\"}"), "{cross}");
         for bad in [

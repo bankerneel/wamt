@@ -28,7 +28,7 @@ EXTRA='&demo' scripts/dshot.sh my-change light 1400 1200
 
 ## Coding rules
 
-- Read-only on `~/.t3`, `~/.claude` and `~/.codex`. No writes, no locks, no copies.
+- Read-only on `~/.t3`, `~/.claude` and `~/.codex`. No writes, no locks, no copies. Control mode acts through T3's own interface, not its files: see [docs/control-mode.md](docs/control-mode.md).
 - Metadata only. Never read, store or display message text, tool inputs, commands or file paths.
 - Memory first. Keep aggregates compact, hold locks briefly and avoid holding large JSON in heap.
 - No em dash or en dash characters anywhere, in code, comments, docs or commit messages. Use a hyphen, comma, colon or parentheses instead.

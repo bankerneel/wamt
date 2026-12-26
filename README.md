@@ -16,7 +16,7 @@
 
 *Your agents, caught snacking live.*
 
-A local, read-only companion for T3 Code. See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves five dashboard views and the data stays on your machine.
+A local companion for T3 Code, read-only unless you turn on [control mode](docs/control-mode.md). See what your agents are doing, what needs you, and what it cost. WAMT also reads Claude Code and Codex usage for limits, history and API-equivalent costs. One Rust binary serves five dashboard views and the data stays on your machine.
 
 Open it at <http://127.0.0.1:7317> once it is running.
 New to WAMT? Read the [user guide](docs/guide.md).
@@ -132,9 +132,9 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 ## Privacy and security
 
 - Read-only on `~/.t3`, `~/.claude` and `~/.codex`. The T3 database is opened in SQLite `mode=ro` with short read transactions; transcripts are read from the last byte seen, without filling the page cache. No source is written to, locked or copied. Nothing under `~/.t3/userdata/secrets` is read.
-- Metadata only: titles, models, statuses, tool names, times and token counts. Message text, tool inputs and outputs, commands and file paths never leave the parser.
+- Metadata only: titles, models, statuses, tool names, times and token counts. Message text, tool inputs and outputs, commands and file paths never leave the parser. In control mode, the text of a request you press Review on is shown to you and not kept.
 - The server listens on 127.0.0.1 only and refuses requests whose `Host` is not localhost. It sends a strict Content Security Policy and `nosniff`, and makes no requests to any outside host. Fonts, the logo and the favicon are compiled into the binary.
-- The only files written are in `.state/`: `transcripts.json` (offsets and numbers, about 150 KB), `t3.json` (which thread launched which, about 10 KB), `history.json` (daily totals older than the week, about 5 KB), `cc-limits.json` (Claude's two percentages and reset times) and `wamt.log`. Enabling the status line also writes `settings.json.bak` and `statusline-orig.json` there. Deleting `.state/` is always safe.
+- The only files written are in `.state/`: `transcripts.json` (offsets and numbers, about 150 KB), `t3.json` (which thread launched which, about 10 KB), `history.json` (daily totals older than the week, about 5 KB), `cc-limits.json` (Claude's two percentages and reset times) and `wamt.log`. Control mode adds `control.json` and `control-log.jsonl`. Enabling the status line also writes `settings.json.bak` and `statusline-orig.json` there. Deleting `.state/` is always safe.
 
 ## How the numbers are made
 
@@ -167,7 +167,9 @@ Use `/?demo#/agents` to try the family picker, or `/?demo#/spend` to explore the
 
 ## FAQ
 
-**Does this send anything anywhere?** No. There are no outgoing requests of any kind, and the server binds only to loopback.
+**Does this send anything anywhere?** No. Nothing leaves your machine, and the server binds only to loopback. With control mode on, WAMT also talks to T3 Code on the same machine.
+
+**Can I act on agents from here?** Yes, if you turn it on. Run `wamt control on`, pair with T3 once, and the dashboard can stop an agent, answer one request and start a task. Each action asks first. See [Control mode](docs/control-mode.md).
 
 **Can it change my agent settings?** No. It never writes to `~/.t3`, `~/.claude` or `~/.codex`. The status line installer is the one exception and it only edits `statusLine.command`, with a backup and an exact restore.
 

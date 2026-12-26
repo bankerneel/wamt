@@ -56,7 +56,7 @@ The worker coalesces lineage refreshes over 2.5 seconds and projection-only reco
 
 The embedded page uses hash routes for Now, Agents, Spend, PRs and Board. Now groups work by project and lead. The latest terminal run outcome is maintained independently of today's timeline. A failed thread stays marked in history after the six-hour attention cutoff, and a newer successful run clears the error. Waiting stays in attention until resolved. The browser stores ticket dismissals keyed by state and the Recent filter preference.
 
-Alert rules are evaluated in the page, from the `live` payload alone, so they also work while the tab is hidden. They live in `localStorage` because what they build on does: the Notify choice, dismissals and the plate calibration are per browser, and a server-side rule could disagree with the plate on screen. It also keeps the server read-only: it has no route that accepts a write. The evaluation (`matchRules` and `stepRules` in `ui/index.html`) is a pure block without DOM, storage or clock, tested by `tools/check-alert-rules.mjs`. Each match has a key that names one event (a wait and its start, a losing streak, a context until it empties, a 5-hour window, a project and day), and a key alerts once. Matches found the first time a source can be read, or right after a rule changes, are recorded without an alert.
+Alert rules are evaluated in the page, from the `live` payload alone, so they also work while the tab is hidden. They live in `localStorage` because what they build on does: the Notify choice, dismissals and the plate calibration are per browser, and a server-side rule could disagree with the plate on screen. It also keeps the server out of it: the only routes that accept a POST are control mode's. The evaluation (`matchRules` and `stepRules` in `ui/index.html`) is a pure block without DOM, storage or clock, tested by `tools/check-alert-rules.mjs`. Each match has a key that names one event (a wait and its start, a losing streak, a context until it empties, a 5-hour window, a project and day), and a key alerts once. Matches found the first time a source can be read, or right after a rule changes, are recorded without an alert.
 
 Agents indexes the chosen family once per revision and mounts the visible rows plus a buffer. Spend keeps all plates in seven linked tabs and renders the active tab. PRs and Board use views of the same cached lineage revision. They serialize only when requested, and contain PR metadata, agent states, and activity times. PR attribution uses the earliest available link. Board groups by project and defers mounting cards in folded lanes and beyond the first page of a column. Done uses the completion time and Error uses the failed run time for the selected date range. The dashboard bundles the landing site's wordmark for both themes.
 
@@ -64,7 +64,7 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 
 ## HTTP and SSE
 
-`src/http.rs` is a small HTTP/1.1 server on `std::net`. GET and HEAD only. Routes:
+`src/http.rs` is a small HTTP/1.1 server on `std::net`. GET and HEAD only, except control mode's small JSON POSTs. Routes:
 
 | Route | Response |
 |---|---|
@@ -78,12 +78,17 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 | `/api/lineage?board=1` | Workspace summary and flat Board cards with agent links. A card in review lists its open pull requests in `prs`, each with its `checks` and `review` |
 | `/api/timeline?day=...` | One day as horizontal lanes plus a busy-at-once strip |
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed`, `lineage` |
+| `/api/control`, `/api/control/...` | [Control mode](control-mode.md): off by default, judged by its own gate in `src/control.rs` |
 | `/healthz` | `ok` |
 | `/assets/...` | Fonts, logo, favicon and demo fixtures |
 
-Requests whose `Host` is not localhost (or an explicitly allowed extra host) get 403, and a request with two `Host` headers gets 400. Every response carries a strict CSP, `nosniff`, `no-referrer` and `frame-ancestors 'none'`. Assets are cached for a day; data is never cached.
+Requests whose `Host` is not localhost (or an explicitly allowed extra host) get 403, and a request with two `Host` headers gets 400. The page's script runs by a nonce made for each response. Every response carries a strict CSP, `nosniff`, `no-referrer` and `frame-ancestors 'none'`. Assets are cached for a day; data is never cached.
 
 Event streams and request/response connections are capped apart (16 streams, 24 requests), so open tabs never starve `/healthz` or an API call. A request head must arrive within 5 s in total and fit in 16 KiB. Refusals are real answers: 400 for a malformed request line or header, 431 for an oversized head, 503 for a full pool. The server reads the head before refusing, then stops writing and drains the socket before closing it, so the client gets the answer instead of a reset. When `WAMT_UI` points at a file that cannot be read, `/` answers 500 and the log names the path. `/api/thread` and `/api/timeline` answer 503 `busy, retry` while a writer holds the database lock, whether the worker or the request itself hit the lock.
+
+## Control mode
+
+Off by default, and then `src/control.rs` answers every action with `off` and `src/t3link.rs`, the only outgoing connection, is never used. On, an action takes two requests. `prepare` reads the target from the T3 database (ids and metadata) and, for an approval, its text from T3, and answers with what to show and a random ticket. `confirm` spends the ticket, checks the target again, writes the log and sends one command to T3 over a WebSocket opened for that call. Nothing polls and no connection stays open, so an idle WAMT costs the same with control mode on. [Control mode](control-mode.md) lists the threats and the routes.
 
 ## Memory design
 

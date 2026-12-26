@@ -135,6 +135,16 @@ fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |d, (x, y)| d | (x ^ y)) == 0
 }
 
+/// Tells one state folder from another without giving its path away. The
+/// command line compares it, so it never pairs in a folder nobody reads.
+fn folder_mark(dir: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    let full = std::fs::canonicalize(dir).or_else(|_| std::path::absolute(dir)).unwrap_or_else(|_| dir.to_path_buf());
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    full.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
 fn saved_path(dir: &Path) -> PathBuf {
     dir.join("control.json")
 }
@@ -242,14 +252,15 @@ impl Control {
             let quiet = !ask.post && ask.path == "/api/control" && !self.loopback;
             return if quiet { ok(json!({ "mode": "unavailable" })) } else { no("forbidden") };
         }
+        let mode = |m: &str| ok(json!({ "mode": m, "folder": folder_mark(&self.dir) }));
         let saved = load(&self.dir);
         let key = ask.key.as_deref().unwrap_or("");
         let known = saved.as_ref().is_some_and(|s| s.browsers.iter().any(|k| same(k, key)));
         if !ask.post {
             return match (ask.path.as_str(), saved, known) {
-                ("/api/control", None, _) => ok(json!({ "mode": "off" })),
-                ("/api/control", Some(_), false) => ok(json!({ "mode": "locked" })),
-                ("/api/control", Some(_), true) => ok(json!({ "mode": "ready" })),
+                ("/api/control", None, _) => mode("off"),
+                ("/api/control", Some(_), false) => mode("locked"),
+                ("/api/control", Some(_), true) => mode("ready"),
                 _ => no("not_found"),
             };
         }
@@ -440,7 +451,8 @@ impl Control {
     fn send(&self, saved: &Saved, id: &str, action: &Action, decision: &str) -> Result<Value, &'static str> {
         let code = |f: Fail| {
             if let Fail::Refused(why) = &f {
-                crate::log(format!("control: T3 refused {}: {} characters of reason", &id[..12], why.len()));
+                let why: String = why.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+                crate::log(format!("control: T3 refused {}: {why}", &id[..12]));
             }
             fail_code(&f)
         };
@@ -468,7 +480,8 @@ impl Control {
             }
             Action::Launch { project, text, model, worktree } => {
                 let mut link = self.link(saved).map_err(code)?;
-                let place = if *worktree { json!({ "type": "worktree" }) } else { json!({ "type": "root" }) };
+                // T3 needs a base for a worktree: what the project has checked out.
+                let place = if *worktree { json!({ "type": "worktree", "baseRef": "HEAD" }) } else { json!({ "type": "root" }) };
                 let launch = json!({
                     "commandId": command,
                     "projectId": project,
@@ -589,8 +602,22 @@ fn dashboard(at: &Place) -> Result<SocketAddr, String> {
     })
 }
 
+/// Stops before anything is asked when the running dashboard would never see
+/// what this command writes. `Ok(false)`: no dashboard is there to ask.
+fn same_folder(at: &Place, here: SocketAddr) -> Result<bool, String> {
+    let _ = std::fs::create_dir_all(&at.dir);
+    match t3link::dashboard_folder(here) {
+        Some(mark) if mark != folder_mark(&at.dir) => Err(format!(
+            "The WAMT running at http://{here} keeps its files in another folder than {}.\nThe first line of its log names that folder. Set WAMT_STATE to it and run this again.",
+            std::path::absolute(&at.dir).unwrap_or_else(|_| at.dir.clone()).display()
+        )),
+        mark => Ok(mark.is_some()),
+    }
+}
+
 fn turn_on(at: &Place) -> Result<(), String> {
     let here = dashboard(at)?;
+    let running = same_folder(at, here)?;
     println!(
         "Control mode lets the dashboard stop T3 agents, answer their approvals and start tasks.
 Every action asks you first, and you can turn it off with: wamt control off
@@ -621,14 +648,15 @@ Every action asks you first, and you can turn it off with: wamt control off
         Fail::Refused(why) => format!("T3 refused to pair: {why}."),
         _ => "T3 did not answer. Try again with a new code.".to_string(),
     })?;
-    let expires_at = now_ms() + grant.expires_in_s * 1000;
+    let expires_at = now_ms().saturating_add(grant.expires_in_s.saturating_mul(1000));
     let link = pending_link()?;
     let saved = Saved { origin, environment: env.id, token: grant.token, expires_at, browsers: vec![], link: Some(link.clone()) };
     let write = |e: std::io::Error| format!("Cannot write to {}: {e}", at.dir.display());
     audit(&at.dir, json!({ "event": "paired" })).map_err(write)?;
     save(&at.dir, &saved).map_err(write)?;
     println!("\nPaired with T3 Code {} until {}.", env.version, &iso_ms(expires_at)[..10]);
-    show_link(at, here, &link)
+    show_link(here, running, &link);
+    Ok(())
 }
 
 /// Takes a T3 pairing link (`http://.../pair#token=CODE`, also with the code
@@ -652,31 +680,27 @@ fn pending_link() -> Result<PendingLink, String> {
     Ok(PendingLink { code, expires_at: now_ms() + LINK_LIFE_MS })
 }
 
-fn show_link(at: &Place, here: SocketAddr, link: &PendingLink) -> Result<(), String> {
+fn show_link(here: SocketAddr, running: bool, link: &PendingLink) {
     println!(
         "\nOpen this link in the browser that should have the buttons. It works once, for 10 minutes:\n\n  http://{here}/#control={}\n\nOther browsers and programs can still only watch.",
         link.code
     );
-    match t3link::dashboard_mode(here).as_deref() {
-        Some("off") => println!(
-            "\nNote: the dashboard running at http://{here} keeps its files in another folder than {}.\nSet WAMT_STATE to that folder and run this again.",
-            std::path::absolute(&at.dir).unwrap_or_else(|_| at.dir.clone()).display()
-        ),
-        Some(_) => {}
-        None => println!("\nNote: no dashboard with control mode answers at http://{here}. Start it, or update it, before you open the link."),
+    if !running {
+        println!("\nNote: no WAMT with control mode answers at http://{here} yet. Start or update it before you open the link.");
     }
-    Ok(())
 }
 
 const IS_OFF: &str = "Control mode is off. Turn it on with: wamt control on";
 
 fn new_link(at: &Place) -> Result<(), String> {
     let here = dashboard(at)?;
+    let running = same_folder(at, here)?;
     let mut saved = load(&at.dir).ok_or(IS_OFF)?;
     let link = pending_link()?;
     saved.link = Some(link.clone());
     save(&at.dir, &saved).map_err(|e| format!("Cannot write to {}: {e}", at.dir.display()))?;
-    show_link(at, here, &link)
+    show_link(here, running, &link);
+    Ok(())
 }
 
 fn status(at: &Place) -> Result<(), String> {
@@ -1075,6 +1099,12 @@ mod tests {
         assert_eq!((&c["runtimeMode"], &c["title"], &c["workspaceStrategy"]["type"]), (&json!("approval-required"), &json!("Prune the roses"), &json!("root")));
         assert_eq!(c["initialMessage"]["text"], "Prune the roses\nand the hedge");
         assert!(!lab.log().contains("roses"));
+        // A project that starts tasks in worktrees keeps doing so.
+        lab.sql("UPDATE projection_projects SET default_model_selection_json='{\"model\":\"m-3\"}' WHERE project_id='p2'");
+        let p = lab.prepare(start("p2", "Dig"), &key);
+        assert_eq!((&p["worktree"], &p["model"]), (&json!(true), &json!("m-3")));
+        assert_eq!(lab.post("confirm", press(&p, "start"), &key).1["result"], "sent");
+        assert_eq!(lab.t3.calls()[1].1["workspaceStrategy"], json!({ "type": "worktree", "baseRef": "HEAD" }));
     }
 
     #[test]
@@ -1153,6 +1183,19 @@ mod tests {
         for bad in ["", "two words", "http://127.0.0.1:3773/pair", "token=AB", "http://127.0.0.1:3773/pair#token=", "AB\u{1b}[0m"] {
             assert_eq!(pairing_input(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_folder_is_told_from_another_by_its_mark_only() {
+        let (a, _) = lab();
+        let (b, _) = lab();
+        assert_eq!(folder_mark(&a.dir), folder_mark(&a.dir.join("t3").join("..")));
+        assert_ne!(folder_mark(&a.dir), folder_mark(&b.dir));
+        let mut get = ask("x", "");
+        (get.post, get.path) = (false, "/api/control".into());
+        let body = a.control.answer(&get, PEER.parse().ok(), b"").body;
+        assert_eq!(body["folder"], folder_mark(&a.dir));
+        assert!(!body.to_string().contains("sb-control"), "{body}");
     }
 
     #[test]

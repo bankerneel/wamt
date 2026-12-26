@@ -3,6 +3,7 @@
 # Usage: scripts/wamt start | stop | restart | status | open | logs | build | update [--no-docker]
 #        scripts/wamt login on | off | status   (start at login via launchd)
 #        scripts/wamt statusline on | off | status
+#        scripts/wamt control on | link | status | log | off   (act on T3 agents; off by default)
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/target/release/wamt"
@@ -296,6 +297,11 @@ PY
       *) echo "Usage: $0 statusline on | off | status"; exit 2 ;;
     esac
     ;;
+  control)
+    [ -x "$BIN" ] || { echo "Not built yet. Run: $0 build"; exit 1; }
+    shift
+    WAMT_STATE="$STATE" exec "$BIN" control "$@"
+    ;;
   status)
     if running; then
       pid="$(pid)"
@@ -312,6 +318,6 @@ PY
     tail -n 40 "$LOG"
     ;;
   *)
-    echo "Usage: $0 start | stop | restart | status | open | logs | build | update [--no-docker] | login on|off|status | statusline on|off|status"; exit 2
+    echo "Usage: $0 start | stop | restart | status | open | logs | build | update [--no-docker] | login on|off|status | statusline on|off|status | control on|link|status|log|off"; exit 2
     ;;
 esac

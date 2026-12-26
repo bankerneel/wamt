@@ -408,12 +408,12 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// Asks a dashboard on this machine which mode it is in, for the hints
-/// `wamt control on` prints.
-pub fn dashboard_mode(addr: SocketAddr) -> Option<String> {
+/// Asks a dashboard on this machine which state folder it uses, as a mark
+/// that does not name it.
+pub fn dashboard_folder(addr: SocketAddr) -> Option<String> {
     let (status, body) = http(addr, "GET", "/api/control", &[], None).ok()?;
     let v: Value = serde_json::from_slice(&body).ok()?;
-    (status == 200).then(|| v["mode"].as_str().map(str::to_string))?
+    (status == 200).then(|| v["folder"].as_str().map(str::to_string))?
 }
 
 /// A stand-in for T3's server, just enough of it to test against. Real T3

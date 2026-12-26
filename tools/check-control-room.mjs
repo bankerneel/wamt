@@ -657,6 +657,10 @@ async function run(cdp, outputDir) {
     if (rules) await click('#rulesBtn', () => visible('#rulesPanel'), 'alert rules open');
     if ((detail || route === 'agents') && await count(agentRows)) await openAgent();
     else await evaluate('window.scrollTo({ top: 0, behavior: "instant" })');
+    await captureScreenshot(`${mode}-${name}`, viewport, crop);
+  }
+
+  async function captureScreenshot(name, viewport, crop) {
     await evaluate('document.fonts.ready.then(() => true)');
     await frames();
     const clip = crop ? await dom((selector) => {
@@ -668,7 +672,7 @@ async function run(cdp, outputDir) {
     const png = Buffer.from(data, 'base64');
     assert.equal(png.readUInt32BE(16), clip?.width ?? viewport[0], 'PNG width');
     assert.equal(png.readUInt32BE(20), clip?.height ?? viewport[1], 'PNG height');
-    const path = join(outputDir, `${mode}-${name}.png`);
+    const path = join(outputDir, `${name}.png`);
     await writeFile(path, png);
     report.screenshots.push(path);
   }
@@ -3484,6 +3488,237 @@ async function run(cdp, outputDir) {
   }
   fixture = undefined;
 
+  // With --viewport, capture just those sizes.
+  const wanted = (viewport) => viewports === sizes || viewports.some((chosen) => String(chosen) === String(viewport));
+
+  if (demoRun) {
+    const controlQuery = { control: '' };
+    const review = '[data-control="approval"]';
+    const dialog = '#controlDialog[open]';
+    const action = (index) => `#controlActions > button:nth-of-type(${index})`;
+    const enabled = (selector) => dom((sel) => q(sel)?.disabled === false, selector);
+    const focused = (selector) => dom((sel) => document.activeElement === q(sel), selector);
+    const result = (message) => async () => (await text('#controlBody [role="status"]')) === message;
+    const openApproval = () => click(review, () => visible(action(3)), 'approval choices appear');
+    const closeDialog = () => click(action(1), async () => !(await visible(dialog)), 'result closes');
+    const noControlRequests = () => assert.deepEqual(
+      liveReads.filter((path) => /^\/api\/control(?:\/|$)/.test(path)), [], 'Demo made no control API requests');
+
+    await check('Plain demo has no control buttons on Now, Agents or Board', async () => {
+      await size(...sizes[0]);
+      await load('demo');
+      for (const route of ['now', 'agents', 'board']) {
+        if (route !== 'now') await openRoute(route, () => routeReady(route, 'demo'));
+        if (route === 'agents') await openAgent();
+        assert.equal(await dom(() => all('[data-control]').length), 0, `No control elements on ${route}`);
+      }
+      noControlRequests();
+    });
+
+    const controlSizes = [sizes[0], [420, 700], sizes[2]];
+    await check('Review stays before Open in T3 and fits on approval cards after redraws', async () => {
+      await size(...sizes[0]);
+      await load('demo', 'now', 'dark', controlQuery);
+      await waitVisible(review);
+      if (await visible('#attentionMore')) {
+        await click('#attentionMore', async () => (await attr('#attentionMore', 'aria-expanded')) === 'true',
+          'all request cards are shown');
+      }
+      await evaluate('document.fonts.ready.then(() => true)');
+      for (const viewport of controlSizes) {
+        await size(...viewport);
+        await frames();
+        const problems = await dom((selector, width) => {
+          const cards = all('#attentionTickets .attention-card');
+          const approvals = cards.filter((card) => card.dataset.kind === 'approval');
+          const issues = [];
+          if (!approvals.length || approvals.length === cards.length) issues.push('Expected approval and other cards');
+          for (let pass = 0; pass < 4; pass++) {
+            if (pass) drawNow();
+            const root = document.scrollingElement;
+            if (root.scrollWidth > root.clientWidth || innerWidth !== width) issues.push('Page scrolls sideways');
+            let reviews = 0;
+            for (const card of all('#attentionTickets .attention-card')) {
+              const buttons = [...card.querySelectorAll(selector)];
+              reviews += buttons.length;
+              const approval = card.dataset.kind === 'approval';
+              const label = card.dataset.attentionId;
+              if (buttons.length !== Number(approval)) issues.push(`${label}: ${buttons.length} Review buttons`);
+              if (!approval) continue;
+              const [button] = buttons;
+              const open = card.querySelector('.attention-open');
+              if (!button || !open || button.nextElementSibling !== open ||
+                  button.textContent.trim() !== 'Review' || open.textContent.trim() !== 'Open in T3') {
+                issues.push(`${label}: expected Review followed by Open in T3`);
+                continue;
+              }
+              const bounds = card.getBoundingClientRect();
+              for (const item of [button, open]) {
+                const box = item.getBoundingClientRect();
+                if (!visible(item) || box.left < bounds.left || box.right > bounds.right ||
+                    box.top < bounds.top || box.bottom > bounds.bottom) issues.push(`${label}: ${item.textContent} does not fit`);
+              }
+            }
+            if (!reviews || all(selector).length !== reviews) issues.push('Review must appear only on approval cards');
+          }
+          return [...new Set(issues)];
+        }, review, viewport[0]);
+        assert.deepEqual(problems, [], `${viewport.join('x')}: ${problems.join('; ')}`);
+      }
+    });
+
+    await check('Approval starts on Cancel, restores focus on Escape and allows once', async () => {
+      await size(...sizes[0]);
+      await load('demo', 'now', 'dark', controlQuery);
+      let initial;
+      await click(review, async () => {
+        initial = await dom(() => {
+          const buttons = all('#controlActions button');
+          if (buttons.length !== 3) return null;
+          return buttons.map((button) => [button.textContent, button.disabled, button === document.activeElement]);
+        });
+        return initial;
+      }, 'approval choices appear');
+      assert.ok(await visible(dialog), 'Approval dialog is open');
+      assert.deepEqual(initial, [['Allow once', true, false], ['Deny', true, false], ['Cancel', false, true]]);
+      await key('Escape', 27);
+      await until(async () => !(await visible(dialog)) && await focused(review), 'Escape closes approval and restores focus');
+      await openApproval();
+      await until(() => enabled(action(1)), 'Allow once becomes enabled');
+      await send('Accessibility.enable');
+      let problems;
+      try {
+        problems = await accessibilityProblems();
+      } finally {
+        await send('Accessibility.disable');
+      }
+      await dom(() => q('#controlBody .control-text').focus());
+      const { stops } = await focusOrder(true);
+      const choices = stops.filter((stop) => ['Allow once', 'Deny', 'Cancel'].includes(stop.text));
+      await click(action(1), result('Allowed once. T3 has your answer.'), 'approval result');
+      await closeDialog();
+      assert.deepEqual(problems, [], problems.join('\n'));
+      assert.deepEqual(choices.map((stop) => stop.text), ['Allow once', 'Deny', 'Cancel'],
+        'Tab reaches the approval choices in order');
+      assert.ok(choices.every((stop) => stop.ring === 1 && stop.inView), 'Each approval choice has a visible focus ring');
+    });
+
+    for (const theme of ['dark', 'light']) {
+      for (const viewport of controlSizes) {
+        const name = `${viewport.join('x')}-${theme}`;
+        await check(`Approval dialog fits at ${name}`, async () => {
+          await size(...viewport);
+          await load('demo', 'now', theme, controlQuery);
+          await openApproval();
+          await evaluate('document.fonts.ready.then(() => true)');
+          const problems = await dom((selector, [width, height]) => {
+            const modal = q(selector);
+            const bounds = modal.getBoundingClientRect();
+            const issues = [];
+            if (bounds.left < 0 || bounds.top < 0 || bounds.right > width || bounds.bottom > height) {
+              issues.push('Dialog extends past the viewport');
+            }
+            for (const box of [modal, ...modal.querySelectorAll('.control-text')]) {
+              if (box.scrollWidth > box.clientWidth) issues.push(`Horizontal overflow in ${box.id || box.className}`);
+            }
+            const scrollTop = modal.scrollTop;
+            try {
+              for (const button of modal.querySelectorAll('button')) {
+                button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                const box = button.getBoundingClientRect();
+                const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                if (!visible(button) || !button.contains(hit) || box.left < bounds.left || box.right > bounds.right ||
+                    box.top < bounds.top || box.bottom > bounds.bottom) issues.push(`${button.textContent} is clipped`);
+              }
+            } finally {
+              modal.scrollTop = scrollTop;
+            }
+            return issues;
+          }, dialog, viewport);
+          assert.deepEqual(problems, [], problems.join('\n'));
+          if (wanted(viewport) && (viewport === sizes[0] || viewport === sizes[2] && theme === 'dark')) {
+            await until(() => enabled(action(1)), 'Allow once is ready for the screenshot');
+            await captureScreenshot(`control-approval-${name}`, viewport);
+          }
+        });
+      }
+    }
+
+    await check('Board task reviews plain text, keeps the draft and starts', async () => {
+      const textarea = '#controlBody textarea';
+      const draft = 'Check <b>tag</b> \u202E';
+      const reviewed = '#controlBody .control-text';
+      const reviewTask = () => click(action(1), () => visible(reviewed), 'task review appears');
+      await size(...sizes[0]);
+      await load('demo', 'board', 'dark', controlQuery);
+      await routeReady('board', 'demo');
+      await click('[data-control="launch"]', () => visible(textarea), 'New task editor opens');
+      assert.equal(await text(action(1)), 'Review');
+      assert.ok(await dom((sel) => q(sel).disabled, action(1)), 'An empty task cannot be reviewed');
+      await click(textarea, () => focused(textarea), 'task text gets focus');
+      await send('Input.insertText', { text: draft });
+      await press('Enter');
+      assert.equal(await value(textarea), draft + '\n', 'Enter adds a newline and stays in the editor');
+      assert.ok(await enabled(action(1)), 'A task with text can be reviewed');
+      await reviewTask();
+      assert.equal(await dom((sel) => q(sel).textContent, reviewed), 'Check <b>tag</b> [U+202E]\n');
+      assert.equal(await dom((sel) => q(sel).childElementCount, reviewed), 0, 'Review displays the tag as text');
+      await click(action(2), () => visible(textarea), 'Back returns to the task editor');
+      assert.equal(await value(textarea), draft + '\n', 'Back preserves the original draft');
+      await reviewTask();
+      await until(() => enabled(action(1)), 'Start task becomes enabled');
+      assert.equal(await text(action(1)), 'Start task');
+      await click(action(1), result('Started. It will show up here in a moment.'), 'task start result');
+      await closeDialog();
+    });
+
+    for (const viewport of [sizes[0], sizes[2]]) {
+      const name = viewport.join('x');
+      await check(`Stop a live demo agent at ${name}`, async () => {
+        const live = demo.tree;
+        assert.equal(live.status, 'live', 'The selected fixture agent is live');
+        const route = 'agents?' + new URLSearchParams({ family: demo.root_id, agent: live.id });
+        await size(...viewport);
+        await load('demo', route, 'dark', controlQuery);
+        await click('[data-control="stop"]', () => visible(action(2)), 'Stop choices appear');
+        assert.ok(await visible(dialog), 'Stop dialog is open');
+        assert.equal(await text('#controlTitle'), 'Stop this agent?');
+        await until(() => enabled(action(1)), 'Stop agent becomes enabled');
+        assert.equal(await text(action(1)), 'Stop agent');
+        if (wanted(viewport)) await captureScreenshot(`control-stop-${name}-dark`, viewport);
+        await click(action(1), result('Stopping. T3 has the request.'), 'agent stop result');
+        await closeDialog();
+      });
+    }
+
+    await check('Demo CSP blocks inline script and event handlers', async () => {
+      const outcome = await dom(async () => {
+        const probe = document.createElement('div');
+        probe.hidden = true;
+        probe.innerHTML = '<img src=x onerror="document.body.dataset.pwned=1">';
+        const script = document.createElement('script');
+        script.textContent = 'document.body.dataset.pwned=1';
+        const image = probe.querySelector('img');
+        let timer;
+        const failed = new Promise((resolve) => {
+          image.addEventListener('error', () => setTimeout(() => resolve(true), 0), { once: true });
+          timer = setTimeout(() => resolve(false), 2000);
+        });
+        try {
+          document.body.append(probe);
+          probe.append(script);
+          return { imageFailed: await failed, pwned: Object.hasOwn(document.body.dataset, 'pwned') };
+        } finally {
+          clearTimeout(timer);
+          probe.remove();
+          delete document.body.dataset.pwned;
+        }
+      });
+      assert.deepEqual(outcome, { imageFailed: true, pwned: false });
+      noControlRequests();
+    });
+  }
+
   const shots = [
     ['1440x900-dark-now', sizes[0], {}],
     ['1440x900-dark-agents-running', sizes[0], { route: 'agents' }],
@@ -3523,8 +3758,6 @@ async function run(cdp, outputDir) {
       [`390x844-light-spend-${state}`, sizes[2], { route: 'spend/overview', theme: 'light', folders }],
     ]),
   ];
-  // With --viewport, capture just those sizes.
-  const wanted = (viewport) => viewports === sizes || viewports.some((chosen) => String(chosen) === String(viewport));
   for (const [name, viewport, options] of shots.filter(([, viewport]) => wanted(viewport))) {
     await check(`screenshot ${name}`, () => screenshot(name, viewport, options));
   }
