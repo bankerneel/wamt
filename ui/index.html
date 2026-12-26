@@ -522,52 +522,108 @@ footer b { font-weight: 800; }
 @media (forced-colors: active) { .lamp.on, .lamp.need { forced-color-adjust: none; } }
 /* Control room shell */
 [hidden] { display: none !important; }
-body { --rail: 268px; --top: 54px; --tabs: 0px; }
+/* --top is the height of the sky, which every page gives up at the top. */
+body { --top: 112px; --tabs: 0px; }
+body[data-route="now"] { --top: clamp(236px, 35dvh, 372px); }
 body[data-route="agents"], body[data-route="spend"] { overflow: hidden; }
 html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
-.room-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
-.room-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 13px 10px; border-right: 1px solid var(--rule); background: var(--ground); }
-.room-brand { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 4px; background: transparent; color: var(--ink); text-decoration: none; }
-.room-brand img { width: 43px; height: 43px; flex: none; }
-.room-brand-copy { display: grid; gap: 6px; min-width: 0; }
-.room-wordmark { display: block; width: 168px; max-width: 100%; height: auto; }
-.room-brand-tagline { font: 700 16px/1 "Caveat", cursive; color: var(--accent-ink); }
-.room-nav, .room-projects { display: grid; align-content: start; gap: 3px; min-width: 0; }
-.room-link, .room-project { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 8px; color: var(--ink-soft); background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; text-decoration: none; font-size: 13px; font-weight: 700; }
+.room-shell { position: relative; min-height: 100dvh; padding-top: var(--top); }
+.sky { position: absolute; inset: 0 0 auto; height: var(--top); overflow: hidden; background: #b9d7e2; color: #17304a; }
+.sky svg { display: block; }
+.sky-say { position: absolute; left: 36px; top: 58px; width: max-content; max-width: calc(100% - 72px); padding: 0 2px; }
+.sky-say p { margin: 0; }
+.sky-title { font: 400 25px/1.1 var(--display); letter-spacing: -.01em; }
+.sky-sub { display: none; max-width: 27em; margin-top: 7px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+body[data-route="now"] .sky-say { top: 66px; }
+body[data-route="now"] .sky-title { font-size: clamp(34px, 4.1vw, 60px); line-height: 1; }
+body[data-route="now"] .sky-sub { display: block; }
+/* The words and controls on the sky take ink by day and light by night. Where
+   neither reads on every color behind them, they sit on a cloud. */
+[data-tone="ink"], [data-tone="cloud"] { --on-sky: #17304a; --on-sky-fill: #ffffff; color: #17304a; }
+[data-tone="light"] { --on-sky: #ffffff; --on-sky-fill: #17304a; color: #ffffff; }
+[data-tone="cloud"] { background: #f5f8f8; border-radius: 22px; }
+.sky-say[data-tone="cloud"] { padding: 8px 18px 11px; }
+.sky-marks { position: absolute; inset: auto 0 0; height: 40px; }
+.sky-marks span { position: absolute; bottom: 9px; padding: 0 2px; background: #17304a; color: #ffffff; font-size: 14px; white-space: nowrap; }
+.sky-marks b { margin-right: 3px; font: 400 21px/1 var(--display); }
+.sky-marks [data-crowded] { visibility: hidden; }
+.welcome { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: auto; background: #302c56; color: #ffffff; }
+.welcome[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: start; gap: 24px 48px; padding: clamp(20px, 5dvh, 64px) clamp(16px, 4.5vw, 64px); }
+.welcome > * { position: relative; }
+#welcomeSky { position: fixed; inset: 0; }
+#welcomeSky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#welcomeSky .welcome-land { inset: auto 0 0; height: 46%; }
+.welcome-say p { max-width: min(18em, 28vw); margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.welcome-say .welcome-brand { display: flex; align-items: center; gap: 12px; max-width: none; font: 400 25px/1 var(--display); }
+.welcome-say h1 { width: min-content; margin: clamp(20px, 9dvh, 110px) 0 26px; font: 400 clamp(64px, 10vw, 148px)/.94 var(--display); letter-spacing: -.02em; }
+.welcome-card { padding: 28px 32px 30px; border-radius: 24px; background: var(--panel); color: var(--ink); font-size: 16px; }
+.welcome-card h2 { margin: 20px 0 8px; font: 400 27px/1.1 var(--display); }
+.welcome-card h2:first-child { margin-top: 0; }
+.welcome-card p { margin: 0; padding-top: 9px; border-top: 1px solid var(--rule); }
+.welcome-card code { font: inherit; font-weight: 700; }
+.welcome-card dl { margin: 0; }
+.welcome-card dl div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.welcome-card dt { font-weight: 700; line-height: 1.3; }
+.welcome-card small { display: block; color: var(--muted); font-size: 14px; font-weight: 500; }
+.welcome-card dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 24px; }
+.welcome-actions .iconbtn { padding: 13px 20px 14px; border: 1.5px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.1; text-decoration: none; }
+.welcome-actions #welcomeOpen { background: var(--ink); color: var(--ground); }
+@media (max-width: 1180px) {
+  .welcome[open] { grid-template-columns: minmax(0, 1fr); }
+  .welcome-say h1 { width: auto; margin: 26px 0 12px; font-size: clamp(56px, 17vw, 110px); }
+  .welcome-say p { max-width: 30em; font-size: 17px; }
+  .welcome-card { padding: 22px 20px 24px; }
+}
+.room-rail { position: absolute; z-index: 4; top: 9px; left: 26px; display: flex; align-items: center; gap: 14px; height: 40px; }
+.room-brand { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; color: inherit; text-decoration: none; }
+.room-mark { flex: none; width: 34px; height: 34px; }
+.room-brand-copy { display: grid; gap: 2px; min-width: 0; white-space: nowrap; }
+.room-wordmark { font: 400 19px/1 var(--display); }
+.room-brand-tagline { font-size: 12px; font-weight: 600; line-height: 1.1; }
+.room-nav { display: flex; gap: 2px; }
+.room-link { display: flex; align-items: center; gap: 6px; padding: 7px 13px 8px; border-radius: 999px; color: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.room-project { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 230px; padding: 5px 11px 6px; border-radius: 999px; background: var(--panel-2); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.2; text-decoration: none; }
 a.room-link, .room-project { cursor: pointer; }
-a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--ink); }
-.room-link[aria-current="page"], .room-project[aria-current="true"] { background: var(--panel-2); border-color: var(--rule); color: var(--ink); }
-.room-link[aria-disabled="true"] { color: var(--muted); }
-.room-link svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.room-link small { margin-left: auto; font-size: 10px; }
-.room-projects { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; scrollbar-width: thin; min-height: 0; }
-.room-projects h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin: 0 8px 5px; color: var(--ink-soft); }
-.room-project-list, #quietRail { display: grid; gap: 3px; }
-#quietRail summary { padding: 7px 8px; color: var(--ink-soft); cursor: pointer; font-size: 12px; }
-.room-project { padding-block: 6px; }
+a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.room-project:hover { text-decoration: underline; }
+.room-link[aria-current="page"], a.room-link[aria-current="page"]:hover { background: var(--on-sky); color: var(--on-sky-fill); }
+.room-project[aria-current="true"] { background: var(--ink); color: var(--ground); }
+.room-link[aria-disabled="true"] { opacity: 1; }
+.room-link svg { display: none; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.room-link small { font-size: 11px; }
+.room-projects { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.room-projects h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.room-project-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+#quietRail[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#quietRail summary { padding: 5px 8px; color: var(--ink-soft); cursor: pointer; font-size: 13px; }
+
 .room-project .lamp { width: 8px; height: 8px; border-width: 1px; }
 .room-project-name, .room-truncate { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .room-main { min-width: 0; }
-.room-top { height: var(--top); padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); background: var(--ground); }
-.room-summary, .room-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.room-top { position: absolute; z-index: 5; top: 9px; right: 26px; display: flex; align-items: center; gap: 8px; height: 40px; }
+.room-summary, .room-actions { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 34px; padding-inline: 10px; }
+.room-actions { gap: 7px; }
 .room-summary button { margin-inline: 0; padding-inline: 0; border: 0; background: none; font: inherit; cursor: help; }
-.room-summary :is(span, a, button) { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.room-summary :is(span, a, button) { color: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .room-summary :is(a, button) { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .room-summary b { display: inline-block; }
-.room-summary b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.room-summary [data-urgent] b { color: var(--need); }
-.room-actions .iconbtn { box-shadow: none; border-width: 1px; font-size: 11px; line-height: 1; padding: 5px 7px; }
-.room-actions .demo-tag { padding: 2px 5px; font-size: 9px; border-width: 1px; box-shadow: none; white-space: nowrap; }
+.room-summary b { font: 400 20px/1 var(--display); color: inherit; }
+.room-summary [data-urgent]::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #e0662f; box-shadow: 0 0 0 4px #f8d2a8; vertical-align: 1px; }
+.room-actions .iconbtn { min-height: 30px; padding: 5px 11px 6px; border: 1.5px solid currentColor; border-radius: 999px; background: transparent; box-shadow: none; color: inherit; font-size: 13px; font-weight: 600; line-height: 1.1; }
+.room-actions .iconbtn:hover { background: color-mix(in srgb, currentColor 14%, transparent); transform: none; }
+.room-actions .iconbtn[aria-pressed="true"] { background: var(--on-sky); color: var(--on-sky-fill); }
+.room-actions .demo-tag { padding: 3px 9px 4px; border: 0; border-radius: 999px; background: #f8d2a8; color: #17304a; font-size: 12px; font-weight: 700; text-transform: none; white-space: nowrap; }
 .room-mobile-brand { display: none; }
 .room-page { min-width: 0; }
-.room-page h1 { width: fit-content; font-size: 26px; letter-spacing: -.035em; line-height: 1.1; margin: 0; }
-.now-page { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
+.room-page h1 { width: fit-content; margin: 0; font: 400 30px/1.1 var(--display); letter-spacing: -.01em; }
+.now-page { padding: 16px 36px 18px; display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
 .now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
 #nowTitle { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-head #status { margin-left: auto; }
-.now-head #clearProject { align-self: center; box-shadow: none; border-width: 1px; padding: 3px 7px; font-size: 11px; }
+.now-head #clearProject { align-self: center; padding: 4px 11px 5px; font-size: 13px; }
 .now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; }
-#status { color: var(--ink-soft); font-size: 11px; }
+#status { color: var(--ink-soft); font-size: 13px; }
 .now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
 .now-stack { display: grid; gap: 14px; min-width: 0; }
 .room-panel { min-width: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; }
@@ -707,7 +763,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .today-providers { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 .today-provider { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); }
 .today-provider b { color: var(--ink); }
-.agents-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 16px 20px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
+.agents-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 14px 36px 16px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
 .agent-split { display: grid; grid-template-columns: minmax(270px, .86fr) minmax(0, 1.4fr); gap: 12px; min-height: 0; }
 .agent-browser { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .agent-controls { display: grid; gap: 7px; padding: 10px; border-bottom: 1px solid var(--rule); }
@@ -794,7 +850,7 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .agent-milestones { margin: 7px 0 0; padding-inline-start: 18px; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; }
 .agent-milestones li { padding: 3px 0; }
 .agent-milestones time { color: var(--ink); font-variant-numeric: tabular-nums; }
-.prs-page { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 13px; height: calc(100dvh - var(--top) - var(--tabs)); padding: 20px 22px 18px; }
+.prs-page { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 13px; height: calc(100dvh - var(--top) - var(--tabs)); padding: 16px 36px 18px; }
 .prs-groups { min-height: 0; overflow: auto; scrollbar-width: thin; }
 .prs-group { margin-bottom: 12px; padding: 12px 14px; }
 .prs-group h2 { margin: 0 0 9px; font: 800 15px/1.25 "Archivo", sans-serif; overflow-wrap: anywhere; }
@@ -843,7 +899,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .prs-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 5px; }
   .prs-row > :is(:first-child, .prs-actions) { grid-column: 1 / -1; }
 }
-.spend-page { max-width: none; margin: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
+.spend-page { max-width: none; margin: 0; padding: 14px 36px; display: flex; flex-direction: column; gap: 11px; height: calc(100dvh - var(--top) - var(--tabs)); overflow: hidden; }
 .spend-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
 .spend-tabs { flex: none; flex-wrap: wrap; max-width: 100%; }
 .spend-tabs a { flex: none; padding: 5px 11px; color: var(--ink-soft); background: var(--panel); text-decoration: none; white-space: nowrap; font-size: 12px; font-weight: 700; }
@@ -919,17 +975,29 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .when-key .k-fail { background: var(--c1); } .when-key .k-cli { width: 4px; background: var(--m1); }
 .when-key .k-wait { border-style: dashed; background: repeating-linear-gradient(45deg, transparent 0 3px, var(--ink-soft) 3px 4px); opacity: .7; }
 .when-key .k-stripe { background: linear-gradient(var(--m0) 0 3px, var(--panel) 3px); }
-@media (max-width: 1190px) {
-  .now-grid { grid-template-columns: minmax(0, 1.46fr) minmax(245px, 1fr); }
+/* Three columns side by side, each scrolling by itself, so Now fills one window. */
+@media (min-width: 1101px) {
+  .now-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: 34px; }
+  .now-stack { display: contents; }
+}
+@media (min-width: 1101px) and (min-height: 640px) {
+  .now-page { height: calc(100dvh - var(--top)); min-height: 0; }
+  .now-grid { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .now-panel { overflow: auto; scrollbar-width: thin; }
+  .now-panel :is(.project-lanes, #feed) { max-height: none; overflow: visible; }
+}
+@media (max-width: 1240px) {
+  .themebtn { position: relative; }
+  .themebtn .theme-txt { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 1100px) {
-  body { --rail: 56px; }
-  .room-rail { padding-inline: 5px; gap: 12px; }
-  .room-brand, .room-link, .room-project { justify-content: center; }
-  .room-brand { padding-inline: 0; }
-  .room-brand img { width: 33px; height: 33px; }
   .room-brand-copy { display: none; }
-  .room-link span, .room-link small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-brand { padding-inline: 3px; }
+  .room-rail { left: 14px; gap: 4px; }
+  .room-top { right: 14px; }
+  .room-link { padding-inline: 10px; font-size: 15px; }
+  .sky-say { left: 20px; }
+  .now-page { padding-inline: 20px; }
   .room-projects { display: none; }
   .now-project-picker { display: block; margin-left: auto; }
   #nowTitle { max-width: 46%; }
@@ -937,6 +1005,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   #clearProject { display: none; }
 }
 @media (max-width: 850px) {
+  .room-summary { gap: 9px; }
+  .room-summary #topTokenScope { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .room-link { padding-inline: 8px; font-size: 14px; }
   .spend-head { flex-wrap: wrap; }
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
   .spend-page .spark-plate, .spend-page .window, .spend-page .apps-plate { grid-column: 1; grid-row: auto; }
@@ -962,23 +1033,33 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .spend-page .board-plate .row { row-gap: 2px; }
 }
 @media (max-width: 690px) {
-  body { --rail: 0px; --top: 46px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
+  body { --top: 74px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
+  body[data-route="now"] { --top: 214px; }
   .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
-  .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border: 0; border-top: 1px solid var(--rule); padding: 0 5px env(safe-area-inset-bottom); }
+  .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border-top: 1px solid var(--rule); background: var(--ground); padding: 0 5px env(safe-area-inset-bottom); }
   .room-brand, .room-projects { display: none; }
-  .room-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; height: 100%; }
-  .room-link { display: flex; flex-direction: column; gap: 3px; padding: 3px; font-size: 10px; justify-content: center; }
-  .room-link span { position: static; width: auto; height: auto; clip-path: none; }
-  .room-link[aria-disabled="true"] span { font-size: 9px; }
-  .room-link small { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-size: 8px; line-height: 1; }
-  .room-top { padding-inline: 9px; gap: 7px; }
+  .room-nav { --on-sky: var(--ink); --on-sky-fill: var(--ground); display: grid; flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; height: 100%; padding: 4px 0; background: none; color: var(--ink); }
+  .room-link { flex-direction: column; gap: 2px; padding: 3px; font-size: 12px; justify-content: center; border-radius: 14px; }
+  .room-link svg { display: block; }
+  .room-link small { font-size: 11px; line-height: 1; }
+  .room-top { top: 5px; left: 9px; right: 9px; gap: 6px; height: 36px; }
   .room-mobile-brand { display: flex; flex: none; }
-  .room-mobile-brand img { width: 24px; height: 24px; }
-  .room-summary, .room-actions { gap: 6px; }
-  .room-summary :is(span, a, button) { font-size: 10px; }
-  .room-summary b { font-size: 12px; }
-  .room-actions .iconbtn { font-size: 10px; padding: 5px; }
+  .room-mobile-brand .room-mark { width: 28px; height: 28px; }
+  .room-summary, .room-actions { gap: 8px; padding-inline: 5px; min-height: 32px; }
+  .room-actions { gap: 5px; margin-left: auto; }
+  .room-summary :is(span, a, button) { font-size: 12px; }
+  .room-summary b { font-size: 16px; }
+  .room-summary [data-urgent]::before { display: none; }
+  .room-actions .iconbtn { font-size: 12px; padding: 5px 7px; }
   .room-top #notifyBtn { justify-content: center; min-width: 32px; min-height: 30px; padding: 4px; }
+  .sky-say { left: 12px; top: 43px; max-width: calc(100% - 24px); }
+  .sky-title { font-size: 20px; }
+  body[data-route="now"] .sky-say { top: 46px; }
+  body[data-route="now"] .sky-title { font-size: 29px; }
+  .sky-sub { max-width: none; margin-top: 3px; font-size: 13px; line-height: 1.3; }
+  .sky-marks { height: 30px; }
+  .sky-marks span { bottom: 6px; font-size: 12px; }
+  .sky-marks b { font-size: 16px; margin-right: 1px; }
   #notifyBtn .notify-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #notifyBtn svg { width: 15px; height: 15px; }
   .spend-page .board-head { display: none; }
@@ -991,8 +1072,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .spend-page .board-plate .row .cords span::before, .spend-page .board-plate .row .cords span::after { left: 0; }
   .spend-page .board-plate .row .cords .elbow::after { width: 7px; }
   .spend-page .board-plate .row .t { white-space: normal; overflow-wrap: anywhere; }
-  .now-page { height: calc(100dvh - var(--top) - var(--tabs)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 9px 14px; gap: 11px; }
-  .room-page h1 { font-size: 22px; }
+  .now-page { height: calc(100dvh - var(--top) - var(--tabs)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 12px 14px; gap: 11px; }
+  .room-page h1 { font-size: 25px; }
   .now-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .now-stack { gap: 10px; }
   /* One scroll on a phone: lists take their natural height inside the page. */
@@ -1010,8 +1091,6 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .spend-tabs a { padding: 5px 8px; font-size: 11px; }
   .spend-foot { font-size: 10.5px; gap: 0 10px; margin-bottom: -4px; }
   .spend-foot :is(.foot-t3, .foot-detail) { display: none; }
-  .themebtn { position: relative; }
-  .themebtn .theme-txt { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .route-notice { padding: 6px 9px; font-size: 11.5px; }
   .prs-filter button { padding: 6px 7px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
@@ -1025,14 +1104,14 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 }
 @media (max-width: 360px) {
   .room-actions .demo-tag { display: none; }
-  .room-top { padding-inline: 6px; gap: 5px; }
-  .room-summary, .room-actions { gap: 5px; }
+  .room-top { left: 5px; right: 5px; gap: 3px; }
+  .room-summary, .room-actions { gap: 5px; padding-inline: 2px; }
   .room-summary { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
   .agent-row .agent-time { display: none; }
 }
 
 /* Control Board: a read only view of agent work in one scrollable viewport. */
-.board-page { height: calc(100dvh - var(--top)); min-height: 0; padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 9px; }
+.board-page { height: calc(100dvh - var(--top)); min-height: 0; padding: 12px 36px 14px; display: flex; flex-direction: column; gap: 9px; }
 .board-notice { margin: 0; color: var(--ink-soft); font-size: 12px; }
 .board-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .board-window-wrap { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
@@ -1160,53 +1239,39 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 <a class="skip-link" id="skipLink" href="#main">Skip to main content</a>
 <div class="room-shell">
   <header class="room-rail" id="roomRail">
-    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens?" title="Who Ate My Tokens?">
-      <img class="light-only" src="/assets/logo.png" alt="" width="43" height="43">
-      <img class="dark-only" src="/assets/logo-dark.png" alt="" width="43" height="43">
+    <a class="room-brand" href="#/now" aria-label="Who Ate My Tokens?" title="Who Ate My Tokens?" data-on-sky>
+      <svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark"/></svg>
       <span class="room-brand-copy" aria-hidden="true">
-        <svg class="room-wordmark" viewBox="0 0 114 33" width="168" height="49" aria-hidden="true">
-          <defs>
-            <image id="room-mark-light" href="/assets/wordmark.svg" width="108" height="33"/>
-            <image id="room-mark-dark" href="/assets/wordmark-dark.svg" width="108" height="33"/>
-          </defs>
-          <svg x="0" y="0" width="78" height="15" viewBox="0 0 78 15" overflow="hidden">
-            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
-          </svg>
-          <svg x="0" y="18" width="24" height="15" viewBox="84 0 24 15" overflow="hidden">
-            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
-          </svg>
-          <svg x="30" y="18" width="84" height="15" viewBox="0 18 84 15" overflow="hidden">
-            <use class="light-only" href="#room-mark-light"/><use class="dark-only" href="#room-mark-dark"/>
-          </svg>
-        </svg>
+        <span class="room-wordmark">Who ate my tokens?</span>
         <span class="room-brand-tagline">your agents, caught snacking live</span>
       </span>
     </a>
-    <nav class="room-nav" aria-label="Dashboard">
+    <nav class="room-nav" aria-label="Dashboard" data-on-sky>
       <a class="room-link" href="#/now" data-route="now" title="Now"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg><span>Now</span></a>
       <a class="room-link" href="#/agents" data-route="agents" title="Agents"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><path d="M2 16v-2a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2m1-12a2.5 2.5 0 0 1 0 5m1 2a3 3 0 0 1 4 3v2"/></svg><span>Agents</span></a>
       <a class="room-link" href="#/spend" data-route="spend" title="Spend"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V5m5 11v-4m5 4V3"/></svg><span>Spend</span></a>
       <a class="room-link" href="#/prs" data-route="prs" title="Pull requests"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="4" r="2"/><path d="M5 6v8m10-8v2a4 4 0 0 1-4 4H5"/></svg><span>PRs</span></a>
       <a class="room-link" href="#/board" data-route="board" title="Board"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="1.5"/><path d="M7.5 6v8m5-8v5"/></svg><span>Board</span></a>
     </nav>
-    <section class="room-projects" aria-labelledby="roomProjectsTitle">
-      <h2 id="roomProjectsTitle">Projects</h2>
-      <div class="room-project-list" id="roomProjectList"></div>
-    </section>
   </header>
+
+  <section class="sky" id="sky" aria-label="Your 5-hour window">
+    <div id="skyPicture"></div>
+    <div class="sky-say" id="skySay" data-on-sky><p class="sky-title" id="skyTitle">Reading your window</p><p class="sky-sub" id="skySub"></p></div>
+    <div class="sky-marks" id="skyMarks"></div>
+  </section>
 
   <main class="room-main" id="main">
     <header class="room-top" id="roomTop" data-loading>
       <a class="room-mobile-brand" href="#/now" aria-label="Who Ate My Tokens?">
-        <img class="light-only" src="/assets/logo.png" alt="" width="24" height="24">
-        <img class="dark-only" src="/assets/logo-dark.png" alt="" width="24" height="24">
+        <svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark"/></svg>
       </a>
-      <div class="room-summary" aria-label="Totals across all projects">
+      <div class="room-summary" aria-label="Totals across all projects" data-on-sky>
         <a id="topAttention" href="#/now" data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
         <span id="topWorking" data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
         <button type="button" id="topTokens" data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
       </div>
-      <div class="room-actions">
+      <div class="room-actions" data-on-sky>
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
         <button class="iconbtn" id="notifyBtn" type="button" aria-pressed="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/><path class="notify-wave" d="M1.6 4.6A5.5 5.5 0 0 1 3.4 2.3m11 2.3a5.5 5.5 0 0 0-1.8-2.3"/></svg><span class="notify-label">Notify me</span></button>
         <button class="iconbtn themebtn" id="themeBtn" type="button" aria-describedby="themeState"><svg viewBox="0 0 16 16" aria-hidden="true"></svg><span class="theme-txt">Switch theme</span></button>
@@ -1223,6 +1288,10 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
       </div>
+      <section class="room-projects" aria-labelledby="roomProjectsTitle">
+        <h2 id="roomProjectsTitle">Projects</h2>
+        <div class="room-project-list" id="roomProjectList"></div>
+      </section>
       <div class="banner" id="banner" hidden></div>
       <div class="t3-notice" data-t3-notice hidden></div>
       <div class="now-grid">
@@ -1444,6 +1513,13 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   </main>
 </div>
 <svg width="0" height="0" style="position:absolute;inset:0 auto auto 0" aria-hidden="true" focusable="false"><defs>
+  <clipPath id="markClip"><circle cx="20" cy="20" r="20"/></clipPath>
+  <symbol id="mark" viewBox="0 0 40 40">
+    <g clip-path="url(#markClip)">
+      <path fill="#9fcde3" d="M0 0h8.2v40H0z"/><path fill="#ecd29e" d="M8 0h8.2v40H8z"/><path fill="#f2a263" d="M16 0h8.2v40H16z"/><path fill="#7d466a" d="M24 0h8.2v40H24z"/><path fill="#1e2349" d="M32 0h8v40h-8z"/>
+      <circle cx="17" cy="22" r="8" fill="#fff6dd"/><path fill="#17304a" d="M0 27h40v13H0z"/>
+    </g>
+  </symbol>
   <!-- https://claude.com/icon.svg -->
   <symbol id="logo-claude" viewBox="0 0 248 248">
     <path d="M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z"/>
@@ -1471,6 +1547,26 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   </div>
 </div>
 <div id="tip" aria-hidden="true"></div>
+<dialog class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+  <div id="welcomeSky"></div>
+  <div class="welcome-say">
+    <p class="welcome-brand"><svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark"/></svg>Who ate my tokens?</p>
+    <h1 id="welcomeTitle">First light.</h1>
+    <p>WAMT is installed and running on this computer. The sky at the top of each page is your 5-hour window, and it gets dark when the window runs out.</p>
+  </div>
+  <div class="welcome-card">
+    <h2>On this computer</h2>
+    <dl id="welcomeSources"></dl>
+    <h2>What it keeps</h2>
+    <p>Titles, models, statuses, tool names, times and token counts. Never your messages, prompts, files or logins. Nothing is sent over the internet.</p>
+    <h2>It only watches</h2>
+    <p>You act in T3 Code. If you want buttons here too, run <code>wamt control on</code> in a terminal. Each button asks you first.</p>
+    <div class="welcome-actions">
+      <button type="button" class="iconbtn" id="welcomeOpen" autofocus>Open the dashboard</button>
+      <a class="iconbtn" id="welcomeDemo" href="/?demo">Try it with demo data</a>
+    </div>
+  </div>
+</dialog>
 <div class="control-notice" id="controlNotice" hidden>
   <span id="controlNoticeText" role="status"></span>
   <button type="button" class="iconbtn" id="controlNoticeClose">Close</button>
@@ -1720,6 +1816,102 @@ function paceAverageActive(month) {
   return { avg: active.length ? active.reduce((a, m) => a + Number(m.w), 0) / active.length : 0, count: active.length };
 }
 // ---- end pace math ----
+
+// ------------------------------------------------------------------ the sky
+// Pure helpers: no DOM, storage or clock. tools/check-sky.mjs lifts this block
+// verbatim and runs it in Node with plain facts.
+// ---- sky ----
+// The sky's color is the share of the window that is used: morning at 0, sunset
+// at 1. Night holds from the run-out until the window resets, then day breaks.
+const SKY_LIGHT = ["#f6d3bd", "#f6e2c8", "#dfe9e1", "#c2dfe6", "#acd5e5", "#9fcde3", "#9ccae0", "#a8cedb", "#bcd3d2", "#d6d8bf", "#ecd29e", "#f4bf7a", "#f2a263", "#e6805a", "#c45d61"];
+const SKY_DUSK = ["#7d466a", "#4b3561", "#302c56", "#242750", "#1e2349"];
+const SKY_BREAK = ["#8f5777", "#4d3c66", "#302c56", "#242750"]; // Counted back from the reset.
+const SKY_OVERCAST = ["#dde4e4", "#d3dde0", "#c9d6db", "#d3dde0", "#dde4e4", "#e3e8e6"];
+const SKY_DAWN = ["#f0b59c", "#f4c6ae", "#f6d3bd", "#f6e2c8", "#e9e8d6", "#dfe9e1", "#cfe4e4", "#c2dfe6"];
+const SKY_STRIPS = 25;
+const SKY_INK = "#17304a", SKY_NIGHT = "#1e2349";
+
+const skyChannels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+// The color at `at` (0 to 1) along a list of stops.
+function skyMix(stops, at) {
+  const x = Math.min(1, Math.max(0, at)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x));
+  const from = skyChannels(stops[i]), to = skyChannels(stops[i + 1]);
+  return "#" + from.map((v, c) => Math.round(v + (to[c] - v) * (x - i)).toString(16).padStart(2, "0")).join("");
+}
+function skyContrast(a, b) {
+  const light = (hex) => {
+    const [r, g, u] = skyChannels(hex).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * u;
+  };
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+// What text over these strips may be: dark ink, light, or, where neither reads
+// on every one of them, ink on a cloud.
+function skyTone(strips) {
+  if (strips.every((strip) => skyContrast(SKY_INK, strip) >= 4.5)) return "ink";
+  return strips.every((strip) => skyContrast("#ffffff", strip) >= 4.5) ? "light" : "cloud";
+}
+// The one thing the sky may claim, from what is known right now.
+//   reading   nothing has been read yet
+//   blind     Claude Code's transcripts cannot be read
+//   first     nothing was ever recorded here
+//   closed    no window is open, the next request starts one
+//   overcast  a window is open, but no limit is known to measure it against
+//   day       at this pace the window resets before it runs out
+//   dusk      at this pace it runs out before the reset
+//   night     the limit is reached; `sure` is false when only last time's limit says so
+// `source` is "codex" when only Codex has a limit to show.
+function skyState({ now, ready, blind, used, plate, codex }) {
+  if (!ready) return { kind: "reading" };
+  const share = plate?.pct, open = Boolean(plate?.active && plate.end_ms > now);
+  if (!open) {
+    if (codex && codex.resets_ms > now && codex.win_min > 0 && !plate?.cap) {
+      const start = codex.resets_ms - codex.win_min * 60000, pct = codex.pct / 100;
+      return { kind: pct >= 1 ? "night" : "day", source: "codex", sure: true, start, end: codex.resets_ms, pct, landing: null, dark: pct >= 1 ? now : null };
+    }
+    return { kind: blind ? "blind" : used || plate?.cap ? "closed" : "first" };
+  }
+  const span = { start: plate.start_ms, end: plate.end_ms };
+  if (!Number.isFinite(share)) return { kind: "overcast", ...span, pct: null, landing: null, dark: null };
+  const hit = plate.cap?.hit_ms;
+  const hitHere = hit >= plate.start_ms && hit <= now;
+  if (share >= 1) {
+    const sure = Boolean(plate.cc ? plate.cc.pct >= 100 : hitHere);
+    return { kind: "night", ...span, sure, pct: share, landing: null, dark: hitHere ? hit : now };
+  }
+  if (plate.eta_ms != null && plate.eta_ms > now && plate.eta_ms < plate.end_ms) return { kind: "dusk", ...span, pct: share, landing: 1, dark: plate.eta_ms };
+  // Without a pace there is nothing to forecast, so the line stays flat.
+  const perMinute = plate.cap?.used > 0 && plate.rate_per_min > 0 ? plate.rate_per_min / plate.cap.used : 0;
+  const landing = perMinute ? Math.min(0.99, share + perMinute * (plate.end_ms - now) / 60000) : null;
+  return { kind: "day", ...span, pct: share, landing, dark: null };
+}
+// One color per strip, left (the window opens) to right (it resets).
+function skyStrips(state, now, n = SKY_STRIPS) {
+  const at = (i) => (i + 0.5) / n;
+  if (state.start == null) {
+    const stops = state.kind === "overcast" || state.kind === "blind" ? SKY_OVERCAST : SKY_DAWN;
+    return Array.from({ length: n }, (_, i) => skyMix(stops, at(i)));
+  }
+  if (state.kind === "overcast") return Array.from({ length: n }, (_, i) => skyMix(SKY_OVERCAST, at(i)));
+  const place = (ms) => Math.min(1, Math.max(0, (ms - state.start) / (state.end - state.start)));
+  const here = place(now), dark = state.dark == null ? null : place(state.dark);
+  const firstDark = dark == null ? n : Math.ceil(dark * n - 0.5);
+  return Array.from({ length: n }, (_, i) => {
+    if (i >= firstDark) {
+      const back = n - 1 - i, since = i - firstDark;
+      // A short night keeps its dusk and drops the daybreak.
+      if (back < SKY_BREAK.length && since >= SKY_DUSK.length) return SKY_BREAK[back];
+      return SKY_DUSK[Math.min(since, SKY_DUSK.length - 1)];
+    }
+    const x = at(i);
+    if (state.kind === "night") return skyMix(SKY_LIGHT, dark > 0 ? x / dark : 1);
+    const used = x <= here || state.landing == null ? state.pct * (here > 0 ? Math.min(1, x / here) : 1)
+      : state.pct + (state.landing - state.pct) * (x - here) / ((dark ?? 1) - here);
+    return skyMix(SKY_LIGHT, used);
+  });
+}
+// ---- end sky ----
 
 // ------------------------------------------------------------------ tooltip
 const tip = $("tip");
@@ -4069,6 +4261,8 @@ function onLive(L) {
   syncT3();
   renderHeader();
   renderStatus();
+  renderSky();
+  renderWelcome();
   if (ROOM.route?.name === "spend") drawSpend();
   if (!ROOM.summary || L.now >= ROOM.nextExpiry || environmentChanged) drawShell();
   if (environmentChanged && ROOM.route?.name === "prs" && ROOM.prs) drawPullRequests();
@@ -4615,8 +4809,187 @@ function drawShell() {
     if (picker.value !== selectedProject) picker.value = selectedProject;
     picker.disabled = !projects.length;
   }
+  renderSky();
   if (ROOM.route?.name === "now") drawNow(attention, providers);
 }
+
+// The two lines beside the sun, in plain words. The numbers are the ones Spend shows.
+function skyWords(state, plate, codex) {
+  const long = state.end - state.start > 20 * 3600e3;
+  const at = (ms) => long ? dayParts(new Date(ms + off() * 60000).toISOString().slice(0, 10)).short : hhmm(ms);
+  const used = state.pct == null ? "" : pctText(plate?.cc && !state.source ? plate.cc.pct : state.pct * 100) + "%";
+  switch (state.kind) {
+    case "reading": return ["Reading your window", "The sky fills in once today's transcripts are read."];
+    case "blind": return ["No window to show", "WAMT cannot read Claude Code's transcripts, so it cannot tell how much light is left."];
+    case "first": return ["First light", "Nothing has been recorded here yet. Start an agent, and the sky follows its 5-hour window."];
+    case "closed": return ["A new day is ready", "No 5-hour window is open. The next request starts one."];
+    case "overcast": return [`${count(plate.calls, "request")} so far`,
+      `No limit has been reached on this computer yet, so WAMT cannot tell how much light is left. The window resets at ${at(state.end)}.`];
+  }
+  if (state.source === "codex") {
+    const m = codex.win_min, win = m === 10080 ? "weekly" : m === 43200 ? "monthly" : m % 1440 === 0 ? `${m / 1440}-day` : m % 60 === 0 ? `${m / 60}-hour` : `${m}-minute`;
+    const own = `Codex's own number, read at ${hhmm(codex.ts)}. It resets ${at(state.end)}.`;
+    return state.kind === "night" ? [`Dark until ${at(state.end)}`, `Codex's ${win} limit is used up. ${own}`]
+      : [`${pctText(100 - codex.pct)}% of Codex's ${win} limit left`, own + " No Claude window is open."];
+  }
+  if (state.kind === "night") {
+    const left = dur(state.end - now());
+    return state.sure ? [`Dark until ${at(state.end)}`, `This 5-hour window is used up. It resets in ${left}.`]
+      : ["Past last time's limit", `This window is at ${used} of the usage that hit the limit before. It resets at ${at(state.end)}, in ${left}.`];
+  }
+  if (state.kind === "dusk") {
+    const m = Math.max(1, Math.round((state.dark - now()) / 60000)), h = Math.floor(m / 60);
+    return [(h ? `${h} h ${m % 60} min` : count(m, "minute")) + " of light left",
+      `${used} of this 5-hour window is used. At this pace it runs out at ${at(state.dark)}, and light returns at ${at(state.end)}.`];
+  }
+  return [`Light until ${at(state.end)}`, `${used} of this 5-hour window is used. ` + (state.landing == null
+    ? plate.rate_per_min > 0 ? "How fast it goes is not known yet." : "Nothing ran in the last 30 minutes, so there is no pace to go by." : `At this pace about ${Math.round(state.landing * 100)}% is used by then.`)];
+}
+// The times under the sky, the ones that matter most first.
+function skyMarks(state) {
+  if (state.start == null) return [];
+  const long = state.end - state.start > 20 * 3600e3;
+  const at = (ms) => long ? dayParts(new Date(ms + off() * 60000).toISOString().slice(0, 10)).short : hhmm(ms);
+  const marks = [{ ms: now(), text: long ? "today" : hhmm(now()), note: "now" }, { ms: state.end, text: at(state.end), note: state.dark == null ? "resets" : "light again" }];
+  if (state.kind === "dusk") marks.push({ ms: state.dark, text: at(state.dark), note: "dark, at this pace" });
+  return [...marks, { ms: state.start, text: at(state.start), note: "opened" }];
+}
+const SKY = { key: "", stars: Array.from({ length: 30 }, (_, i) => [(i * 0.618034 + 0.13) % 1, (i * 0.754878 + 0.31) % 1, [1.2, 1.6, 2.2][i % 3]]) };
+function renderSky() {
+  const box = $("sky"), W = box.clientWidth, H = box.clientHeight, L = S.live;
+  if (!W || !H) return;
+  const big = ROOM.route?.name === "now", phone = SHEET.matches;
+  // Without a connection the clock runs on but the numbers do not, so the sky stays where it was.
+  const at = L && !S.connected ? L.now : now();
+  const plate = L && plateOf(L), codex = L?.codex_limit;
+  const state = skyState({ now: at, ready: Boolean(L?.health.tx_ready && (S.days || plate?.active || L.today.tokens)), blind: L?.health.claude_root_ok === false, plate, codex,
+    used: Boolean(L?.today.tokens || S.days?.month?.some((day) => day.w > 0 || day.codex_tokens > 0)) });
+  const [title, sub] = skyWords(state, plate, codex);
+  const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
+  const key = JSON.stringify([W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
+  if (key === SKY.key) return;
+  SKY.key = key;
+  box.dataset.kind = state.kind;
+  setRoomText($("skyTitle"), title);
+  setRoomText($("skySub"), stale + sub);
+
+  const strips = skyStrips(state, at), sw = W / strips.length;
+  const land = big ? (phone ? 34 : 46) : 0, rise = big ? (phone ? 14 : 24) : 9, horizon = H - land - rise * 0.6;
+  const place = (ms) => W * Math.min(1, Math.max(0, (ms - state.start) / (state.end - state.start)));
+  const r = big ? (phone ? 17 : 38) : phone ? 9 : 13;
+  const say = $("skySay"), bar = $("roomTop").offsetHeight;
+  const timed = state.start != null, moon = state.kind === "night";
+  const sun = { x: timed ? Math.min(W - r - 8, Math.max(r + 8, place(at))) : W * 0.72, y: 0, r };
+  // On a phone the words sit above the sun, elsewhere beside it.
+  say.style.left = ""; say.style.top = "";
+  const words = say.getBoundingClientRect(), under = phone && big ? words.bottom - box.getBoundingClientRect().top : bar;
+  const high = Math.min(under + r + (big ? 10 : 4), horizon - r * 0.4);
+  sun.y = state.kind === "overcast" || moon ? high + (horizon - high) * 0.3 : timed ? high + (horizon - high) * Math.min(1, state.pct) : horizon;
+
+  // Colors behind a stretch of the sky, so the words on it can pick a tone that reads.
+  const behind = (from, to) => strips.filter((_, i) => (i + 1) * sw > from && i * sw < to);
+  let left = say.offsetLeft;
+  if (!(phone && big)) {
+    // Beside the sun, on whichever side leaves the words on one readable tone.
+    const width = say.offsetWidth, top = say.offsetTop, bottom = top + say.offsetHeight;
+    const meets = (x) => sun.x + r + 14 > x && sun.x - r - 14 < x + width && sun.y + r + 6 > top && sun.y - r - 6 < bottom;
+    const spots = [left, sun.x + r + 24, W - width - left, W * 0.5 - width / 2].filter((x) => x >= left && x + width <= W - 12);
+    const free = spots.filter((x) => !meets(x));
+    left = free.find((x) => skyTone(behind(x, x + width)) !== "cloud") ?? free[0] ?? left;
+    say.style.left = left + "px";
+  }
+  const origin = box.getBoundingClientRect().left;
+  for (const el of document.querySelectorAll("[data-on-sky]")) {
+    const { left: from, right: to, top } = el.getBoundingClientRect();
+    if (to > from && top < H) el.dataset.tone = skyTone(behind(from - origin, to - origin));
+    else delete el.dataset.tone;
+  }
+
+  const n1 = (v) => v.toFixed(1);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  strips.forEach((fill, i) => { s += `<rect data-strip x="${n1(i * sw)}" width="${n1(sw + 0.6)}" height="${H}" fill="${fill}"/>`; });
+  const saying = { from: left - 10, to: left + say.offsetWidth + 10, bottom: say.offsetTop + say.offsetHeight + 10 };
+  for (const [fx, fy, size] of SKY.stars) {
+    const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
+    if (skyContrast("#ffffff", strips[i]) < 11 || (x > saying.from && x < saying.to && y < saying.bottom) || Math.hypot(x - sun.x, y - sun.y) < r * 2) continue;
+    s += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${big ? size : 1.1}" fill="#fff"/>`;
+  }
+  if (big && timed && !moon && state.landing != null) {
+    // The way down at this pace: to the horizon, or to where the reset finds it.
+    const to = { x: state.dark == null ? W : place(state.dark), y: high + (horizon - high) * state.landing };
+    const dx = to.x - sun.x, dy = to.y - sun.y, long = Math.hypot(dx, dy) || 1;
+    let from = Math.min(1, (r + 10) / long);
+    if (sun.x < saying.to && to.x > saying.from && sun.y < saying.bottom && dy > 0) from = Math.max(from, Math.min(1, (saying.bottom - sun.y) / dy));
+    if (from < 1) s += `<path d="M${n1(sun.x + dx * from)} ${n1(sun.y + dy * from)}L${n1(to.x)} ${n1(to.y)}" fill="none" stroke="#fff" stroke-width="${phone ? 2.5 : 3}" stroke-dasharray="1 10" stroke-linecap="round"/>`;
+  }
+  if (moon) s += `<path fill="#fff6dd" d="M${n1(sun.x)} ${n1(sun.y - r * 0.7)}a${n1(r * 0.7)} ${n1(r * 0.7)} 0 1 0 ${n1(r * 0.7)} ${n1(r * 0.8)}a${n1(r * 0.62)} ${n1(r * 0.62)} 0 0 1 ${n1(-r * 0.7)} ${n1(-r * 0.8)}Z"/>`;
+  else if (state.kind !== "blind") s += `<circle cx="${n1(sun.x)}" cy="${n1(sun.y)}" r="${r}" fill="#fff6dd"/><circle cx="${n1(sun.x)}" cy="${n1(sun.y)}" r="${n1(r * 0.8)}" fill="#ffdf94"/>`;
+  if (state.kind === "overcast" || state.kind === "blind") {
+    // Behind cloud: where the sun is, but not how high.
+    for (const [dx, dy, k] of [[0.35, 0.35, 1], [-0.75, 0.75, 0.8]]) {
+      const x = sun.x + dx * r, y = sun.y + dy * r, u = r * k;
+      s += `<path fill="#ffffff" d="M${n1(x - u * 1.5)} ${n1(y + u * 0.6)}a${n1(u * 0.55)} ${n1(u * 0.55)} 0 0 1 ${n1(u * 0.3)} ${n1(-u * 1.05)}a${n1(u * 0.85)} ${n1(u * 0.85)} 0 0 1 ${n1(u * 1.6)} ${n1(-u * 0.2)}a${n1(u * 0.62)} ${n1(u * 0.62)} 0 0 1 ${n1(u * 0.75)} ${n1(u * 1.25)}Z"/>`;
+    }
+  }
+  const hill = (base, height, waves, shift) => {
+    let d = `M0 ${H}V${n1(base - height * Math.sin(shift))}`;
+    for (let i = 1; i <= 48; i++) d += `L${n1(W * i / 48)} ${n1(base - height * Math.sin(shift + waves * Math.PI * 2 * i / 48) - height * 0.35 * Math.sin(shift * 2 + waves * 5 * i / 48))}`;
+    return d + `V${H}Z`;
+  };
+  const waves = phone ? 0.8 : 1.15;
+  s += `<path fill="#3f7284" d="${hill(horizon + rise * 0.1, rise * 0.55, waves, 0.4)}"/><path fill="#235066" d="${hill(horizon + rise * 0.45, rise * 0.4, waves * 1.4, 2.4)}"/>`;
+  s += `<path fill="${SKY_INK}" d="${hill(H - land + rise * 0.15, rise * 0.2, waves * 1.2, 4.4)}"/></svg>`;
+  $("skyPicture").innerHTML = s;
+
+  const marks = $("skyMarks");
+  setRoomHtml(marks, big ? skyMarks(state).map((mark) => `<span><b>${esc(mark.text)}</b> ${esc(mark.note)}</span>`).join("") : "");
+  if (!big) return;
+  const kept = [], pad = phone ? 12 : 28, gap = phone ? 8 : 18;
+  skyMarks(state).forEach((mark, i) => {
+    const el = marks.children[i], width = el.offsetWidth;
+    const x = Math.min(W - pad - width, Math.max(pad, place(mark.ms) - width / 2));
+    const clear = kept.every(([a, b]) => x > b + gap || x + width < a - gap);
+    el.style.left = x + "px";
+    el.toggleAttribute("data-crowded", !clear);
+    if (clear) kept.push([x, x + width]);
+  });
+}
+// ------------------------------------------------------------------ first light
+// Shown once in a browser that has never opened the dashboard, and on ?welcome.
+const welcome = $("welcome");
+const WELCOME_SKY = ["#1e2349", "#242750", "#302c56", "#4b3561", "#7d466a", "#c45d61", "#e6805a", "#f2a263", "#f4bf7a", "#ecd29e", "#f6e2c8", "#dfe9e1", "#c2dfe6", "#acd5e5", "#9fcde3"];
+function renderWelcome() {
+  if (!welcome.open) return;
+  const h = S.live?.health, faults = h ? folderFaults(h) : [];
+  const folder = (key) => !h || !h.tx_ready && h[key + "_root_ok"] == null ? "Looking" : faults.some((f) => f.key === key) ? "Not found" : "Found";
+  setRoomHtml($("welcomeSources"), [
+    ["T3 Code", "threads, helpers and pull requests", !h ? "Looking" : h.t3 === "ok" ? "Found" : h.t3_error || h.problems?.length ? "Not found" : "Looking"],
+    ["Claude Code", "transcripts, for tokens and the 5-hour window", folder("claude")],
+    ["Codex", "sessions, for tokens and its own limit", folder("codex")],
+  ].map(([name, what, state]) => `<div><dt>${name}<small>${what}</small></dt><dd>${state}</dd></div>`).join(""));
+}
+function openWelcome() {
+  // On a narrow window the words cross the whole sky, so it stays night behind them.
+  const colors = matchMedia("(max-width: 1180px)").matches ? WELCOME_SKY.slice(0, 5) : WELCOME_SKY;
+  const W = 1440, H = 900, sw = W / colors.length;
+  $("welcomeSky").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+    colors.map((fill, i) => `<rect x="${(i * sw).toFixed(1)}" width="${(sw + 1).toFixed(1)}" height="${H}" fill="${fill}"/>`).join("") + "</svg>" +
+    `<svg class="welcome-land" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="790" cy="250" r="150" fill="#fff6dd"/><circle cx="790" cy="250" r="122" fill="#ffdf94"/>` +
+    `<path fill="#3f7284" d="M0 300C180 180 420 230 640 262S1130 190 1440 262V420H0Z"/><path fill="#235066" d="M0 292C200 300 360 372 560 336S1000 262 1440 330V420H0Z"/><path fill="#17304a" d="M0 372C220 330 420 330 640 356S1120 392 1440 348V420H0Z"/></svg>`;
+  welcome.showModal();
+  renderWelcome();
+}
+$("welcomeOpen").addEventListener("click", () => welcome.close());
+welcome.addEventListener("close", () => { if (!DEMO) savePreference("wamt.welcome", "seen"); });
+{
+  const params = new URLSearchParams(location.search);
+  let fresh = false;
+  try { fresh = localStorage.length === 0; } catch (_) { /* Without storage it would come back on every load. */ }
+  if (params.has("welcome") || (fresh && !DEMO && !params.has("snapshot"))) openWelcome();
+}
+addEventListener("resize", () => renderSky());
+document.fonts.addEventListener("loadingdone", () => renderSky());
+setInterval(() => { if (!document.hidden) renderSky(); }, 30000);
 // One chosen project narrows all of Now but the header and the Today strip.
 // What belongs to no single project, such as the 5-hour plate, always shows.
 function inScope(project, scope) { return !scope || (project || UNFILED) === scope; }

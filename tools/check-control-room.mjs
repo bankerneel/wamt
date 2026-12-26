@@ -1346,12 +1346,7 @@ async function run(cdp, outputDir) {
     await closeAgent();
   });
 
-  await check('Dashboard brand uses the bundled wordmark and returns to Now', async () => {
-    for (const name of ['wordmark.svg', 'wordmark-dark.svg']) {
-      const asset = await fetch(`${origin}/assets/${name}`);
-      assert.equal(asset.headers.get('content-type'), 'image/svg+xml');
-      assert.deepEqual(Buffer.from(await asset.arrayBuffer()), await readFile(new URL(`../site/img/${name}`, import.meta.url)));
-    }
+  await check('Dashboard brand shows the name and returns to Now', async () => {
     for (const theme of ['dark', 'light']) {
       await size(...sizes[0]);
       await load('demo', 'spend', theme);
@@ -3097,6 +3092,22 @@ async function run(cdp, outputDir) {
         }
         return layers.reduceRight((under, top) => over(top, under), ground);
       };
+      // Words on the sky have several colors behind them, and each one counts.
+      const strips = all('#sky [data-strip]').map((strip) => ({ box: strip.getBoundingClientRect(), fill: rgba(strip.getAttribute('fill')) }));
+      const grounds = (el) => {
+        const sky = el.closest('[data-tone]');
+        if (!sky) return [behind(el)];
+        const layers = [];
+        for (let node = el; node; node = node.parentElement) {
+          const color = rgba(getComputedStyle(node).backgroundColor);
+          if (color[3]) layers.push(color);
+          if (color[3] === 1) return [layers.reduceRight((under, top) => over(top, under))];
+          if (node === sky) break;
+        }
+        const { left, right } = el.getBoundingClientRect();
+        const under = strips.filter(({ box }) => box.right > left && box.left < right).map(({ fill }) => fill);
+        return (under.length ? under : [ground]).map((fill) => layers.reduceRight((low, top) => over(top, low), fill));
+      };
       const light = (color) => {
         const [r, g, b] = color.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -3115,8 +3126,8 @@ async function run(cdp, outputDir) {
         const style = getComputedStyle(el);
         let alpha = 1;
         for (let node = el; node; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
-        const under = behind(el), ink = rgba(style.color);
-        const got = ratio(over([ink[0], ink[1], ink[2], ink[3] * alpha], under), under);
+        const ink = rgba(style.color);
+        const got = Math.min(...grounds(el).map((under) => ratio(over([ink[0], ink[1], ink[2], ink[3] * alpha], under), under)));
         const px = parseFloat(style.fontSize);
         const need = px >= 24 || px >= 18.66 && Number(style.fontWeight) >= 700 ? 3 : 4.5;
         if (got < need - 0.005) problems.push(`contrast ${got.toFixed(2)} on ${label(el)}`);
