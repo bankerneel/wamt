@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Only save-pictures may write, and it says so itself.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Test and release build (${{ matrix.os }})
@@ -28,6 +32,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      save-pictures: ${{ steps.asked.outputs.save }}
     env:
       WAMT_CHECK_URL: http://127.0.0.1:17421
     steps:
@@ -96,3 +102,82 @@ jobs:
           path: ${{ runner.temp }}/wamt/report
           if-no-files-found: ignore
           retention-days: 14
+      # A pull request asks for its pictures with this line in its newest commit.
+      - name: Check whether the commit asks to save the pictures
+        id: asked
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --quiet --depth 1 origin "$HEAD_SHA"
+          if git log -1 --format=%B "$HEAD_SHA" | grep -qx 'Save-pictures: yes'; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Commits the 12 documentation pictures to the pull request's own branch.
+  # It is the only job that can write, so it runs no code from the branch or the
+  # report. Its push starts no new run, and its commit doesn't ask for pictures.
+  save-pictures:
+    name: Save the pictures to the pull request
+    needs: ui-acceptance
+    if: >-
+      github.event_name == 'pull_request'
+      && needs.ui-acceptance.outputs.save-pictures == 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.head.ref != github.event.repository.default_branch
+      && github.event.pull_request.head.ref != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-acceptance-report
+          path: ${{ runner.temp }}/report
+      - name: Commit the pictures
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PICTURES: ${{ runner.temp }}/report/pictures
+        run: |
+          set -euo pipefail
+          paths=()
+          for view in now now-mobile agents spend prs board; do
+            for theme in light dark; do
+              name="$view-$theme.webp"
+              from="$PICTURES/$name"
+              if [ -L "$from" ] || [ ! -f "$from" ]; then
+                echo "::error::$name is missing from the report"
+                exit 1
+              fi
+              if [ "$(file --brief --mime-type "$from")" != image/webp ]; then
+                echo "::error::$name is not a WebP picture"
+                exit 1
+              fi
+              if [ "$(stat --format=%s "$from")" -gt 400000 ]; then
+                echo "::error::$name is over 400 KB"
+                exit 1
+              fi
+              for folder in docs/screenshots site/img/screenshots; do
+                if [ -L "$folder" ] || [ ! -d "$folder" ]; then
+                  echo "::error::$folder is not a folder"
+                  exit 1
+                fi
+                install -m 644 "$from" "$folder/$name"
+                paths+=("$folder/$name")
+              done
+            done
+          done
+          git add -- "${paths[@]}"
+          if git diff --cached --quiet; then
+            echo "The pictures have not changed"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet -m 'Update the demo pictures from the acceptance run'
+          # Without force, so a branch that moved on since the test is left alone.
+          git push origin "HEAD:refs/heads/$HEAD_REF"
