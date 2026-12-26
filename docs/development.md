@@ -85,6 +85,8 @@ The accessibility checks visit every view in light and dark at 1440 and 390 px w
 
 `node --test tools/check-alert-rules.mjs` lifts the rule evaluation out of `ui/index.html` and checks thresholds, event keys, re-arming and first reads with plain facts. It needs no browser or server, and runs first in the `ui-acceptance` job.
 
+`node --test tools/check-control-mode.mjs` does the same for control mode: what each dialog shows, which buttons it offers, the wording of every error and the order of steps. It runs in the same job.
+
 ### Demo data
 
 `--demo` runs only the checks that hold for the demo fixtures. Pages load with `?demo`, and the harness answers any `/api/` request from the same fixtures, so the run never depends on what the server has read. Checks that need real T3 or transcript history are listed as `SKIP`. This is what CI runs. Point every source at an empty folder and use an isolated port:

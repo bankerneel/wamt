@@ -256,10 +256,41 @@ impl Sys {
     }
 }
 
+/// Fills `buf` from the system's secure random source.
+#[cfg(not(windows))]
+pub fn random(buf: &mut [u8]) -> std::io::Result<()> {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom")?.read_exact(buf)
+}
+
+#[cfg(windows)]
+pub fn random(buf: &mut [u8]) -> std::io::Result<()> {
+    #[link(name = "bcrypt")]
+    extern "system" {
+        fn BCryptGenRandom(algorithm: *mut std::ffi::c_void, buffer: *mut u8, len: u32, flags: u32) -> i32;
+    }
+    /// BCRYPT_USE_SYSTEM_PREFERRED_RNG
+    const SYSTEM_RNG: u32 = 2;
+    let len = u32::try_from(buf.len()).map_err(std::io::Error::other)?;
+    // SAFETY: the pointer and length describe a buffer we own.
+    match unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), len, SYSTEM_RNG) } {
+        0 => Ok(()),
+        status => Err(std::io::Error::other(format!("BCryptGenRandom failed ({status:#x})"))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{machine_percent, Sys};
+    use super::{machine_percent, random, Sys};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn random_fills_the_buffer_differently_each_time() {
+        let (mut a, mut b) = ([0u8; 32], [0u8; 32]);
+        random(&mut a).unwrap();
+        random(&mut b).unwrap();
+        assert!(a != b && a != [0; 32]);
+    }
 
     #[test]
     fn cpu_percentage_uses_the_whole_machine() {

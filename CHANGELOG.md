@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Control mode: act on your T3 agents from the dashboard. Off by default. Run `wamt control on`, pair with T3 once, and one browser gets three buttons: Review allows a waiting request once or denies it, Stop ends an agent's turn and keeps its conversation, and New task starts one in a T3 project, in the mode that asks first. Every action opens a dialog that says what will happen, checks T3 again before it sends, and leaves a line in a local log. WAMT uses T3's own local interface and still never writes its files. `wamt control off` ends it at once. See docs/control-mode.md for what it can do and what it is protected against.
+- Needs you names more requests as Approval. T3 records the kind of a request, such as a command or a file change, and those used to read as Waiting.
+- The page's script runs by a nonce that is new for each load, so text that ends up in the page can never run as code.
 - Spend's weekly meter shows the right reset day and time when Claude Code reports its weekly limit, and gets its split by model, its forecast and the 80% alert back. It used to read the reset as Thursday 00:00 and find no usage. An open Set from /usage form keeps what you typed while the figures change, and the demo now shows a weekly meter.
 - Who ate when keeps up while it is open: the now line moves, and today's lanes are read again when agents change or run, at most once a minute, or when you come back to them. Your focus, scroll position and tooltip stay, and after midnight Today is the new day. It used to stop at the moment it first loaded.
 - The Ledger, Days and Projects keep your place while agents work: they redraw only what changed, so the focused row, selected text and scroll position stay. Closing a thread's drill-down goes back to its row even if the row was redrawn meanwhile. Each live update used to rebuild the whole table.

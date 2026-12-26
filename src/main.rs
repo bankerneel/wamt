@@ -1,10 +1,12 @@
 //! Who Ate My Tokens: a small, local, live dashboard for T3 Code threads
 //! and Claude Code usage. Read-only on its sources; binds to 127.0.0.1.
+//! Control mode (`control.rs`), off by default, can act on T3 agents.
 
 mod agg;
 mod backfill;
 mod cclimits;
 mod codex;
+mod control;
 mod drill;
 mod feed;
 mod history;
@@ -17,6 +19,7 @@ mod projects;
 mod state;
 mod sys;
 mod t3;
+mod t3link;
 mod tail;
 mod timeline;
 mod timeutil;
@@ -1112,12 +1115,18 @@ fn main() {
             "--help" | "-h" => {
                 println!("wamt {} - token observation layer for T3 Code, Claude Code and Codex", env!("CARGO_PKG_VERSION"));
                 println!("Runs the dashboard on WAMT_BIND (default 127.0.0.1:7317). All settings are env vars; see the README configuration table.");
+                println!("wamt control on|link|status|log|off: let the dashboard act on T3 agents. Off by default.");
                 return;
             }
             _ => {}
         }
     }
     let cfg = config();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "control") {
+        let at = control::Place { dir: cfg.state_dir, t3_db: cfg.t3_db, bind: cfg.bind };
+        std::process::exit(control::cli(&args[1..], &at));
+    }
     let listener = match TcpListener::bind(&cfg.bind) {
         Ok(l) => l,
         Err(e) => {
@@ -1139,7 +1148,7 @@ fn main() {
         cfg.off,
         cfg.t3_db.display(),
         cfg.claude_root.display(),
-        cfg.state_dir.display()
+        std::path::absolute(&cfg.state_dir).unwrap_or_else(|_| cfg.state_dir.clone()).display()
     ));
     let mut state = Shared::new(cfg.off);
     state.t3_environment = t3::environment_id(&cfg.t3_db);
@@ -1160,7 +1169,8 @@ fn main() {
         Some(p) => http::Ui::Disk(p),
         None => http::Ui::Embedded(UI),
     };
-    let server = Arc::new(http::Server { hub, shared: shared.clone(), t3_db: cfg.t3_db.clone(), ui, assets: ASSETS, port, extra_hosts: cfg.extra_hosts });
+    let control = control::Control::new(cfg.state_dir.clone(), cfg.t3_db.clone(), listener.local_addr().ok());
+    let server = Arc::new(http::Server { control, hub, shared: shared.clone(), t3_db: cfg.t3_db.clone(), ui, assets: ASSETS, port, extra_hosts: cfg.extra_hosts });
     server.run(listener);
 }
 

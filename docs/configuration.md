@@ -15,6 +15,8 @@ wamt is configured entirely through environment variables. The launcher reads th
 | `WAMT_ALLOW_HOSTS` | empty | Comma-separated extra `Host` header values to accept, needed when a container publishes the port. |
 | `WAMT_UTC_OFFSET_MIN` | machine local offset | Override the UTC offset in minutes. Mainly for tests and containers. Held to 14 hours either way (-840 to 840) with a log warning; a value that is not a whole number logs a warning and uses the machine offset. |
 
+Control mode has no variable. It is turned on with `wamt control on`, which must see the same `WAMT_STATE`, `WAMT_BIND` and `WAMT_T3_DB` as the running WAMT. See [Control mode](control-mode.md).
+
 An empty value is treated as unset. To start the server with non-default paths:
 
 ```sh

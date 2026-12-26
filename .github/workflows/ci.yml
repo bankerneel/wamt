@@ -37,8 +37,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Alert rule evaluation
-        run: node --test tools/check-alert-rules.mjs
+      - name: Alert rule and control mode logic
+        run: node --test tools/check-alert-rules.mjs tools/check-control-mode.mjs
       - name: Release build
         run: cargo build --release
       - name: Start WAMT with empty data folders

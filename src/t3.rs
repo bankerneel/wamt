@@ -45,6 +45,23 @@ const REQUIRED: &[(&str, &[&str])] = &[
     ("orchestration_v2_projection_runtime_requests", &["thread_id", "kind", "status", "created_at"]),
 ];
 
+/// An approval T3 waits for, by its ids.
+pub struct PendingApproval {
+    pub request: String,
+    pub item: String,
+    pub since: Option<i64>,
+}
+
+/// A project control mode can start a task in.
+pub struct LaunchProject {
+    pub id: String,
+    pub title: String,
+    /// New tasks here start in a worktree of their own.
+    pub worktree: bool,
+    /// T3's own model selection record, passed back as it is.
+    pub model: Option<serde_json::Value>,
+}
+
 /// One thread's title, project name and model.
 pub type ThreadHeading = (String, Option<String>, Option<String>);
 
@@ -1237,6 +1254,93 @@ impl T3 {
                 })
             })
             .optional()
+    }
+
+    /// Control mode: the oldest approval a thread waits for. Only ids
+    /// and the time: what is being approved is read from T3 itself.
+    pub fn pending_approval(&self, thread: &str) -> rusqlite::Result<Option<PendingApproval>> {
+        live(&self.conn)?
+            .query_row(
+                "SELECT r.runtime_request_id, i.turn_item_id, r.created_at
+                 FROM orchestration_v2_projection_runtime_requests r
+                 JOIN orchestration_v2_projection_turn_items i
+                   ON i.thread_id = r.thread_id AND i.node_id = r.node_id AND i.type = 'approval_request'
+                 WHERE r.thread_id = ?1 AND r.status = 'pending'
+                 ORDER BY r.created_at, r.runtime_request_id LIMIT 1",
+                [thread],
+                |r| Ok(PendingApproval { request: r.get(0)?, item: r.get(1)?, since: ts(r.get(2)?) }),
+            )
+            .optional()
+    }
+
+    /// Control mode: a thread's title and project name.
+    pub fn agent_name(&self, thread: &str) -> rusqlite::Result<Option<(String, Option<String>)>> {
+        live(&self.conn)?
+            .query_row(
+                "SELECT t.title, p.title FROM orchestration_v2_projection_threads t
+                 LEFT JOIN projection_projects p ON p.project_id = t.project_id
+                 WHERE t.thread_id = ?1 AND t.deleted_at IS NULL",
+                [thread],
+                |r| Ok((r.get::<_, Option<String>>(0)?.unwrap_or_default(), r.get(1)?)),
+            )
+            .optional()
+    }
+
+    /// Control mode: the run a thread is working on, with its request time.
+    pub fn live_run(&self, thread: &str) -> rusqlite::Result<Option<(String, Option<i64>)>> {
+        live(&self.conn)?
+            .query_row(
+                "SELECT run_id, requested_at FROM orchestration_v2_projection_runs
+                 WHERE thread_id = ?1 AND status IN ('preparing','starting','running','waiting')
+                 ORDER BY ordinal DESC LIMIT 1",
+                [thread],
+                |r| Ok((r.get(0)?, ts(r.get(1)?))),
+            )
+            .optional()
+    }
+
+    /// Control mode: how many helpers T3 stops with a thread, at any depth.
+    pub fn live_helpers(&self, thread: &str) -> rusqlite::Result<i64> {
+        live(&self.conn)?.query_row(
+            "WITH RECURSIVE helper(id, child) AS (
+               SELECT subagent_id, child_thread_id FROM orchestration_v2_projection_subagents
+                WHERE thread_id = ?1 AND status NOT IN ('completed','failed','interrupted','cancelled')
+               UNION
+               SELECT s.subagent_id, s.child_thread_id FROM orchestration_v2_projection_subagents s
+                 JOIN helper h ON s.thread_id = h.child
+                WHERE s.status NOT IN ('completed','failed','interrupted','cancelled')
+             ) SELECT count(*) FROM helper",
+            [thread],
+            |r| r.get(0),
+        )
+    }
+
+    /// Control mode: the projects a task can start in, newest work first. The
+    /// model is the project's own default, or else its latest thread's.
+    pub fn launch_projects(&self) -> rusqlite::Result<Vec<LaunchProject>> {
+        let mut st = live(&self.conn)?.prepare_cached(
+            "SELECT p.project_id, p.title, p.default_thread_env_mode,
+                    COALESCE(p.default_model_selection_json,
+                      (SELECT json_extract(t.payload_json, '$.modelSelection') FROM orchestration_v2_projection_threads t
+                        WHERE t.project_id = p.project_id AND t.deleted_at IS NULL
+                          AND json_extract(t.payload_json, '$.lineage.parentThreadId') IS NULL
+                        ORDER BY t.created_at DESC LIMIT 1)),
+                    (SELECT max(t.updated_at) FROM orchestration_v2_projection_threads t
+                      WHERE t.project_id = p.project_id AND t.deleted_at IS NULL) AS latest
+             FROM projection_projects p
+             WHERE p.deleted_at IS NULL AND p.archived_at IS NULL
+             ORDER BY latest IS NULL, latest DESC, p.title LIMIT 200",
+        )?;
+        let rows = st.query_map([], |r| {
+            let model: Option<String> = r.get(3)?;
+            Ok(LaunchProject {
+                id: r.get(0)?,
+                title: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                worktree: r.get::<_, Option<String>>(2)?.as_deref() == Some("worktree"),
+                model: model.and_then(|m| serde_json::from_str(&m).ok()).filter(|m: &serde_json::Value| m.get("model").is_some_and(|v| v.is_string())),
+            })
+        })?;
+        rows.collect()
     }
 
     /// Open requests for the user (approvals, input) from the last day.
