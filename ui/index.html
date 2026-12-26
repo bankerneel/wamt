@@ -314,7 +314,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .wcal input[type="number"] { width: 58px; }
 .wcal input[type="datetime-local"] { width: 180px; max-width: 100%; }
 .wcal .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
-@media (max-width: 760px) { .weekcols { gap: 4px; } .wcol .wnum { font-size: 11px; } .wcol .wcx { font-size: 11px; } .weekbox .hero .big { font-size: 36px; } .wcal input[type="datetime-local"] { width: 156px; } }
+@media (max-width: 760px) { .weekcols { gap: 4px; } .wcol .wnum { font-size: 11px; } .wcol .wnum b { display: block; font-size: 14px; } .wcol .wsky { height: 100px; } .wcol .wcx { font-size: 11px; } .weekbox .hero .big { font-size: 36px; } .wcal input[type="datetime-local"] { width: 156px; } }
 .monthbox { margin: 0 0 20px; }
 .monthhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .monthhead h3 { margin: 0; }
@@ -4900,7 +4900,9 @@ function renderSky() {
     used: Boolean(L?.today.tokens || S.days?.month?.some((day) => day.w > 0 || day.codex_tokens > 0)) });
   const [title, sub] = skyWords(state, plate, codex);
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
-  const key = JSON.stringify([W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
+  // The totals in the bar change width with their numbers, and what is behind them with it.
+  const onSky = [...document.querySelectorAll("[data-on-sky]")];
+  const key = JSON.stringify([onSky.map((el) => !el.closest("#sky") && el.offsetWidth), W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
   if (key === SKY.key) return;
   SKY.key = key;
   box.dataset.kind = state.kind;
@@ -4924,7 +4926,8 @@ function renderSky() {
   const parts = big && !phone ? [say, more] : [say];
   const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8;
   let best = null;
-  for (const wrap of ["", "6.6em"]) {
+  const wrapped = parseFloat(getComputedStyle($("skyTitle")).fontSize) * 6.6 + "px";
+  for (const wrap of big ? ["", wrapped] : [""]) {
     say.style.maxWidth = wrap;
     if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px";
     const boxes = parts.map((el) => ({ w: el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
@@ -4941,7 +4944,7 @@ function renderSky() {
   if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px"; else more.style.top = "";
   for (const el of [say, more]) el.style.left = parts.includes(el) ? best.left + "px" : "";
   const origin = box.getBoundingClientRect().left;
-  for (const el of document.querySelectorAll("[data-on-sky]")) {
+  for (const el of onSky) {
     const { left: from, right: to, top } = el.getBoundingClientRect();
     if (to > from && top < H - land) el.dataset.tone = skyTone(behind(from - origin, to - origin));
     else delete el.dataset.tone;

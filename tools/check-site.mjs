@@ -349,6 +349,8 @@ async function check(cdp, origin, output) {
     return (await send('Page.captureScreenshot', options)).data;
   }
   async function measureContrast() {
+    // What a closed section holds counts too, once it is open.
+    await evaluate(() => { for (const el of document.querySelectorAll('details')) el.open = true; });
     const {frameTree} = await send('Page.getFrameTree');
     const {styleSheetId} = await send('CSS.createStyleSheet', {frameId: frameTree.frame.id});
     const set = text => send('CSS.setStyleSheetText', {styleSheetId, text});
