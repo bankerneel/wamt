@@ -32,7 +32,7 @@ Control mode, once turned on, adds `control.json` (WAMT's token for T3 and the k
 
 `statusline on` additionally writes `settings.json.bak` and `statusline-orig.json` in the same directory so the original Claude Code `statusLine` can be restored exactly. Deleting `.state/` is always safe; the next start rebuilds what it needs.
 
-The page keeps your choices in the browser's `localStorage`: the theme, the Notify choice, plate calibration, dismissals and alert rules. A budget stores the project's name with its number. None of it is sent to the server.
+The page keeps your choices in the browser's `localStorage`: the theme, the Notify choice, plate calibration, dismissals, alert rules and that you have seen the welcome. A budget stores the project's name with its number. None of it is sent to the server.
 
 ## Network posture
 

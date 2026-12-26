@@ -2426,7 +2426,7 @@ async function run(cdp, outputDir) {
     assert.deepEqual(crowded, [], 'the words, the sun and the times keep clear of each other');
   });
 
-  await check('First light shows once in a new browser and says what was found', async () => {
+  await check('First light says what was found and opens the dashboard', async () => {
     for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[0], 'dark'], [[1000, 800], 'light'], [[420, 844], 'light'], [sizes[2], 'dark']]) {
       await size(...viewport);
       await load('demo', '', theme);

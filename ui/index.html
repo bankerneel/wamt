@@ -1936,6 +1936,11 @@ function skyStrips(state, now, n = SKY_STRIPS) {
     return skyMix(SKY_LIGHT, used);
   });
 }
+// Whether a browser gets the welcome: once, when it has nothing stored, or when
+// asked. A control mode link has its own errand, and its answer must stay in sight.
+function firstLight({ asked, stored, demo, snapshot, hash }) {
+  return asked || !(stored || demo || snapshot || hash.startsWith("#control="));
+}
 // ---- end sky ----
 
 // ------------------------------------------------------------------ tooltip
@@ -5040,9 +5045,9 @@ $("welcomeOpen").addEventListener("click", () => welcome.close());
 welcome.addEventListener("close", () => { if (!DEMO) savePreference("wamt.welcome", "seen"); });
 {
   const params = new URLSearchParams(location.search);
-  let fresh = false;
-  try { fresh = localStorage.length === 0; } catch (_) { /* Without storage it would come back on every load. */ }
-  if (params.has("welcome") || (fresh && !DEMO && !params.has("snapshot"))) openWelcome();
+  let stored = true;
+  try { stored = localStorage.length > 0; } catch (_) { /* Without storage it would come back on every load. */ }
+  if (firstLight({ asked: params.has("welcome"), stored, demo: DEMO, snapshot: params.has("snapshot"), hash: location.hash })) openWelcome();
 }
 addEventListener("resize", () => renderSky());
 document.fonts.addEventListener("loadingdone", () => renderSky());

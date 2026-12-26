@@ -80,7 +80,9 @@ cargo build --release
 1. Start WAMT with `wamt`, or with `scripts/wamt start` on a Mac source build.
 2. Open http://127.0.0.1:7317.
 3. Check the word at the top right of Now. Live means the page is connected and reading data. Demo data means demo mode is on. T3 unavailable means T3's records cannot be read, and Reconnecting means the page has lost touch with WAMT.
-4. Pick a view on the left, or along the bottom on a phone.
+4. Pick a view in the bar at the top, or along the bottom on a phone.
+
+The first time you open it in a browser, a short welcome says what WAMT found on this computer and what it keeps. Open http://127.0.0.1:7317/?welcome to see it again.
 
 Stopping the program loses nothing. The next start reads only what changed since.
 

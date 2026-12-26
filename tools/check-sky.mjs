@@ -8,8 +8,8 @@ const html = readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
 const from = html.indexOf('// ---- sky ----');
 const to = html.indexOf('// ---- end sky ----', from);
 assert.ok(from > 0 && to > from, 'sky block not found in ui/index.html');
-const { skyState, skyStrips, skyTone, skyContrast, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN } = new Function(
-  `"use strict";${html.slice(from, to)}\nreturn { skyState, skyStrips, skyTone, skyContrast, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN };`)();
+const { skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN } = new Function(
+  `"use strict";${html.slice(from, to)}\nreturn { skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN };`)();
 
 const NOW = 1_795_018_800_000, HOUR = 3_600_000;
 const START = NOW - 2 * HOUR, END = NOW + 3 * HOUR;
@@ -89,4 +89,11 @@ test('Every sky has a full set of colors, and text always gets a tone that reads
   assert.equal(skyTone(SKY_OVERCAST), 'ink');
   assert.equal(skyTone(SKY_DAWN.slice(0, 5)), 'ink', 'The title of a new day reads without a cloud');
   assert.equal(skyTone(SKY_LIGHT), 'cloud');
+});
+
+test('The welcome shows once, and never covers a control mode link', () => {
+  const first = { asked: false, stored: false, demo: false, snapshot: false, hash: '' };
+  assert.equal(firstLight(first), true);
+  for (const later of [{ stored: true }, { demo: true }, { snapshot: true }, { hash: '#control=code' }]) assert.equal(firstLight({ ...first, ...later }), false, JSON.stringify(later));
+  assert.equal(firstLight({ ...first, stored: true, demo: true, asked: true }), true);
 });
