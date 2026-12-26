@@ -282,6 +282,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .weekbox { margin: 0 0 20px; }
 .weekhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
 .weekhead .handhead { margin: 0; font-size: 26px; }
+@media (min-width: 851px) { .weekhead .weektot { margin-left: auto; } .weekhead .iconbtn { order: 3; } }
 .handhead::first-letter { text-transform: uppercase; }
 .weektot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; color: var(--ink-soft); }
 .weektot .big { font-size: 26px; line-height: 1.1; color: var(--ink); font-family: var(--display); font-weight: 400; letter-spacing: -.01em; text-transform: none; }
@@ -306,7 +307,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .weekbox .hero { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
 .weekbox .hero .big { font-size: 44px; font-weight: 400; line-height: 1.1; font-family: var(--display); letter-spacing: -.01em; text-transform: none; }
 .weekbox .hero .pct { font-size: 22px; font-weight: 400; font-family: var(--display); letter-spacing: -.01em; text-transform: none; line-height: 1.1; }
-.weekbox .hero .of { font-size: 12px; color: var(--ink-soft); flex-basis: 100%; margin-top: 4px; }
+.weekbox .hero .of { font-size: 13px; color: var(--ink-soft); }
 .weekbox .wbar { margin: 12px 0 6px; }
 .weekbox .forecast { margin-top: 10px; font-size: 12px; }
 .wcal { margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
@@ -314,7 +315,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .wcal input[type="number"] { width: 58px; }
 .wcal input[type="datetime-local"] { width: 180px; max-width: 100%; }
 .wcal .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
-@media (max-width: 760px) { .weekcols { gap: 4px; } .wcol .wnum { font-size: 11px; } .wcol .wnum b { display: block; font-size: 14px; } .wcol .wsky { height: 100px; } .wcol .wcx { font-size: 11px; } .weekbox .hero .big { font-size: 36px; } .wcal input[type="datetime-local"] { width: 156px; } }
+@media (max-width: 760px) { .weekcols { gap: 4px; } .wcol .wnum { font-size: 11px; } .wcol .wnum b { display: block; font-size: 14px; } .wcol .wsky { height: 100px; } .wcol .wcx { height: 27px; font-size: 11px; line-height: 1.2; } .wcol .wcx span { display: block; } .weekbox .hero .big { font-size: 36px; } .wcal input[type="datetime-local"] { width: 156px; } }
 .monthbox { margin: 0 0 20px; }
 .monthhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .monthhead h3 { margin: 0; }
@@ -327,7 +328,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .mcol { min-width: 0; text-align: center; }
 .mcol .mbars { height: 40px; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-bottom: 1px solid var(--rule); }
 .mcol .mbars i { display: block; width: 100%; border-top: 1px solid var(--panel); min-height: 1px; }
-.mcol .mlab { height: 14px; margin-top: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.mcol .mlab { height: 14px; margin-top: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .mcol.today .mbars { border-bottom-color: var(--accent-ink); }
 .mcol.today .mlab { color: var(--accent-ink); font-weight: 700; }
 .mcol.zero .mbars { border-bottom-color: var(--rule); }
@@ -521,6 +522,9 @@ body { --top: 112px; --tabs: 0px; }
 body[data-route="now"] { --top: clamp(236px, 35dvh, 372px); }
 body[data-route="agents"], body[data-route="spend"] { overflow: hidden; }
 html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { animation-play-state: paused !important; }
+/* Quiet scrollbars, and lists that fade out where they go on. */
+html { scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent; }
+.spend-body, .prs-groups { padding-bottom: 16px; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
 .room-shell { position: relative; min-height: 100dvh; padding-top: var(--top); }
 .sky { position: absolute; inset: 0 0 auto; height: var(--top); overflow: hidden; background: #b9d7e2; color: #17304a; }
 .sky svg { display: block; }
@@ -538,7 +542,6 @@ body[data-route="now"] .sky-sub { display: block; }
 [data-tone="cloud"] { background: #f5f8f8; border-radius: 22px; }
 .sky-say[data-tone="cloud"] { padding: 3px 18px 8px; }
 .sky-sub[data-tone="cloud"] { padding: 5px 14px 7px; }
-.room-summary [data-tone="cloud"] { background: #f5f8f8; margin-inline: -8px; padding-inline: 8px; }
 .sky-marks { position: absolute; inset: auto 0 0; height: 40px; }
 .sky-marks span { position: absolute; bottom: 9px; padding: 0 2px; background: #17304a; color: #ffffff; font-size: 14px; white-space: nowrap; }
 .sky-marks b { margin-right: 3px; font: 400 21px/1 var(--display); }
@@ -588,8 +591,9 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-link[aria-disabled="true"] { opacity: 1; }
 .room-link svg { display: none; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .room-link small { font-size: 11px; }
-.room-projects { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
+.room-projects { display: flex; flex: 0 1 auto; align-items: center; gap: 10px; min-width: 0; }
 .room-projects h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.room-projects:not(:has(a, details)) { display: none; }
 .room-project-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 #quietRail[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #quietRail summary { padding: 5px 8px; color: var(--ink-soft); cursor: pointer; font-size: 13px; }
@@ -600,8 +604,10 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-top { position: absolute; z-index: 5; top: 9px; right: 26px; display: flex; align-items: center; gap: 8px; height: 40px; }
 .room-summary, .room-actions { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 34px; padding-inline: 10px; }
 .room-actions { gap: 7px; }
+/* The three totals share one cloud, whatever colors are behind them. */
+.room-summary { flex: none; gap: 18px; padding-inline: 16px; border-radius: 999px; background: #f5f8f8; color: #17304a; }
 .room-summary button { margin-inline: 0; padding-inline: 0; border: 0; background: none; font: inherit; cursor: help; }
-.room-summary :is(span span, a span, button span) { color: inherit; }
+.room-summary :is(a, button, span span, a span, button span) { color: inherit; }
 .room-summary :is(span, a, button) { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .room-summary :is(a, button) { display: inline-block; margin-block: -4px; padding-block: 4px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .room-summary b { display: inline-block; }
@@ -615,10 +621,10 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .room-page { min-width: 0; }
 .room-page h1 { width: fit-content; margin: 0; font: 400 30px/1.1 var(--display); letter-spacing: -.01em; }
 .now-page { padding: 16px 36px 18px; display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - var(--top) - var(--tabs)); }
-.now-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
-#nowTitle { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.now-head #status { margin-left: auto; }
-.now-head #clearProject { align-self: center; padding: 4px 11px 5px; font-size: 13px; }
+.now-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px 22px; }
+#nowTitle { flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-head #status { flex: none; margin-left: auto; }
+.now-head #clearProject { flex: none; padding: 4px 11px 5px; font-size: 13px; }
 .now-project-picker { display: none; min-width: 0; max-width: min(185px, 52%); padding: 4px 6px; border: 1px solid color-mix(in srgb, var(--ink) 45%, var(--rule)); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-overflow: ellipsis; font-weight: 500; }
 #status { color: var(--ink-soft); font-size: 13px; }
 .now-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr); gap: 16px; align-items: start; }
@@ -871,7 +877,7 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .prs-state[data-tip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 .prs-by { color: var(--ink-soft); }
 .prs-filter { flex-wrap: wrap; gap: 2px; background: none; }
-.prs-filter button { flex: 1 0 auto; justify-content: center; }
+.prs-filter button { flex: none; justify-content: center; }
 
 .pr-marks { display: block; }
 .pr-marks:empty { display: none; }
@@ -995,7 +1001,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 @media (min-width: 1101px) and (min-height: 640px) {
   .now-page { height: calc(100dvh - var(--top)); min-height: 0; }
   .now-grid { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
-  .now-panel { overflow: auto; scrollbar-width: thin; }
+  .now-panel { overflow: auto; scrollbar-width: thin; padding-bottom: 16px; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
   .now-panel :is(.project-lanes, #feed) { max-height: none; overflow: visible; }
 }
 @media (max-width: 1240px) {
@@ -1008,6 +1014,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-rail { left: 14px; gap: 4px; }
   .room-top { right: 14px; }
   .room-link { padding-inline: 10px; font-size: 15px; }
+  .room-summary { gap: 14px; padding-inline: 13px; }
+  .room-top #notifyBtn { justify-content: center; min-width: 32px; padding-inline: 8px; }
+  #notifyBtn .notify-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sky-say { left: 20px; }
   .now-page { padding-inline: 20px; }
   .room-projects { display: none; }
@@ -1016,10 +1025,16 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .now-head #status { margin-left: 0; }
   #clearProject { display: none; }
 }
-@media (max-width: 850px) {
-  .room-summary { gap: 9px; }
+@media (max-width: 1000px) {
   .room-summary #topTokenScope { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .room-link { padding-inline: 8px; font-size: 14px; }
+}
+@media (max-width: 850px) {
+  .room-top { gap: 4px; }
+  .room-summary { gap: 10px; padding-inline: 11px; }
+  .room-summary :is(span, a, button) { font-size: 13px; }
+  .room-summary b { font-size: 18px; }
+  .room-actions { padding-inline: 4px 0; gap: 5px; }
+  .room-link { padding-inline: 7px; font-size: 13.5px; }
   .spend-head { flex-wrap: wrap; }
   .spend-page .grid { grid-template-columns: minmax(0, 1fr); }
   .spend-page .spark-plate, .spend-page .window, .spend-page .apps-plate { grid-column: 1; grid-row: auto; }
@@ -1057,8 +1072,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-top { top: 5px; left: 9px; right: 9px; gap: 6px; height: 36px; }
   .room-mobile-brand { display: flex; flex: none; }
   .room-mobile-brand .room-mark { width: 28px; height: 28px; }
-  .room-summary, .room-actions { gap: 8px; padding-inline: 5px; min-height: 32px; }
-  .room-actions { gap: 5px; margin-left: auto; }
+  .room-summary, .room-actions { gap: 9px; min-height: 30px; }
+  .room-summary { padding-inline: 10px; }
+  .room-actions { gap: 5px; margin-left: auto; padding-inline: 0; }
   .room-summary :is(span, a, button) { font-size: 12px; }
   .room-summary b { font-size: 16px; }
   .room-summary [data-urgent]::before { display: none; }
@@ -1074,7 +1090,6 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .sky-marks { bottom: 40px; height: 30px; }
   .sky-marks span { bottom: 6px; font-size: 12px; }
   .sky-marks b { font-size: 16px; margin-right: 1px; }
-  #notifyBtn .notify-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #notifyBtn svg { width: 15px; height: 15px; }
   .spend-page .board-head { display: none; }
   .spend-page .board-plate .row { grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 8px; row-gap: 4px; }
@@ -1101,7 +1116,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .work-path .work-meta { flex: 0 1 auto; max-width: 100%; }
   .work-path .room-truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   .agent-helpers a .room-truncate { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-  .spend-page { padding-inline: 11px; }
+  .spend-page { padding-inline: 11px 4px; }
+  .spend-body, .prs-groups { padding-inline-end: 8px; }
+  .spend-page .monthhead { margin-top: 14px; }
   .spend-tabs a { padding: 5px 8px; font-size: 11px; background: transparent; border-radius: 999px; font-weight: 600; color: var(--muted); }
   .spend-foot { font-size: 11px; gap: 0 10px; margin-bottom: -4px; }
   .spend-foot :is(.foot-t3, .foot-detail) { display: none; }
@@ -1116,12 +1133,15 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .agents-page[data-sheet] #closeAgent { display: block; margin: 0 0 7px auto; }
   .agents-page[data-sheet] #agentVeil { position: fixed; inset: 0; z-index: 10; border: 0; background: rgb(23 48 74 / .55); display: block; }
 }
-@media (max-width: 360px) {
+@media (max-width: 379px) {
   .room-actions .demo-tag { display: none; }
+}
+@media (max-width: 360px) {
   .room-top { left: 5px; right: 5px; gap: 3px; }
   .sky-sub { padding: 0 8px 2px; font-size: 11.5px; line-height: 1.15; }
-  .room-summary, .room-actions { gap: 5px; padding-inline: 2px; }
-  .room-summary { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
+  .room-summary { gap: 7px; padding-inline: 8px; }
+  .room-summary :is(span, a, button) { font-size: 11.5px; }
+  .room-actions { gap: 3px; }
   .agent-row .agent-time { display: none; }
 }
 
@@ -1292,9 +1312,9 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#mark"/></svg>
       </a>
       <div class="room-summary" aria-label="Totals across all projects">
-        <a id="topAttention" href="#/now" data-on-sky data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
-        <span id="topWorking" data-on-sky data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
-        <button type="button" id="topTokens" data-on-sky data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
+        <a id="topAttention" href="#/now" data-tip-focus data-explains="attention"><b>-</b> <span id="topAttentionWord">need you</span><span class="vh" id="topAttentionParts"></span></a>
+        <span id="topWorking" data-tip-in="attention"><b>-</b> working<span class="vh" id="topWorkingWhy"></span></span>
+        <button type="button" id="topTokens" data-tip-focus aria-describedby="topTokensWhy"><b>-</b><span id="topTokenScope"> tokens today</span></button><span class="vh" id="topTokensWhy"></span>
       </div>
       <div class="room-actions" data-on-sky>
         <span class="demo-tag" id="demoTag" hidden>Demo</span>
@@ -1310,13 +1330,13 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
       <div class="now-head">
         <h1 id="nowTitle" tabindex="-1">Now</h1>
         <a class="iconbtn" id="clearProject" href="#/now" hidden>All projects</a>
+        <section class="room-projects" aria-labelledby="roomProjectsTitle">
+          <h2 id="roomProjectsTitle">Projects</h2>
+          <div class="room-project-list" id="roomProjectList"></div>
+        </section>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
       </div>
-      <section class="room-projects" aria-labelledby="roomProjectsTitle">
-        <h2 id="roomProjectsTitle">Projects</h2>
-        <div class="room-project-list" id="roomProjectList"></div>
-      </section>
       <div class="banner" id="banner" hidden></div>
       <div class="t3-notice" data-t3-notice hidden></div>
       <div class="now-grid">
@@ -2585,7 +2605,7 @@ function renderWindow() {
       const projPct = ((used + (w.rate_per_min || 0) * minsLeft) / cap.used) * 100;
       const ghost = Math.max(0, Math.min(projPct, scaleMax) - pct);
       const proj = ghost > 0.5 ? `<i class="proj" style="width:${(ghost / scaleMax * 100).toFixed(2)}%" data-tip="Where the plate lands at the reset if you keep this pace"></i>` : "";
-      h += `<div class="wbar" data-chart="plate">${segs}${proj}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The level at which you hit the limit last time"></span></div>
+      h += `<div class="wbar" data-chart="plate">${segs}${proj}<span class="capline" style="left:min(${(100 / scaleMax * 100).toFixed(2)}% - 1px, 100% - 3px)" data-tip="The level at which you hit the limit last time"></span></div>
         <div class="wscale"><span>0</span><span>limit, last time</span></div>`;
       h += `<div class="legend" data-chart-text="plate">${famRow(w.by_family, used)}</div>`;
       const perHour = ((w.rate_per_min || 0) * 60 / cap.used) * 100;
@@ -3091,7 +3111,7 @@ function weekInner(D) {
     const aria = `${p.wd} ${date}: ${share}% of the week, ${full(d.total.n)} requests` + (mix ? ", " + mix : "") + (d.codex_tokens ? `, GPT ${compact(d.codex_tokens)} tokens` : "");
     return `<div class="wcol${today ? " today" : ""}${i < 4 ? " thin" : ""}${d.total.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}">
       <div class="wsky">${daySky(d.total.w / maxW)}</div><div class="wnum num"><b>${d.total.w > 0 ? esc(usd(d.total.w)) : "none"}</b>${d.total.w > 0 ? ` <span>${share}%</span>` : ""}</div><div class="wbars">${segs}</div>
-      <div class="wcx num">${d.codex_tokens ? "GPT " + compact(d.codex_tokens) : "&nbsp;"}</div><div class="wcxbar">${d.codex_tokens ? `<i style="width:${((d.codex_tokens / maxCx) * 100).toFixed(1)}%"></i>` : ""}</div>
+      <div class="wcx num">${d.codex_tokens ? "<span>GPT</span> " + compact(d.codex_tokens) : "&nbsp;"}</div><div class="wcxbar">${d.codex_tokens ? `<i style="width:${((d.codex_tokens / maxCx) * 100).toFixed(1)}%"></i>` : ""}</div>
       <div class="wday">${esc(name)}<small>${esc(date)}</small></div></div>`;
   }).join("");
   const st = weekState();
@@ -3106,7 +3126,7 @@ function weekInner(D) {
         ? `Cap drawn from the weekly limit hit at ${esc(hhmm(st.hit))}.`
         : `Calibrated from Claude's /usage${st.earlier ? " in an earlier week" : ""}.`);
     const bar = st.cap > 0
-      ? `${segs}<span class="capline" style="left:calc(${(100 / scaleMax * 100).toFixed(2)}% - 1px)" data-tip="The weekly cap"></span>`
+      ? `${segs}<span class="capline" style="left:min(${(100 / scaleMax * 100).toFixed(2)}% - 1px, 100% - 3px)" data-tip="The weekly cap"></span>`
       : `<i style="width:${esc(Math.min(100, pct).toFixed(2))}%;background:var(--m0)"></i>`;
     const detail = st.auto && !(st.cap > 0)
       ? `${note} ${st.used > 0 ? "Too little of the week is used to work out its cap." : "No usage in this window on this device yet."}`
@@ -3123,7 +3143,7 @@ function weekInner(D) {
   const most = W.reduce((a, d) => d.total.w > a.total.w ? d : a);
   const unitsTip = `<b>${full(Math.round(totW))} weighted units</b><br>${LIST_TIP}`;
   const platesTip = "<b>5-hour plates</b><br>The 7-day total divided by what the last 5-hour limit hit used, both at list prices.";
-  return `<div class="weekhead"><h2 class="handhead">the week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num" data-tip-in="week" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>last 7 days, estimated at API list prices</span>${plate >= 0.05 ? `<span data-tip-in="week" data-tip="${esc(platesTip)}">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}${infoButton("week", "What the week's total means", unitsTip + (plate >= 0.05 ? "<br>" + platesTip : ""))}</div></div>
+  return `<div class="weekhead"><h2 class="handhead">The week so far</h2><button class="iconbtn" type="button" id="weekCsv" data-csv title="Daily totals for up to the last 30 days, as a CSV file">Download CSV</button><div class="weektot"><span class="big num" data-tip-in="week" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>last 7 days, estimated at API list prices</span>${plate >= 0.05 ? `<span data-tip-in="week" data-tip="${esc(platesTip)}">about ${plate.toFixed(1)} full 5-hour plates</span>` : ""}${info.codex_tokens ? `<span>GPT ${compact(info.codex_tokens)} tokens</span>` : ""}${infoButton("week", "What the week's total means", unitsTip + (plate >= 0.05 ? "<br>" + platesTip : ""))}</div></div>
     <div class="weekcols" data-chart="week">${cols}</div>${most.total.w > 0 ? `<p class="fine" data-chart-text="week">Busiest day: ${esc(dayParts(most.day).short)}, ${Math.round((most.total.w / totW) * 100)}% of the week's cost, ${esc(usd(most.total.w))}.</p>` : ""}${meterHtml}`;
 }
 function renderWeekBox() {
@@ -3173,7 +3193,7 @@ function monthHtml(D) {
   }).join("");
   const most = M.reduce((a, m) => m.w > a.w ? m : a);
   const unitsTip = `<b>${full(Math.round(totW))} weighted units</b><br>${LIST_TIP}`;
-  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>the last 30 days</h3><div class="monthtot"><span class="big num" data-tip-in="month" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>at API list prices, an estimate and not a bill</span>${legend}${infoButton("month", "What the month's total means", unitsTip)}</div></div>
+  return `<div class="monthbox" id="monthBox"><div class="monthhead"><h3>The last 30 days</h3><div class="monthtot"><span class="big num" data-tip-in="month" data-tip="${esc(unitsTip)}">${esc(usd(totW))}</span><span>at API list prices, an estimate and not a bill</span>${legend}${infoButton("month", "What the month's total means", unitsTip)}</div></div>
     <div class="monthcols" data-chart="month">${avgLine}${cols}</div><p class="fine" data-chart-text="month">The chart shows the estimated cost of each day.${most.w > 0 ? ` The busiest was ${esc(dayParts(most.day).short)}, ${esc(usd(most.w))}.` : ""}${avg > 0 ? ` The dashed line is your average over the ${count(avgInfo.count, "day")} with usage.` : ""}</p></div>`;
 }
 
@@ -3246,7 +3266,7 @@ function renderDays(force) {
   ];
   const compareTip = [each("Model mix", mixOf), T3_UP && each("Subagents", subsOf), "<b>Spoiled leftovers</b><br>" + COLD_TIP].filter(Boolean).join("<br>");
   const mixKey = `<span class="mixkey" aria-hidden="true">${allFams.filter((f) => f < 4).map((f) => `<span>${sw(f)}${FAM[f]}</span>`).join("")}</span>`;
-  h += `<h3 class="withinfo">the days side by side ${infoButton("compare", "Model mix, subagents and spoiled leftovers for each day", compareTip)}</h3><div class="cmpwrap"><table class="cmpt"><thead><tr><th><span class="vh">Measure</span></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
+  h += `<h3 class="withinfo">The days side by side ${infoButton("compare", "Model mix, subagents and spoiled leftovers for each day", compareTip)}</h3><div class="cmpwrap"><table class="cmpt"><thead><tr><th><span class="vh">Measure</span></th>${days.map((d, i) => `<th>${esc(names[i])}</th>`).join("")}</tr></thead><tbody>` +
     rows.map(([label, fn, fromT3]) => {
       // T3 rows say "unavailable" while T3 can't be read, never a false zero.
       const t3Down = fromT3 && S.live && S.live.health.t3 !== "ok";
@@ -3256,7 +3276,7 @@ function renderDays(force) {
 
   // Where the usage went, per day.
   h += `<div class="dcols">` + days.map((d, i) => {
-    let col = `<div><h3>who ate ${i === 0 ? "today's" : i === 1 ? "yesterday's" : esc(names[i]) + "'s"} tokens</h3>`;
+    let col = `<div><h3>Who ate ${i === 0 ? "today's" : i === 1 ? "yesterday's" : esc(names[i]) + "'s"} tokens</h3>`;
     if (!d.sources.length) return col + `<p class="daynone">nobody ate a thing</p></div>`;
     const fw = famsOf(d).reduce((a, b) => a + b, 0) || 1;
     const maxS = Math.max(...d.sources.map((s) => s.total.w)) || 1;
@@ -3453,7 +3473,7 @@ function renderLedger() {
   const models = Object.entries(d.models).sort((a, b) => b[1].w - a[1].w);
   let h = `<p class="fine">Token totals come from Claude Code and Codex transcripts, including cache reads and sessions outside T3: the same totals as Overview and Days. Cost is an estimate at Claude API list prices, not a bill. GPT usage counts toward tokens only. ${infoButton("ledger", "List prices, shares and cold restarts", ledgerTip)}</p>
     <div class="tablewrap"><table>${head}<tbody>` + models.map(([m, u]) => row(chip(m), u, "", ` data-key="${esc(m)}"`)).join("") + `</tbody><tfoot>${row("Transcript total", d.total)}</tfoot></table></div>`;
-  h += `<h3>itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="vh">Model</span></th>', "<th>Where</th>")}<tbody>` +
+  h += `<h3>Itemised, by thread and session</h3><div class="tablewrap"><table>${head.replace('<th><span class="vh">Model</span></th>', "<th>Where</th>")}<tbody>` +
     d.sources.map((s) => {
       const open = sourceKey(s) + (s.app === "t3" && s.thread ? ` data-thread="${esc(s.thread)}" data-day="${esc(d.day)}" tabindex="0" title="Open this thread's day"` : "");
       return row(esc(s.label), s.total, `<span class="apptag">${esc(APPS[s.app] || s.app)}</span>` + (s.cold && s.cold.n ? `<span class="apptag cold" data-tip-in="ledger" data-tip="${esc(COLD_TIP)}">${s.cold.n} cold restart${s.cold.n === 1 ? "" : "s"}, ${compact(s.cold.tok)} rebuilt</span>` : ""), open);
@@ -4175,7 +4195,7 @@ function drillHtml(d) {
   const when = d.is_today ? "today" : "on " + esc(d.day);
   let h = `<span class="ticket t-sky">Thread</span><h2 class="dtitle" id="drillTitle">${esc(d.title)}</h2>
     <div class="dmeta">${d.model ? chip(d.model) : ""}${d.project ? `<span>${esc(d.project)}</span>` : ""}<span class="muted">${d.is_today ? "today, until " + hhmm(d.now) : esc(d.day)}</span></div>
-    <span class="hand aside">what it ate ${when}</span>`;
+    <span class="hand aside">What it ate ${when}</span>`;
   // Buckets are kept for the current day only; other days get one quiet line.
   h += `<h3>Daily transcript tokens <span class="sub2">per 10 minutes</span></h3>
     <p class="none">From Claude Code and Codex transcripts.</p>` +
@@ -4909,7 +4929,7 @@ function renderSky() {
   if (phone && (!big || W < 360)) title = title.replace(" of light left", " left").replace(" so far", "").replace("last time's", "last").replace("Codex has", "Codex");
   if (W < 360) sub = sub.replace(" No Claude window is open.", "");
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
-  // The totals in the bar change width with their numbers, and what is behind them with it.
+  // The buttons in the bar change width with their labels, and what is behind them with it.
   const onSky = [...document.querySelectorAll("[data-on-sky]")];
   const key = JSON.stringify([onSky.map((el) => !el.closest("#sky") && el.offsetWidth), W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
   if (key === SKY.key) return;

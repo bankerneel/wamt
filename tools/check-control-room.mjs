@@ -2426,6 +2426,63 @@ async function run(cdp, outputDir) {
     assert.deepEqual(crowded, [], 'the words, the sun and the times keep clear of each other');
   });
 
+  await check('Every view fits: nothing scrolls sideways, the top bar keeps its gaps and Now fills its height', async () => {
+    const wrong = [];
+    const spendTabs = ['spend/live', 'spend/days', 'spend/when', 'spend/diet', 'spend/projects', 'spend/ledger'];
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[1], 'dark'], [[1000, 800], 'light'], [[740, 800], 'dark'], [[420, 844], 'light'], [sizes[2], 'dark'], [[320, 700], 'light']]) {
+      await size(...viewport);
+      const views = [['now'], ['now', { control: '' }], ['agents'], ['spend'], ['prs'], ['board'], ...spendTabs.map((tab) => [tab])];
+      for (const [route, query] of views) {
+        await load('demo', route, theme, query);
+        await evaluate('document.fonts.ready.then(() => true)');
+        await frames();
+        const found = await dom(() => {
+          const out = [], name = (el) => el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className.baseVal ?? el.className).trim().replace(/\s+/g, '.');
+          const box = (el) => el.getBoundingClientRect(), round = Math.round;
+          // The day timeline is the one thing that may scroll sideways, where it cannot fit.
+          for (const el of [document.scrollingElement, ...all('body *')]) {
+            const page = el === document.scrollingElement;
+            if (!page && (!visible(el) || !/auto|scroll/.test(getComputedStyle(el).overflowX) || el.matches('.when-scroll'))) continue;
+            const over = el.scrollWidth - el.clientWidth;
+            if (over <= 0) continue;
+            const edge = box(el).left + el.clientLeft + el.clientWidth;
+            const wide = [...el.querySelectorAll('*')].filter((child) => box(child).width && box(child).right > edge + 0.5).slice(-3);
+            out.push(`${name(el)} scrolls sideways by ${over}px: ${wide.map(name).join(', ')}`);
+          }
+          const bar = all('.room-brand, .room-mobile-brand, .room-summary, .room-actions' + (innerWidth > 690 ? ', .room-nav' : '')).filter(visible)
+            .sort((a, b) => box(a).left - box(b).left);
+          bar.forEach((el, i) => {
+            if (box(el).left < 0 || box(el).right > innerWidth) out.push(`${name(el)} leaves the window`);
+            if (i && box(el).left - box(bar[i - 1]).right < 2) out.push(`${name(el)} is ${round(box(el).left - box(bar[i - 1]).right)}px from ${name(bar[i - 1])}`);
+          });
+          const totals = ['#topAttention', '#topWorking', '#topTokens'].map(q);
+          if (new Set(totals.map((el) => getComputedStyle(el).backgroundColor + getComputedStyle(el).color)).size > 1) out.push('The three totals look different');
+          totals.forEach((el, i) => {
+            if (i && box(el).left - box(totals[i - 1]).right < 6) out.push(`${name(el)} touches ${name(totals[i - 1])}`);
+            if (box(el).left < box(q('.room-summary')).left + 6 || box(el).right > box(q('.room-summary')).right - 6) out.push(`${name(el)} leaves its cloud`);
+          });
+          if (visible(q('#nowPage'))) {
+            const page = q('#nowPage'), parts = [...page.children].filter(visible);
+            parts.forEach((el, i) => {
+              const gap = i ? box(el).top - box(parts[i - 1]).bottom : 0;
+              if (gap > 24) out.push(`${round(gap)}px empty above ${name(el)}`);
+            });
+            if (box(q('.now-head')).height > 60) out.push(`The heading row of Now is ${round(box(q('.now-head')).height)}px high`);
+            const lists = q('.now-grid');
+            if (innerWidth > 1100) {
+              const free = page.clientHeight, share = box(lists).height / free;
+              if (share < 0.6) out.push(`The lists on Now get ${round(share * 100)}% of its height`);
+              for (const panel of all('.now-panel').filter(visible)) if (box(lists).bottom - box(panel).bottom > 1) out.push(`${name(panel)} stops ${round(box(lists).bottom - box(panel).bottom)}px early`);
+            }
+          }
+          return out;
+        });
+        wrong.push(...found.map((line) => `${route}${query ? ' with control mode' : ''} at ${viewport.join('x')}: ${line}`));
+      }
+    }
+    assert.deepEqual(wrong, [], 'every view fits');
+  });
+
   await check('First light says what was found and opens the dashboard', async () => {
     for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[0], 'dark'], [[1000, 800], 'light'], [[420, 844], 'light'], [sizes[2], 'dark']]) {
       await size(...viewport);
