@@ -1346,12 +1346,7 @@ async function run(cdp, outputDir) {
     await closeAgent();
   });
 
-  await check('Dashboard brand uses the bundled wordmark and returns to Now', async () => {
-    for (const name of ['wordmark.svg', 'wordmark-dark.svg']) {
-      const asset = await fetch(`${origin}/assets/${name}`);
-      assert.equal(asset.headers.get('content-type'), 'image/svg+xml');
-      assert.deepEqual(Buffer.from(await asset.arrayBuffer()), await readFile(new URL(`../site/img/${name}`, import.meta.url)));
-    }
+  await check('Dashboard brand shows the name and returns to Now', async () => {
     for (const theme of ['dark', 'light']) {
       await size(...sizes[0]);
       await load('demo', 'spend', theme);
@@ -2375,6 +2370,149 @@ async function run(cdp, outputDir) {
     assert.equal(planted, 2, 'A planted word and a planted chart are both caught');
   });
 
+  await check('The sky says only what is known, in every state it can be in', async () => {
+    const HOUR = 3_600_000;
+    // Each state is set on the page the demo data drew, so nothing else changes.
+    const set = (change) => evaluate(`(() => {
+      window.skyDemo ??= { live: structuredClone(S.live), days: S.days };
+      const live = structuredClone(skyDemo.live), at = now(), w = live.window;
+      S.days = skyDemo.days;
+      (${change})(live, w, at);
+      S.live = live; S.connected = !live.offline; SKY.key = ''; renderSky();
+    })()`);
+    const states = {
+      dusk: ['dusk', /minutes?( of light)? left$|h \d+ min( of light)? left$/, /runs out at \d\d:\d\d/, '() => {}'],
+      day: ['day', /^Light until \d\d:\d\d$/, /about \d+% is used by then/, '(L, w) => { w.eta_ms = null; w.rate_per_min /= 6; }'],
+      still: ['day', /^Light until/, /no pace to go by/, '(L, w) => { w.eta_ms = null; w.rate_per_min = 0; }'],
+      reset: ['closed', /^A new day is ready$/, /No 5-hour window is open/, '(L, w, at) => { w.end_ms = at - 1000; }'],
+      fresh: ['dusk', /( of light)? left$/, /^2\.0% of this/, `(L, w, at) => { w.start_ms = at - 6 * 60000; w.end_ms = at + ${5 * HOUR} - 6 * 60000; w.pct = 0.02; w.used = w.cap.used * 0.02; w.rate_per_min = w.cap.used / 240; w.eta_ms = at + 235 * 60000; }`],
+      night: ['night', /^Dark until \d\d:\d\d$/, /is used up/, '(L, w, at) => { w.cap = { ...w.cap, used: w.used, hit_ms: at - 20 * 60000 }; w.pct = 1; w.eta_ms = at; }'],
+      past: ['night', /^Past last( time's)? limit$/, /108% of the usage/, '(L, w, at) => { w.cap.used = w.used / 1.08; w.pct = 1.08; w.eta_ms = at; }'],
+      overcast: ['overcast', /^364 requests( so far)?$/, /cannot tell how much light is left/, '(L, w) => { w.cap = null; w.pct = null; w.eta_ms = null; }'],
+      codex: ['day', /^Codex( has)? \d+% left$/, /^Of its weekly limit\. Codex's own number/, `(L, w, at) => { w.active = false; w.cap = null; L.codex_limit = { pct: 12, win_min: 10080, resets_ms: at + ${72 * HOUR}, ts: at - ${HOUR} }; }`],
+      blind: ['blind', /^No window to show$/, /cannot read Claude Code's transcripts/, '(L, w) => { w.active = false; w.cap = null; L.codex_limit = null; L.health.claude_root_ok = false; L.today.tokens = 0; S.days = { ...S.days, month: [] }; }'],
+      reading: ['reading', /^Reading your window$/, /once today's transcripts are read/, '(L) => { L.health.tx_ready = false; }'],
+      offline: ['dusk', /( of light)? left$/, /^Not connected\. This is how it stood at/, '(L) => { L.offline = true; }'],
+    };
+    const crowded = [];
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark'], [[1000, 800], 'light'], [[740, 800], 'light'], [[320, 700], 'light']]) {
+      await size(...viewport);
+      for (const route of ['now', 'spend']) {
+        await load('demo', route, theme);
+        for (const [name, [kind, title, sub, change]] of Object.entries(states)) {
+          await set(change);
+          await frames();
+          const what = `${name} on ${route} at ${viewport.join('x')}`;
+          assert.equal(await attr('#sky', 'data-kind'), kind, what);
+          assert.match(await text('#skyTitle'), title, what);
+          assert.match(await text('#skySub'), sub, what);
+          const problems = (await accessibilityProblems()).filter((problem) => /contrast/.test(problem));
+          assert.deepEqual(problems, [], `${what} reads at full contrast`);
+          const layout = await dom(() => {
+            const sky = q('#sky').getBoundingClientRect(), words = ['#skySay', '#skySub'].map(q).filter(visible).map((el) => el.getBoundingClientRect());
+            const suns = all('#skyPicture circle[r]').filter((el) => Number(el.getAttribute('r')) > 5).map((el) => el.getBoundingClientRect());
+            const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            const marks = all('#skyMarks span:not([data-crowded])').map((el) => el.getBoundingClientRect());
+            const bars = all('.room-top > *, .room-nav').filter(visible).map((el) => el.getBoundingClientRect());
+            return { inside: words.every((say) => say.left >= 0 && say.right <= sky.right + 1 && say.bottom <= sky.bottom + 1),
+              sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].filter((bar) => words.some((say) => meets(bar, say))).map((bar) => [bar, ...words].map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
+              wide: document.documentElement.scrollWidth - innerWidth };
+          });
+          if (layout.sun || layout.marks || layout.wide > 0 || layout.bars.length || !layout.inside) crowded.push(`${what}: ${JSON.stringify(layout)}`);
+          if (viewport === sizes[0] || viewport === sizes[2]) await captureScreenshot(`sky-${name}-${route}-${viewport[0]}-${theme}`, viewport, '#sky');
+        }
+      }
+    }
+    assert.deepEqual(crowded, [], 'the words, the sun and the times keep clear of each other');
+  });
+
+  await check('Every view fits: nothing scrolls sideways, the top bar keeps its gaps and Now fills its height', async () => {
+    const wrong = [];
+    const spendTabs = ['spend/live', 'spend/days', 'spend/when', 'spend/diet', 'spend/projects', 'spend/ledger'];
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[1], 'dark'], [[1101, 800], 'light'], [[1000, 800], 'light'], [[740, 800], 'dark'], [[420, 844], 'light'], [sizes[2], 'dark'], [[320, 700], 'light']]) {
+      await size(...viewport);
+      const views = [['now'], ['now', { control: '' }], ['agents'], ['spend'], ['prs'], ['board'], ...spendTabs.map((tab) => [tab])];
+      for (const [route, query] of views) {
+        await load('demo', route, theme, query);
+        // Outside the demo its tag is gone and the Control on button takes the place.
+        if (query) await dom(() => { q('#demoTag').hidden = true; });
+        await evaluate('document.fonts.ready.then(() => true)');
+        await frames();
+        const found = await dom(() => {
+          const out = [], name = (el) => el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className.baseVal ?? el.className).trim().replace(/\s+/g, '.');
+          const box = (el) => el.getBoundingClientRect(), round = Math.round;
+          // The day timeline is the one thing that may scroll sideways, where it cannot fit.
+          for (const el of [document.scrollingElement, ...all('body *')]) {
+            const page = el === document.scrollingElement;
+            if (!page && (!visible(el) || !/auto|scroll/.test(getComputedStyle(el).overflowX) || el.matches('.when-scroll'))) continue;
+            const over = el.scrollWidth - el.clientWidth;
+            if (over <= 0) continue;
+            const edge = box(el).left + el.clientLeft + el.clientWidth;
+            const wide = [...el.querySelectorAll('*')].filter((child) => box(child).width && box(child).right > edge + 0.5).slice(-3);
+            out.push(`${name(el)} scrolls sideways by ${over}px: ${wide.map(name).join(', ')}`);
+          }
+          const bar = all('.room-brand, .room-mobile-brand, .room-summary, .room-actions' + (innerWidth > 690 ? ', .room-nav' : '')).filter(visible)
+            .sort((a, b) => box(a).left - box(b).left);
+          bar.forEach((el, i) => {
+            if (box(el).left < 0 || box(el).right > innerWidth) out.push(`${name(el)} leaves the window`);
+            if (i && box(el).left - box(bar[i - 1]).right < 2) out.push(`${name(el)} is ${round(box(el).left - box(bar[i - 1]).right)}px from ${name(bar[i - 1])}`);
+          });
+          const totals = ['#topAttention', '#topWorking', '#topTokens'].map(q);
+          if (new Set(totals.map((el) => getComputedStyle(el).backgroundColor + getComputedStyle(el).color)).size > 1) out.push('The three totals look different');
+          totals.forEach((el, i) => {
+            if (i && box(el).left - box(totals[i - 1]).right < 6) out.push(`${name(el)} touches ${name(totals[i - 1])}`);
+            if (box(el).left < box(q('.room-summary')).left + 6 || box(el).right > box(q('.room-summary')).right - 6) out.push(`${name(el)} leaves its cloud`);
+          });
+          // A lit lamp glows 4px past its own edge.
+          for (const lamp of all('.lamp.on, .lamp.need').filter(visible)) {
+            const row = name(lamp.closest('a') || lamp.parentElement);
+            let clip = lamp.parentElement;
+            while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
+            if (clip && box(lamp).left - 4 < box(clip).left - 0.5) out.push(`The glow of a lamp in ${row} is cut off`);
+            let next = lamp;
+            while (!next.nextElementSibling && next !== lamp.closest('a')) next = next.parentElement;
+            next = next.nextElementSibling;
+            if (next && visible(next) && !next.contains(lamp) && box(next).top < box(lamp).bottom && box(next).bottom > box(lamp).top
+              && box(next).left - box(lamp).right < 6) out.push(`A lamp in ${row} touches ${name(next)}`);
+          }
+          if (visible(q('#nowPage'))) {
+            const page = q('#nowPage'), parts = [...page.children].filter(visible);
+            parts.forEach((el, i) => {
+              const gap = i ? box(el).top - box(parts[i - 1]).bottom : 0;
+              if (gap > 24) out.push(`${round(gap)}px empty above ${name(el)}`);
+            });
+            if (box(q('.now-head')).height > 60) out.push(`The heading row of Now is ${round(box(q('.now-head')).height)}px high`);
+            const lists = q('.now-grid');
+            if (innerWidth > 1100) {
+              const free = page.clientHeight, share = box(lists).height / free;
+              if (share < 0.6) out.push(`The lists on Now get ${round(share * 100)}% of its height`);
+              for (const panel of all('.now-panel').filter(visible)) if (box(lists).bottom - box(panel).bottom > 1) out.push(`${name(panel)} stops ${round(box(lists).bottom - box(panel).bottom)}px early`);
+            }
+          }
+          return out;
+        });
+        wrong.push(...found.map((line) => `${route}${query ? ' with control mode' : ''} at ${viewport.join('x')}: ${line}`));
+      }
+    }
+    assert.deepEqual(wrong, [], 'every view fits');
+  });
+
+  await check('First light says what was found and opens the dashboard', async () => {
+    for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[0], 'dark'], [[1000, 800], 'light'], [[420, 844], 'light'], [sizes[2], 'dark']]) {
+      await size(...viewport);
+      await load('demo', '', theme);
+      assert.ok(!(await visible('#welcome')), 'Demo mode opens straight on the dashboard');
+      await load('demo', '', theme, { welcome: '' });
+      await waitVisible('#welcomeOpen');
+      const found = () => dom(() => all('#welcomeSources dd').map((el) => el.textContent));
+      await until(async () => (await found()).join() === 'Found,Found,Found', 'what was found');
+      assert.deepEqual((await accessibilityProblems()).filter((problem) => !/scroll/.test(problem)), [], `First light at ${viewport.join('x')}, ${theme}`);
+      assert.ok(await dom(() => q('#welcome').scrollWidth <= q('#welcome').clientWidth), 'nothing runs off the side');
+      await captureScreenshot(`first-light-${viewport.join('x')}-${theme}`, viewport);
+      await click('#welcomeOpen', async () => !(await visible('#welcome')) && await visible('#nowPage'), 'the dashboard opens');
+    }
+  });
+
   await check('Unknown views, Spend tabs, PR filters and projects say what is shown', async () => {
     await size(...sizes[0]);
     await load('demo', 'spend/nope');
@@ -3097,6 +3235,22 @@ async function run(cdp, outputDir) {
         }
         return layers.reduceRight((under, top) => over(top, under), ground);
       };
+      // Words on the sky have several colors behind them, and each one counts.
+      const strips = all('#sky [data-strip]').map((strip) => ({ box: strip.getBoundingClientRect(), fill: rgba(strip.getAttribute('fill')) }));
+      const grounds = (el) => {
+        const sky = el.closest('[data-tone]');
+        if (!sky) return [behind(el)];
+        const layers = [];
+        for (let node = el; node; node = node.parentElement) {
+          const color = rgba(getComputedStyle(node).backgroundColor);
+          if (color[3]) layers.push(color);
+          if (color[3] === 1) return [layers.reduceRight((under, top) => over(top, under))];
+          if (node === sky) break;
+        }
+        const { left, right } = el.getBoundingClientRect();
+        const under = strips.filter(({ box }) => box.right > left && box.left < right).map(({ fill }) => fill);
+        return (under.length ? under : [ground]).map((fill) => layers.reduceRight((low, top) => over(top, low), fill));
+      };
       const light = (color) => {
         const [r, g, b] = color.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -3115,8 +3269,8 @@ async function run(cdp, outputDir) {
         const style = getComputedStyle(el);
         let alpha = 1;
         for (let node = el; node; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
-        const under = behind(el), ink = rgba(style.color);
-        const got = ratio(over([ink[0], ink[1], ink[2], ink[3] * alpha], under), under);
+        const ink = rgba(style.color);
+        const got = Math.min(...grounds(el).map((under) => ratio(over([ink[0], ink[1], ink[2], ink[3] * alpha], under), under)));
         const px = parseFloat(style.fontSize);
         const need = px >= 24 || px >= 18.66 && Number(style.fontWeight) >= 700 ? 3 : 4.5;
         if (got < need - 0.005) problems.push(`contrast ${got.toFixed(2)} on ${label(el)}`);

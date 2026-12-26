@@ -45,12 +45,8 @@ const UI: &str = include_str!("../ui/index.html");
 /// Fonts and images compiled into the binary. They live in read-only
 /// pages, so they cost no heap memory.
 static ASSETS: &[http::Asset] = &[
-    http::Asset { name: "fonts/archivo.woff2", ctype: "font/woff2", bytes: include_bytes!("../ui/assets/fonts/archivo.woff2") },
-    http::Asset { name: "fonts/caveat.woff2", ctype: "font/woff2", bytes: include_bytes!("../ui/assets/fonts/caveat.woff2") },
-    http::Asset { name: "logo.png", ctype: "image/png", bytes: include_bytes!("../ui/assets/logo.png") },
-    http::Asset { name: "logo-dark.png", ctype: "image/png", bytes: include_bytes!("../ui/assets/logo-dark.png") },
-    http::Asset { name: "wordmark.svg", ctype: "image/svg+xml", bytes: include_bytes!("../site/img/wordmark.svg") },
-    http::Asset { name: "wordmark-dark.svg", ctype: "image/svg+xml", bytes: include_bytes!("../site/img/wordmark-dark.svg") },
+    http::Asset { name: "fonts/marcellus.woff2", ctype: "font/woff2", bytes: include_bytes!("../ui/assets/fonts/marcellus.woff2") },
+    http::Asset { name: "fonts/figtree.woff2", ctype: "font/woff2", bytes: include_bytes!("../ui/assets/fonts/figtree.woff2") },
     http::Asset { name: "favicon.png", ctype: "image/png", bytes: include_bytes!("../ui/assets/favicon.png") },
     http::Asset { name: "demo/state.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/state.json") },
     http::Asset { name: "demo/thread.json", ctype: "application/json", bytes: include_bytes!("../ui/assets/demo/thread.json") },

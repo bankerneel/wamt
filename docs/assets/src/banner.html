@@ -1,23 +1,24 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Who Ate My Tokens?</title>
-  <link rel="stylesheet" href="banner.css">
-  <script src="wordmark.js" defer></script>
+<meta charset="utf-8">
+<title>Who Ate My Tokens?</title>
+<style>
+@page { size: 1600px 480px; margin: 0; }
+@font-face { font-family: Marcellus; src: url(marcellus.woff2) format("woff2"); }
+@font-face { font-family: Figtree; src: url(figtree.woff2) format("woff2"); font-weight: 300 900; }
+body { margin: 0; width: 1600px; height: 480px; position: relative; overflow: hidden; color: #17304a; }
+body > svg { position: absolute; left: 0; top: 0; }
+.say { position: absolute; left: 72px; top: 58px; }
+h1 { margin: 0; white-space: nowrap; font: 400 92px/.98 Marcellus; letter-spacing: -.01em; }
+p { white-space: nowrap; margin: 18px 0 0; font: 600 25px/1.35 Figtree; }
+</style>
 </head>
-<body class="light">
-  <main>
-    <section class="panel" aria-label="Who Ate My Tokens?">
-      <img class="logo" src="logo-mark.png" alt="">
-      <div class="copy">
-        <h1 class="wordmark" aria-label="Who Ate My Tokens?"></h1>
-        <p class="tagline">Token observation layer for T3 Code, Claude Code and Codex</p>
-        <p class="aside">your agents, caught snacking live</p>
-      </div>
-    </section>
-    <img class="illustration" src="token-snackers.png" alt="Three pixel critters caught eating a token cookie">
-  </main>
+<body>
+<svg width="1600" height="480" viewBox="0 0 1600 480" aria-hidden="true"><rect x="0.0" width="64.8" height="480" fill="#f6d3bd"/><rect x="64.0" width="64.8" height="480" fill="#f6e2c8"/><rect x="128.0" width="64.8" height="480" fill="#dfe9e1"/><rect x="192.0" width="64.8" height="480" fill="#c2dfe6"/><rect x="256.0" width="64.8" height="480" fill="#acd5e5"/><rect x="320.0" width="64.8" height="480" fill="#9fcde3"/><rect x="384.0" width="64.8" height="480" fill="#9ccae0"/><rect x="448.0" width="64.8" height="480" fill="#a8cedb"/><rect x="512.0" width="64.8" height="480" fill="#bcd3d2"/><rect x="576.0" width="64.8" height="480" fill="#d6d8bf"/><rect x="640.0" width="64.8" height="480" fill="#ecd29e"/><rect x="704.0" width="64.8" height="480" fill="#f4bf7a"/><rect x="768.0" width="64.8" height="480" fill="#f2a263"/><rect x="832.0" width="64.8" height="480" fill="#e6805a"/><rect x="896.0" width="64.8" height="480" fill="#c45d61"/><rect x="960.0" width="64.8" height="480" fill="#7d466a"/><rect x="1024.0" width="64.8" height="480" fill="#4b3561"/><rect x="1088.0" width="64.8" height="480" fill="#302c56"/><rect x="1152.0" width="64.8" height="480" fill="#242750"/><rect x="1216.0" width="64.8" height="480" fill="#1e2349"/><rect x="1280.0" width="64.8" height="480" fill="#1e2349"/><rect x="1344.0" width="64.8" height="480" fill="#242750"/><rect x="1408.0" width="64.8" height="480" fill="#302c56"/><rect x="1472.0" width="64.8" height="480" fill="#4d3c66"/><rect x="1536.0" width="64.8" height="480" fill="#8f5777"/><path d="M827 280L960 394" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="1 13" stroke-linecap="round"/><circle cx="760" cy="264" r="55" fill="#fff6dd"/><circle cx="760" cy="264" r="44" fill="#ffdf94"/><circle cx="1341" cy="90" r="1.6" fill="#fff"/><circle cx="1205" cy="204" r="2.1" fill="#fff"/><circle cx="1403" cy="264" r="2.8" fill="#fff"/><circle cx="1414" cy="170" r="1.6" fill="#fff"/><circle cx="1408" cy="124" r="2.1" fill="#fff"/><circle cx="1368" cy="48" r="2.8" fill="#fff"/><circle cx="1362" cy="277" r="1.6" fill="#fff"/><circle cx="1171" cy="214" r="2.1" fill="#fff"/><circle cx="1338" cy="139" r="2.8" fill="#fff"/><circle cx="1300" cy="132" r="1.6" fill="#fff"/><circle cx="1543" cy="100" r="2.1" fill="#fff"/><circle cx="1366" cy="261" r="2.8" fill="#fff"/><circle cx="1256" cy="295" r="1.6" fill="#fff"/><circle cx="1109" cy="167" r="2.1" fill="#fff"/><circle cx="1314" cy="299" r="2.8" fill="#fff"/><circle cx="1231" cy="239" r="1.6" fill="#fff"/><circle cx="1405" cy="77" r="2.1" fill="#fff"/><circle cx="1170" cy="221" r="2.8" fill="#fff"/><circle cx="1212" cy="217" r="1.6" fill="#fff"/><circle cx="1312" cy="231" r="2.1" fill="#fff"/><circle cx="1349" cy="290" r="2.8" fill="#fff"/><circle cx="1154" cy="278" r="1.6" fill="#fff"/><circle cx="1119" cy="101" r="2.1" fill="#fff"/><circle cx="1213" cy="261" r="2.8" fill="#fff"/><circle cx="1215" cy="109" r="1.6" fill="#fff"/><circle cx="1157" cy="196" r="2.1" fill="#fff"/><circle cx="1422" cy="81" r="2.8" fill="#fff"/><circle cx="1343" cy="56" r="1.6" fill="#fff"/><circle cx="1212" cy="201" r="2.1" fill="#fff"/><circle cx="1284" cy="267" r="2.8" fill="#fff"/><circle cx="1311" cy="84" r="1.6" fill="#fff"/><circle cx="1537" cy="129" r="2.1" fill="#fff"/><circle cx="1484" cy="88" r="2.8" fill="#fff"/><circle cx="1188" cy="260" r="1.6" fill="#fff"/><path fill="#3f7284" d="M0 480L0 384L33 382L67 380L100 378L133 377L167 376L200 375L233 374L267 374L300 374L333 375L367 376L400 377L433 379L467 381L500 383L533 385L567 387L600 390L633 393L667 395L700 398L733 400L767 403L800 405L833 407L867 409L900 410L933 411L967 412L1000 412L1033 413L1067 412L1100 412L1133 411L1167 409L1200 408L1233 406L1267 404L1300 402L1333 399L1367 397L1400 394L1433 392L1467 389L1500 387L1533 385L1567 383L1600 381V480Z"/><path fill="#235066" d="M0 480L0 416L33 418L67 420L100 422L133 424L167 425L200 427L233 428L267 429L300 430L333 431L367 430L400 430L433 429L467 428L500 426L533 424L567 422L600 420L633 418L667 415L700 413L733 411L767 410L800 408L833 407L867 407L900 407L933 407L967 408L1000 410L1033 412L1067 414L1100 416L1133 419L1167 421L1200 424L1233 426L1267 429L1300 431L1333 433L1367 434L1400 435L1433 435L1467 435L1500 434L1533 433L1567 431L1600 429V480Z"/><path fill="#17304a" d="M0 480L0 457L33 458L67 458L100 458L133 458L167 458L200 458L233 457L267 456L300 455L333 454L367 453L400 452L433 451L467 450L500 449L533 448L567 447L600 447L633 446L667 446L700 446L733 446L767 446L800 446L833 447L867 448L900 448L933 449L967 450L1000 451L1033 452L1067 453L1100 454L1133 454L1167 455L1200 456L1233 456L1267 456L1300 456L1333 456L1367 456L1400 455L1433 455L1467 454L1500 453L1533 452L1567 451L1600 450V480Z"/></svg>
+<div class="say">
+<h1>Who ate<br>my tokens?</h1>
+<p>Know when it gets dark.<br>For T3 Code, Claude Code and Codex.</p>
+</div>
 </body>
 </html>

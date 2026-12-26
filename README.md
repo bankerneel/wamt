@@ -1,15 +1,12 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img src="docs/assets/banner.png" alt="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex" width="100%">
-  </picture>
+  <img src="docs/assets/banner.png" alt="Who ate my tokens? Know when it gets dark. For T3 Code, Claude Code and Codex" width="100%">
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a2f3d"></a>
-  <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-c49012">
-  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20Linux%20Windows-supported-8d5fc0">
-  <img alt="Local only" src="https://img.shields.io/badge/data-stays%20local-3f7fc2">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-17304a"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-c45d61">
+  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20Linux%20Windows-supported-235066">
+  <img alt="Local only" src="https://img.shields.io/badge/data-stays%20local-3f7284">
 </p>
 
 # Who Ate My Tokens
@@ -31,7 +28,7 @@ The dashboard is one control room with five views: Now, Agents, Spend, PRs and B
 | ![Agents showing the agent that waits for you](docs/screenshots/agents-light.webp)<br>**Agents** answers who is in a family, what each agent is doing, and what it used. | ![Agents in the dark theme](docs/screenshots/agents-dark.webp)<br>**Agents** after dark shows the same family and selected agent. |
 | ![Board grouped by project](docs/screenshots/board-light.webp)<br>**Board** answers where work sits by project: working, waiting, in review, done or error. | ![Board in the dark theme](docs/screenshots/board-dark.webp)<br>**Board** after dark shows the same project lanes. |
 | ![Pull requests grouped by project](docs/screenshots/prs-light.webp)<br>**PRs** answers which pull requests were recorded, by project and state. | ![Pull requests in the dark theme](docs/screenshots/prs-dark.webp)<br>**PRs** after dark shows the same recorded pull requests. |
-| ![Spend Overview with the 5-hour plate](docs/screenshots/spend-light.webp)<br>**Spend** answers what tokens were used, what the plate and forecast say, and what it cost. | ![Spend Overview in the dark theme](docs/screenshots/spend-dark.webp)<br>**Spend** after dark shows the same plate and forecast. |
+| ![Spend Overview with the week as seven skies and the weekly limit](docs/screenshots/spend-light.webp)<br>**Spend** answers what tokens were used, what the plate and forecast say, and what it cost. | ![Spend Overview in the dark theme](docs/screenshots/spend-dark.webp)<br>**Spend** after dark shows the same week and weekly limit. |
 | ![Now on a phone in the light theme](docs/screenshots/now-mobile-light.webp)<br>**Now** at companion width stacks the same panels and moves the tabs to the bottom. | ![Now on a phone in the dark theme](docs/screenshots/now-mobile-dark.webp)<br>**Now** at companion width after dark keeps the same stack. |
 
 ## Features

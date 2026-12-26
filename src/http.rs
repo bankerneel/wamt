@@ -891,7 +891,7 @@ mod tests {
         assert!(font.starts_with("HTTP/1.1 200") && font.contains("font/woff2") && font.ends_with("wOF2"));
         assert!(get(port, "/assets/../Cargo.toml", &h).starts_with("HTTP/1.1 404"));
         assert!(get(port, "/assets/missing.png", &h).starts_with("HTTP/1.1 404"));
-        assert!(!safe_asset_name("../x") && !safe_asset_name("/etc/passwd") && !safe_asset_name("a//b") && safe_asset_name("fonts/caveat.woff2"));
+        assert!(!safe_asset_name("../x") && !safe_asset_name("/etc/passwd") && !safe_asset_name("a//b") && safe_asset_name("fonts/figtree.woff2"));
     }
 
     #[test]

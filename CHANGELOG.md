@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A new look of its own, Daylight. Your 5-hour window is a sky at the top of every page: the sun shows where you are and sinks as you use the window, and night starts when you would run out at this pace. Without a known limit it shows clouds and makes no guess. The views moved from the side to a bar on the sky, projects moved to a row on Now, Spend opens with the week as seven small skies, and a new browser starts with a short welcome that says what WAMT found and what it keeps.
 - Control mode: act on your T3 agents from the dashboard. Off by default. Run `wamt control on`, pair with T3 once, and one browser gets three buttons: Review allows a waiting request once or denies it, Stop ends an agent's turn and keeps its conversation, and New task starts one in a T3 project, in the mode that asks first. Every action opens a dialog that says what will happen, checks T3 again before it sends, and leaves a line in a local log. WAMT uses T3's own local interface and still never writes its files. `wamt control off` ends it at once. See docs/control-mode.md for what it can do and what it is protected against.
 - Needs you names more requests as Approval. T3 records the kind of a request, such as a command or a file change, and those used to read as Waiting.
 - The page's script runs by a nonce that is new for each load, so text that ends up in the page can never run as code.
