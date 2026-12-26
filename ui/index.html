@@ -286,9 +286,12 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .weektot .big { font-size: 26px; line-height: 1.1; color: var(--ink); font-family: var(--display); font-weight: 400; letter-spacing: -.01em; text-transform: none; }
 .weekcols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .wcol { min-width: 0; text-align: center; font-size: 11px; }
-.wcol .wnum { font-size: 12px; font-weight: 700; height: 16px; white-space: nowrap; }
-.wcol .wbars { height: 84px; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-bottom: 1px solid var(--rule); }
-.wcol .wbars i { display: block; width: 100%; border-top: 1.5px solid var(--panel); min-height: 2px; }
+.wcol .wnum { margin-top: 5px; font-size: 12px; white-space: nowrap; }
+.wcol .wnum b { font: 400 17px/1.1 var(--display); }
+.wcol .wsky { height: 104px; border-radius: 10px; overflow: hidden; }
+.wcol .wsky svg { display: block; width: 100%; height: 100%; }
+.wcol .wbars { display: flex; gap: 1px; height: 5px; margin-top: 4px; border-radius: 3px; overflow: hidden; }
+.wcol .wbars i { display: block; height: 100%; min-width: 1px; }
 .wcol .wcx { height: 14px; margin-top: 4px; color: var(--ink-soft); white-space: nowrap; font-size: 11px; }
 .wcol .wcxbar { height: 5px; margin-top: 2px; background: var(--meter-track); border: 0; border-radius: 3px; }
 .wcol .wcxbar i { display: block; height: 100%; background: var(--m4); }
@@ -566,7 +569,7 @@ body[data-route="now"] .sky-sub { display: block; }
   .welcome-card { padding: 22px 20px 24px; }
 }
 .room-rail { position: absolute; z-index: 4; top: 9px; left: 26px; display: flex; align-items: center; gap: 14px; height: 40px; }
-.room-brand { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; color: inherit; text-decoration: none; }
+.room-brand { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; text-decoration: none; }
 .room-mark { flex: none; width: 34px; height: 34px; }
 .room-brand-copy { display: grid; gap: 2px; min-width: 0; white-space: nowrap; }
 .room-wordmark { font: 400 19px/1 var(--display); }
@@ -976,6 +979,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .now-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: 34px; }
   .now-stack { display: contents; }
   .attention-list, .rule-list { grid-template-columns: minmax(0, 1fr); }
+  /* Beside its button, so the open menu leaves the next request in reach. */
+  .attention-pop, .attention-pop[data-up] { top: 0; right: calc(100% + 6px); bottom: auto; }
 }
 @media (min-width: 1101px) and (min-height: 640px) {
   .now-page { height: calc(100dvh - var(--top)); min-height: 0; }
@@ -1452,6 +1457,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         <div class="spend-panel" id="spendOverview" data-spend-tab="overview" role="tabpanel" aria-labelledby="spend-tab-overview">
           <section class="plate readout" aria-label="Today so far"><span id="readout">Counting crumbs</span>
             <button type="button" class="info" id="info-readout" data-explains="readout" data-tip="" data-tip-focus aria-label="What these figures count" aria-describedby="why-readout" hidden>?</button><span class="vh" id="why-readout"></span></section>
+          <section class="weekbox" id="weekBox" aria-label="The week so far"><div id="weekFigures"></div><div class="wcal" id="weekCalib"></div></section>
           <div class="grid">
             <div class="col">
               <section class="plate spark-plate" aria-labelledby="h-spark">
@@ -1469,7 +1475,6 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
               <section class="plate big window" aria-label="The 5-hour plate"><div id="window"></div><div class="calib" id="calib"></div></section>
             </div>
           </div>
-          <section class="weekbox" id="weekBox" aria-label="The week so far"><div id="weekFigures"></div><div class="wcal" id="weekCalib"></div></section>
         </div>
         <div class="spend-panel" id="spendLive" data-spend-tab="live" role="tabpanel" aria-labelledby="spend-tab-live" hidden>
           <section class="plate big board-plate" aria-labelledby="h-board">
@@ -3036,6 +3041,14 @@ function bindWeekCalib() {
   if (inp) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("wkSet"); if (b) b.click(); } if (e.key === "Escape") { WEEKCAL.open = false; renderWeekCalib(); } });
 }
 
+// A day as a small sky: the more it cost beside the week's dearest day, the
+// lower the sun and the later the light. A day without use keeps its morning.
+function daySky(share) {
+  const used = share > 0 ? Math.min(1, share) : 0, y = 16 + used * 58, n = 5;
+  const strips = Array.from({ length: n }, (_, i) => `<rect x="${i * 24}" width="24.5" height="110" fill="${skyMix(SKY_LIGHT, 0.2 + used * 0.72 * (i + 0.5) / n)}"/>`).join("");
+  return `<svg viewBox="0 0 120 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${strips}<circle cx="60" cy="${y.toFixed(1)}" r="13" fill="#fff6dd"/><circle cx="60" cy="${y.toFixed(1)}" r="10.4" fill="#ffdf94"/>` +
+    '<path fill="#3f7284" d="M0 88C20 78 40 80 60 87S100 80 120 85V110H0Z"/><path fill="#17304a" d="M0 96C22 90 40 97 62 98S100 91 120 95V110H0Z"/></svg>';
+}
 // The 7-day strip: totals per day, oldest left. Days 4 to 7 have no thread detail.
 function weekInner(D) {
   const W = D.week; if (!W || !W.length) return "";
@@ -3050,7 +3063,7 @@ function weekInner(D) {
     const name = today ? "Today" : i === W.length - 2 ? "Yest." : p.short.slice(0, 3);
     const date = p.short.split(" ").slice(1).join(" ");
     const share = totW > 0 ? Math.round((d.total.w / totW) * 100) : 0;
-    const segs = d.fam.map((v, f) => (v > 0 ? `<i style="height:${((v / maxW) * 84).toFixed(1)}px;background:var(--m${f})"></i>` : "")).join("");
+    const segs = d.fam.map((v, f) => (v > 0 ? `<i style="flex:${v.toFixed(0)};background:var(--m${f})"></i>` : "")).join("");
     const fw = d.fam.reduce((a, b) => a + b, 0);
     const mix = d.fam.map((v, f) => (v > 0 ? `${FAM[f]} ${Math.round((v / fw) * 100)}%` : "")).filter(Boolean).join(", ");
     const tip = `<b>${p.wd} ${esc(date)}${today ? " (so far)" : ""}</b><br>${share}% of the week's cost, ${esc(usd(d.total.w))}<br>${full(d.total.n)} requests, ${compact(d.total.t[1])} output tokens<br>` +
@@ -3058,7 +3071,7 @@ function weekInner(D) {
       (d.active_min ? `active ${dur(d.active_min * 60000)}${peak(d) ? ", busiest hour " + peak(d) : ""}` : "no Claude activity") + (i < 4 ? "<br>totals only, no per-thread detail" : "");
     const aria = `${p.wd} ${date}: ${share}% of the week, ${full(d.total.n)} requests` + (mix ? ", " + mix : "") + (d.codex_tokens ? `, GPT ${compact(d.codex_tokens)} tokens` : "");
     return `<div class="wcol${today ? " today" : ""}${i < 4 ? " thin" : ""}${d.total.w > 0 ? "" : " zero"}" data-tip="${esc(tip)}" role="img" aria-label="${esc(aria)}">
-      <div class="wnum num">${d.total.w > 0 ? share + "%" : "none"}</div><div class="wbars">${segs}</div>
+      <div class="wsky">${daySky(d.total.w / maxW)}</div><div class="wnum num"><b>${d.total.w > 0 ? esc(usd(d.total.w)) : "none"}</b>${d.total.w > 0 ? ` <span>${share}%</span>` : ""}</div><div class="wbars">${segs}</div>
       <div class="wcx num">${d.codex_tokens ? "GPT " + compact(d.codex_tokens) : "&nbsp;"}</div><div class="wcxbar">${d.codex_tokens ? `<i style="width:${((d.codex_tokens / maxCx) * 100).toFixed(1)}%"></i>` : ""}</div>
       <div class="wday">${esc(name)}<small>${esc(date)}</small></div></div>`;
   }).join("");
