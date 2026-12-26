@@ -2463,6 +2463,18 @@ async function run(cdp, outputDir) {
             if (i && box(el).left - box(totals[i - 1]).right < 6) out.push(`${name(el)} touches ${name(totals[i - 1])}`);
             if (box(el).left < box(q('.room-summary')).left + 6 || box(el).right > box(q('.room-summary')).right - 6) out.push(`${name(el)} leaves its cloud`);
           });
+          // A lit lamp glows 4px past its own edge.
+          for (const lamp of all('.lamp.on, .lamp.need').filter(visible)) {
+            const row = name(lamp.closest('a') || lamp.parentElement);
+            let clip = lamp.parentElement;
+            while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
+            if (clip && box(lamp).left - 4 < box(clip).left - 0.5) out.push(`The glow of a lamp in ${row} is cut off`);
+            let next = lamp;
+            while (!next.nextElementSibling && next !== lamp.closest('a')) next = next.parentElement;
+            next = next.nextElementSibling;
+            if (next && visible(next) && !next.contains(lamp) && box(next).top < box(lamp).bottom && box(next).bottom > box(lamp).top
+              && box(next).left - box(lamp).right < 6) out.push(`A lamp in ${row} touches ${name(next)}`);
+          }
           if (visible(q('#nowPage'))) {
             const page = q('#nowPage'), parts = [...page.children].filter(visible);
             parts.forEach((el, i) => {

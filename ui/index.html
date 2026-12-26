@@ -33,7 +33,7 @@
     color-scheme: dark;
   --ground: #111c33; --panel: #1a2742; --panel-2: #24345a; --ink: #eaf1f4; --ink-soft: #c2d0dc; --muted: #9fb0c4;
   --rule: #2e3d5b; --border: #eaf1f4; --shadow: transparent; --accent-ink: #ffb07c; --marker: #6b4a2f;
-  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #3a4a6b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
+  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #64759b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
   --m0: #8fc3d8; --m1: #f2bf6a; --m2: #e0828a; --m3: #b59ad6; --m4: #8fc9a8;
   --c0: #a5cfdc; --c1: #f0d5ae; --c2: #ecb9b4; --c3: #f2bd86; --c4: #b4d9c6; --chip-ink: #17304a;
   --cord: #4d6185; --meter-track: #2e3d5b; --marker-line: #f2a263;
@@ -44,7 +44,7 @@
   color-scheme: dark;
   --ground: #111c33; --panel: #1a2742; --panel-2: #24345a; --ink: #eaf1f4; --ink-soft: #c2d0dc; --muted: #9fb0c4;
   --rule: #2e3d5b; --border: #eaf1f4; --shadow: transparent; --accent-ink: #ffb07c; --marker: #6b4a2f;
-  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #3a4a6b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
+  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #64759b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
   --m0: #8fc3d8; --m1: #f2bf6a; --m2: #e0828a; --m3: #b59ad6; --m4: #8fc9a8;
   --c0: #a5cfdc; --c1: #f0d5ae; --c2: #ecb9b4; --c3: #f2bd86; --c4: #b4d9c6; --chip-ink: #17304a;
   --cord: #4d6185; --meter-track: #2e3d5b; --marker-line: #f2a263;
@@ -113,7 +113,7 @@ body[data-t3-down] :is(.agent-split, #prsFilter, #prsGroups, .board-notice, .boa
 .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); border: 1px solid var(--rule); flex: none; display: inline-block; }
 .lamp.on { background: var(--lamp-on); box-shadow: 0 0 0 4px var(--lamp-glow); border: 0; }
 .lamp.need { background: #e0662f; box-shadow: 0 0 0 4px var(--need-glow); border: 0; }
-.lamp.done { background: transparent; }
+.lamp.done { background: transparent; border-color: var(--lamp-off); }
 @media (prefers-reduced-motion: reduce) { .ticket, .iconbtn { transition: none; } }
 
 /* Readout */
@@ -741,13 +741,19 @@ a.room-link:hover { background: color-mix(in srgb, currentColor 14%, transparent
 .feed-more { display: none; }
 .feed-agent:hover b, .feed-agent:focus-visible b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .project-lanes { display: grid; gap: 0; max-height: min(50vh, 520px); overflow: auto; scrollbar-width: thin; padding-inline-end: 4px; }
-.project-lane { min-width: 0; padding-block: 3px; border-bottom: 1px solid var(--rule); }
+.project-lane { min-width: 0; padding-block: 8px; border-bottom: 1px solid var(--rule); }
+.project-lane:first-child { padding-top: 0; }
 .project-lane:last-child { border-bottom: 0; }
 .project-lane h3 { margin: 2px 0 3px; color: var(--ink); font-size: 18px; font-family: var(--display); font-weight: 400; letter-spacing: -.01em; text-transform: none; line-height: 1.1; }
 .work-path { display: flex; align-items: center; min-width: 0; gap: 5px; margin-block: 2px; min-height: 23px; }
 .work-path a { display: flex; flex: 1; align-items: center; min-width: 0; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; font-weight: 700; }
 .work-path a:hover, .agent-crumb a:hover { text-decoration: underline; }
-.work-helper { padding-inline-start: 19px; }
+/* The cookie and the lamp share one column, so names line up and a wrapped line starts under them. */
+.work-path a { padding-inline-start: 24px; }
+.work-path a > :is(.work-cookie, .lamp) { margin-inline-start: -24px; }
+.work-path a > .work-cookie { width: 20px; text-align: center; }
+.work-path a > .lamp { margin-inline: -20px 4px; }
+.work-helper { padding-inline-start: 24px; }
 .work-path .work-idle { color: var(--ink-soft); }
 .work-cookie, .work-state { flex: none; }
 .work-state { color: var(--ink-soft); font-size: 11px; font-weight: 500; }
@@ -995,7 +1001,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .now-panel .attention-copy { font-size: 13.5px; }
   .now-panel .rule-copy, .now-panel .rule-copy b { font-size: 13.5px; }
   .now-panel :is(.attention-open, .attention-review) { padding-inline: 13px; font-size: 13px; }
-  .now-panel .work-path a { flex-wrap: wrap; row-gap: 0; font-size: 14px; }
+  .now-panel .work-path a { flex-wrap: wrap; row-gap: 2px; font-size: 14px; }
   .now-panel .work-path:has(.work-step) .work-title { max-width: 100%; }
   .now-panel .work-meta { max-width: 100%; }
   .now-panel #feed li { font-size: 13.5px; }
@@ -1198,6 +1204,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-state .eat-ck, .board-state .eat-ck svg { width: 18px; height: 18px; }
 .board-state .eat-ck .bite { animation: none; }
 .board-state .crumb { display: none; }
+.board-state .lamp { margin-inline: 3px; }
 .board-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; font-weight: 700; line-height: 1.25; }
 .board-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 11px; color: var(--ink-soft); }
 .board-card-reason { color: var(--ink-soft); font-size: 11px; }
