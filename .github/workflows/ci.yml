@@ -71,6 +71,9 @@ jobs:
       - name: Walk every view for a UX review
         timeout-minutes: 5
         run: node tools/check-control-room.mjs --walk --out "$WAMT_CHECK_ROOT/report/walk"
+      - name: Landing page checks and pictures
+        timeout-minutes: 3
+        run: node tools/check-site.mjs --out "$WAMT_CHECK_ROOT/report/site"
       - name: Pictures for the README, guide and site
         timeout-minutes: 2
         run: node tools/check-control-room.mjs --docs --out "$WAMT_CHECK_ROOT/report/pictures"

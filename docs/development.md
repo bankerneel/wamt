@@ -85,6 +85,8 @@ The accessibility checks visit every view in light and dark at 1440 and 390 px w
 
 `node --test tools/check-alert-rules.mjs` lifts the rule evaluation out of `ui/index.html` and checks thresholds, event keys, re-arming and first reads with plain facts. It needs no browser or server, and runs first in the `ui-acceptance` job.
 
+`node tools/check-site.mjs --out DIRECTORY` serves the landing page in `site/` with the headers of the live site and checks it in Chrome at five sizes: no sideways scroll, no outside requests, contrast, keyboard focus, reduced motion and the page without JavaScript. It saves a picture of each size.
+
 `node --test tools/check-sky.mjs` does the same for the sky: what it may claim in each state, where night starts, and that words on it always get a color that reads. It runs in the same job.
 
 `node --test tools/check-control-mode.mjs` does the same for control mode: what each dialog shows, which buttons it offers, the wording of every error and the order of steps. It runs in the same job.
