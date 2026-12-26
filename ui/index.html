@@ -4926,16 +4926,17 @@ function renderSky() {
   const parts = big && !phone ? [say, more] : [say];
   const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8;
   let best = null;
-  const wrapped = parseFloat(getComputedStyle($("skyTitle")).fontSize) * 6.6 + "px";
-  for (const wrap of big ? ["", wrapped] : [""]) {
+  const em = parseFloat(getComputedStyle($("skyTitle")).fontSize);
+  for (const [wrap, price] of big ? [["", 0], [em * 6.6 + "px", 1], [em * 5.2 + "px", 2]] : [["", 0]]) {
     say.style.maxWidth = wrap;
+    if (say.offsetHeight > em * 3) continue;
     if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px";
     const boxes = parts.map((el) => ({ w: el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
     const width = Math.max(...boxes.map((box) => box.w));
     for (const left of [edge, sun.x + reach + 22, W - width - edge, W * 0.5 - width / 2]) {
       if (left < edge || left + width > W - 10) continue;
       const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? 3 : 0) +
-        (sun.x + reach + 12 > left && sun.x - reach - 12 < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), wrap ? 1 : 0);
+        (sun.x + reach + 12 > left && sun.x - reach - 12 < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), price);
       if (!best || cost < best.cost) best = { cost, left, wrap };
     }
   }
