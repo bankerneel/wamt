@@ -4928,7 +4928,7 @@ function renderSky() {
   // title may take two lines for that, and a cloud behind it is the last resort.
   const behind = (from, to) => strips.filter((_, i) => (i + 1) * sw > from && i * sw < to);
   const parts = big && !phone ? [say, more] : [say];
-  const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8, apart = phone ? 8 : 12;
+  const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8, apart = phone && !big ? 8 : 12;
   let best = null;
   const em = parseFloat(getComputedStyle($("skyTitle")).fontSize);
   // Measured without a cloud from last time, which would pad them.
