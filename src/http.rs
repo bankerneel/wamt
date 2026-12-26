@@ -3,9 +3,11 @@
 //! Routes: `/` (the page), `/api/state` (everything as JSON), `/api/brief`
 //! (a tiny status-line/SwiftBar summary), `/api/thread`
 //! (one thread's drill-down, built on demand), `/events`
-//! (Server-Sent Events), `/healthz`. GET and HEAD only. Requests whose Host
-//! header is not localhost are refused, which blocks DNS-rebinding pages
-//! from reading the dashboard.
+//! (Server-Sent Events), `/healthz`. GET and HEAD only, except
+//! `/api/control/...`, where control mode takes a small JSON POST behind
+//! checks of its own (`control.rs`). Requests whose Host header is not
+//! localhost are refused, which blocks DNS-rebinding pages from reading the
+//! dashboard.
 //!
 //! Event streams and request/response connections have separate caps, so
 //! open tabs never starve a health check or an API call. Every refusal is a
@@ -19,6 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::control::{Ask, Control};
 use crate::hub::{Hub, Seen};
 use crate::drill;
 use crate::payload::Shared;
@@ -41,6 +44,8 @@ const MAX_HEAD: usize = 16 * 1024;
 /// The whole head must arrive within this time (a slow drip is cut off).
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 const HEARTBEAT: Duration = Duration::from_secs(15);
+/// Longest POST body: a task's text as JSON fits well inside it.
+const MAX_BODY: usize = 64 * 1024;
 
 /// Live connection counts, one set per listener `Server::run` serves.
 #[derive(Default)]
@@ -85,6 +90,7 @@ pub struct Asset {
 }
 
 pub struct Server {
+    pub control: Control,
     pub hub: Arc<Hub>,
     pub shared: Arc<Mutex<Shared>>,
     pub t3_db: PathBuf,
@@ -95,7 +101,8 @@ pub struct Server {
     pub extra_hosts: Vec<String>,
 }
 
-const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/// Without a nonce no script runs at all, so only the page itself gets one.
+const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 fn ctype_of(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("") {
@@ -139,12 +146,36 @@ fn refuse(mut s: TcpStream, status: &str, body: &[u8]) {
     }
 }
 
+fn head_of(status: &str, ctype: &str, len: usize, cache: &str, script: &str) -> String {
+    format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {len}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {CSP}{script}\r\nConnection: close\r\n\r\n"
+    )
+}
+
+/// Sends the page. Its one script gets a nonce made for this answer, so
+/// markup that slips into the page (an agent picks its own title) can never
+/// run as script and press a control button.
+fn respond_page(s: &mut TcpStream, page: &[u8], head: bool) -> std::io::Result<()> {
+    const TAG: &[u8] = b"<script>";
+    let mut raw = [0u8; 16];
+    crate::sys::random(&mut raw)?;
+    let nonce: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+    let tag = format!("<script nonce=\"{nonce}\">");
+    let at = memchr::memmem::find(page, TAG);
+    let (before, after) = at.map_or((page, &[][..]), |i| (&page[..i], &page[i + TAG.len()..]));
+    let tag = if at.is_some() { tag.as_bytes() } else { b"" };
+    let len = before.len() + tag.len() + after.len();
+    s.write_all(head_of("200 OK", "text/html; charset=utf-8", len, "no-store", &format!("; script-src 'nonce-{nonce}'")).as_bytes())?;
+    if !head {
+        for part in [before, tag, after] {
+            s.write_all(part)?;
+        }
+    }
+    s.flush()
+}
+
 fn respond_with(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8], head: bool, cache: &str) -> std::io::Result<()> {
-    let hdr = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    s.write_all(hdr.as_bytes())?;
+    s.write_all(head_of(status, ctype, body.len(), cache, "").as_bytes())?;
     if !head {
         s.write_all(body)?;
     }
@@ -156,7 +187,19 @@ struct Req {
     path: String,
     query: String,
     host: String,
+    /// The other headers control mode judges, names lowercased.
+    extra: Vec<(&'static str, String)>,
 }
+
+impl Req {
+    fn header(&self, name: &str) -> Option<String> {
+        self.extra.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone())
+    }
+}
+
+/// Read only for `/api/control`. One of these given twice is a 400, like a
+/// second Host: no two readers may disagree on which one counts.
+const CONTROL_HEADERS: [&str; 6] = ["origin", "sec-fetch-site", "content-type", "content-length", "transfer-encoding", "x-wamt-control"];
 
 /// Why a request head was not read.
 #[derive(Debug, PartialEq)]
@@ -170,7 +213,8 @@ enum HeadErr {
 }
 
 /// Reads the head within `HEAD_TIMEOUT` in total, however slowly it drips.
-fn read_head(s: &mut TcpStream) -> Result<Vec<u8>, HeadErr> {
+/// Also returns the bytes of a body that came along with it.
+fn read_head(s: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), HeadErr> {
     let deadline = Instant::now() + HEAD_TIMEOUT;
     let mut buf = Vec::with_capacity(1024);
     let mut tmp = [0u8; 1024];
@@ -187,13 +231,38 @@ fn read_head(s: &mut TcpStream) -> Result<Vec<u8>, HeadErr> {
         }
         buf.extend_from_slice(&tmp[..n]);
         if let Some(end) = buf[from..].windows(4).position(|w| w == b"\r\n\r\n") {
+            let rest = buf.split_off(from + end + 4);
             buf.truncate(from + end);
-            return Ok(buf);
+            return Ok((buf, rest));
         }
         if buf.len() > MAX_HEAD {
             return Err(HeadErr::TooLarge);
         }
     }
+}
+
+/// Reads the rest of a POST body of a declared length, within the same time a
+/// head gets. `None` when it is missing, too long or never arrives.
+fn read_body(s: &mut TcpStream, req: &Req, mut got: Vec<u8>) -> Option<Vec<u8>> {
+    if req.header("transfer-encoding").is_some() {
+        return None;
+    }
+    let len: usize = req.header("content-length")?.parse().ok().filter(|n| *n <= MAX_BODY)?;
+    let deadline = Instant::now() + HEAD_TIMEOUT;
+    let mut tmp = [0u8; 4096];
+    while got.len() < len {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        s.set_read_timeout(Some(left)).ok()?;
+        match s.read(&mut tmp) {
+            Ok(n) if n > 0 => got.extend_from_slice(&tmp[..n]),
+            _ => return None,
+        }
+    }
+    got.truncate(len);
+    Some(got)
 }
 
 /// Parses a head (without its closing blank line). The request line must be
@@ -213,6 +282,7 @@ fn parse_head(head: &[u8]) -> Result<Req, HeadErr> {
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let mut host = None;
+    let mut extra: Vec<(&'static str, String)> = Vec::new();
     for l in lines {
         let Some((k, v)) = l.split_once(':') else {
             return Err(HeadErr::Bad("bad header line"));
@@ -222,9 +292,14 @@ fn parse_head(head: &[u8]) -> Result<Req, HeadErr> {
                 return Err(HeadErr::Bad("duplicate Host header"));
             }
             host = Some(v.trim().to_ascii_lowercase());
+        } else if let Some(name) = CONTROL_HEADERS.iter().find(|n| k.trim().eq_ignore_ascii_case(n)) {
+            if extra.iter().any(|(k, _)| k == name) {
+                return Err(HeadErr::Bad("duplicate header"));
+            }
+            extra.push((*name, v.trim().to_string()));
         }
     }
-    Ok(Req { method: method.to_string(), path: path.to_string(), query: query.to_string(), host: host.unwrap_or_default() })
+    Ok(Req { method: method.to_string(), path: path.to_string(), query: query.to_string(), host: host.unwrap_or_default(), extra })
 }
 
 impl Server {
@@ -282,8 +357,8 @@ impl Server {
     fn handle(&self, mut s: TcpStream, streams: &AtomicUsize, slot: Slot<'_>) {
         let _ = s.set_write_timeout(Some(Duration::from_secs(10)));
         let _ = s.set_nodelay(true);
-        let req = match read_head(&mut s).and_then(|h| parse_head(&h)) {
-            Ok(req) => req,
+        let (req, rest) = match read_head(&mut s).and_then(|(h, rest)| Ok((parse_head(&h)?, rest))) {
+            Ok(read) => read,
             Err(HeadErr::Gone) => return,
             Err(HeadErr::TooLarge) => return refuse(s, "431 Request Header Fields Too Large", b"request head too large"),
             Err(HeadErr::Bad(why)) => return refuse(s, "400 Bad Request", why.as_bytes()),
@@ -292,6 +367,9 @@ impl Server {
             return refuse(s, "403 Forbidden", b"forbidden host");
         }
         let head = req.method == "HEAD";
+        if !head && Control::is_path(&req.path) {
+            return self.control(s, &req, rest);
+        }
         if req.method != "GET" && !head {
             // A POST body may still be unread: refuse drains it.
             return refuse(s, "405 Method Not Allowed", b"GET only");
@@ -299,9 +377,9 @@ impl Server {
         match req.path.as_str() {
             "/" | "/index.html" => {
                 let _ = match &self.ui {
-                    Ui::Embedded(p) => respond(&mut s, "200 OK", "text/html; charset=utf-8", p.as_bytes(), head),
+                    Ui::Embedded(p) => respond_page(&mut s, p.as_bytes(), head),
                     Ui::Disk(path) => match std::fs::read(path) {
-                        Ok(page) => respond(&mut s, "200 OK", "text/html; charset=utf-8", &page, head),
+                        Ok(page) => respond_page(&mut s, &page, head),
                         Err(e) => {
                             crate::log(format!("cannot read WAMT_UI {}: {e}", path.display()));
                             respond(&mut s, "500 Internal Server Error", "text/plain", b"cannot read the page (WAMT_UI)", head)
@@ -417,6 +495,33 @@ impl Server {
         }
     }
 
+    /// Control mode's routes. `control.rs` decides; this only carries bytes.
+    fn control(&self, mut s: TcpStream, req: &Req, rest: Vec<u8>) {
+        let post = req.method == "POST";
+        if !post && req.method != "GET" {
+            return refuse(s, "405 Method Not Allowed", b"GET or POST only");
+        }
+        let body = if post {
+            match read_body(&mut s, req, rest) {
+                Some(body) => body,
+                None => return refuse(s, "400 Bad Request", b"{\"error\":\"bad_request\"}"),
+            }
+        } else {
+            Vec::new()
+        };
+        let ask = Ask {
+            post,
+            path: req.path.clone(),
+            host: req.host.clone(),
+            origin: req.header("origin"),
+            fetch_site: req.header("sec-fetch-site"),
+            content_type: req.header("content-type"),
+            key: req.header("x-wamt-control"),
+        };
+        let reply = self.control.answer(&ask, s.peer_addr().ok(), &body);
+        let _ = respond(&mut s, reply.status, "application/json", reply.body.to_string().as_bytes(), false);
+    }
+
     /// Rebuilds the live and days JSON if the workers skipped it while
     /// nobody was connected.
     fn refresh_if_stale(&self) {
@@ -508,6 +613,7 @@ mod tests {
         hub.set_live("{\"ok\":true}".into());
         static TEST_ASSETS: &[Asset] = &[Asset { name: "fonts/a.woff2", ctype: "font/woff2", bytes: b"wOF2" }];
         let srv = Arc::new(Server {
+            control: Control::new(PathBuf::from("/nonexistent/state"), PathBuf::from("/nonexistent/statev2.sqlite"), l.local_addr().ok()),
             hub: hub.clone(),
             shared: Arc::new(Mutex::new(Shared::new(0))),
             t3_db: PathBuf::from("/nonexistent/statev2.sqlite"),
@@ -572,6 +678,54 @@ mod tests {
         assert!(parse_head(b"GET / HTTP/1.1\r\nHost: a").is_ok());
         assert_eq!(parse_head(b"GET / HTTP/2\r\nHost: a").err(), Some(HeadErr::Bad("bad request line")));
         assert_eq!(parse_head(b"G(T / HTTP/1.1\r\nHost: a").err(), Some(HeadErr::Bad("bad request line")));
+    }
+
+    #[test]
+    fn only_the_page_can_run_script_and_only_with_its_own_nonce() {
+        let (port, _) = start_with(Ui::Embedded("<!doctype html><title>t</title><script>1</script><p>&lt;script&gt;</p>"));
+        let h = format!("127.0.0.1:{port}");
+        let nonce = |page: &str| {
+            let n = page.split("script-src 'nonce-").nth(1).unwrap().split('\'').next().unwrap().to_string();
+            assert!(page.contains(&format!("<title>t</title><script nonce=\"{n}\">1</script><p>")), "{page}");
+            let (head, body) = page.split_once("\r\n\r\n").unwrap();
+            assert!(head.contains(&format!("Content-Length: {}\r\n", body.len())), "{head}");
+            n
+        };
+        let (a, b) = (nonce(&get(port, "/", &h)), nonce(&get(port, "/", &h)));
+        assert!(a.len() == 32 && a != b);
+        for path in ["/api/state", "/healthz", "/nope"] {
+            assert!(!get(port, path, &h).contains("script-src"), "{path}");
+        }
+        assert!(!get(port, "/", &h).contains("unsafe-inline'; script"));
+    }
+
+    #[test]
+    fn control_takes_a_small_json_post_and_other_routes_take_none() {
+        let (port, _) = start();
+        let h = format!("127.0.0.1:{port}");
+        let post = |path: &str, extra: &str, body: &str| {
+            send(port, format!("POST {path} HTTP/1.1\r\nHost: {h}\r\nContent-Type: application/json\r\n{extra}\r\n\r\n{body}").as_bytes())
+        };
+        let own = format!("Origin: http://{h}\r\nContent-Length: 2");
+        assert!(post("/api/state", &own, "{}").starts_with("HTTP/1.1 405"));
+        // Nothing is saved in this server's state folder, so it is off.
+        let off = post("/api/control/prepare", &own, "{}");
+        assert!(off.starts_with("HTTP/1.1 403") && off.ends_with("{\"error\":\"off\"}"), "{off}");
+        assert!(!off.to_ascii_lowercase().contains("access-control"));
+        assert!(get(port, "/api/control", &h).ends_with("{\"mode\":\"off\"}"));
+        let cross = post("/api/control/prepare", "Origin: https://evil.example\r\nContent-Length: 2", "{}");
+        assert!(cross.ends_with("{\"error\":\"forbidden\"}"), "{cross}");
+        for bad in [
+            format!("Origin: http://{h}"),
+            format!("Origin: http://{h}\r\nContent-Length: x"),
+            format!("Origin: http://{h}\r\nContent-Length: 65537"),
+            format!("Origin: http://{h}\r\nTransfer-Encoding: chunked\r\nContent-Length: 2"),
+            format!("Origin: http://{h}\r\nOrigin: https://evil.example\r\nContent-Length: 2"),
+        ] {
+            assert!(post("/api/control/prepare", &bad, "{}").starts_with("HTTP/1.1 400"), "{bad}");
+        }
+        let preflight = format!("OPTIONS /api/control/prepare HTTP/1.1\r\nHost: {h}\r\nOrigin: https://evil.example\r\n\r\n");
+        assert!(send(port, preflight.as_bytes()).starts_with("HTTP/1.1 405"));
     }
 
     #[test]

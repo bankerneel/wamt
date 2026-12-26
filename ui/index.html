@@ -617,9 +617,9 @@ a.room-link:hover, .room-project:hover { background: var(--panel); color: var(--
 .attention-kind[data-kind="waiting"] { background: var(--c2); }
 .attention-kind[data-kind="error"] { background: var(--need); color: var(--on-need); }
 .attention-actions { position: relative; flex: none; display: flex; align-items: center; gap: 2px; }
-.attention-open { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; font-size: 11px; font-weight: 850; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
+:is(.attention-open, .attention-review) { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink); font: inherit; font-size: 11px; font-weight: 850; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: 2px 2px 0 var(--shadow); }
 .attention-open svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.attention-open:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+:is(.attention-open, .attention-review):hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
 .attention-card[data-kind="error"] .attention-open:not([aria-disabled="true"]) { background: var(--need); border-color: var(--need); color: var(--on-need); }
 .attention-open[aria-disabled="true"] { border-style: dashed; border-color: var(--muted); background: transparent; color: var(--ink-soft); box-shadow: none; cursor: not-allowed; }
 .attention-open[aria-disabled="true"]:hover { transform: none; }
@@ -1131,6 +1131,38 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
+/* ---- control mode ---- */
+.control-chip, [data-control="launch"] { white-space: nowrap; }
+.control-chip { border-radius: 10px; }
+.board-title-row { display: contents; }
+.board-title-row:has([data-control="launch"]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.control-dialog {
+  width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  padding: 16px; border: 2px solid var(--border); border-radius: 4px;
+  background: var(--panel); color: var(--ink); box-shadow: 4px 4px 0 var(--shadow);
+  overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.control-dialog::backdrop { background: #120c1bc0; }
+.control-dialog h2 { margin: 0 0 10px; font: 850 19px/1.2 "Archivo", sans-serif; transform: none; }
+.control-dialog p { margin: 8px 0; }
+.control-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.control-actions button { min-height: 34px; }
+.control-actions button:disabled { opacity: .6; cursor: default; box-shadow: none; }
+.control-demo { color: var(--ink-soft); font-size: 12px; }
+.control-dialog label { display: grid; gap: 4px; margin-top: 10px; font-weight: 750; }
+.control-dialog :is(select, textarea, .control-text) {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--rule);
+  border-radius: 3px; background: var(--panel-2); color: var(--ink); font: inherit;
+}
+.control-dialog textarea { resize: vertical; }
+.control-text { max-height: 32dvh; overflow: auto; white-space: pre-wrap; unicode-bidi: plaintext; }
+.control-notice {
+  position: fixed; z-index: 12; inset: calc(var(--top) + 6px) 9px auto auto;
+  width: min(360px, calc(100% - 18px)); padding: 8px; display: flex; align-items: center; gap: 8px;
+  border: 2px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink);
+  box-shadow: 3px 3px 0 var(--shadow); font-size: 12px;
+}
+/* ---- end control mode ---- */
 </style>
 </head>
 <body>
@@ -1309,7 +1341,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
     </section>
 
     <section class="room-page board-page" id="boardPage" aria-labelledby="boardTitle" hidden>
-      <h1 id="boardTitle" tabindex="-1">Board</h1>
+      <div class="board-title-row"><h1 id="boardTitle" tabindex="-1">Board</h1></div>
       <div class="t3-notice" data-t3-notice hidden></div>
       <p class="board-notice">Read only. Moves by itself as your agents work.</p>
       <div class="board-controls">
@@ -1448,6 +1480,16 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   </div>
 </div>
 <div id="tip" aria-hidden="true"></div>
+<div class="control-notice" id="controlNotice" hidden>
+  <span id="controlNoticeText" role="status"></span>
+  <button type="button" class="iconbtn" id="controlNoticeClose">Close</button>
+</div>
+<dialog class="control-dialog" id="controlDialog" aria-labelledby="controlTitle">
+  <h2 id="controlTitle"></h2>
+  <div id="controlBody"></div>
+  <p class="control-demo" id="controlDemo" hidden>Demo: nothing is sent.</p>
+  <div class="control-actions" id="controlActions"></div>
+</dialog>
 
 <script>
 "use strict";
@@ -4650,13 +4692,6 @@ const ATTENTION_KINDS = {
 const OPEN_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2.2H2.2v7.6h7.6V7"/><path d="M7 1.6h3.4V5M10.2 1.8L5.6 6.4"/></svg>';
 const MORE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.4" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.6" cy="8" r="1.5"/></svg>';
 let attentionSequence = 0;
-function attentionKind(node) {
-  if (node.status === "failed") return "error";
-  const kind = String(node.waiting_kind || "").toLowerCase();
-  if (/approv|permission/.test(kind)) return "approval";
-  if (/question|input|elicit/.test(kind)) return "question";
-  return "waiting";
-}
 // Open in T3 goes to the agent's own thread, or to its nearest ancestor with a
 // thread for a helper that has none. A T3 thread is its own agent id; only
 // native subagents have no thread. Without a link the button stays, disabled,
@@ -4697,6 +4732,12 @@ function syncAttentionOpen(card, node, kind) {
     if (button.getAttribute("href") !== open.href) button.href = open.href;
     if (button.title !== open.title) button.title = open.title;
   } else setRoomText(tip, open.why);
+  const review = actions.querySelector('[data-control="approval"]');
+  if (controlReady && node.status === "waiting" && kind === "approval" && node.thread) {
+    const next = review || controlButton("Review", "approval", "attention-review");
+    next.dataset.controlThread = node.thread;
+    if (next.nextElementSibling !== button) button.before(next);
+  } else review?.remove();
 }
 function syncAttentionCards(list, attention) {
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
@@ -5259,6 +5300,7 @@ function drawAgentDetail(node, ready) {
       ? missing.slice(0, -1).join(", ") + " or " + missing.at(-1) : missing[0]}.</p>` : ""}
     ${node.thread ? `<div class="agent-actions">
       <button type="button" class="iconbtn agent-drill" id="openAgentDrill" data-thread="${esc(node.thread)}">Open drill-down</button>
+      ${controlReady && activeAgent(node) ? `<button type="button" class="iconbtn" id="controlStop" data-control="stop" data-control-thread="${esc(node.thread)}">Stop</button>` : ""}
       ${openInT3 ? `<a class="iconbtn" href="${esc(openInT3)}">Open in T3</a>` : ""}</div>` : ""}`);
 }
 
@@ -5647,7 +5689,10 @@ $("boardLanes").addEventListener("click", (event) => {
   cell.querySelectorAll("[data-board-card]")[shown]?.focus();
 });
 
-window.addEventListener("hashchange", changeRoute);
+window.addEventListener("hashchange", () => {
+  takeControlLink();
+  changeRoute();
+});
 // The number in the header leads to what it counts.
 $("topAttention").addEventListener("click", (event) => {
   if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -5919,7 +5964,435 @@ document.addEventListener("visibilitychange", () => {
   document.documentElement.toggleAttribute("data-paused", document.hidden);
   if (!document.hidden && ROOM.refresh) loadLineage({ update: true });
 });
+// ---- control mode ----
+// control-pure-start
+const CONTROL_TITLES = { stop: "Stop this agent?", approval: "Allow this once?", launch: "Start a task in T3?", info: "Control on" };
+const CONTROL_KINDS = {
+  command: "Run a command", "file-change": "Change files", "file-read": "Read files",
+  "mcp-elicitation": "Use a tool", permission: "Extra access"
+};
+function attentionKind(node) {
+  if (node.status === "failed") return "error";
+  const kind = String(node.waiting_kind || "").toLowerCase();
+  if (Object.hasOwn(CONTROL_KINDS, kind) || /approv|permission/.test(kind)) return "approval";
+  if (/question|input|elicit/.test(kind)) return "question";
+  return "waiting";
+}
+const CONTROL_RESTRICTED = {
+  missing: "T3 gave no details for this request, so it can only be allowed in T3.",
+  too_long: "This request is too long to show in full here, so it can only be allowed in T3.",
+  unsupported: "This request can only be allowed in T3."
+};
+const CONTROL_DECISIONS = { stop: "Stop agent", accept: "Allow once", decline: "Deny", start: "Start task" };
+const CONTROL_RESULTS = {
+  stop: "Stopping. T3 has the request.",
+  accept: "Allowed once. T3 has your answer.",
+  decline: "Denied. T3 has your answer.",
+  start: "Started. It will show up here in a moment."
+};
+const CONTROL_OFF = "Control mode is off for this browser. Run wamt control link to turn it on.";
+const CONTROL_ERRORS = {
+  expired: "This took too long, so nothing was sent. Open it again.",
+  used: "This was already sent once. Nothing was sent again.",
+  changed: "This changed since you opened it, so nothing was sent. Review it again.",
+  finished: "This agent already finished. Nothing was sent.",
+  answered: "This was already answered in T3. Nothing was sent.",
+  not_found: "WAMT cannot find this in T3 any more. Nothing was sent.",
+  t3_down: "T3 is not running, so nothing was sent.",
+  t3_old: "This T3 version is too old for control mode. Update T3 and try again.",
+  unpaired: "Your pairing with T3 ended. Run wamt control on again.",
+  refused: "T3 refused this. Open it in T3 to see why.",
+  no_answer: "T3 did not answer. Check in T3 whether it went through.",
+  audit: "WAMT could not write its log, so nothing was sent.",
+  busy: "Another action is still being sent. Try again in a moment.",
+  off: CONTROL_OFF,
+  locked: CONTROL_OFF,
+  link_used: "This link was already used or has expired. Run wamt control link for a new one."
+};
+function controlError(code, network = false, confirming = false) {
+  if (network) return confirming ? CONTROL_ERRORS.no_answer : "WAMT is not answering. Nothing was sent.";
+  return Object.hasOwn(CONTROL_ERRORS, code) ? CONTROL_ERRORS[code] : "Something went wrong. Nothing was sent.";
+}
+function visibleText(s) {
+  return String(s ?? "").replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\p{Z}\u2800]/gu, (char) => {
+    if (char === "\n" || char === "\t" || char === " ") return char;
+    return "[U+" + char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0") + "]";
+  });
+}
+function controlView(action, reply, taskText = "") {
+  if (reply?.action !== action || typeof reply.ticket !== "string" || !reply.ticket) return null;
+  const view = { title: CONTROL_TITLES[action], lines: [], boxes: [], decisions: [], since: null };
+  if (action === "launch") {
+    if (typeof reply.project?.title !== "string" || typeof reply.model !== "string" || !reply.model) return null;
+    view.lines.push("Project: " + visibleText(reply.project.title), "Model: " + visibleText(reply.model),
+      reply.worktree ? "Place: a worktree of its own" : "Place: the project folder");
+    view.boxes.push({ label: "What should the agent do?", text: visibleText(taskText) });
+    view.note = "Supervised: it asks before it runs commands or changes files.";
+    view.decisions.push("start");
+    return view;
+  }
+  if (!reply.agent || typeof reply.agent.title !== "string") return null;
+  view.lines.push(visibleText(reply.agent.title));
+  if (reply.agent.project) view.lines.push(visibleText(reply.agent.project));
+  if (Number.isFinite(reply.since)) view.since = reply.since;
+  if (action === "stop") {
+    view.note = "Its conversation is kept. Send it a message in T3 to carry on.";
+    if (reply.helpers === 1) view.lines.push("1 helper will stop too.");
+    else if (reply.helpers > 1) view.lines.push(reply.helpers + " helpers will stop too.");
+    view.decisions.push("stop");
+    return view;
+  }
+  if (action !== "approval") return null;
+  const known = Object.hasOwn(CONTROL_KINDS, reply.kind);
+  if (known) view.lines.push(CONTROL_KINDS[reply.kind]);
+  for (const [key, label] of [["app", "App"], ["reason", "Reason"], ["warning", "Warning"], ["text", "Request"]]) {
+    if (typeof reply[key] === "string" && reply[key]) view.boxes.push({ label, text: visibleText(reply[key]) });
+  }
+  view.note = "This allows one request. To always allow it, use T3.";
+  if (known && reply.can_allow === true && reply.why_not === null) view.decisions.push("accept");
+  else view.restriction = Object.hasOwn(CONTROL_RESTRICTED, reply.why_not)
+    ? CONTROL_RESTRICTED[reply.why_not] : CONTROL_RESTRICTED.unsupported;
+  view.decisions.push("decline");
+  return view;
+}
+function controlStep(state, event, at) {
+  const phase = state.phase;
+  if (event.type === "cancel" && phase !== "sending") return { phase: "closed" };
+  if (event.type === "edit" && (phase === "loading" || phase === "review")) return { phase: "edit" };
+  if (event.type === "load" && phase === "edit") return { phase: "loading" };
+  if (event.type === "review" && phase === "loading") return { phase: "review", view: event.view, after: at + 600 };
+  if (event.type === "send" && phase === "review" && at >= state.after && state.view.decisions.includes(event.decision)) {
+    return { phase: "sending" };
+  }
+  if (event.type === "result" && phase !== "closed" && phase !== "result") return { phase: "result", message: event.message };
+  return state;
+}
+// control-pure-end
+
+const CONTROL_KEY = "wamt-control-key";
+const CONTROL_DEMO = DEMO && new URLSearchParams(location.search).has("control");
+const controlDialog = $("controlDialog");
+let controlReady = false;
+let controlKey = DEMO ? null : readPreference(CONTROL_KEY);
+let controlAuth = 0;
+let controlSession = null;
+
+function controlButton(label, action, className = "iconbtn") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.textContent = label;
+  if (action) {
+    button.dataset.control = action;
+    button.setAttribute("aria-haspopup", "dialog");
+  }
+  return button;
+}
+function setControlReady(ready) {
+  if (ready === controlReady) return;
+  controlReady = ready;
+  const chip = document.querySelector('[data-control="info"]');
+  const launch = document.querySelector('[data-control="launch"]');
+  if (ready) {
+    $("notifyBtn").before(controlButton("Control on", "info", "iconbtn control-chip"));
+    $("boardTitle").after(controlButton("New task", "launch"));
+  } else {
+    chip?.remove();
+    launch?.remove();
+  }
+  setRoomText($("boardPage").querySelector(".board-notice"), ready
+    ? "Moves by itself as your agents work." : "Read only. Moves by itself as your agents work.");
+  if (ROOM.route?.name === "now") drawNow();
+  if (ROOM.route?.name === "agents") syncAgents();
+}
+async function demoControl(path, body, node) {
+  await new Promise((resolve) => setTimeout(resolve, 160));
+  const projects = [
+    { id: "acme-api", title: "acme-api", model: "GPT-5.4" },
+    { id: "acme-web", title: "acme-web", model: "Claude Sonnet" },
+    { id: "docs-site", title: "docs-site", model: null },
+    { id: "infra", title: "infra", model: "GPT-5.4" }
+  ];
+  if (path === "/options") return { projects };
+  if (path === "/confirm") return { result: "sent" };
+  const reply = { ticket: "demo-ticket", action: body.action };
+  if (body.action === "launch") {
+    const project = projects.find(({ id }) => id === body.project);
+    return { ...reply, project, model: project.model };
+  }
+  const agent = { title: node.title, project: node.project };
+  const since = node.since ?? node.started ?? null;
+  if (body.action === "stop") return { ...reply, agent, since, helpers: node.kids?.length || 0 };
+  const release = node.project === "infra";
+  return { ...reply, agent, since, kind: "command", text: release ? "npm run release:check" : "npm run test:e2e",
+    reason: release ? "Check the release before publishing." : "Check whether the flaky tests pass.",
+    app: null, warning: null, can_allow: true, why_not: null };
+}
+async function controlRequest(path, body, node) {
+  if (DEMO) return CONTROL_DEMO ? demoControl(path, body, node) : { error: "off" };
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (path !== "/unlock" && controlKey) headers["X-WAMT-Control"] = controlKey;
+  let response;
+  try {
+    const options = { headers, cache: "no-store", redirect: "error" };
+    if (body) {
+      options.method = "POST";
+      options.body = JSON.stringify(body);
+    }
+    response = await fetch("/api/control" + path, options);
+  } catch (_) {
+    return { network: true };
+  }
+  let data;
+  try { data = await response.json(); }
+  catch (error) {
+    if (error.name !== "SyntaxError") return { network: true };
+    return { error: path === "/confirm" ? "no_answer" : "bad_request" };
+  }
+  if (!response.ok) return { error: data?.error || "bad_request" };
+  return data || { error: "bad_request" };
+}
+async function refreshControlMode(auth = controlAuth) {
+  const reply = await controlRequest("");
+  if (auth === controlAuth) setControlReady(reply.mode === "ready");
+}
+function controlNotice(message) {
+  $("controlNotice").hidden = !message;
+  $("controlNoticeText").textContent = message;
+}
+$("controlNoticeClose").addEventListener("click", () => controlNotice(""));
+function loseControl() {
+  setControlReady(false);
+  if (controlSession && !["info", "sending", "result"].includes(controlSession.state.phase)) {
+    controlResult(controlSession, CONTROL_OFF);
+  }
+}
+async function unlockControl(code, auth) {
+  const reply = await controlRequest("/unlock", { code });
+  if (auth !== controlAuth) return;
+  if (typeof reply.key === "string" && reply.key) {
+    controlKey = reply.key;
+    savePreference(CONTROL_KEY, controlKey);
+  } else controlNotice(reply.network ? controlError(null, true) : CONTROL_ERRORS.link_used);
+  await refreshControlMode(auth);
+}
+function takeControlLink() {
+  if (!location.hash.startsWith("#control=")) return false;
+  let code = location.hash.slice("#control=".length);
+  history.replaceState(null, "", "#now");
+  if (!DEMO) {
+    try { code = decodeURIComponent(code); } catch (_) { /* Send the original code. */ }
+    controlNotice("");
+    loseControl();
+    unlockControl(code, ++controlAuth);
+  }
+  return true;
+}
+function forgetControl() {
+  if (!DEMO) {
+    // The dashboard drops the key too, so a copy of it is worth nothing.
+    controlRequest("/forget", {});
+    try { localStorage.removeItem(CONTROL_KEY); } catch (_) { /* Drop the in-memory key too. */ }
+  }
+  controlKey = null;
+  controlAuth++;
+  loseControl();
+  closeControl();
+}
+window.addEventListener("storage", (event) => {
+  if (DEMO || (event.key !== CONTROL_KEY && event.key !== null) || readPreference(CONTROL_KEY) === controlKey) return;
+  controlKey = null;
+  controlAuth++;
+  loseControl();
+  if (controlSession?.state.phase === "info") closeControl();
+});
+
+function closeControl() {
+  const session = controlSession;
+  if (!session || controlStep(session.state, { type: "cancel" }).phase !== "closed") return;
+  controlSession = null;
+  controlDialog.close();
+  $("controlBody").replaceChildren();
+  $("controlActions").replaceChildren();
+  if (!session.origin.isConnected) {
+    const fallback = session.action === "stop" && $("controlStop") || $(PAGE_TITLES[ROOM.route.name]);
+    fallback?.focus({ preventScroll: true });
+  }
+}
+controlDialog.addEventListener("keydown", (event) => event.stopPropagation());
+controlDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeControl();
+});
+function controlLine(parent, tag, text, className = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.append(el);
+  return el;
+}
+function renderControl(session) {
+  const { action, state } = session;
+  const body = $("controlBody"), actions = $("controlActions");
+  $("controlTitle").textContent = state.view?.title || CONTROL_TITLES[action];
+  $("controlDemo").hidden = !CONTROL_DEMO;
+  body.replaceChildren();
+  actions.replaceChildren();
+  const addButton = (label, run) => {
+    const button = controlButton(label);
+    button.addEventListener("click", run);
+    actions.append(button);
+    return button;
+  };
+  const line = (text) => controlLine(body, "p", text);
+  let focus;
+  if (state.phase === "info") {
+    line("WAMT can stop agents, answer approvals and start tasks in T3 from this browser. Each action asks first.");
+    line("To turn it off, run wamt control off in a terminal.");
+    addButton("Forget this browser", forgetControl);
+    focus = addButton("Close", closeControl);
+  } else if (state.phase === "result") {
+    line(state.message).setAttribute("role", "status");
+    focus = addButton("Close", closeControl);
+  } else {
+    if (state.phase === "loading") line("Loading...").setAttribute("role", "status");
+    if (state.phase === "edit") {
+      const project = document.createElement("select");
+      const text = document.createElement("textarea");
+      text.maxLength = 8000;
+      text.rows = 5;
+      controlLine(body, "label", "Project").append(project);
+      controlLine(body, "label", "What should the agent do?").append(text);
+      const first = session.projects.find((item) => item.model);
+      for (const item of session.projects) {
+        const option = controlLine(project, "option", visibleText(item.title) + (item.model ? "" : " (no model)"));
+        option.value = item.id;
+        option.disabled = !item.model;
+      }
+      project.value = session.draft?.project ?? first?.id ?? "";
+      text.value = session.draft?.text ?? "";
+      project.disabled = !first;
+      if (!first) line("No projects have a model in T3.");
+      const valid = () => Boolean(project.value && !project.selectedOptions[0]?.disabled && text.value.trim() && text.value.length <= text.maxLength);
+      const review = addButton("Review", () => {
+        if (!valid() || session.state.phase !== "edit") return;
+        session.draft = { project: project.value, text: text.value };
+        session.state = controlStep(session.state, { type: "load" });
+        renderControl(session);
+        prepareControl(session, { action, ...session.draft });
+      });
+      const sync = () => { review.disabled = !valid(); };
+      text.addEventListener("input", sync);
+      project.addEventListener("change", sync);
+      sync();
+    }
+    if (state.phase === "review") {
+      const { view } = state;
+      for (const text of view.lines) line(text);
+      if (view.since !== null) line("Since " + new Date(view.since).toLocaleString());
+      for (const box of view.boxes) {
+        controlLine(body, "p", box.label);
+        const content = controlLine(body, "div", box.text, "control-text");
+        content.tabIndex = 0;
+        content.setAttribute("role", "region");
+        content.setAttribute("aria-label", box.label);
+      }
+      line(view.note);
+      if (view.restriction) line(view.restriction);
+      const confirms = view.decisions.map((decision) => {
+        const button = addButton(CONTROL_DECISIONS[decision], () => confirmControl(session, decision));
+        button.disabled = true;
+        return button;
+      });
+      const enable = () => {
+        if (session !== controlSession || session.state !== state || !controlReady) return;
+        const remaining = state.after - performance.now();
+        if (remaining > 0) setTimeout(enable, remaining);
+        else for (const button of confirms) button.disabled = false;
+      };
+      setTimeout(enable, 600);
+      if (action === "launch") addButton("Back", () => {
+        session.ticket = null;
+        session.state = controlStep(session.state, { type: "edit" });
+        renderControl(session);
+      });
+    }
+    focus = addButton("Cancel", closeControl);
+  }
+  focus.autofocus = true;
+  if (!controlDialog.open) controlDialog.showModal();
+  focus.focus({ preventScroll: true });
+}
+function controlResult(session, message) {
+  session.ticket = null;
+  session.draft = null;
+  session.state = controlStep(session.state, { type: "result", message });
+  renderControl(session);
+}
+function controlFailure(session, reply, confirming = false, auth = controlAuth) {
+  controlResult(session, controlError(reply.error, reply.network, confirming));
+  if (auth === controlAuth && (reply.error === "off" || reply.error === "locked")) {
+    controlAuth++;
+    loseControl();
+  }
+}
+async function prepareControl(session, body) {
+  const state = session.state;
+  const reply = await controlRequest("/prepare", body, session.node);
+  if (session !== controlSession || session.state !== state) return;
+  const view = controlView(session.action, reply, body.text);
+  if (!view) { controlFailure(session, reply); return; }
+  session.ticket = reply.ticket;
+  session.state = controlStep(state, { type: "review", view }, performance.now());
+  renderControl(session);
+}
+async function confirmControl(session, decision) {
+  if (session !== controlSession || !controlReady) return;
+  const next = controlStep(session.state, { type: "send", decision }, performance.now());
+  if (next === session.state) return;
+  session.state = next;
+  for (const button of $("controlActions").querySelectorAll("button")) button.disabled = true;
+  const status = controlLine($("controlBody"), "p", "Sending...");
+  status.setAttribute("role", "status");
+  status.tabIndex = -1;
+  status.focus({ preventScroll: true });
+  const auth = controlAuth;
+  const reply = await controlRequest("/confirm", { ticket: session.ticket, decision });
+  if (reply.result === "sent") controlResult(session, CONTROL_RESULTS[decision]);
+  else controlFailure(session, reply.error || reply.network ? reply : { error: "no_answer" }, true, auth);
+}
+async function openControl(origin) {
+  if (!controlReady || controlSession || !drillEl.hidden) return;
+  const action = origin.dataset.control;
+  const thread = origin.dataset.controlThread;
+  let node;
+  if (action === "stop") node = ROOM.nodes.get(ROOM.shown)?.node;
+  if (action === "approval") node = ROOM.summary?.attention.find((item) => item.id === origin.closest(".attention-card").dataset.attentionId);
+  if (action === "stop" && (!thread || node?.thread !== thread || !activeAgent(node))) return;
+  if (action === "approval" && (!thread || node?.thread !== thread || node.status !== "waiting" || attentionKind(node) !== "approval")) return;
+  const session = { action, origin, node, state: { phase: action === "info" ? "info" : "loading" } };
+  controlSession = session;
+  renderControl(session);
+  if (action === "info") return;
+  if (action !== "launch") { await prepareControl(session, { action, thread }); return; }
+  const state = session.state;
+  const reply = await controlRequest("/options", {});
+  if (session !== controlSession || session.state !== state) return;
+  if (!Array.isArray(reply.projects)) { controlFailure(session, reply); return; }
+  session.projects = reply.projects;
+  session.state = controlStep(state, { type: "edit" });
+  renderControl(session);
+}
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-control]");
+  if (button) openControl(button);
+});
+if (CONTROL_DEMO) setControlReady(true);
+// ---- end control mode ----
+
 document.documentElement.toggleAttribute("data-paused", document.hidden);
+if (!takeControlLink() && !DEMO) refreshControlMode();
 if (!location.hash && new URLSearchParams(location.search).has("thread")) {
   history.replaceState(null, "", "#/spend");
 }

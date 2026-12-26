@@ -2654,6 +2654,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = Arc::new(crate::http::Server {
+            control: crate::control::Control::new(std::path::PathBuf::from("/nonexistent/state"), std::path::PathBuf::from("/nonexistent/statev2.sqlite"), None),
             hub,
             shared: Arc::new(Mutex::new(Shared::new(0))),
             t3_db: std::path::PathBuf::new(),
