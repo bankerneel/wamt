@@ -228,6 +228,7 @@ async function run(cdp, outputDir) {
   // screenshot, whatever the server behind it knows.
   const liveFixtures = {};
   const liveReads = [];
+  let livePage = false;
   const loaded = new Set();
   // While set, the first data requests wait, so the loading state can be read.
   let holdData = false;
@@ -256,7 +257,8 @@ async function run(cdp, outputDir) {
       } else if (snapshotFixture && url.pathname === '/api/lineage') {
         body = snapshotFixture.lineage;
       } else if (demoRun && (url.pathname.startsWith('/api/') || url.pathname === '/events')) {
-        body = liveFixtures[url.pathname];
+        // A page that is not a demo asks once whether control mode is on. A demo never may.
+        body = livePage && url.pathname === '/api/control' ? encode({ mode: 'off' }) : liveFixtures[url.pathname];
         if (!body) {
           liveReads.push(url.pathname);
           body = encode({});
@@ -393,6 +395,7 @@ async function run(cdp, outputDir) {
     const url = `${origin}/?${params}${route ? `#/${route}` : ''}`;
     // Force a new document so that a direct route cannot pass as hash navigation.
     await send('Page.navigate', { url: 'about:blank' });
+    livePage = mode === 'real';
     const navigation = await send('Page.navigate', { url });
     assert.ok(!navigation.errorText, navigation.errorText);
     await until(() => loaded.has(navigation.loaderId), `the ${mode} document to load`, 20_000);
@@ -3099,7 +3102,9 @@ async function run(cdp, outputDir) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
       const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
-      const shown = (el) => visible(el) && !el.closest('[hidden], [inert]') && !/inset\(50%\)/.test(getComputedStyle(el).clipPath);
+      // An open dialog makes everything outside it inert.
+      const modal = q('dialog:modal');
+      const shown = (el) => visible(el) && !el.closest('[hidden], [inert]') && (!modal || modal.contains(el)) && !/inset\(50%\)/.test(getComputedStyle(el).clipPath);
       const seen = new Set();
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
@@ -3565,6 +3570,28 @@ async function run(cdp, outputDir) {
         }, review, viewport[0]);
         assert.deepEqual(problems, [], `${viewport.join('x')}: ${problems.join('; ')}`);
       }
+    });
+
+    await check('Control buttons fit every view on a narrow window', async () => {
+      const wide = [];
+      for (const viewport of [[420, 700], sizes[2], [360, 700]]) {
+        await size(...viewport);
+        for (const route of ['now', 'agents', 'board']) {
+          await load('demo', route, 'dark', controlQuery);
+          await routeReady(route, 'demo');
+          // Outside the demo its tag is gone and the Control on button takes the place.
+          for (const real of [false, true]) {
+            await dom((hide) => { q('#demoTag').hidden = hide; }, real);
+            await frames();
+            const chip = await visible('[data-control="info"]');
+            const { across, width } = await dom(() => ({ across: document.scrollingElement.scrollWidth, width: innerWidth }));
+            const what = `${route} at ${viewport[0]}${real ? ' without the demo tag' : ''}`;
+            if (across > viewport[0] || width !== viewport[0]) wide.push(`${what}: ${across} across`);
+            if (chip !== real) wide.push(`${what}: Control on is ${chip ? 'shown' : 'missing'}`);
+          }
+        }
+      }
+      assert.deepEqual(wide, [], wide.join('; '));
     });
 
     await check('Approval starts on Cancel, restores focus on Escape and allows once', async () => {

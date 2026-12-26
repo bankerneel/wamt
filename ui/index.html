@@ -1133,7 +1133,15 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
 /* ---- control mode ---- */
 .control-chip, [data-control="launch"] { white-space: nowrap; }
-.control-chip { border-radius: 10px; }
+.control-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 10px; }
+.control-chip svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 690px) {
+  .control-chip { position: relative; justify-content: center; min-width: 32px; min-height: 30px; }
+  .control-chip svg { width: 15px; height: 15px; }
+  .control-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The demo's own tag takes the room, and says what matters more there. */
+  .room-actions:has(.demo-tag:not([hidden])) .control-chip { display: none; }
+}
 .board-title-row { display: contents; }
 .board-title-row:has([data-control="launch"]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .control-dialog {
@@ -4690,6 +4698,7 @@ const ATTENTION_KINDS = {
   error: ["Error", '<path d="M6 1.3l4.9 8.9H1.1z"/><path d="M6 4.5v2.6"/><path d="M6 8.6v.01"/>'],
 };
 const OPEN_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2.2H2.2v7.6h7.6V7"/><path d="M7 1.6h3.4V5M10.2 1.8L5.6 6.4"/></svg>';
+const CONTROL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h6m4 0h2M2 11h2m4 0h6"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="11" r="2"/></svg>';
 const MORE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.4" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.6" cy="8" r="1.5"/></svg>';
 let attentionSequence = 0;
 // Open in T3 goes to the agent's own thread, or to its nearest ancestor with a
@@ -6094,7 +6103,9 @@ function setControlReady(ready) {
   const chip = document.querySelector('[data-control="info"]');
   const launch = document.querySelector('[data-control="launch"]');
   if (ready) {
-    $("notifyBtn").before(controlButton("Control on", "info", "iconbtn control-chip"));
+    const info = controlButton("", "info", "iconbtn control-chip");
+    info.innerHTML = CONTROL_ICON + "<span>Control on</span>";
+    $("notifyBtn").before(info);
     $("boardTitle").after(controlButton("New task", "launch"));
   } else {
     chip?.remove();
