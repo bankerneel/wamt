@@ -6,73 +6,56 @@
 <title>Who Ate My Tokens</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <style>
-/* Who Ate My Tokens. A pastel "dream" gradient, cream panels, plum ink,
-   2px borders, hard offset shadows, tilted ticket labels, a highlighter,
-   Archivo and Caveat. */
-@font-face { font-family: "Archivo"; src: url(/assets/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Caveat"; src: url(/assets/fonts/caveat.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+/* Who Ate My Tokens, in daylight. The 5-hour window is a sky across the top of
+   every page: the sun sits at the current time and as high as what is left, and
+   it sets when the window runs out. Marcellus for headings and figures, Figtree
+   for text, ink on pale morning, thin rules instead of boxes. */
+@font-face { font-family: "Marcellus"; src: url(/assets/fonts/marcellus.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url(/assets/fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
 
 :root {
   color-scheme: light;
-  --dream: radial-gradient(70% 55% at 18% 12%, #ffd9a0 0%, transparent 60%), radial-gradient(60% 50% at 82% 8%, #ffb3c7 0%, transparent 58%), radial-gradient(85% 70% at 50% 100%, #b9c6ff 0%, transparent 62%), linear-gradient(180deg, #fbe7d2 0%, #ecdcf5 52%, #d7dfff 100%);
-  --ground: #f1e2ec;
-  --panel: #fffaf2;
-  --panel-2: #f7ecdd;
-  --ink: #3a2f3d;
-  --ink-soft: #5f4f62;
-  --muted: #75657a;
-  --rule: rgba(58, 47, 61, .2);
-  --border: #3a2f3d;
-  --shadow: rgba(58, 47, 61, .22);
-  --accent-ink: #9a4a2c;
-  --marker: #f2dca8;
-  --lamp-on: #f0a83c;
-  --lamp-glow: rgba(240, 168, 60, .38);
-  --lamp-off: #eadfe6;
-  --need: #a3261d;
-  --need-glow: rgba(163, 38, 29, .28);
-  --on-need: #fffaf2;
-  --good: #3f7d3a;
-  /* Chart marks (validated: CVD and contrast on the cream panel). */
-  --m0: #3f7fc2; --m1: #d4645a; --m2: #8d5fc0; --m3: #c49012; --m4: #4f9a63;
-  /* Chip and ticket fills: the site's own pastels, with ink text. */
-  --c0: #a9c2dc; --c1: #e0a08f; --c2: #c3aad0; --c3: #f2dca8; --c4: #a8bd9e;
-  --chip-ink: #3a2f3d;
-  --cord: rgba(58, 47, 61, .34);
-  --meter-track: #f1e6d6;
-  --marker-line: #d9a441;
-  --w-top: #3f7fc2; --w-mid: #8d5fc0; --w-bot: #d4645a; --w-shadow: #3a2f3d;
+  --display: "Marcellus", "Iowan Old Style", Georgia, serif;
+  --ground: #f5f8f8; --panel: #ffffff; --panel-2: #e6eef1; --ink: #17304a; --ink-soft: #3f556b; --muted: #56697d;
+  --rule: #cfdae0; --border: #17304a; --shadow: transparent; --accent-ink: #b5401d; --marker: #f8dfb4;
+  /* A lamp stays lit for whoever needs you. */
+  --lamp-on: #f2a263; --lamp-glow: #fbe3cd; --lamp-off: #cfdae0; --need: #b5401d; --need-glow: #f8d2a8; --on-need: #ffffff; --good: #2b6b57;
+  /* Chart marks: at least 3:1 on the page, taken from the sky at three times of day. */
+  --m0: #4f8ca3; --m1: #c08322; --m2: #c45d61; --m3: #7d466a; --m4: #4f9279;
+  /* Chip fills, always with chip ink on top. */
+  --c0: #c2dfe6; --c1: #f6e2c8; --c2: #f3cfc9; --c3: #f8d2a8; --c4: #cfe5da; --chip-ink: #17304a;
+  --cord: #9fb4c0; --meter-track: #dfe8ec; --marker-line: #f2a263;
+  /* Stages, morning to night. */
+  --st-working: #9ccae0; --st-waiting: #f4bf7a; --st-review: #3f7284; --st-done: #302c56; --st-error: #a8434a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --dream: radial-gradient(70% 55% at 18% 12%, #4a2f3f 0%, transparent 60%), radial-gradient(60% 50% at 82% 8%, #3b2a4d 0%, transparent 58%), radial-gradient(85% 70% at 50% 100%, #24304d 0%, transparent 62%), linear-gradient(180deg, #2a1f2b 0%, #241d33 52%, #1b1b2e 100%);
-    --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #ab9cad;
-    --rule: rgba(242, 233, 220, .16); --border: #f2e9dc; --shadow: rgba(0, 0, 0, .5); --accent-ink: #e59a74; --marker: rgba(192, 112, 72, .42);
-    --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
-    --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
-    --c0: #5a8a9c; --c1: #bd786b; --c2: #9a7a9f; --c3: #c9a24a; --c4: #7d9064; --chip-ink: #1a141f;
-    --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234; --marker-line: #c98a4e;
-    --w-top: #a9c2dc; --w-mid: #c3aad0; --w-bot: #e0a08f; --w-shadow: #000;
+  --ground: #111c33; --panel: #1a2742; --panel-2: #24345a; --ink: #eaf1f4; --ink-soft: #c2d0dc; --muted: #9fb0c4;
+  --rule: #2e3d5b; --border: #eaf1f4; --shadow: transparent; --accent-ink: #ffb07c; --marker: #6b4a2f;
+  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #3a4a6b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
+  --m0: #8fc3d8; --m1: #f2bf6a; --m2: #e0828a; --m3: #b59ad6; --m4: #8fc9a8;
+  --c0: #a5cfdc; --c1: #f0d5ae; --c2: #ecb9b4; --c3: #f2bd86; --c4: #b4d9c6; --chip-ink: #17304a;
+  --cord: #4d6185; --meter-track: #2e3d5b; --marker-line: #f2a263;
+  --st-working: #9ccae0; --st-waiting: #f4bf7a; --st-review: #4b8397; --st-done: #57508c; --st-error: #b04c53;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --dream: radial-gradient(70% 55% at 18% 12%, #4a2f3f 0%, transparent 60%), radial-gradient(60% 50% at 82% 8%, #3b2a4d 0%, transparent 58%), radial-gradient(85% 70% at 50% 100%, #24304d 0%, transparent 62%), linear-gradient(180deg, #2a1f2b 0%, #241d33 52%, #1b1b2e 100%);
-  --ground: #221c2c; --panel: #342b3f; --panel-2: #3d3349; --ink: #f2e9dc; --ink-soft: #c9bcc4; --muted: #ab9cad;
-  --rule: rgba(242, 233, 220, .16); --border: #f2e9dc; --shadow: rgba(0, 0, 0, .5); --accent-ink: #e59a74; --marker: rgba(192, 112, 72, .42);
-  --lamp-on: #ffcf6e; --lamp-glow: rgba(255, 207, 110, .3); --lamp-off: #4a3f56; --need: #f09a8f; --need-glow: rgba(240, 154, 143, .3); --on-need: #1a141f; --good: #8fc47a;
-  --m0: #4a87c8; --m1: #d0685a; --m2: #9a6fd0; --m3: #c08a1c; --m4: #6fae7a;
-  --c0: #5a8a9c; --c1: #bd786b; --c2: #9a7a9f; --c3: #c9a24a; --c4: #7d9064; --chip-ink: #1a141f;
-  --cord: rgba(242, 233, 220, .3); --meter-track: #2a2234; --marker-line: #c98a4e;
-  --w-top: #a9c2dc; --w-mid: #c3aad0; --w-bot: #e0a08f; --w-shadow: #000;
+  --ground: #111c33; --panel: #1a2742; --panel-2: #24345a; --ink: #eaf1f4; --ink-soft: #c2d0dc; --muted: #9fb0c4;
+  --rule: #2e3d5b; --border: #eaf1f4; --shadow: transparent; --accent-ink: #ffb07c; --marker: #6b4a2f;
+  --lamp-on: #f2a263; --lamp-glow: #5b4334; --lamp-off: #3a4a6b; --need: #ffb07c; --need-glow: #6b4a3a; --on-need: #111c33; --good: #8fd0b4;
+  --m0: #8fc3d8; --m1: #f2bf6a; --m2: #e0828a; --m3: #b59ad6; --m4: #8fc9a8;
+  --c0: #a5cfdc; --c1: #f0d5ae; --c2: #ecb9b4; --c3: #f2bd86; --c4: #b4d9c6; --chip-ink: #17304a;
+  --cord: #4d6185; --meter-track: #2e3d5b; --marker-line: #f2a263;
+  --st-working: #9ccae0; --st-waiting: #f4bf7a; --st-review: #4b8397; --st-done: #57508c; --st-error: #b04c53;
 }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; color: var(--ink); background-color: var(--ground); background-image: var(--dream); background-attachment: fixed;
-  font: 14px/1.45 "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  margin: 0; color: var(--ink); background-color: var(--ground);
+  font: 500 14px/1.45 "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .din { font-weight: 800; letter-spacing: -.02em; }
