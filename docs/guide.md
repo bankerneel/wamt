@@ -100,7 +100,16 @@ Colors are hints, not rules. The words next to each item say what is happening.
 
 ## Tour of the five views
 
-The left side lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled. Click a project to see only its work under Running now.
+The sky at the top of every page is your 5-hour window, from the moment it opened on the left to its reset on the right.
+
+- The sun stands at the current time. It starts high and sinks as you use the window.
+- The dotted line shows where the sun is heading at your pace of the last 30 minutes. If it reaches the horizon before the reset, night falls there: that is when you would run out.
+- The large words say the same, such as 55 minutes of light left, Light until 19:20 or Dark until 19:20.
+- Clouds mean WAMT does not know your limit yet. It then shows the times and makes no guess. Set it from /usage on Spend, or turn on the status line.
+- When no window is open, the sky shows a new day. Your next request starts one.
+- If WAMT only has Codex's own limit to go by, the sky shows that one and says so.
+
+The five views are in the bar on the sky. On a phone they sit at the bottom.
 
 The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The need you count adds up the cards and the alert rows on Now. Point at it, tab to it or tap it to see its parts, such as 3 waiting, 2 errors, 2 alerts. Clicking it opens Needs you. The browser tab title shows the same count in brackets.
 
@@ -151,7 +160,7 @@ Running now groups live work by project and by lead. A lead is the thread that l
 
 Each row shows the title, a state such as Working, Waiting for you or Idle, and a short step such as running a command or editing files. A cookie means working now. A badge such as 2 PRs open counts the open pull requests of that lead and its helpers, and says when helpers opened them. Click a row to open the agent. Projects with nothing running sit in a folded list below.
 
-To see one project, click it on the left. On a narrow screen, use the project picker at the top of Now. Needs you, Running now and Recent then show that project only, and the heading names it. A line such as 5 more in other projects says what is left out, and one press on it shows everything again. An alert about a project goes with its project, and the 5-hour plate always shows. The header totals and the Today strip still cover all projects. The address keeps your choice, so you can bookmark it, and Back undoes it.
+The row at the top of Now lists your projects. Projects with work come first. Quiet projects sit in a folded group. Work with no project sits under Unfiled. To see one project, click it. On a narrow screen, use the project picker instead. Needs you, Running now and Recent then show that project only, and the heading names it. A line such as 5 more in other projects says what is left out, and one press on it shows everything again. An alert about a project goes with its project, and the 5-hour plate always shows. The header totals and the Today strip still cover all projects. The address keeps your choice, so you can bookmark it, and Back undoes it.
 
 Recent is a short activity list. Milestones is the default. Milestones show big events such as a run starting or finishing, a wait, an approval ask, a subagent starting or finishing, a PR link, a new thread, a handoff or a limit event. All shows those events plus tool use lines. This choice is saved in this browser. Click an agent name in Recent to open that agent in Agents. On a phone width screen Recent shows twelve rows, and a button shows the rest.
 
@@ -221,7 +230,7 @@ The forecast text says either that you empty before reset, or that you make it t
 
 A note-taker is a helper that writes memory notes after sessions. Its share shows how much of the window it used.
 
-Below the plate, the week box shows the week so far, led by its estimated cost at API list prices. Each day column is that day share of the week. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
+Above the plate, the week box shows the week so far, led by its estimated cost at API list prices. Each day is a small sky: the lower its sun, the more that day cost. Under it are the day's cost, its share of the week and a bar that splits it by model family. The weekly meter appears when Claude Code reports its own weekly percent through the status line, or when you use Set from /usage to type the percent and the reset time from Claude /usage. Download CSV saves daily totals for up to the last 30 days.
 
 The line at the bottom of every Spend tab says WAMT is read-only and reports WAMT itself: memory use, CPU as a percent of the whole machine with a one minute average and a recent peak, and uptime. CPU means how much processor time the dashboard program uses.
 

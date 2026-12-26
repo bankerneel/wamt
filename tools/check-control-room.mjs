@@ -2389,7 +2389,7 @@ async function run(cdp, outputDir) {
       night: ['night', /^Dark until \d\d:\d\d$/, /is used up/, '(L, w, at) => { w.cap = { ...w.cap, used: w.used, hit_ms: at - 20 * 60000 }; w.pct = 1; w.eta_ms = at; }'],
       past: ['night', /^Past last time's limit$/, /108% of the usage/, '(L, w, at) => { w.cap.used = w.used / 1.08; w.pct = 1.08; w.eta_ms = at; }'],
       overcast: ['overcast', /^364 requests so far$/, /cannot tell how much light is left/, '(L, w) => { w.cap = null; w.pct = null; w.eta_ms = null; }'],
-      codex: ['day', /^\d+% of Codex's weekly limit left$/, /Codex's own number/, `(L, w, at) => { w.active = false; w.cap = null; L.codex_limit = { pct: 12, win_min: 10080, resets_ms: at + ${72 * HOUR}, ts: at - ${HOUR} }; }`],
+      codex: ['day', /^Codex has \d+% left$/, /^Of its weekly limit\. Codex's own number/, `(L, w, at) => { w.active = false; w.cap = null; L.codex_limit = { pct: 12, win_min: 10080, resets_ms: at + ${72 * HOUR}, ts: at - ${HOUR} }; }`],
       blind: ['blind', /^No window to show$/, /cannot read Claude Code's transcripts/, '(L, w) => { w.active = false; w.cap = null; L.codex_limit = null; L.health.claude_root_ok = false; L.today.tokens = 0; S.days = { ...S.days, month: [] }; }'],
       reading: ['reading', /^Reading your window$/, /once today's transcripts are read/, '(L) => { L.health.tx_ready = false; }'],
       offline: ['dusk', /of light left$/, /^Not connected\. This is how it stood at/, '(L) => { L.offline = true; }'],
@@ -2408,13 +2408,13 @@ async function run(cdp, outputDir) {
           const problems = (await accessibilityProblems()).filter((problem) => /contrast/.test(problem));
           assert.deepEqual(problems, [], `${what} reads at full contrast`);
           const layout = await dom(() => {
-            const sky = q('#sky').getBoundingClientRect(), say = q('#skySay').getBoundingClientRect();
+            const sky = q('#sky').getBoundingClientRect(), words = ['#skySay', '#skySub'].map(q).filter(visible).map((el) => el.getBoundingClientRect());
             const suns = all('#skyPicture circle[r]').filter((el) => Number(el.getAttribute('r')) > 5).map((el) => el.getBoundingClientRect());
             const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
             const marks = all('#skyMarks span:not([data-crowded])').map((el) => el.getBoundingClientRect());
             const bars = all('.room-top > *, .room-nav').filter(visible).map((el) => el.getBoundingClientRect());
-            return { inside: say.left >= 0 && say.right <= sky.right + 1 && say.bottom <= sky.bottom + 1, sun: suns.some((sun) => meets(sun, say)),
-              bars: bars.some((bar) => meets(bar, say)), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
+            return { inside: words.every((say) => say.left >= 0 && say.right <= sky.right + 1 && say.bottom <= sky.bottom + 1),
+              sun: suns.some((sun) => words.some((say) => meets(sun, say))), bars: [...bars, ...marks].some((bar) => words.some((say) => meets(bar, say))), marks: marks.some((a, i) => marks.some((b, k) => k > i && meets(a, b))),
               wide: document.documentElement.scrollWidth - innerWidth };
           });
           assert.deepEqual(layout, { inside: true, sun: false, bars: false, marks: false, wide: 0 }, `${what}: the words, the sun and the times keep clear of each other`);

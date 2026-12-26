@@ -1,15 +1,12 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img src="docs/assets/banner.png" alt="Who Ate My Tokens? Token observation layer for T3 Code, Claude Code and Codex" width="100%">
-  </picture>
+  <img src="docs/assets/banner.png" alt="Who ate my tokens? Know when it gets dark. For T3 Code, Claude Code and Codex" width="100%">
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a2f3d"></a>
-  <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-c49012">
-  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20Linux%20Windows-supported-8d5fc0">
-  <img alt="Local only" src="https://img.shields.io/badge/data-stays%20local-3f7fc2">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-17304a"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-c45d61">
+  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20Linux%20Windows-supported-235066">
+  <img alt="Local only" src="https://img.shields.io/badge/data-stays%20local-3f7284">
 </p>
 
 # Who Ate My Tokens

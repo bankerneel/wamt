@@ -526,7 +526,7 @@ html[data-paused] *, html[data-paused] *::before, html[data-paused] *::after { a
 .sky-say { position: absolute; left: 36px; top: 58px; width: max-content; max-width: calc(100% - 72px); padding: 0 2px; }
 .sky-say p { margin: 0; }
 .sky-title { font: 400 25px/1.1 var(--display); letter-spacing: -.01em; }
-.sky-sub { display: none; max-width: 27em; margin-top: 7px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.sky-sub { display: none; position: absolute; left: 36px; width: max-content; max-width: 27em; margin: 0; padding: 0 2px; font-size: 16px; font-weight: 600; line-height: 1.35; }
 body[data-route="now"] .sky-say { top: 66px; }
 body[data-route="now"] .sky-title { font-size: clamp(34px, 4.1vw, 60px); line-height: 1; }
 body[data-route="now"] .sky-sub { display: block; }
@@ -535,7 +535,8 @@ body[data-route="now"] .sky-sub { display: block; }
 [data-tone="ink"], [data-tone="cloud"] { --on-sky: #17304a; --on-sky-fill: #ffffff; color: #17304a; }
 [data-tone="light"] { --on-sky: #ffffff; --on-sky-fill: #17304a; color: #ffffff; }
 [data-tone="cloud"] { background: #f5f8f8; border-radius: 22px; }
-.sky-say[data-tone="cloud"] { padding: 8px 18px 11px; }
+.sky-say[data-tone="cloud"] { padding: 3px 18px 8px; }
+.sky-sub[data-tone="cloud"] { padding: 5px 14px 7px; }
 .sky-marks { position: absolute; inset: auto 0 0; height: 40px; }
 .sky-marks span { position: absolute; bottom: 9px; padding: 0 2px; background: #17304a; color: #ffffff; font-size: 14px; white-space: nowrap; }
 .sky-marks b { margin-right: 3px; font: 400 21px/1 var(--display); }
@@ -1036,7 +1037,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 }
 @media (max-width: 690px) {
   body { --top: 74px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
-  body[data-route="now"] { --top: 214px; }
+  body[data-route="now"] { --top: 236px; }
   .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
   .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border-top: 1px solid var(--rule); background: var(--ground); padding: 0 5px env(safe-area-inset-bottom); }
   .room-brand, .room-projects { display: none; }
@@ -1057,9 +1058,10 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .sky-say { left: 12px; top: 43px; max-width: calc(100% - 24px); }
   .sky-title { font-size: 20px; }
   body[data-route="now"] .sky-say { top: 46px; }
-  body[data-route="now"] .sky-title { font-size: 29px; }
-  .sky-sub { max-width: none; margin-top: 3px; font-size: 13px; line-height: 1.3; }
-  .sky-marks { height: 30px; }
+  body[data-route="now"] .sky-title { font-size: 28px; }
+  /* On a phone the sentence sits on the land, under the times. */
+  .sky-sub { left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 40px; padding: 0 12px 6px; background: #17304a; color: #ffffff; font-size: 13px; line-height: 1.3; }
+  .sky-marks { bottom: 40px; height: 30px; }
   .sky-marks span { bottom: 6px; font-size: 12px; }
   .sky-marks b { font-size: 16px; margin-right: 1px; }
   #notifyBtn .notify-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1107,6 +1109,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 @media (max-width: 360px) {
   .room-actions .demo-tag { display: none; }
   .room-top { left: 5px; right: 5px; gap: 3px; }
+  .sky-sub { padding: 0 8px 2px; font-size: 11.5px; line-height: 1.15; }
   .room-summary, .room-actions { gap: 5px; padding-inline: 2px; }
   .room-summary { flex-wrap: wrap; row-gap: 1px; line-height: 1.2; }
   .agent-row .agent-time { display: none; }
@@ -1268,7 +1271,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
   <section class="sky" id="sky" aria-label="Your 5-hour window">
     <div id="skyPicture"></div>
-    <div class="sky-say" id="skySay" data-on-sky><p class="sky-title" id="skyTitle">Reading your window</p><p class="sky-sub" id="skySub"></p></div>
+    <div class="sky-say" id="skySay" data-on-sky><p class="sky-title" id="skyTitle">Reading your window</p></div>
+    <p class="sky-sub" id="skySub" data-on-sky></p>
     <div class="sky-marks" id="skyMarks"></div>
   </section>
 
@@ -4843,13 +4847,13 @@ function skyWords(state, plate, codex) {
     case "first": return ["First light", "Nothing has been recorded here yet. Start an agent, and the sky follows its 5-hour window."];
     case "closed": return ["A new day is ready", "No 5-hour window is open. The next request starts one."];
     case "overcast": return [`${count(plate.calls, "request")} so far`,
-      `No limit has been reached on this computer yet, so WAMT cannot tell how much light is left. The window resets at ${at(state.end)}.`];
+      `WAMT has not seen a limit yet, so it cannot tell how much light is left. It resets at ${at(state.end)}.`];
   }
   if (state.source === "codex") {
     const m = codex.win_min, win = m === 10080 ? "weekly" : m === 43200 ? "monthly" : m % 1440 === 0 ? `${m / 1440}-day` : m % 60 === 0 ? `${m / 60}-hour` : `${m}-minute`;
     const own = `Codex's own number, read at ${hhmm(codex.ts)}. It resets ${at(state.end)}.`;
     return state.kind === "night" ? [`Dark until ${at(state.end)}`, `Codex's ${win} limit is used up. ${own}`]
-      : [`${pctText(100 - codex.pct)}% of Codex's ${win} limit left`, own + " No Claude window is open."];
+      : [`Codex has ${pctText(100 - codex.pct)}% left`, `Of its ${win} limit. ${own} No Claude window is open.`];
   }
   if (state.kind === "night") {
     const left = dur(state.end - now());
@@ -4865,15 +4869,17 @@ function skyWords(state, plate, codex) {
     ? plate.rate_per_min > 0 ? "How fast it goes is not known yet." : "Nothing ran in the last 30 minutes, so there is no pace to go by." : `At this pace about ${Math.round(state.landing * 100)}% is used by then.`)];
 }
 // The times under the sky, the ones that matter most first.
-function skyMarks(state) {
+function skyMarks(state, short = false) {
   if (state.start == null) return [];
   const long = state.end - state.start > 20 * 3600e3;
   const at = (ms) => long ? dayParts(new Date(ms + off() * 60000).toISOString().slice(0, 10)).short : hhmm(ms);
-  const marks = [{ ms: now(), text: long ? "today" : hhmm(now()), note: "now" }, { ms: state.end, text: at(state.end), note: state.dark == null ? "resets" : "light again" }];
-  if (state.kind === "dusk") marks.push({ ms: state.dark, text: at(state.dark), note: "dark, at this pace" });
+  const marks = [{ ms: now(), text: long ? "today" : hhmm(now()), note: "now" }, { ms: state.end, text: at(state.end), note: state.dark == null ? "resets" : short ? "light" : "light again" }];
+  if (state.kind === "dusk") marks.push({ ms: state.dark, text: at(state.dark), note: short ? "dark" : "dark, at this pace" });
   return [...marks, { ms: state.start, text: at(state.start), note: "opened" }];
 }
-const SKY = { key: "", stars: Array.from({ length: 30 }, (_, i) => [(i * 0.618034 + 0.13) % 1, (i * 0.754878 + 0.31) % 1, [1.2, 1.6, 2.2][i % 3]]) };
+// The same scattered stars on every load.
+const skyScatter = (i, k) => Math.abs((Math.sin(i * k + 1) * 43758.5453) % 1);
+const SKY = { key: "", stars: Array.from({ length: 64 }, (_, i) => [skyScatter(i, 12.9898), skyScatter(i, 78.233), [1.2, 1.6, 2.2][i % 3]]) };
 function renderSky() {
   const box = $("sky"), W = box.clientWidth, H = box.clientHeight, L = S.live;
   if (!W || !H) return;
@@ -4893,41 +4899,50 @@ function renderSky() {
   setRoomText($("skySub"), stale + sub);
 
   const strips = skyStrips(state, at), sw = W / strips.length;
-  const land = big ? (phone ? 34 : 46) : 0, rise = big ? (phone ? 14 : 24) : 9, horizon = H - land - rise * 0.6;
+  const land = big ? (phone ? 70 : 46) : 0, rise = big ? (phone ? 14 : 24) : 9, horizon = H - land - rise * 0.6;
   const place = (ms) => W * Math.min(1, Math.max(0, (ms - state.start) / (state.end - state.start)));
   const r = big ? (phone ? 17 : 38) : phone ? 9 : 13;
-  const say = $("skySay"), bar = $("roomTop").offsetHeight;
-  const timed = state.start != null, moon = state.kind === "night";
+  const say = $("skySay"), more = $("skySub"), bar = $("roomTop").offsetHeight + $("roomTop").offsetTop;
+  const timed = state.start != null, moon = state.kind === "night", veiled = state.kind === "overcast" || state.kind === "blind";
   const sun = { x: timed ? Math.min(W - r - 8, Math.max(r + 8, place(at))) : W * 0.72, y: 0, r };
-  // On a phone the words sit above the sun, elsewhere beside it.
-  say.style.left = ""; say.style.top = "";
-  const words = say.getBoundingClientRect(), under = phone && big ? words.bottom - box.getBoundingClientRect().top : bar;
-  const high = Math.min(under + r + (big ? 10 : 4), horizon - r * 0.4);
-  sun.y = state.kind === "overcast" || moon ? high + (horizon - high) * 0.3 : timed ? high + (horizon - high) * Math.min(1, state.pct) : horizon;
+  const reach = veiled ? r * 2.3 : r;
+  const high = Math.min(bar + r + (big ? 10 : 4), horizon - r * 0.4);
+  sun.y = veiled || moon ? high + (horizon - high) * 0.3 : timed ? high + (horizon - high) * Math.min(1, state.pct) : horizon;
 
-  // Colors behind a stretch of the sky, so the words on it can pick a tone that reads.
+  // Where the words go: beside the sun and on colors that let them read. The
+  // title may take two lines for that, and a cloud behind it is the last resort.
   const behind = (from, to) => strips.filter((_, i) => (i + 1) * sw > from && i * sw < to);
-  let left = say.offsetLeft;
-  if (!(phone && big)) {
-    // Beside the sun, on whichever side leaves the words on one readable tone.
-    const width = say.offsetWidth, top = say.offsetTop, bottom = top + say.offsetHeight;
-    const meets = (x) => sun.x + r + 14 > x && sun.x - r - 14 < x + width && sun.y + r + 6 > top && sun.y - r - 6 < bottom;
-    const spots = [left, sun.x + r + 24, W - width - left, W * 0.5 - width / 2].filter((x) => x >= left && x + width <= W - 12);
-    const free = spots.filter((x) => !meets(x));
-    left = free.find((x) => skyTone(behind(x, x + width)) !== "cloud") ?? free[0] ?? left;
-    say.style.left = left + "px";
+  const parts = big && !phone ? [say, more] : [say];
+  const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8;
+  let best = null;
+  for (const wrap of ["", "6.6em"]) {
+    say.style.maxWidth = wrap;
+    if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px";
+    const boxes = parts.map((el) => ({ w: el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
+    const width = Math.max(...boxes.map((box) => box.w));
+    for (const left of [edge, sun.x + reach + 22, W - width - edge, W * 0.5 - width / 2]) {
+      if (left < edge || left + width > W - 10) continue;
+      const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? 3 : 0) +
+        (sun.x + reach + 12 > left && sun.x - reach - 12 < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 5 : 0), wrap ? 1 : 0);
+      if (!best || cost < best.cost) best = { cost, left, wrap };
+    }
   }
+  best ??= { left: edge, wrap: "" };
+  say.style.maxWidth = best.wrap;
+  if (parts[1]) more.style.top = say.offsetTop + say.offsetHeight + 7 + "px"; else more.style.top = "";
+  for (const el of [say, more]) el.style.left = parts.includes(el) ? best.left + "px" : "";
   const origin = box.getBoundingClientRect().left;
   for (const el of document.querySelectorAll("[data-on-sky]")) {
     const { left: from, right: to, top } = el.getBoundingClientRect();
-    if (to > from && top < H) el.dataset.tone = skyTone(behind(from - origin, to - origin));
+    if (to > from && top < H - land) el.dataset.tone = skyTone(behind(from - origin, to - origin));
     else delete el.dataset.tone;
   }
 
   const n1 = (v) => v.toFixed(1);
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
   strips.forEach((fill, i) => { s += `<rect data-strip x="${n1(i * sw)}" width="${n1(sw + 0.6)}" height="${H}" fill="${fill}"/>`; });
-  const saying = { from: left - 10, to: left + say.offsetWidth + 10, bottom: say.offsetTop + say.offsetHeight + 10 };
+  const last = parts.at(-1);
+  const saying = { from: best.left - 10, to: best.left + Math.max(...parts.map((el) => el.offsetWidth)) + 10, bottom: last.offsetTop + last.offsetHeight + 10 };
   for (const [fx, fy, size] of SKY.stars) {
     const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
     if (skyContrast("#ffffff", strips[i]) < 11 || (x > saying.from && x < saying.to && y < saying.bottom) || Math.hypot(x - sun.x, y - sun.y) < r * 2) continue;
@@ -4943,7 +4958,7 @@ function renderSky() {
   }
   if (moon) s += `<path fill="#fff6dd" d="M${n1(sun.x)} ${n1(sun.y - r * 0.7)}a${n1(r * 0.7)} ${n1(r * 0.7)} 0 1 0 ${n1(r * 0.7)} ${n1(r * 0.8)}a${n1(r * 0.62)} ${n1(r * 0.62)} 0 0 1 ${n1(-r * 0.7)} ${n1(-r * 0.8)}Z"/>`;
   else if (state.kind !== "blind") s += `<circle cx="${n1(sun.x)}" cy="${n1(sun.y)}" r="${r}" fill="#fff6dd"/><circle cx="${n1(sun.x)}" cy="${n1(sun.y)}" r="${n1(r * 0.8)}" fill="#ffdf94"/>`;
-  if (state.kind === "overcast" || state.kind === "blind") {
+  if (veiled) {
     // Behind cloud: where the sun is, but not how high.
     for (const [dx, dy, k] of [[0.35, 0.35, 1], [-0.75, 0.75, 0.8]]) {
       const x = sun.x + dx * r, y = sun.y + dy * r, u = r * k;
@@ -4951,8 +4966,8 @@ function renderSky() {
     }
   }
   const hill = (base, height, waves, shift) => {
-    let d = `M0 ${H}V${n1(base - height * Math.sin(shift))}`;
-    for (let i = 1; i <= 48; i++) d += `L${n1(W * i / 48)} ${n1(base - height * Math.sin(shift + waves * Math.PI * 2 * i / 48) - height * 0.35 * Math.sin(shift * 2 + waves * 5 * i / 48))}`;
+    let d = `M0 ${H}`;
+    for (let i = 0; i <= 48; i++) d += `L${n1(W * i / 48)} ${n1(base - height * Math.sin(shift + waves * Math.PI * 2 * i / 48) - height * 0.35 * Math.sin(shift * 2 + waves * 5 * i / 48))}`;
     return d + `V${H}Z`;
   };
   const waves = phone ? 0.8 : 1.15;
@@ -4961,10 +4976,10 @@ function renderSky() {
   $("skyPicture").innerHTML = s;
 
   const marks = $("skyMarks");
-  setRoomHtml(marks, big ? skyMarks(state).map((mark) => `<span><b>${esc(mark.text)}</b> ${esc(mark.note)}</span>`).join("") : "");
+  setRoomHtml(marks, big ? skyMarks(state, phone).map((mark) => `<span><b>${esc(mark.text)}</b> ${esc(mark.note)}</span>`).join("") : "");
   if (!big) return;
   const kept = [], pad = phone ? 12 : 28, gap = phone ? 8 : 18;
-  skyMarks(state).forEach((mark, i) => {
+  skyMarks(state, phone).forEach((mark, i) => {
     const el = marks.children[i], width = el.offsetWidth;
     const x = Math.min(W - pad - width, Math.max(pad, place(mark.ms) - width / 2));
     const clear = kept.every(([a, b]) => x > b + gap || x + width < a - gap);
