@@ -349,8 +349,9 @@ async function check(cdp, origin, output) {
     return (await send('Page.captureScreenshot', options)).data;
   }
   async function measureContrast() {
-    // What a closed section holds counts too, once it is open.
-    await evaluate(() => { for (const el of document.querySelectorAll('details')) el.open = true; });
+    // What a closed section holds counts too, so each is open while this measures.
+    const fold = open => evaluate(open => { for (const el of document.querySelectorAll('details')) el.open = open; }, open);
+    await fold(true);
     const {frameTree} = await send('Page.getFrameTree');
     const {styleSheetId} = await send('CSS.createStyleSheet', {frameId: frameTree.frame.id});
     const set = text => send('CSS.setStyleSheetText', {styleSheetId, text});
@@ -359,6 +360,7 @@ async function check(cdp, origin, output) {
       (await evaluate(contrast, await screenshot(true))).forEach(record);
     } finally {
       await set('');
+      await fold(false);
     }
   }
   async function press(key, code) {

@@ -4911,7 +4911,7 @@ function renderSky() {
   SKY.key = key;
   box.dataset.kind = state.kind;
   setRoomText($("skyTitle"), title);
-  setRoomText($("skySub"), stale + sub);
+  setRoomText($("skySub"), stale && W < 900 ? stale.trim() : stale + sub);
 
   const strips = skyStrips(state, at), sw = W / strips.length;
   const land = big ? (phone ? 70 : 46) : 0, rise = big ? (phone ? 14 : 24) : 9, horizon = H - land - rise * 0.6;
