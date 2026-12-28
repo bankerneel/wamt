@@ -1,8 +1,8 @@
 # Control mode
 
-WAMT only watches, unless you turn control mode on. With it on, one browser gets three buttons:
+WAMT only watches, unless you turn control mode on. A browser you unlock gets three buttons:
 
-- **Review** on a Needs you card: allow an agent's request once, or deny it.
+- **Review** on a Needs you card: allow a supported approval once, or deny it.
 - **Stop** in an agent's details: end its current turn. The conversation stays, and the helpers it started stop too.
 - **New task** on the Board: start a task in one of your T3 projects.
 
@@ -27,7 +27,7 @@ You need T3 Code running on the same computer. This was built and tested against
 | `wamt control log` | Prints the last 40 lines of the log |
 | `wamt control off` | Forgets the pairing and every browser, at once |
 
-T3's permission lasts 30 days. After that, or after you revoke WAMT in T3, the buttons say that the pairing ended. Run `wamt control on` again.
+T3's permission lasts 30 days, and WAMT prints the date it ends. After that, or after you revoke WAMT in T3, the buttons say that the pairing ended. Run `wamt control on` again.
 
 The command must use the same state folder as the running WAMT. If it does not, it says so and stops before it pairs: set `WAMT_STATE` to the folder that the first line of WAMT's log names. See [Configuration](configuration.md).
 

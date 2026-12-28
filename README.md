@@ -51,7 +51,7 @@ Open `#/spend` for token usage and costs from Claude Code and Codex transcripts,
 ### PRs and Board
 
 - **PRs** at `#/prs` groups locally recorded pull requests by project. Rows show the recorded state, link to the first known thread to link the PR and say what that agent is doing now. Badges show the checks and review state T3 last recorded. Chips filter by Open, Merged, Closed, State unavailable, Failing checks or Needs review, and `#/prs?state=open` links straight to a filter. The browser link appears when T3 recorded a usable URL.
-- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days, and Seven days marks the cards from before today. Filter cards by title, project or lead; press `/` to jump to the filter. The board is read only and opens agent details from its cards.
+- **Board** at `#/board` groups working agents, waits, reviews, completed work and errors into project lanes. Show filters Done and Error to today or seven calendar days, and Seven days marks the cards from before today. Filter cards by title, project or lead; press `/` to jump to the filter. Its cards open agent details. With control mode on, the Board also offers New task.
 
 ### History and cost
 
@@ -84,7 +84,7 @@ scripts/wamt login on        # optional: start at login, low priority
 scripts/wamt statusline on   # optional: show the plate in Claude Code
 ```
 
-On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle on Apple Silicon with macOS 15 or newer (from v0.1.3) and builds from source elsewhere, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies its checksum and puts `wamt` on your user PATH; run `wamt` to start. Downloads on the [latest release](https://github.com/bankerneel/wamt/releases/latest) cover all three platforms.
+On macOS, `brew install bankerneel/tap/wamt` installs a prebuilt bottle on Apple Silicon with macOS 15, 26 or 27 and builds from source where no compatible bottle is available, then run `wamt`. On Windows, run the release installer in PowerShell (`irm https://github.com/bankerneel/wamt/releases/latest/download/install.ps1 | iex`), which verifies the ZIP checksum and puts `wamt` on your user PATH; run `wamt` to start. Downloads on the [latest release](https://github.com/bankerneel/wamt/releases/latest) cover all three platforms.
 
 Other commands:
 
@@ -105,20 +105,20 @@ With the login item on, `start`, `stop` and `restart` go through launchd; `stop`
 
 ## Requirements
 
-- macOS, Linux and Windows all run the server. The launcher extras differ: launchd login item and menu-bar plugin are macOS-only, the status line wrapper is a shell script, and Windows gets `scripts/install.ps1` from each release (no admin, user PATH only).
-- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottle on Apple Silicon with macOS 15 or newer from v0.1.3, and a source build elsewhere), the Windows installer `install.ps1`, a binary from the [latest release](https://github.com/bankerneel/wamt/releases/latest), or build from source with Rust stable.
+- macOS, Linux and Windows all run the server. The launcher extras differ: launchd login item and menu-bar plugin are macOS-only, the status line wrapper is a shell script, and Windows gets `install.ps1` with each release (no admin, user PATH only).
+- Install options: Homebrew on macOS (`brew install bankerneel/tap/wamt`, prebuilt bottles on Apple Silicon for macOS 15, 26 and 27, and a source build where no compatible bottle is available), the Windows installer `install.ps1`, a binary from the [latest release](https://github.com/bankerneel/wamt/releases/latest), or build from source with Rust stable.
 - T3 Code and/or Claude Code and/or Codex installed. Any one of them is enough; the dashboard shows what is present and says so when a source is unavailable.
 
 ## Configuration
 
-Every setting is an environment variable. Defaults use `~` below; the binary expands `$HOME` itself.
+Every setting is an environment variable. Defaults that start with `~` use your home folder. Environment variable paths are used as supplied.
 
 | Variable | Default | What it does |
 |---|---|---|
 | `WAMT_BIND` | `127.0.0.1:7317` | Address and port. Keep it on loopback. |
 | `WAMT_T3_DB` | `~/.t3/userdata/statev2.sqlite` | T3 Code SQLite database, always opened read-only. |
 | `WAMT_CLAUDE_ROOT` | `~/.claude/projects` | Root of Claude Code's JSONL transcripts. |
-| `WAMT_CODEX_ROOT` | `~/.codex/sessions` | Root of Codex session files. Only the `sessions` folder is read. |
+| `WAMT_CODEX_ROOT` | `~/.codex/sessions` | Root of Codex session files. Recent files in the sibling `archived_sessions` folder are read too. |
 | `WAMT_STATE` | `.state` | Where the small cache files and log are written. |
 | `WAMT_UI` | unset (page compiled in) | Serve the page from a file instead, for UI development. |
 | `WAMT_ALLOW_HOSTS` | empty | Comma-separated extra `Host` values to accept, for containers. |
@@ -130,8 +130,8 @@ The launcher also reads `WAMT_STATE`, `WAMT_URL` (probe URL, default `http://127
 
 - Read-only on `~/.t3`, `~/.claude` and `~/.codex`. The T3 database is opened in SQLite `mode=ro` with short read transactions; transcripts are read from the last byte seen, without filling the page cache. No source is written to, locked or copied. Nothing under `~/.t3/userdata/secrets` is read.
 - Metadata only: titles, models, statuses, tool names, times and token counts. Message text, tool inputs and outputs, commands and file paths never leave the parser. In control mode, the text of a request you press Review on is shown to you and not kept.
-- The server listens on 127.0.0.1 only and refuses requests whose `Host` is not localhost. It sends a strict Content Security Policy and `nosniff`, and makes no requests to any outside host. Fonts, the logo and the favicon are compiled into the binary.
-- The only files written are in `.state/`: `transcripts.json` (offsets and numbers, about 150 KB), `t3.json` (which thread launched which, about 10 KB), `history.json` (daily totals older than the week, about 5 KB), `cc-limits.json` (Claude's two percentages and reset times) and `wamt.log`. Control mode adds `control.json` and `control-log.jsonl`. Enabling the status line also writes `settings.json.bak` and `statusline-orig.json` there. Deleting `.state/` is always safe.
+- The server listens on 127.0.0.1 by default and refuses requests whose `Host` is not localhost or a value you allowed. It sends a strict Content Security Policy and `nosniff`, and makes no requests to any outside host. Fonts, the favicon and the page with its inline marks are compiled into the binary.
+- The state folder (by default `.state/`) holds `transcripts.json` and `codex.json` (offsets and numbers), `t3.json` (which thread launched which) and `history.json` (daily totals older than the week). The launcher saves its log there as `wamt.log`. Control mode adds `control.json` and `control-log.jsonl`, with an older log kept as `control-log.old.jsonl`. The status line writes `cc-limits.json` (Claude's percentages and reset times), and its installer keeps `settings.json.bak` and `statusline-orig.json` in the same folder. Deleting `.state/` is always safe.
 
 ## How the numbers are made
 
@@ -164,9 +164,9 @@ Use `/?demo#/agents` to try the family picker, or `/?demo#/spend` to explore the
 
 ## FAQ
 
-**Does this send anything anywhere?** No. Nothing leaves your machine, and the server binds only to loopback. With control mode on, WAMT also talks to T3 Code on the same machine.
+**Does this send anything anywhere?** No. Nothing leaves your machine, and the server binds to loopback by default. With control mode on, WAMT also talks to T3 Code on the same machine.
 
-**Can I act on agents from here?** Yes, if you turn it on. Run `wamt control on`, pair with T3 once, and the dashboard can stop an agent, answer one request and start a task. Each action asks first. See [Control mode](docs/control-mode.md).
+**Can I act on agents from here?** Yes, if you turn it on. Run `wamt control on`, pair with T3 once, and the dashboard can stop an agent, answer an approval and start a task. Each action asks first. See [Control mode](docs/control-mode.md).
 
 **Can it change my agent settings?** No. It never writes to `~/.t3`, `~/.claude` or `~/.codex`. The status line installer is the one exception and it only edits `statusLine.command`, with a backup and an exact restore.
 
