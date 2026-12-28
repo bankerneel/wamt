@@ -1,6 +1,6 @@
 # Configuration
 
-wamt is configured entirely through environment variables. The launcher reads the same variables and adds a few of its own. Defaults that use `~` are expanded by the binary from `$HOME`.
+wamt is configured entirely through environment variables. The launcher reads the same variables and adds a few of its own. Defaults that start with `~` use your home folder. Environment variable paths are used as supplied.
 
 ## Binary settings
 
@@ -9,7 +9,7 @@ wamt is configured entirely through environment variables. The launcher reads th
 | `WAMT_BIND` | `127.0.0.1:7317` | Listen address and port. Keep this on loopback. |
 | `WAMT_T3_DB` | `~/.t3/userdata/statev2.sqlite` | T3 Code SQLite snapshot, opened read-only. |
 | `WAMT_CLAUDE_ROOT` | `~/.claude/projects` | Root of Claude Code JSONL transcripts. |
-| `WAMT_CODEX_ROOT` | `~/.codex/sessions` | Root of Codex session files. Only `sessions` is read. |
+| `WAMT_CODEX_ROOT` | `~/.codex/sessions` | Root of Codex session files. Recent files in the sibling `archived_sessions` folder are read too. |
 | `WAMT_STATE` | `.state` | Directory for cache files and the log. |
 | `WAMT_UI` | unset | Path to `index.html` to serve from disk instead of the embedded copy. Used for UI work. If the file cannot be read, `/` answers 500 and the log names the path. |
 | `WAMT_ALLOW_HOSTS` | empty | Comma-separated extra `Host` header values to accept, needed when a container publishes the port. |

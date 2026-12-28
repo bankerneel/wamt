@@ -50,7 +50,7 @@ Run `cargo build --release` through `scripts/dtest.sh` first, since the containe
 Screenshots the running container's page with headless Chromium into `shots/`.
 
 ```sh
-scripts/dshot.sh overview dark 1600 2600
+EXTRA='&demo' scripts/dshot.sh overview dark 1600 2600
 EXTRA='&demo' scripts/dshot.sh overview-demo light 1400 1200
 THREAD=thread:acme-api:refactor-auth-middleware EXTRA='&demo' scripts/dshot.sh drill light 1400 2200
 ```
@@ -150,7 +150,7 @@ scripts/wamt update --no-docker  # skip the Docker test and Linux build
 
 ## Demo fixtures
 
-`tools/make-demo.py` generates the three synthetic payloads used by demo mode:
+`tools/make-demo.py` generates the four fixture files used by demo mode:
 
 ```sh
 python3 tools/make-demo.py

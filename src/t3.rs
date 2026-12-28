@@ -498,7 +498,7 @@ fn connect(db: &Path) -> Result<Link, OpenError> {
     let _in_use = InUse::new(db);
     let conn = Connection::open_with_flags(&uri, flags)?;
     conn.busy_timeout(Duration::from_millis(2000))?;
-    // Keep our own footprint small: 2 MB page cache, no mmap.
+    // Keep our own footprint small: 512 KiB page cache, no mmap.
     conn.execute_batch("PRAGMA cache_size=-512; PRAGMA mmap_size=0; PRAGMA query_only=1; PRAGMA temp_store=MEMORY;")?;
     conn.set_prepared_statement_cache_capacity(48);
     Ok(Link { conn, _in_use })

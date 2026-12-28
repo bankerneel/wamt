@@ -16,7 +16,7 @@ All workers share an `Arc<Mutex<Shared>>`. Locks are short: workers compute outs
 
 ## Data sources
 
-- **T3 Code** (`~/.t3/userdata/statev2.sqlite`): opened with SQLite `mode=ro`, a 2 MB page cache and short read transactions. Modules in `src/t3.rs` query the projection tables for threads, runs, turn items, run attempts and events. If a T3 update renames a column, `schema_problems()` and `json_drift()` report it in the page banner; token counting continues. The worker closes its connection after each poll and opens it again for the next, so wamt holds no handle on the database, its WAL or its shared memory between polls. On Windows an open handle would stop T3 or a backup tool from renaming, replacing or deleting the file. If another file is renamed over the path (a new file identity), or the event log goes backwards, the worker reloads everything from the new file.
+- **T3 Code** (`~/.t3/userdata/statev2.sqlite`): opened with SQLite `mode=ro`, a 512 KiB page cache and short read transactions. Modules in `src/t3.rs` query the projection tables for threads, runs, turn items, run attempts and events. If a T3 update renames a column, `schema_problems()` and `json_drift()` report it in the page banner; token counting continues. The worker closes its connection after each poll and opens it again for the next, so wamt holds no handle on the database, its WAL or its shared memory between polls. On Windows an open handle would stop T3 or a backup tool from renaming, replacing or deleting the file. If another file is renamed over the path (a new file identity), or the event log goes backwards, the worker reloads everything from the new file.
 - **Claude Code** (`~/.claude/projects/**/*.jsonl`): `src/tail.rs` tracks a byte offset per file and reads only appended bytes. `src/transcript.rs` parses assistant messages and usage objects. A byte search skips lines without usage before the JSON parser runs; it ignores JSON whitespace, so `"type": "assistant"` counts like `"type":"assistant"`. It uses `posix_fadvise`-style hints where available so scanning does not fill the page cache.
 - **Folder health**: each full pass checks that the Claude Code and Codex folders exist and can be read. `health.claude_root_ok` and `health.codex_root_ok` report it, with a short `*_root_error` reason (`missing`, `not a folder`, `unreadable`), which the page shows in the Now banner and the line under every Spend tab, so a wrong path does not look like a fresh install. The log names the path once per change, and once for each new set of folders that cannot be listed. Codex reading starts when its folder appears.
 - **Codex** (`~/.codex/sessions`, `~/.codex/archived_sessions`): the same append-only reader, limited to recent files, extracting token counts and model names only. No auth or config files are opened.
@@ -62,7 +62,7 @@ The sky at the top of every page is drawn from the same `live` payload. What it 
 
 Agents indexes the chosen family once per revision and mounts the visible rows plus a buffer. Spend keeps all plates in seven linked tabs and renders the active tab. PRs and Board use views of the same cached lineage revision. They serialize only when requested, and contain PR metadata, agent states, and activity times. PR attribution uses the earliest available link. Board groups by project and defers mounting cards in folded lanes and beyond the first page of a column. Done uses the completion time and Error uses the failed run time for the selected date range.
 
-On Windows, WAMT reads the sibling `environment-id` from T3's database directory as optional public link metadata. A thread link uses the desktop app's `t3code://threads/<environment>/<thread>` format and carries no prompt. The health payload reports the process's whole-machine CPU, rolling average and peak alongside its original per-core sample.
+WAMT reads the sibling `environment-id` from T3's database directory as optional public link metadata. A thread link uses the desktop app's `t3code://threads/<environment>/<thread>` format and carries no prompt. The health payload reports the process's whole-machine CPU, rolling average and peak alongside its original per-core sample.
 
 ## HTTP and SSE
 
@@ -82,7 +82,7 @@ On Windows, WAMT reads the sibling `environment-id` from T3's database directory
 | `/events` | Server-Sent Events: `hello`, `live`, `days`, `feed`, `lineage` |
 | `/api/control`, `/api/control/...` | [Control mode](control-mode.md): off by default, judged by its own gate in `src/control.rs` |
 | `/healthz` | `ok` |
-| `/assets/...` | Fonts, logo, favicon and demo fixtures |
+| `/assets/...` | Fonts, favicon and demo fixtures |
 
 Requests whose `Host` is not localhost (or an explicitly allowed extra host) get 403, and a request with two `Host` headers gets 400. The page's script runs by a nonce made for each response. Every response carries a strict CSP, `nosniff`, `no-referrer` and `frame-ancestors 'none'`. Assets are cached for a day; data is never cached.
 
