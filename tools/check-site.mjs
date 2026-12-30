@@ -358,7 +358,7 @@ function focusInfo() {
 async function check(cdp, origin, output) {
   const send = cdp.send.bind(cdp);
   const errors = new Set();
-  let flat = 'It gave no reason';
+  let reason = 'It gave no reason';
   const record = message => errors.add(message);
   const requests = new Map();
   cdp.events.set('Network.requestWillBeSent', ({requestId, request}) => {
@@ -374,7 +374,7 @@ async function check(cdp, origin, output) {
   });
   cdp.events.set('Runtime.exceptionThrown', ({exceptionDetails: e}) => record(e.exception?.description || e.text));
   cdp.events.set('Runtime.consoleAPICalled', ({type, args}) => {
-    if (type === 'warning' && args[0]?.value?.startsWith('The page stays flat')) flat = args[0].value;
+    if (type === 'warning' && args[0]?.value?.startsWith('The page stays flat')) reason = args[0].value;
     else if (['error', 'assert'].includes(type)) record('Console ' + args.map(a => a.value ?? a.description).join(' '));
   });
   for (const domain of ['Network', 'Log', 'Runtime', 'Page', 'DOM', 'CSS']) await send(domain + '.enable');
@@ -401,7 +401,7 @@ async function check(cdp, origin, output) {
     }
     if (day) {
       await until(() => evaluate(() => document.documentElement.classList.contains('day')),
-        'the 3D page', 8000).catch(error => { throw Error(error.message + '. ' + flat); });
+        'the 3D page', 8000).catch(error => { throw Error(error.message + '. ' + reason); });
     }
     await frames();
     const inspection = await evaluate(inspectPage, requiredIds, scripted, day);
