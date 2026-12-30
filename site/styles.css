@@ -84,7 +84,7 @@ h1 {
 }
 .lead {
   margin: 2svh 0 0 var(--edge);
-  width: 29.45vw;
+  width: 27.5vw;
   font-size: clamp(1rem, min(1.46vw, 2.4svh), 1.625rem);
   line-height: 1.38;
   font-weight: 600;
