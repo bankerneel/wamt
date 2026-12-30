@@ -358,6 +358,7 @@ function focusInfo() {
 async function check(cdp, origin, output) {
   const send = cdp.send.bind(cdp);
   const errors = new Set();
+  let flat = 'It gave no reason';
   const record = message => errors.add(message);
   const requests = new Map();
   cdp.events.set('Network.requestWillBeSent', ({requestId, request}) => {
@@ -373,7 +374,8 @@ async function check(cdp, origin, output) {
   });
   cdp.events.set('Runtime.exceptionThrown', ({exceptionDetails: e}) => record(e.exception?.description || e.text));
   cdp.events.set('Runtime.consoleAPICalled', ({type, args}) => {
-    if (['error', 'assert'].includes(type)) record('Console ' + args.map(a => a.value ?? a.description).join(' '));
+    if (type === 'warning' && args[0]?.value?.startsWith('The page stays flat')) flat = args[0].value;
+    else if (['error', 'assert'].includes(type)) record('Console ' + args.map(a => a.value ?? a.description).join(' '));
   });
   for (const domain of ['Network', 'Log', 'Runtime', 'Page', 'DOM', 'CSS']) await send(domain + '.enable');
   await send('Network.setCacheDisabled', {cacheDisabled: true});
@@ -399,7 +401,7 @@ async function check(cdp, origin, output) {
     }
     if (day) {
       await until(() => evaluate(() => document.documentElement.classList.contains('day')),
-        'day class (WebGL unavailable or first draw failed)', 5000);
+        'the 3D page', 8000).catch(error => { throw Error(error.message + '. ' + flat); });
     }
     await frames();
     const inspection = await evaluate(inspectPage, requiredIds, scripted, day);
@@ -407,8 +409,8 @@ async function check(cdp, origin, output) {
     inspection.errors.forEach(record);
     return inspection.content;
   }
-  async function screenshot(full, clip) {
-    const options = {format: 'png', captureBeyondViewport: full, optimizeForSpeed: true};
+  async function screenshot(full, clip, format = 'png') {
+    const options = {format, captureBeyondViewport: full, optimizeForSpeed: true};
     if (clip) options.clip = clip;
     else if (full) {
       const {width, height} = (await send('Page.getLayoutMetrics')).cssContentSize;
@@ -549,7 +551,31 @@ async function check(cdp, origin, output) {
       '4 agents. Dark at 16:07, 3 h 13 min early.', '5 agents. Dark at 15:46, 3 h 34 min early.',
       '6 agents. Dark at 15:31, 3 h 49 min early.', true]);
   }
+  // All moments of all scenes on one picture, small enough to look over in one go.
+  async function review(shots, name) {
+    const data = await evaluate(async shots => {
+      const pictures = await Promise.all(shots.map(async shot =>
+        createImageBitmap(new Blob([Uint8Array.from(atob(shot), c => c.charCodeAt(0))]))));
+      const wide = pictures[0].width > pictures[0].height;
+      const columns = wide ? 6 : 15;
+      const width = wide ? 480 : 195;
+      const height = Math.round(width * pictures[0].height / pictures[0].width);
+      const sheet = new OffscreenCanvas(columns * (width + 6), Math.ceil(pictures.length / columns) * (height + 6));
+      const ctx = sheet.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      pictures.forEach((picture, i) =>
+        ctx.drawImage(picture, i % columns * (width + 6), Math.floor(i / columns) * (height + 6), width, height));
+      const bytes = new Uint8Array(await (await sheet.convertToBlob({type: 'image/webp', quality: .8})).arrayBuffer());
+      let text = '';
+      for (const byte of bytes) text += String.fromCharCode(byte);
+      return btoa(text);
+    }, shots);
+    await writeFile(join(output, name), Buffer.from(data, 'base64'));
+  }
   async function scenes(width) {
+    const shots = [];
     const set = await inspector();
     for (const scene of ['hero', 'agents', 'lamps', 'night', 'dawn']) {
       for (const p of [0, .1, .35, .5, .8, 1]) {
@@ -577,6 +603,7 @@ async function check(cdp, origin, output) {
         if (scene === 'dawn' && state.dawn !== (p > .5)) report('Dawn timing');
         if (scene === 'hero' && (state.captions[0] !== (p === .35) || state.captions[1] !== (p === .8))) report('Caption timing');
         await writeFile(join(output, name + '.png'), Buffer.from(await screenshot(false), 'base64'));
+        shots.push(await screenshot(false, undefined, 'webp'));
         await set(erase);
         try {
           const empty = scene === 'dawn' && p <= .5 || scene === 'hero' && (p === .5 || p === 1);
@@ -586,6 +613,7 @@ async function check(cdp, origin, output) {
         }
       }
     }
+    await review(shots, width > 600 ? 'review-wide.webp' : 'review-phone.webp');
     await top();
   }
   for (const [width, height] of sizes) {
@@ -687,6 +715,8 @@ async function runBrowser(executable, output, appPort) {
   const browser = spawn(executable, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check',
+    // Headless Chrome on a machine without a graphics card draws WebGL in software only with this.
+    '--enable-unsafe-swiftshader',
     // Without this, Edge on Windows can hand over to a second process and exit.
     ...(/msedge/i.test(executable) ? ['--edge-skip-compat-layer-relaunch'] : []), 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });

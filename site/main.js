@@ -325,7 +325,7 @@ async function start() {
       },
       lost() { if (id === generation) stop(); },
     });
-    if (!day) return;
+    if (!day) throw Error('no WebGL');
     ratio = Math.min(1.75, devicePixelRatio);
     width = innerWidth;
     height = innerHeight;
@@ -342,8 +342,10 @@ async function start() {
     setTimeout(() => {
       if (id === generation && !scrolled && !scrollY) hint.classList.add('show');
     }, 3500);
-  } catch {
-    if (id === generation) stop();
+  } catch (error) {
+    if (id !== generation) return;
+    console.warn('The page stays flat: ' + error.message);
+    stop();
   }
 }
 reduced.addEventListener('change', () => reduced.matches ? stop() : start());
