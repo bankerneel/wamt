@@ -44,6 +44,7 @@ void main() {
   if (kind == 3) {
     float t = smoothstep(0., 1., (param.x - data.x * .14) / .86);
     vec2 start = info.xy;
+    start.y *= extra.w;
     float target = step(0., info.z);
     vec2 end = mix(start, vec2(.5, .46) + (info.zw - .5) * extra.xy, target);
     vec2 at = mix(start, end, t);
@@ -506,12 +507,12 @@ export function createDay(canvas, options) {
     gl.depthMask(true)
     gl.disable(gl.BLEND)
   }
-  function stars(gather, appear, fade, time) {
-    const width = w*(portrait ? .84 : .56)
+  function stars(gather, appear, fade, time, writing=false) {
+    const width = min(w*(portrait ? .84 : .56), writing ? 2*h : w)
     color(u.front, 0xfff8e6)
     color(u.back, 0x8089b3)
     gl.uniform4f(u.param, gather, appear, fade, time)
-    gl.uniform4f(u.extra, width/w, width/(4*h), max(2.28, width*.0044), 0)
+    gl.uniform4f(u.extra, width/w, width/(4*h), max(2.28, width*.0044), writing ? .73-2.25/h : 1)
     paint(shapes.stars, 3)
   }
   function wall(scene, p, pointer) {
@@ -770,7 +771,7 @@ export function createDay(canvas, options) {
       const cap = height*.065
       const z = .18
       shadow(x+.008, y+.022, .039, width*.92, height*.84, .56-.25*lamps[i])
-      color(u.front, 0xdba979)
+      color(u.front, 0x302450)
       place(x+sin(angle)*.5*h/w, y-.5*cos(angle), z)
       axes(z, max(1, size*.009), h, 1, 0, 0, angle)
       paint(shapes.slat, 0)
@@ -818,7 +819,7 @@ export function createDay(canvas, options) {
     else if (scene==='lamps') lanterns(state)
     else if (scene==='night') {
       wall(scene, p, pointer)
-      stars((p-.1)/.5, 1, 0, time)
+      stars((p-.1)/.5, 1, 0, time, true)
     } else landscape(state)
   }
   function destroy() {

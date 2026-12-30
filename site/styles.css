@@ -90,7 +90,7 @@ h1 {
   font-weight: 600;
 }
 .horizon { position: absolute; inset: 0; pointer-events: none; color: white }
-.horizon .hills { top: auto; height: 22% }
+.horizon .hills { top: auto; height: 25% }
 .sun {
   width: min(11.4%, 24svh);
   left: 40%;
@@ -101,22 +101,23 @@ h1 {
 .phone-time { display: none }
 .forecast :is(.expiry, .reset) {
   position: absolute;
-  top: 92%;
+  top: 94%;
   transform: translateY(-50%);
   right: var(--edge);
   text-align: right;
-  font-size: 1.0625rem;
+  font-size: min(1.0625rem, 2.5svh);
+  line-height: 1.15;
   font-weight: 600;
 }
 .forecast .expiry { left: 58.333%; right: auto; transform: translate(-50%, -50%); text-align: center }
-time { display: block; font: 400 min(2.125rem, 5svh)/1.1 var(--display) }
-.actions { position: absolute; pointer-events: auto; top: 92%; left: var(--edge); transform: translateY(-50%); gap: .625rem }
+time { display: block; font: 400 min(2.125rem, 4.4svh)/1.1 var(--display) }
+.actions { position: absolute; pointer-events: auto; top: 94%; left: var(--edge); transform: translateY(-50%); gap: .625rem }
 .actions a {
   text-align: center;
   font-weight: 700;
   font-size: clamp(1rem, 1.32vw, 1.25rem);
   line-height: 1.1;
-  padding: .875em 1.29em;
+  padding: min(.875em, 1.9svh) 1.29em;
   border-radius: 2em;
   border: 2px solid white;
 }
@@ -139,7 +140,7 @@ time { display: block; font: 400 min(2.125rem, 5svh)/1.1 var(--display) }
 .shot img { width: 100%; height: auto; border-radius: inherit }
 .shot:hover { outline: 2px solid currentColor; outline-offset: 3px }
 .pair, .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.78vw }
-.shot + .pair { margin-top: 5vw }
+#limits .pair { margin-top: 5vw }
 .pair > * { display: flex; flex-direction: column }
 .pair .shot { margin-top: auto }
 .pair :is(h2, h3) { font-size: clamp(2.25rem, 3.2vw, 4rem) }
@@ -223,14 +224,13 @@ footer .brand { font-size: 1.6875rem }
   #menu:not([hidden])[aria-expanded="false"] + nav { display: none }
   h1 { margin-left: 4.35vw; font-size: min(14vw, 8.6svh) }
   .lead { width: min(46.7vw, 21rem); font-size: clamp(.9375rem, min(4.25vw, 2svh), 1.125rem); line-height: 1.27 }
-  .forecast { display: flex; justify-content: space-between; align-items: center }
+  .forecast { line-height: 1.1; display: flex; justify-content: space-between; align-items: center }
   .forecast .expiry { display: none }
   .forecast :is(.phone-time, .reset) { display: block; position: static; transform: none; font-size: min(3.65vw, .875rem); font-weight: 600 }
   time { display: inline; font-size: 1rem }
-  .actions { position: static; transform: none; margin-top: 1svh }
-  .actions a { flex: 1; font-size: clamp(.875rem, 4vw, 1.125rem); padding: .72em .25em }
-  .horizon { padding: 0 var(--edge) 3.6svh; display: flex; flex-direction: column; justify-content: end }
-  .horizon .hills { height: 22% }
+  .actions { position: static; transform: none; margin-top: .6svh }
+  .actions a { flex: 1; font-size: clamp(.875rem, 4vw, 1.125rem); padding: min(.72em, 1.2svh) .25em }
+  .horizon { padding: 0 var(--edge) 1.2svh; display: flex; flex-direction: column; justify-content: end }
   .band { padding-block: 3.875rem 4.125rem }
   .intro p { max-width: none; font-size: clamp(1.8rem, 8.46vw, 3rem) }
   .title { display: block; margin-bottom: 1.5rem }
@@ -238,7 +238,7 @@ footer .brand { font-size: 1.6875rem }
   .title p { width: auto; margin-top: .875rem }
   .shot { border-radius: .5625rem }
   .pair, .facts { grid-template-columns: minmax(0, 1fr); gap: 2.875rem }
-  .shot + .pair { margin-top: 2.875rem }
+  #limits .pair { margin-top: 2.875rem }
   dl { font-size: 1.0625rem }
   li { display: block; padding: 1.125rem 0 1.25rem }
   li::before { display: block; font-size: 4.75rem }
@@ -276,19 +276,26 @@ output { font-weight: 700 }
   .lead { width: 30vw }
   .horizon { padding-inline: 12vw }
 }
-@media (max-height: 32rem) and (orientation: landscape) {
-  h1, .hero:has(#menu[hidden], #menu[aria-expanded="true"]) h1 { font-size: 8svh }
-  .lead { font-size: .875rem; width: 42vw }
-  .horizon { padding-bottom: 1svh }
-  .actions a { padding-block: .35em }
+@media (max-height: 37rem), (max-width: 19.99rem) {
+  :root:not(.day) .hero { height: auto; min-height: 42rem; padding-bottom: 12rem }
+  .hero h1 { font-size: min(13vw, 4rem) }
+  .hero .lead { width: 48%; font-size: 1rem }
+  .forecast :is(.expiry, .reset) { font-size: .9rem }
+  time { font-size: 1rem }
+  .horizon { padding-bottom: .75rem }
+  .actions a { padding-block: .5rem }
 }
 
-.day #day { display: block; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.day body { background: var(--ink) }
+.day[data-scene="agents"] body { background: #e3bf89 }
+.day[data-scene="lamps"] body { background: #4b3561 }
+.day[data-scene="night"] body { background: #1e2349 }
+.day #day { display: block; position: fixed; inset: 0; width: 100%; height: 100svh; pointer-events: none }
 .day main { position: relative; overflow: clip }
-.day .stage { height: 180vh }
-.day [data-scene="hero"] { height: 340vh }
-.day [data-scene="agents"] { height: 280vh }
-.day [data-scene="lamps"] { height: 260vh }
+.day .stage { height: 180svh }
+.day [data-scene="hero"] { height: 340svh }
+.day [data-scene="agents"] { height: 280svh }
+.day [data-scene="lamps"] { height: 260svh }
 .day .stage > div { position: sticky; top: 0; height: 100svh; background: transparent }
 .day .hero svg, .day .strips { display: none }
 .day .caption, .day .hint, .day .clock {
@@ -298,7 +305,7 @@ output { font-weight: 700 }
   border-radius: 3rem;
   padding: .45em 1em;
 }
-.day .caption { display: block; left: var(--edge); bottom: 6%; visibility: hidden; font-weight: 600 }
+.day .caption { display: block; pointer-events: none; left: var(--edge); bottom: 6%; opacity: 0; font-weight: 600 }
 .day .hint.show {
   display: flex;
   align-items: center;
@@ -350,7 +357,7 @@ output { font-weight: 700 }
 .day dd { margin-top: .6em }
 .day .stage .night { display: grid; align-items: end; padding-bottom: 12svh }
 .day .dawn h2 { max-width: 59vw; margin-top: 6svh; font-size: min(6vw, 8.5svh) }
-.day .sheet { position: relative; min-height: 100vh; fill: var(--paper) }
+.day .sheet { position: relative; min-height: 100lvh; fill: var(--paper) }
 .day .morning { --paper: #dfe9e1 }
 .day #limits { --paper: #ecd29e }
 .day #evidence { --paper: #7d466a; align-content: center }
@@ -366,7 +373,7 @@ output { font-weight: 700 }
 @keyframes rise { from { transform: translateY(1.75rem); opacity: 0 } }
 
 @media (max-width: 56rem) {
-  .day .hint.show { bottom: 20% }
+  .day .hint.show { bottom: 18% }
   .day .caption { font-size: 1rem }
   .day .stage .band { padding-top: 3svh }
   .day .stage h2 { font-size: min(10vw, 5.2svh) }

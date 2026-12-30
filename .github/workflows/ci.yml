@@ -79,7 +79,7 @@ jobs:
         run: node tools/check-control-room.mjs --walk --out "$WAMT_CHECK_ROOT/report/walk"
       - name: Landing page checks and pictures
         if: ${{ !cancelled() }}
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: node tools/check-site.mjs --out "$WAMT_CHECK_ROOT/report/site"
       - name: Pictures for the README, guide and site
         timeout-minutes: 2

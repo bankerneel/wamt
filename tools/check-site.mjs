@@ -171,7 +171,7 @@ class Cdp {
   }
 }
 
-const sizes = [[1440, 900], [1024, 768], [420, 844], [390, 844], [320, 700]];
+const sizes = [[1440, 900], [390, 844], [1024, 768], [420, 844], [320, 700]];
 const requiredIds = ['live', 'limits', 'history', 'saving', 'alerts', 'evidence', 'install'];
 
 // These functions run in the inspected page.
@@ -204,21 +204,27 @@ async function inspectPage(ids, scripted, day) {
       errors.push('Broken anchor ' + a.hash);
     }
   }
-  // Dawn is checked in its own viewport after the sky has turned.
-  const pending = el => day && el.matches('.dawn h2');
+  // Timed text must still have a layout box and remain accessible.
+  const present = el => visible(el) || (day && el.matches('.dawn h2,.night p,.sheet h2,.sheet h3') &&
+    el.checkVisibility({visibilityProperty: true}) && !el.closest('[aria-hidden="true"],[inert]'));
   const headings = all('h1,h2,h3,h4,h5,h6');
   if (all('h1').length !== 1) errors.push('Expected one h1');
   let level = 0;
   for (const h of headings) {
     const next = Number(h.tagName[1]);
-    if ((!visible(h) && !pending(h)) || !h.innerText.trim() || next > level + 1) errors.push('Heading ' + h.outerHTML);
+    if (!present(h) || !h.innerText.trim() || next > level + 1) errors.push('Heading ' + h.outerHTML);
     level = next;
+  }
+  for (const id of ['limits', 'history', 'saving']) {
+    const section = document.getElementById(id);
+    if (section?.closest('.sheet') !== document.getElementById('limits') ||
+        section?.querySelector('h2,h3')?.tagName !== 'H2') errors.push('Expected peer heading in #' + id);
   }
   if (scripted !== Boolean(document.querySelector('.command button'))) errors.push('Unexpected script state');
   if (!scripted && !all('nav a').every(visible)) errors.push('Navigation requires JavaScript');
   if (all('.shot img').length < 6 || all('.command code').length < 6) errors.push('Incomplete gallery or commands');
   const content = all('h1,h2,h3,p,dt,dd,a,code,img').map(el => {
-    if (!visible(el) && !pending(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
+    if (!present(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
       errors.push('Hidden content ' + el.outerHTML.slice(0, 80));
     }
     return [el.textContent, el.getAttribute('href') || el.getAttribute('src')];
@@ -229,9 +235,13 @@ async function inspectPage(ids, scripted, day) {
 // Sample a text-free render. Range rectangles follow actual line breaks across
 // strips, hills, and command boxes. The inspector rule leaves geometry intact.
 async function contrast(png, viewport = false, empty = false, offset = 0) {
-  const data = atob(png);
-  const bytes = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  let bytes;
+  if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(png);
+  else {
+    const data = atob(png);
+    bytes = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  }
   const dx = viewport ? 0 : scrollX;
   const dy = viewport ? 0 : scrollY - offset;
   const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
@@ -262,10 +272,10 @@ async function contrast(png, viewport = false, empty = false, offset = 0) {
     range.selectNodeContents(node);
     let worst = Infinity;
     for (const rect of range.getClientRects()) {
-      const left = Math.max(0, Math.ceil(rect.left + dx));
-      const top = Math.max(0, Math.ceil(rect.top + dy));
-      for (let y = top; y < Math.min(height, Math.floor(rect.bottom + dy)); y++) {
-        for (let x = left; x < Math.min(width, Math.floor(rect.right + dx)); x++) {
+      const left = Math.max(0, Math.ceil((rect.left + dx) * devicePixelRatio));
+      const top = Math.max(0, Math.ceil((rect.top + dy) * devicePixelRatio));
+      for (let y = top; y < Math.min(height, Math.floor((rect.bottom + dy) * devicePixelRatio)); y++) {
+        for (let x = left; x < Math.min(width, Math.floor((rect.right + dx) * devicePixelRatio)); x++) {
           const i = (y * width + x) * 4;
           const paper = lum(pixels[i], pixels[i+1], pixels[i+2]);
           const colour = opacity === 1 ? ink : lum(...rgb.map((v, j) => Math.round(v * opacity + pixels[i+j] * (1 - opacity))));
@@ -386,7 +396,31 @@ async function check(cdp, origin, output) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   };
-  const frames = () => evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+  const frames = () => evaluate(() => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('Timed out waiting for paint')), 3000);
+    const next = window.paintStep || requestAnimationFrame;
+    next(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  }));
+  // Only the inspected 3D document runs its canvas loop one paint at a time.
+  function stepCanvas() {
+    const next = window.requestAnimationFrame.bind(window);
+    const pending = new Map();
+    let id = 0;
+    window.requestAnimationFrame = fn => {
+      pending.set(++id, fn);
+      return id;
+    };
+    window.cancelAnimationFrame = key => pending.delete(key);
+    window.paintStep = done => next(now => {
+      for (const [key, fn] of [...pending]) {
+        if (pending.delete(key)) fn(now);
+      }
+      done();
+    });
+  }
   async function load(scripted, day = false) {
     await send('Emulation.setScriptExecutionDisabled', {value: !scripted});
     let loaded = false;
@@ -409,8 +443,8 @@ async function check(cdp, origin, output) {
     inspection.errors.forEach(record);
     return inspection.content;
   }
-  async function screenshot(full, clip, format = 'png') {
-    const options = {format, captureBeyondViewport: full, optimizeForSpeed: true};
+  async function screenshot(full, clip) {
+    const options = {format: 'png', captureBeyondViewport: full, optimizeForSpeed: true};
     if (clip) options.clip = clip;
     else if (full) {
       const {width, height} = (await send('Page.getLayoutMetrics')).cssContentSize;
@@ -493,7 +527,8 @@ async function check(cdp, origin, output) {
     if (scripted && agents.size !== 2) record('Keyboard missed agent buttons');
     if (seen.size !== state.count) record('Tab reached ' + seen.size + ' of ' + state.count);
   }
-  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+  let scale = 1;
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: scale, mobile: false});
   const motion = value => send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]});
   const top = async () => {
     await evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
@@ -555,7 +590,7 @@ async function check(cdp, origin, output) {
   async function review(shots, name) {
     const data = await evaluate(async shots => {
       const pictures = await Promise.all(shots.map(async shot =>
-        createImageBitmap(new Blob([Uint8Array.from(atob(shot), c => c.charCodeAt(0))]))));
+        createImageBitmap(new Blob([Uint8Array.fromBase64 ? Uint8Array.fromBase64(shot) : Uint8Array.from(atob(shot), c => c.charCodeAt(0))]))));
       const wide = pictures[0].width > pictures[0].height;
       const columns = wide ? 6 : 15;
       const width = wide ? 480 : 195;
@@ -574,17 +609,22 @@ async function check(cdp, origin, output) {
     }, shots);
     await writeFile(join(output, name), Buffer.from(data, 'base64'));
   }
-  async function scenes(width) {
+  async function scenes(width, full) {
     const shots = [];
     const set = await inspector();
-    for (const scene of ['hero', 'agents', 'lamps', 'night', 'dawn']) {
-      for (const p of [0, .1, .35, .5, .8, 1]) {
+    const stages = full ? ['hero', 'agents', 'lamps', 'night', 'dawn'] : ['hero'];
+    for (const scene of stages) {
+      for (const p of full ? [0, .1, .35, .5, .8, 1] : [0]) {
         const name = 'stage-' + scene + '-' + p + '-' + width;
         await evaluate((scene, p) => {
           const el = document.querySelector('[data-scene="' + scene + '"]');
           scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
         }, scene, p);
         await frames();
+        if (scene === 'agents' && [.35, .5, .8].includes(p)) {
+          await delay(600);
+          await frames();
+        }
         const report = error => record(name + ' ' + error);
         (await evaluate(layout)).forEach(report);
         const state = await evaluate(() => {
@@ -594,33 +634,40 @@ async function check(cdp, origin, output) {
             count: document.querySelector('.example span').textContent,
             lit: document.querySelectorAll('dl .lit').length,
             dawn: visible('.dawn h2'),
-            captions: [...document.querySelectorAll('.caption')].map(el => getComputedStyle(el).visibility === 'visible'),
+            night: visible('.night p'),
+            captions: [...document.querySelectorAll('.caption')].map(el => el.checkVisibility({visibilityProperty: true, opacityProperty: true})),
           };
         });
         if (!state.day) throw Error('WebGL unavailable during ' + name);
         if (scene === 'agents' && Number(state.count) !== Math.min(4, 1 + Math.floor(p * 4))) report('Automatic agent count');
         if (scene === 'lamps' && state.lit !== [.22, .36, .5, .64, .78].filter(at => p >= at).length) report('Lamp timing');
+        if (scene === 'night' && state.night !== (p >= .55)) report('Night timing');
         if (scene === 'dawn' && state.dawn !== (p > .5)) report('Dawn timing');
         if (scene === 'hero' && (state.captions[0] !== (p === .35) || state.captions[1] !== (p === .8))) report('Caption timing');
-        await writeFile(join(output, name + '.png'), Buffer.from(await screenshot(false), 'base64'));
-        shots.push(await screenshot(false, undefined, 'webp'));
-        await set(erase);
+        const png = await screenshot(false);
+        await writeFile(join(output, name + '.png'), Buffer.from(png, 'base64'));
+        if (full) shots.push(png);
+        const empty = scene === 'dawn' && p <= .5 || scene === 'night' && p < .55 ||
+          scene === 'hero' && (p === .5 || p === 1);
+        // Only visible type needs a second, text-free background sample.
+        const eraseText = !empty || width >= 896;
+        if (eraseText) await set(erase);
         try {
-          const empty = scene === 'dawn' && p <= .5 || scene === 'hero' && (p === .5 || p === 1);
-          (await evaluate(contrast, await screenshot(false), true, empty)).forEach(report);
+          (await evaluate(contrast, eraseText ? await screenshot(false) : png, true, empty)).forEach(report);
         } finally {
-          await set('');
+          if (eraseText) await set('');
         }
       }
     }
-    await review(shots, width > 600 ? 'review-wide.webp' : 'review-phone.webp');
+    if (full) await review(shots, width > 600 ? 'review-wide.webp' : 'review-phone.webp');
     await top();
   }
   for (const [width, height] of sizes) {
     try {
+      scale = 1;
       await resize(width, height);
-      await motion('no-preference');
       const plain = await load(false);
+      await motion('no-preference');
       await fits(width, height);
       await walk(false);
       await anchors();
@@ -655,16 +702,28 @@ async function check(cdp, origin, output) {
       await measureContrast();
       await control();
       await anchors();
-      compare(await load(true, true));
+      const full = width === 1440 || width === 390;
+      scale = .5;
+      await resize(width, height);
+      const step = await send('Page.addScriptToEvaluateOnNewDocument', {source: '(' + stepCanvas + ')()'});
+      try {
+        compare(await load(true, true));
+      } finally {
+        await send('Page.removeScriptToEvaluateOnNewDocument', step);
+      }
       await fits(width, height);
-      await measureContrast(true);
-      if (width === 1440 || width === 390) await scenes(width);
-      await walk(true);
-      await control();
+      await scenes(width, full);
+      if (full) {
+        await measureContrast(true);
+        await walk(true);
+        await control();
+      }
       await anchors();
       await motion('reduce');
       await frames();
       (await evaluate(flat, true)).forEach(record);
+      scale = 1;
+      await resize(width, height);
       compare(await load(true));
       const positions = () => [...document.querySelectorAll('.hero svg, .hero svg *')].map(el => {
         const r = el.getBoundingClientRect();

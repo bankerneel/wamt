@@ -135,8 +135,11 @@ async function picture(url) {
 const root = document.documentElement;
 const canvas = find('#day');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const compact = matchMedia('(max-height: 37rem), (max-width: 19.99rem)');
+const touch = matchMedia('(pointer: coarse)');
 const fine = matchMedia('(pointer: fine)');
-const stages = all('.stage').map(el => ({el, scene: el.dataset.scene}));
+const sections = all('main > *, footer').map(el => ({el, scene: el.dataset.scene}));
+const stages = sections.filter(s => s.scene);
 const shots = all('.shot').map(el => ({el}));
 const rules = all('dl > div');
 const header = find('header');
@@ -145,6 +148,7 @@ const lead = find('.lead');
 const actions = find('.actions');
 const times = find('.forecast');
 const captions = all('.caption');
+const night = find('.night p');
 const dawn = find('.dawn h2');
 const clock = find('.clock span');
 const hint = find('.hint');
@@ -161,9 +165,9 @@ const rises = new IntersectionObserver(entries => {
 });
 
 function fade(el, strength, lift = 0) {
-  el.style.visibility = strength ? '' : 'hidden';
+  if (el === header || el === actions) el.style.pointerEvents = strength ? '' : 'none';
   el.style.opacity = strength;
-  el.style.translate = '0 ' + (strength - 1) * lift + 'px';
+  if (lift) el.style.translate = '0 ' + (strength - 1) * lift + 'px';
 }
 
 function hero(p) {
@@ -173,8 +177,8 @@ function hero(p) {
   fade(lead, strength, 48);
   fade(actions, clamp(1 - p / .09));
   fade(times, clamp(1 - p / .095));
-  captions[0].style.visibility = p >= .28 && p <= .46 ? 'visible' : 'hidden';
-  captions[1].style.visibility = p >= .72 && p <= .92 ? 'visible' : 'hidden';
+  fade(captions[0], Number(p >= .28 && p <= .46));
+  fade(captions[1], Number(p >= .72 && p <= .92));
 }
 
 function update() {
@@ -182,7 +186,10 @@ function update() {
   const y = scrollY;
   active = stages.find(s => y + height > s.top && y < s.bottom);
   if (active) {
-    frame.scene = active.scene;
+    if (root.dataset.scene !== active.scene) {
+      frame.scene = active.scene;
+      root.dataset.scene = active.scene;
+    }
     frame.p = clamp((y - active.top) / active.travel);
   }
   const p = clamp(y / stages[0].travel);
@@ -202,7 +209,8 @@ function update() {
     frame.lamps[i] = Number(on);
     rules[i].classList.toggle('lit', on);
   }
-  dawn.style.visibility = y > stages[4].top + stages[4].travel * .5 + .5 ? '' : 'hidden';
+  fade(night, Number(y >= stages[3].top + stages[3].travel * .55 - .5));
+  fade(dawn, Number(y > stages[4].top + stages[4].travel * .5 + .5));
   for (const shot of shots) {
     const tilt = 24 * clamp(((shot.top - y) / height - .22) / .78);
     shot.el.style.setProperty('--tilt', tilt + 'deg');
@@ -233,17 +241,46 @@ function draw(now) {
   if (day && active && !document.hidden) raf = requestAnimationFrame(draw);
 }
 
+function bounds() {
+  for (const s of sections) {
+    s.top = s.el.offsetTop;
+    s.size = s.el.offsetHeight;
+    s.bottom = s.top + s.size;
+    s.travel = s.scene ? s.size - s.el.firstElementChild.offsetHeight : 0;
+  }
+}
+
+// Keep the same moment on stage, or the same part of a moving sheet.
+function position(y) {
+  const index = sections.findLastIndex(s => s.top <= y + .5);
+  if (index < 0) return;
+  const s = sections[index];
+  const offset = Math.max(0, y - s.top);
+  if (offset <= s.travel) return {index, progress: offset / (s.travel || 1)};
+  return {index, fraction: (offset - s.travel) / (s.size - s.travel)};
+}
+
+function restore(pos) {
+  if (!pos) return;
+  const s = sections[pos.index];
+  if (!s) return;
+  const offset = pos.progress != null ? pos.progress * s.travel :
+    s.travel + pos.fraction * (s.size - s.travel);
+  scrollTo(0, s.top + offset);
+}
+
 function measure() {
   if (!day) return;
-  if (width !== innerWidth || height !== innerHeight) {
-    width = innerWidth;
-    height = innerHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const resized = width !== w || (!touch.matches && height !== h);
+  const pos = resized && width ? position(scrollY) : null;
+  bounds();
+  if (resized) {
+    width = w;
+    height = h;
+    ratio = Math.min(1.75, devicePixelRatio);
     day.resize(width, height, ratio);
-  }
-  for (const s of stages) {
-    s.top = s.el.offsetTop;
-    s.bottom = s.top + s.el.offsetHeight;
-    s.travel = s.el.offsetHeight - s.el.firstElementChild.offsetHeight;
+    restore(pos);
   }
   for (const shot of shots) {
     const rect = shot.el.getBoundingClientRect();
@@ -275,23 +312,56 @@ window.addEventListener('pointermove', event => {
 }, {passive: true});
 document.addEventListener('pointerleave', () => { target.on = 0; }, {passive: true});
 window.addEventListener('scroll', () => {
+  if (paused && scrollY !== paused.y) paused = null;
   scrolled = true;
   hint.classList.remove('show');
   update();
 }, {passive: true});
-window.addEventListener('resize', measure, {passive: true});
+let viewportWidth = innerWidth;
+let cramped = compact.matches;
+window.addEventListener('resize', () => {
+  if (touch.matches && viewportWidth === innerWidth) return;
+  viewportWidth = innerWidth;
+  if (cramped !== compact.matches) {
+    cramped = compact.matches;
+    if (cramped) stop();
+    else start();
+  } else measure();
+}, {passive: true});
+window.addEventListener('pageshow', measure);
+document.addEventListener('focusin', event => {
+  if (!day || !event.target.matches(':focus-visible')) return;
+  const stage = stages.find(s => s.el.contains(event.target));
+  if (!stage) return;
+  if (stage.scene === 'hero') scrollTo(0, 0);
+  else if (scrollY < stage.top || scrollY > stage.top + stage.travel) {
+    scrollTo(0, stage.top + stage.travel * .25);
+  }
+  update();
+});
 document.addEventListener('visibilitychange', update);
 new ResizeObserver(measure).observe(document.body);
 
+// A history traversal can restore scroll before the tall stages exist.
+let paused;
+let saved = performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
+  ? history.state?.dayPosition : null;
+window.addEventListener('pagehide', () => {
+  bounds();
+  history.replaceState({...history.state, dayPosition: paused?.pos || position(scrollY)}, '');
+});
+
 function switchLayout(enabled) {
-  const section = [...document.querySelectorAll('main > *, footer')].reverse()
-    .find(el => el.getBoundingClientRect().top <= 0);
-  const before = section?.getBoundingClientRect().top || 0;
+  if (enabled) bounds();
+  const pos = saved || paused?.pos || position(scrollY);
+  const anchor = document.getElementById(location.hash.slice(1));
+  const aligned = !saved && !paused && anchor && Math.abs(anchor.getBoundingClientRect().top) < 1;
+  saved = null;
   root.classList.toggle('day', enabled);
-  if (section && scrollY) {
-    const offset = section.matches('.stage') ? Math.min(-before, Math.max(0, section.offsetHeight - innerHeight)) : -before;
-    scrollTo(0, section.offsetTop + offset);
-  }
+  bounds();
+  if (aligned) anchor.scrollIntoView();
+  else restore(pos);
+  paused = !enabled && pos?.progress != null ? {pos, y: scrollY} : null;
 }
 
 function stop() {
@@ -303,12 +373,14 @@ function stop() {
   rises.disconnect();
   if (root.classList.contains('day')) switchLayout(false);
   hero(0);
-  dawn.style.visibility = '';
+  fade(dawn, 1);
+  fade(night, 1);
+  delete root.dataset.scene;
   old?.destroy();
 }
 
 async function start() {
-  if (reduced.matches) return;
+  if (reduced.matches || cramped || day) return;
   const id = ++generation;
   try {
     const [{createDay}, stars] = await Promise.all([import('/day.js'), word()]);
@@ -326,16 +398,11 @@ async function start() {
       lost() { if (id === generation) stop(); },
     });
     if (!day) throw Error('no WebGL');
-    ratio = Math.min(1.75, devicePixelRatio);
-    width = innerWidth;
-    height = innerHeight;
-    day.resize(width, height, ratio);
-    frame.scene = 'hero';
-    frame.p = 0;
-    day.draw(frame);
-    if (!day) return;
+    width = height = 0;
     switchLayout(true);
     measure();
+    if (active) day.draw(frame);
+    if (!day) return;
     for (const h of all('.sheet h2, .sheet h3')) rises.observe(h);
     if (window.requestIdleCallback) window.requestIdleCallback(ready, {timeout: 1500});
     else setTimeout(ready, 100);
