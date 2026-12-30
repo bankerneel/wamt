@@ -352,7 +352,7 @@ output { font-weight: 700 }
   text-align: center;
   font-size: clamp(1rem, 1.45vw, 1.5rem);
 }
-.day dl > div { display: block; border: 0; padding: 0 1.4vw; color: #e2dbe8 }
+.day dl > div { display: block; border: 0; padding: 0 1.4vw; color: #f7f1f8 }
 .day dl .lit { color: white; font-weight: 700 }
 .day dd { margin-top: .6em }
 .day .stage .night { display: grid; align-items: end; padding-bottom: 12svh }

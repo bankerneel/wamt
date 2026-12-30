@@ -617,7 +617,7 @@ async function check(cdp, origin, output) {
       for (const p of full ? [0, .1, .35, .5, .8, 1] : [0]) {
         const name = 'stage-' + scene + '-' + p + '-' + width;
         await evaluate((scene, p) => {
-          const el = document.querySelector('[data-scene="' + scene + '"]');
+          const el = document.querySelector('.stage[data-scene="' + scene + '"]');
           scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
         }, scene, p);
         await frames();
@@ -720,8 +720,9 @@ async function check(cdp, origin, output) {
       }
       await anchors();
       await motion('reduce');
-      await frames();
-      (await evaluate(flat, true)).forEach(record);
+      // The page hears of the change with its next picture, which can be late here.
+      let left;
+      await until(async () => !(left = await evaluate(flat, true)).length, 'the flat page', 3000).catch(() => left.forEach(record));
       scale = 1;
       await resize(width, height);
       compare(await load(true));

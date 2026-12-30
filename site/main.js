@@ -149,6 +149,7 @@ const actions = find('.actions');
 const times = find('.forecast');
 const captions = all('.caption');
 const night = find('.night p');
+const example = find('.example');
 const dawn = find('.dawn h2');
 const clock = find('.clock span');
 const hint = find('.hint');
@@ -204,6 +205,8 @@ function update() {
     const step = Math.floor(clamp((y - active.top + .5) / active.travel) * 4);
     setCount(1 + Math.min(3, step));
   }
+  // On its way out this would cross the slats, which stay put.
+  fade(example, 1 - clamp((y - stages[1].top - stages[1].travel) / (height * .15)));
   for (let i = 0; i < 5; i++) {
     const on = y >= stages[2].top + stages[2].travel * (.22 + .14 * i) - .5;
     frame.lamps[i] = Number(on);
@@ -375,6 +378,7 @@ function stop() {
   hero(0);
   fade(dawn, 1);
   fade(night, 1);
+  fade(example, 1);
   delete root.dataset.scene;
   old?.destroy();
 }
