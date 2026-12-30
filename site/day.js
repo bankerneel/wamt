@@ -47,21 +47,23 @@ void main() {
     float target = step(0., info.z);
     vec2 end = mix(start, vec2(.5, .46) + (info.zw - .5) * extra.xy, target);
     vec2 at = mix(start, end, t);
-    at.y -= sin(t*3.14159) * (.08 + .12 * data.x);
+    at.y -= target*sin(t*3.14159) * (.08 + .12 * data.x);
     float reveal = smoothstep(.72*(1.-start.x), .72*(1.-start.x)+.28, param.y);
-    float light = mix(smoothstep(.64, .72, start.x)*data.z, 1., reveal);
+    float light = mix(smoothstep(.64, .72, start.x)*max(0., data.z), 1., reveal);
     light *= 1.-smoothstep(start.x*.76, start.x*.76+.24, param.z);
-    light *= mix(1., target, smoothstep(.16, .88, t));
+    float hold = smoothstep(.16, .88, t);
+    light *= mix(1., data.z < 0. ? 0. : 1., hold);
     float pulse = .85+.15*sin(param.w*(1.+data.x)+data.y*51.);
-    float size = mix(.7 + 1.55*data.y*data.y, extra.z, t);
+    float size = mix(.7 + 1.55*data.y*data.y, extra.z, t*target);
     float depth = .046 + .035*data.x;
     world = vec3(((at-.5)*view.xy+q.xy*size*light*pulse)*(1.-depth), depth*view.z);
-    detail.x = pulse;
+    detail.x = pulse * mix(1., .42, hold*(1.-target));
   } else {
     if (kind == 1 && data.x < -1.5) {
       q.y += data.y*extra.x;
       q.x += (position.x-info.x)*extra.y;
     }
+    if (kind == 10) q.xy += data.xy*extra.xy;
     if (kind == 4) {
       float t = smoothstep(data.x-.024, data.x+.024, param.x);
       q.xy = (info.xy-.5)*view.xy + position.xy*param.y*(1.-t);
@@ -103,13 +105,14 @@ void main() {
       uv.x = (param.z + uv.x)/25.;
       c = rear ? texture2D(lightBoard, uv).rgb : texture2D(darkBoard, uv).rgb;
     }
+    vec3 rest = c;
     if (abs(detail.x)<.5) {
       c = mix(front, back, .5-local.z);
       c = c*.72 + vec3(.23, .205, .165) + .065*detail.y;
       paper.x = local.z*12.;
     } else {
       float edge = min(.5-local.x, .5+local.x);
-      c *= param.x * (1.-.36*param.y*exp(-edge*9.));
+      c *= param.x * (1.-.23*param.y*exp(-edge*9.));
       c += .08*param.y*max(0., param.x-.75);
       if (detail.x < -1.5) c = vec3(1., .94, .79);
     }
@@ -123,6 +126,9 @@ void main() {
     } else if (room == 3) {
       c *= (1.-.17*smoothstep(.32, .51, local.y))*(1.-.18*param.y);
     }
+    if (abs(detail.x)>.5) c = max(c, .61*rest);
+  } else if (kind == 10) {
+    c = detail.z < 0. ? back : front*detail.z;
   } else if (kind == 3) {
     c = mix(back, front, detail.x);
   } else if (kind == 5) {
@@ -150,6 +156,8 @@ void main() {
     alpha *= alpha;
   } else if (kind == 9) {
     c = mix(front, back, smoothstep(-.5, .5, local.y));
+  } else if (kind == 11) {
+    c = .68*mix(front, back, param.x);
   }
   c += grain(paper*1.42)*.011;
   gl_FragColor = vec4(c, alpha);
@@ -253,8 +261,18 @@ function geometry(word) {
     }
   }
   const targets = padded ? word.subarray(start, start+count) : word
-  for (let i=0; i<max(500, targets.length/2); i++) {
-    circle(12, random(), random(), i<130 ? 1 : 0, random(), random(), targets[2*i] ?? -1, targets[2*i+1] ?? 0)
+  let left = 1, right = 0, top = 1, bottom = 0
+  for (let i=0; i<targets.length; i+=2) {
+    left = min(left, targets[i])
+    right = max(right, targets[i])
+    top = min(top, targets[i+1])
+    bottom = max(bottom, targets[i+1])
+  }
+  const n = targets.length/2
+  for (let i=0; i<max(500, n+180); i++) {
+    const x = i<n ? (targets[2*i]-left)/(right-left || 1) : -1
+    const y = i<n ? (targets[2*i+1]-top)/(bottom-top || 1) : 0
+    circle(12, random(), random(), i<130 ? 1 : i<n+180 ? 0 : -1, random(), random(), x, y)
   }
   const stars = mesh()
   for (let j=1; j<=24; j++) {
@@ -302,7 +320,57 @@ function geometry(word) {
     }
     lanterns.push(mesh())
   }
-  return {vertices:new Float32Array(vertices), slat, fan, hills, stars, trail, spot, sun, cookie, lanterns}
+  // Join the arcs of two equal discs at their intersections.
+  function arc(j, inner, z, face) {
+    const a = (j/40-1)*Math.acos(inner ? .21 : -.21)
+    return point(inner ? .42-cos(a) : -cos(a), sin(a), z, face)
+  }
+  for (let j=0; j<80; j++) {
+    quad(arc(j, 0, 1, 1), arc(j+1, 0, 1, 1), arc(j+1, 1, 1, 1), arc(j, 1, 1, 1))
+    for (let k=0; k<2; k++) {
+      quad(arc(j, k, 0, 0), arc(j+1, k, 0, 0), arc(j+1, k, 1, 0), arc(j, k, 1, 0))
+    }
+  }
+  const moon = mesh()
+  const groves = [
+    [.12,.15,.19,.64,.67,.82,.84],
+    [.24,.27,.49,.51,.55,.89],
+    [.08,.11,.36,.39,.72,.75,.78],
+    [.15,.18,.23,.58,.61,.83,.86],
+    [.09,.12,.42,.45,.47,.71,.75,.77],
+    [.27,.31,.34,.64,.68,.91]
+  ]
+  const trees = []
+  let house
+  for (let i=0; i<6; i++) {
+    // Store the foot in ridge coordinates and the cut in tree heights.
+    function card(x, size, shade, l, r, base, peak, tip=0) {
+      const y = ridge(i, x)
+      function v(u, t, z, light) {
+        return point(x-.5, y, z, u*size, t*size, light)
+      }
+      const a = v(l,base,1,shade), b = v(r,base,1,shade)
+      const c = v(tip ? 0 : r,peak,1,shade), d = v(tip ? 0 : l,peak,1,shade)
+      quad(a,b,c,d)
+      quad(a,d,v(tip ? 0 : l,peak,0,1.42),v(l,base,0,1.42))
+      quad(b,c,v(tip ? 0 : r,peak,0,.72),v(r,base,0,.72))
+    }
+    for (const x of groves[i]) {
+      const size = .68+.53*random(), shade = random()<.5 ? .78 : 1.18
+      card(x,size,shade,-.045,.045,.015,-.24)
+      card(x,size,shade,-.27,.27,-.14,-.7,1)
+      card(x,size,shade,-.21,.21,-.4,-.86,1)
+      card(x,size,shade,-.15,.15,-.64,-1,1)
+    }
+    trees.push(mesh())
+    if (!i) {
+      card(.744,1.45,.76,-.41,.41,.14,-.53)
+      card(.744,1.45,.51,-.54,.54,-.51,-.96,1)
+      card(.744,1.45,-1,-.12,.12,-.13,-.38)
+      house = mesh()
+    }
+  }
+  return {vertices:new Float32Array(vertices), trees, house, moon, slat, fan, hills, stars, trail, spot, sun, cookie, lanterns}
 }
 
 const hillColors = [0x708da0, 0x608398, 0x50798e, 0x3f7284, 0x235066, 0x17304a]
@@ -416,7 +484,7 @@ export function createDay(canvas, options) {
       (mix(a>>8&255, b>>8&255, t)+adjust)/255, (mix(a&255, b&255, t)+adjust)/255)
   }
   // 0 plain, 1 slat, 2 board, 3 stars, 4 trail, 5 ridge, 6 disc,
-  // 7 lantern paper, 8 soft shadow, 9 floor or wall.
+  // 7 lantern paper, 8 soft shadow, 9 floor or wall, 10 ridge cutouts, 11 lining.
   function paint(shape, kind) {
     gl.uniform1i(u.kind, kind)
     gl.drawArrays(gl.TRIANGLES, shape.first, shape.count)
@@ -425,7 +493,7 @@ export function createDay(canvas, options) {
     const side = abs(sin(angle))
     const facing = abs(cos(angle))
     const flash = sin(2*angle)*.165
-    gl.uniform4f(u.param, .56+.44*facing+flash, side, index, 0)
+    gl.uniform4f(u.param, .73+.27*facing+flash, side, index, 0)
   }
   function shadow(x, y, z, rx, ry, strength) {
     gl.enable(gl.BLEND)
@@ -443,7 +511,7 @@ export function createDay(canvas, options) {
     color(u.front, 0xfff8e6)
     color(u.back, 0x8089b3)
     gl.uniform4f(u.param, gather, appear, fade, time)
-    gl.uniform4f(u.extra, width/w, width/(4*h), max(1.45, width*.004), 0)
+    gl.uniform4f(u.extra, width/w, width/(4*h), max(2.28, width*.0044), 0)
     paint(shapes.stars, 3)
   }
   function wall(scene, p, pointer) {
@@ -471,6 +539,14 @@ export function createDay(canvas, options) {
       }
       const distance = (i-12)-pointer.x*12.5
       angle += .118*pointer.on*distance*Math.exp(-distance*distance*.26)
+      if (abs(sin(angle))>.04) {
+        // A darker lining shows through the opening as the card turns.
+        const z = -step/focal
+        place((i+.5)/25, .5, z)
+        axes(z, step*1.08, h*1.12, 0)
+        gl.uniform4f(u.param, .5-.5*cos(angle), 0, 0, 0)
+        paint(shapes.slat, 11)
+      }
       const thick = step*.096
       gl.uniform3f(u.origin, (i-12)*step, 0, -thick*.5)
       axes(0, step+.035, h*1.12, thick, angle)
@@ -493,7 +569,7 @@ export function createDay(canvas, options) {
   }
 
   const levels = new Float32Array(6)
-  function hills(flight, blue, sunset) {
+  function hills(flight, blue, sunset, growth, dawn) {
     const lift = ease(0, .45, flight)
     const spread = sin(PI*flight)**2
     const height = .222*h
@@ -504,10 +580,12 @@ export function createDay(canvas, options) {
         - lift*(.46-.38*near) + pass*(.78-.22*near)
     }
     for (let i=5; i>=0; i--) {
-      if (levels[i]>1.02) continue
+      if (levels[i]>1.24) continue
       const z = .322+i*(.014+.016*spread)
       place(.5+(i-2.5)*.018*spread, levels[i], z)
-      axes(z, w*(1+.21*spread*i/5), height, 0)
+      const width = w*(1+.21*spread*i/5)
+      const size = min(w*.094, h*.089)*(.42+.13*i)*(1+ease(.5, 1, levels[i])*spread)
+      axes(z, width, height, 0)
       color(u.front, hillColors[i], moonColors[i], blue)
       gl.uniform2f(u.scale, w, height)
       const gap = i<5 ? (levels[i+1]-levels[i])*h : 0
@@ -515,6 +593,14 @@ export function createDay(canvas, options) {
       const glow = spread*ease(.25, .6, flight)
       gl.uniform4f(u.extra, .17*sunset+.08*glow, .073*sunset+.18*glow, .25*glow, .56)
       paint(shapes.hills[i], 5)
+      if (!growth || (dawn && i!==3 && i!==4)) continue
+      axes(z, width, height, size*.06)
+      gl.uniform4f(u.extra, size/width, size*growth/height, 0, 0)
+      paint(shapes.trees[i], 10)
+      if (!i) {
+        color(u.back, 0xffda85)
+        paint(shapes.house, 10)
+      }
     }
   }
   function board(p) {
@@ -570,8 +656,17 @@ export function createDay(canvas, options) {
       paint(shapes.trail, 4)
     }
     sunshine(x, y, r, dawn ? 1-rise : set*(1-rise))
+    if (!dawn && p>.3 && p<.68) {
+      const up = ease(.3, .45, p), exit = ease(.52, .68, p)
+      place(.79, .94-.72*up-.33*exit, .105)
+      axes(.105, r*.72, r*.72, r*.075, -.2, .16, -.58)
+      color(u.front, 0xfff6dd)
+      color(u.back, 0xa7add0)
+      paint(shapes.moon, 6)
+    }
     if (!dawn && p>.4) board(p)
-    hills(flight, dawn ? 1-rise : ease(.08, .4, p), dawn ? 0 : sin(PI*set))
+    hills(flight, dawn ? 1-rise : ease(.08, .4, p), dawn ? 0 : sin(PI*set),
+      dawn ? .57 : ease(.28, .42, p), dawn)
   }
 
   function agents(state) {
@@ -588,6 +683,13 @@ export function createDay(canvas, options) {
     paint(shapes.slat, 9)
     const step = w*.89/25
     const height = h*.38
+    const used = (1-dark/25)*ease(0, 1, agents)
+    const sr = min(.067*w, .079*h)
+    const sx = .91-.84*used
+    // Lower the whole rim clear of the heading before crossing its edge.
+    const low = ease(.61+sr/w, .47+sr/w, sx)
+    const sy = mix(.231, .292+sr/h, low)
+    sunshine(sx, sy, sr, used)
     gl.uniform1i(u.room, 3)
     for (let i=0; i<25; i++) {
       const f = (i-12)/12
@@ -616,12 +718,15 @@ export function createDay(canvas, options) {
     }
     gl.uniform1i(u.room, 0)
     const r = min((portrait ? .042 : .031)*w, .049*h)
-    const start = min(.945-r/w, .055+dark*step/w+(agents-1)*r/w)
+    const span = (agents-1)*2.13*r/w
+    const end = .055+dark*step/w+(agents-1)*r/w
+    const beside = sx+(sr+1.18*r)/w+span
+    const start = min(.945-r/w, max(.053+r/w+span, mix(end, beside, low)))
     for (let i=0; i<6; i++) {
       const size = r*ease(i, i+1, agents)*ease(.18, .25, p)
       if (!size) continue
       const phase = time*2.4+i*3.2
-      const x = max(.053+r/w+(agents-1)*2.13*r/w, start)-i*r*2.13/w
+      const x = start-i*r*2.13/w
       const y = .321+.039*((x-.5)/.427)**2-size*(.86+.085*sin(phase))/h
       place(x, y, .29)
       axes(.29, size, size, .28*size, -.27, .27, -.41+.12*sin(phase))
