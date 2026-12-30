@@ -4958,13 +4958,14 @@ function paperSky(canvas) {
     shader(gl.FRAGMENT_SHADER, `
       precision highp float;
       varying vec2 p,q;
-      uniform vec4 a, words;
+      uniform vec4 a, title, more;
       uniform vec3 color, back;
       uniform int kind;
       void main(){
         vec3 c=color;
         float alpha=1.;
-        bool text=p.x>words.x && p.x<words.y && p.y<words.z;
+        bool text=(p.x>title.x && p.x<title.y && p.y<title.z) ||
+          (p.x>more.x && p.x<more.y && p.y<more.z);
         if(kind==0){
           // Orthographic projection of a rotating card and its cut edge.
           float f=cos(a.x), side=sin(a.x), x=q.x-.5;
@@ -4974,10 +4975,13 @@ function paperSky(canvas) {
           if(abs(d)<=edge)
             c=(f>0.?back:color)*(.73+.27*abs(f)+.165*sin(2.*a.x)-.15*side*pow(abs(2.*d),6.));
           else if(abs(x)<edge+thick) c=vec3(.96,.85,.69);
-          if(text || (a.z>0. && p.y<words.w)) c=color;
+          if(text || (a.z>0. && p.y<title.w)) c=color;
           else c*=1.-.10*max(0.,1.-q.x*a.y);
         }else{
-          if(text || p.y<words.w) discard;
+          // The sun, moon and cloud are placed clear of the words and stay whole.
+          // Only their shadows give way.
+          bool quiet=text || p.y<title.w;
+          if(quiet && kind!=1 && kind!=5) discard;
           vec2 v=q*2.-1.;
           if(kind==1){
             // Radial paper shadow, rim and face, or a crescent.
@@ -4990,7 +4994,7 @@ function paperSky(canvas) {
             if(r>1.){
               if(a.y==0.) discard;
               c=vec3(.09,.13,.23);
-              alpha=.26*(1.-smoothstep(.74,1.35,length(v-vec2(.08,.14))));
+              alpha=quiet?0.:.26*(1.-smoothstep(.74,1.35,length(v-vec2(.08,.14))));
             }
           }else if(kind==5){
             // One silhouette for the three lobes of a cloud.
@@ -5000,7 +5004,7 @@ function paperSky(canvas) {
             d=min(d,max(abs(v.x+.15)-.85,abs(v.y-.3)-.28));
             if(d>0.){
               c=vec3(.09,.13,.23);
-              alpha=.19*(1.-smoothstep(0.,.22,d));
+              alpha=quiet?0.:.19*(1.-smoothstep(0.,.22,d));
             }
           }else if(kind==2){
             float d=p.y-a.x+a.y*(sin(a.w+a.z*6.28318*q.x)+.35*sin(2.*a.w+a.z*5.*q.x));
@@ -5037,7 +5041,7 @@ function paperSky(canvas) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DITHER);
-    const [view,box,kind,color,back,a,words] = "view box kind color back a words".split(" ").map(k=>gl.getUniformLocation(program,k));
+    const [view,box,kind,color,back,a,title,more] = "view box kind color back a title more".split(" ").map(k=>gl.getUniformLocation(program,k));
     const tint = (u,c) => gl.uniform3fv(u,[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255));
     function paint(k,c,x,y,w,h,b=0,d=0,e=0,f=0) {
       gl.uniform1i(kind,k);
@@ -5073,7 +5077,9 @@ function paperSky(canvas) {
       }
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.uniform2f(view,W,H);
-      gl.uniform4f(words,saying.from,saying.to,saying.bottom,scene.bar||0);
+      const [first,second]=scene.lines || [saying];
+      gl.uniform4f(title,first.from,first.to,first.bottom,scene.bar||0);
+      gl.uniform4f(more,second?.from||0,second?.to||0,second?.bottom||0,0);
       const sw=W/strips.length;
       let n=0;
       strips.forEach((c,i)=>{
@@ -5389,6 +5395,7 @@ function renderSky() {
   const stars = [];
   let trail;
   const last = parts.at(-1);
+  const lines = parts.map((el) => ({ from: best.left - 10, to: best.left + el.offsetWidth + 10, bottom: el.offsetTop + el.offsetHeight }));
   const saying = { from: best.left - 10, to: best.left + Math.max(...parts.map((el) => el.offsetWidth)) + 10, bottom: last.offsetTop + last.offsetHeight + 10 };
   for (const [fx, fy, size] of SKY.stars) {
     const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
@@ -5428,7 +5435,7 @@ function renderSky() {
       const { left, right, width, top } = el.getBoundingClientRect();
       return width && top < H ? [[left-origin-2, right-origin+2]] : [];
     });
-    dashboardPaper({ W,H,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,controls,bar,phone,big,count });
+    dashboardPaper({ W,H,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,lines,controls,bar,phone,big,count });
     welcomeLight();
   }
 

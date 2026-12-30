@@ -2437,6 +2437,28 @@ async function run(cdp, outputDir) {
             assert.ok(actual.every((v, i) => Math.abs(v - expected[i]) <= 2),
               `${what} at x=${x} has RGB ${actual}, expected ${expected} within 2`);
           }
+          // The sun is whole: its rim shows on all four sides.
+          const sun = await dom(() => {
+            const rim = all('#skyPicture circle[fill="#fff6dd"]').at(-1).getBoundingClientRect();
+            return { x: rim.left, y: rim.top, size: rim.width };
+          });
+          const left = Math.floor(sun.x), high = Math.floor(sun.y), side = Math.ceil(sun.size) + 1;
+          const disc = await send('Page.captureScreenshot', {
+            format: 'png', fromSurface: true, clip: { x: left, y: high, width: side, height: side, scale: 1 },
+          });
+          const rim = await dom(async (png, x, y, r) => {
+            const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            ctx.drawImage(image, 0, 0);
+            return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) =>
+              [...ctx.getImageData(Math.floor(x + dx * r * 0.9), Math.floor(y + dy * r * 0.9), 1, 1).data].slice(0, 3));
+          }, disc.data, sun.x - left + sun.size / 2, sun.y - high + sun.size / 2, sun.size / 2);
+          // Hills may cover the lower side.
+          for (const i of [0, 1, 3]) {
+            assert.ok(rim[i].every((v, k) => Math.abs(v - [255, 246, 221][k]) <= 12),
+              `${what} has RGB ${rim[i]} on side ${i} of the sun, expected its rim`);
+          }
           await motion('reduce');
           await until(() => dom(() => visible(q('#skyPicture svg')) && !all('#sky canvas').some(visible)),
             'SVG alone with reduced motion on ' + what);
