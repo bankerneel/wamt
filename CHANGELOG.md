@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The sky has layers like cut paper. On Now, a house lights up for each working agent, up to eight. The sky comes to rest after each change. With reduced motion on, the picture stays still.
+
 ## 0.1.4 (28 Dec 2026)
 
 - A new look of its own, Daylight. Your 5-hour window is a sky at the top of every page: the sun shows where you are and sinks as you use the window, and night starts when you would run out at this pace. Without a known limit it shows clouds and makes no guess. If no Claude window or limit is known, the sky can show Codex's own limit. The views moved from the side to a bar on the sky on wide screens, projects moved to a row on Now, and Spend shows the last seven days as small skies. The new icons, bundled type and lamps carry the look through all five views. Running now wraps long rows, and the header makes room for its buttons on narrow screens. A new browser starts with a short welcome that says what WAMT found and what it keeps.

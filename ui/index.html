@@ -5066,7 +5066,7 @@ function paperSky(canvas) {
       function glide(key,to,ms,initial=to) {
         let t=tracks[key];
         if (!t || snap || open || t.to!==to) {
-          const from = snap ? to : open ? initial : t.value;
+          const from = snap ? to : open ? initial : t?.value ?? to;
           t=tracks[key]={from,to,start:now,ms};
         }
         return t.value=t.from===to?to:t.from+(to-t.from)*ease(t.start,t.ms);
@@ -5145,23 +5145,47 @@ function paperSky(canvas) {
 const paperMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const fineSky = matchMedia("(hover: hover) and (pointer: fine)");
 function paperLayer(id, intro=false) {
-  const host=$(id), canvas=document.createElement("canvas");
-  canvas.setAttribute("aria-hidden","true");
-  Object.assign(canvas.style, { position:"absolute", inset:"0", width:"100%", height:"100%", pointerEvents:"none" });
-  canvas.hidden=true;
-  let scene, key, renderer, frame, pending, failed, shown, fade;
+  // Demo pictures use the same renderer, starting at the end of each ease.
+  const host=$(id), still=DEMO && PARAMS.get("snapshot")==="paper";
   const svg=()=>intro?host.firstElementChild:host;
+  let scene, key, canvas, renderer, frame, pending, failed, fade;
   function hide() {
-    cancelAnimationFrame(frame);
-    frame=0;
-    fade?.cancel();
-    canvas.hidden=true;
-    shown=false;
+    if (pending!=null) {
+      if (window.requestIdleCallback) cancelIdleCallback(pending);
+      else clearTimeout(pending);
+      pending=null;
+    }
+    if (frame!=null) cancelAnimationFrame(frame);
+    frame=null;
+    if (fade) {
+      fade.onfinish=null;
+      fade.cancel();
+      fade=null;
+    }
+    if (canvas) canvas.hidden=true;
     if (scene) svg().style.visibility="";
+    delete host.dataset.paper;
+  }
+  function discard() {
+    hide();
+    if (canvas) {
+      const retired=canvas;
+      canvas=renderer=null;
+      retired.remove();
+      retired.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+    scene=key=null;
+    failed=false;
+  }
+  function active() {
+    return scene && S.live && !failed && !document.hidden && !paperMotion.matches && (!intro || welcome.open);
+  }
+  function settled() {
+    if (frame==null && !fade) host.dataset.paper="settled";
   }
   function paint(now) {
-    frame=0;
-    if (!scene || document.hidden || failed || paperMotion.matches) return;
+    frame=null;
+    if (!active()) return;
     try {
       const scale=Math.min(devicePixelRatio,2);
       const w=Math.round(scene.W*scale), h=Math.round(scene.H*scale);
@@ -5172,36 +5196,54 @@ function paperLayer(id, intro=false) {
       // Only an unfinished ease requests another frame. At rest we wait for an event.
       if (renderer.draw(scene,now)) frame=requestAnimationFrame(paint);
       scene.settle=false;
-      if (!shown) {
-        shown=true;
+      if (canvas.hidden) {
         canvas.hidden=false;
-        fade=canvas.animate([{opacity:0},{opacity:1}],120);
-        fade.onfinish=()=>{ if(shown) svg().style.visibility="hidden"; };
+        if (still) svg().style.visibility="hidden";
+        else {
+          fade=canvas.animate([{opacity:0},{opacity:1}],120);
+          fade.onfinish=()=>{
+            fade=null;
+            svg().style.visibility="hidden";
+            settled();
+          };
+        }
       }
+      settled();
     } catch { failed=true; hide(); }
   }
-  function wake() {
-    if (!scene || failed || pending || document.hidden || paperMotion.matches || !S.live) return;
-    if (renderer) {
-      if (!frame) frame=requestAnimationFrame(paint);
-      return;
+  function start() {
+    pending=null;
+    if (!active()) return;
+    if (!canvas) {
+      canvas=document.createElement("canvas");
+      canvas.setAttribute("aria-hidden","true");
+      Object.assign(canvas.style, { position:"absolute", inset:"0", width:"100%", height:"100%", pointerEvents:"none" });
+      canvas.hidden=true;
+      svg().after(canvas);
+      // Loss from a retired welcome canvas can arrive after the next opening.
+      canvas.addEventListener("webglcontextlost",e=>{
+        if (e.target!==canvas) return;
+        e.preventDefault();
+        failed=true;
+        hide();
+      });
+      canvas.addEventListener("webglcontextrestored",e=>{
+        if (e.target!==canvas) return;
+        renderer=null;
+        failed=false;
+        resume();
+      });
     }
-    pending=true;
-    (window.requestIdleCallback || setTimeout)(()=>{
-      pending=false;
-      if (!scene || document.hidden || paperMotion.matches || failed) return;
-      if (intro) host.firstElementChild.after(canvas);
-      else host.after(canvas);
-      renderer=paperSky(canvas);
-      if (!renderer) failed=true;
-      else paint(performance.now());
-    });
+    renderer=paperSky(canvas);
+    if (!renderer) { failed=true; hide(); }
+    else paint(performance.now());
   }
-  canvas.addEventListener("webglcontextlost",e=>{
-    e.preventDefault();
-    failed=true;
-    hide();
-  });
+  function wake() {
+    if (!active() || pending!=null || frame!=null) return;
+    host.dataset.paper="drawing";
+    if (renderer) frame=requestAnimationFrame(paint);
+    else pending=window.requestIdleCallback ? requestIdleCallback(start,{timeout:500}) : setTimeout(start);
+  }
   function resume() {
     if (!scene) return;
     scene.settle=true;
@@ -5209,24 +5251,15 @@ function paperLayer(id, intro=false) {
     if (document.hidden || paperMotion.matches) hide();
     else wake();
   }
-  canvas.addEventListener("webglcontextrestored",()=>{
-    renderer=null;
-    failed=false;
-    resume();
-  });
   paperMotion.addEventListener("change",resume);
   document.addEventListener("visibilitychange",resume);
   if (intro) {
     $("welcome").addEventListener("close",()=>{
-      hide();
-      scene=null;
-      if (renderer || failed) canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
-      renderer=null;
-      canvas.remove();
+      if (!welcome.open) discard();
     });
   } else {
     function drift(e) {
-      if (!renderer || !scene?.big || scene.phone || !fineSky.matches || paperMotion.matches || welcome.open) return;
+      if (still || !active() || !renderer || !scene.big || scene.phone || !fineSky.matches || paperMotion.matches || welcome.open) return;
       if (e.clientY>scene.H) return leave();
       const rect=$("sky").getBoundingClientRect();
       const x=(e.clientX-rect.left)/rect.width-.5, y=(e.clientY-rect.top)/rect.height-.5;
@@ -5247,11 +5280,13 @@ function paperLayer(id, intro=false) {
     addEventListener("scroll",leave,{passive:true});
   }
   return next=>{
-    if (PARAMS.has("snapshot")) return;
+    if (PARAMS.has("snapshot") && !still) return;
+    // A second showModal can run before the previous close event.
+    if (intro && canvas && !canvas.isConnected) discard();
     const signature=JSON.stringify(next);
     if (key===signature && renderer) return;
     key=signature;
-    next.settle=scene?.settle || document.hidden;
+    next.settle=still || scene?.settle || document.hidden;
     if (!next.phone && next.big && scene?.big) {
       next.x=scene.x;
       next.y=scene.y;
@@ -5425,6 +5460,7 @@ function renderWelcome() {
   ].map(([name, what, state]) => `<div><dt>${name}<small>${what}</small></dt><dd>${state}</dd></div>`).join(""));
 }
 function openWelcome() {
+  if (welcome.open) return;
   // On a narrow window the words cross the whole sky, so it stays night behind them.
   const colors = matchMedia("(max-width: 1180px)").matches ? WELCOME_SKY.slice(0, 5) : WELCOME_SKY;
   const W = 1440, H = 900, sw = W / colors.length;

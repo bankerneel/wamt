@@ -110,6 +110,8 @@ The sky at the top of every page is your 5-hour window, from the moment it opene
 - When no window is open, the sky shows a new day. Your next request starts one.
 - If WAMT only has Codex's own limit to go by, the sky shows that one and says so.
 
+On Now, each house on the hills stands for one working agent, up to eight. The sky settles after each change. If you prefer a still picture, turn on reduced motion on your device.
+
 The five views are in the bar on the sky. On a phone they sit at the bottom.
 
 The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The need you count adds up the cards and the alert rows on Now. Point at it, tab to it or tap it to see its parts, such as 3 waiting, 2 errors, 2 alerts. Clicking it opens Needs you. The browser tab title shows the same count in brackets.
