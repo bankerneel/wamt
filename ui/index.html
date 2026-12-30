@@ -4932,6 +4932,350 @@ function skyMarks(state, short = false) {
 // The same scattered stars on every load.
 const skyScatter = (i, k) => Math.abs((Math.sin(i * k + 1) * 43758.5453) % 1);
 const SKY = { key: "", stars: Array.from({ length: 64 }, (_, i) => [skyScatter(i, 12.9898), skyScatter(i, 78.233), [1.2, 1.6, 2.2][i % 3]]) };
+// ---- paper sky ----
+function paperSky(canvas) {
+  try {
+    const gl = canvas.getContext("webgl", { alpha:false, antialias:false });
+    if (!gl) return null;
+    const program = gl.createProgram();
+    function shader(type, source) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      gl.attachShader(program, s);
+      gl.deleteShader(s);
+    }
+    shader(gl.VERTEX_SHADER, `
+      attribute vec2 corner;
+      uniform vec2 view;
+      uniform vec4 box;
+      varying vec2 p, q;
+      void main(){
+        q=corner;
+        p=box.xy+q*box.zw;
+        gl_Position=vec4((p/view-0.5)*vec2(2,-2),0,1);
+      }`);
+    shader(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      varying vec2 p,q;
+      uniform vec4 a, words;
+      uniform vec3 color, back;
+      uniform int kind;
+      void main(){
+        vec3 c=color;
+        float alpha=1.;
+        bool text=p.x>words.x && p.x<words.y && p.y<words.z;
+        if(kind==0){
+          // Orthographic projection of a rotating card and its cut edge.
+          float f=cos(a.x), side=sin(a.x), x=q.x-.5;
+          float edge=abs(f)*.5, thick=.045*side;
+          float d=x-sign(f)*thick;
+          c=mix(back,color,.5-.5*f)*.62;
+          if(abs(d)<=edge)
+            c=(f>0.?back:color)*(.73+.27*abs(f)+.165*sin(2.*a.x)-.15*side*pow(abs(2.*d),6.));
+          else if(abs(x)<edge+thick) c=vec3(.96,.85,.69);
+          if(text || (a.z>0. && p.y<words.w)) c=color;
+          else c*=1.-.10*max(0.,1.-q.x*a.y);
+        }else{
+          if(text || p.y<words.w) discard;
+          vec2 v=q*2.-1.;
+          if(kind==1){
+            // Radial paper shadow, rim and face, or a crescent.
+            v*=1.5;
+            float r=length(v);
+            float cut=length(v-vec2(.42,-.32));
+            if(a.y==2.) {
+              if(cut<.88) discard;
+            }else if(a.y==1. && r<.8) c=vec3(1,.875,.58);
+            if(r>1.){
+              if(a.y==0.) discard;
+              c=vec3(.09,.13,.23);
+              alpha=.26*(1.-smoothstep(.74,1.35,length(v-vec2(.08,.14))));
+            }
+          }else if(kind==5){
+            // One silhouette for the three lobes of a cloud.
+            v*=2.;
+            float d=min(length(v-vec2(-1.,0.))-.56,length(v-vec2(.65,0.))-.63);
+            d=min(d,length(v+vec2(.24,.3))-.85);
+            d=min(d,max(abs(v.x+.15)-.85,abs(v.y-.3)-.28));
+            if(d>0.){
+              c=vec3(.09,.13,.23);
+              alpha=.19*(1.-smoothstep(0.,.22,d));
+            }
+          }else if(kind==2){
+            float d=p.y-a.x+a.y*(sin(a.w+a.z*6.28318*q.x)+.35*sin(2.*a.w+a.z*5.*q.x));
+            if(d<0.){
+              alpha=.3*smoothstep(-9.,0.,d);
+              c=vec3(.06,.1,.18);
+            }else c+=vec3(.23,.21,.16)*max(0.,1.-d*.72);
+          }else if(kind==3){
+            float x=abs(v.x);
+            if(q.y<.38){
+              if(x>q.y*2.65) discard;
+            }else if(x>.75) discard;
+            else if(abs(v.x+.22)<.19 && abs(v.y-.08)<.17) c=vec3(1,.84,.44);
+            else c=v.x>.22?vec3(.64,.34,.25):vec3(.94,.67,.44);
+          }else{
+            float tier=floor(q.y*3.);
+            if(abs(v.x)>1.8*q.y-.42*tier) discard;
+            if(v.x<0.) c+=vec3(.04,.1,.09);
+          }
+        }
+        gl_FragColor=vec4(c,alpha);
+      }`);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return null;
+    }
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0,1,0,0,1,1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(program,"corner");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DITHER);
+    const [view,box,kind,color,back,a,words] = "view box kind color back a words".split(" ").map(k=>gl.getUniformLocation(program,k));
+    const tint = (u,c) => gl.uniform3fv(u,[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255));
+    function paint(k,c,x,y,w,h,b=0,d=0,e=0,f=0) {
+      gl.uniform1i(kind,k);
+      tint(color,c);
+      gl.uniform4f(box,x,y,w,h);
+      gl.uniform4f(a,b,d,e,f);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }
+    let old, hills;
+    // Keep independent start times so a pointer move or a new count
+    // cannot restart a slat or interrupt the sun.
+    const tracks = {};
+    function draw(scene, now) {
+      const {W,H,sun,strips,phone,big,rise,land,horizon,saying,intro} = scene;
+      const page = old && big!==old.big;
+      const snap = scene.settle || page || old && (W!==old.W || H!==old.H);
+      const open = !old || old.moon && !scene.moon;
+      if (page || snap || !old) hills=page && !scene.settle ? now : -Infinity;
+      let moving=false;
+      function ease(start,duration) {
+        if (now>=start+duration) return 1;
+        moving=true;
+        const t=Math.max(0,(now-start)/duration);
+        return t*t*(3-2*t);
+      }
+      function glide(key,to,ms,initial=to) {
+        let t=tracks[key];
+        if (!t || snap || open || t.to!==to) {
+          const from = snap ? to : open ? initial : t.value;
+          t=tracks[key]={from,to,start:now,ms};
+        }
+        return t.value=t.from===to?to:t.from+(to-t.from)*ease(t.start,t.ms);
+      }
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.uniform2f(view,W,H);
+      gl.uniform4f(words,saying.from,saying.to,saying.bottom,scene.bar||0);
+      const sw=W/strips.length;
+      let n=0;
+      strips.forEach((c,i)=>{
+        const x=i*sw;
+        const fixed=(x<saying.to && x+sw>saying.from) ||
+          scene.controls.some(([l,r])=>x<r && x+sw>l);
+        let t=tracks[i];
+        if (fixed || snap) t=tracks[i]=null;
+        else if (open || c!==old.strips[i])
+          t=tracks[i]={from:open?"#1e2349":old.strips[i],start:now+(open?i:n++)*25};
+        tint(back,t?t.from:c);
+        paint(0,c,x,0,sw,H,Math.PI*(t?ease(t.start,intro?600:420):1),sw,+fixed);
+      });
+      old={big,W,H,moon:scene.moon,strips:strips.slice()};
+      if (intro) return moving;
+      const dx=glide("x",scene.x||0,240), dy=glide("y",scene.y||0,240);
+      function disc(x,y,r,type=0) {
+        paint(1,type?"#fff6dd":"#ffffff",x-r*1.5,y-r*1.5,3*r,3*r,r,type);
+      }
+      for (const [x,y,r] of scene.stars) disc(x+dx*.25,y+dy*.25,r);
+      const r=sun.r, x=glide("sx",sun.x,600)+dx;
+      const y=glide("sy",sun.y,open?1020:600,horizon+rise+2*r)+dy;
+      if (scene.trail) {
+        const {from,long,dx,dy}=scene.trail;
+        for(let s=from*long;s<long;s+=11) {
+          const t=s/long;
+          disc(sun.x+dx*t,sun.y+dy*t,phone?1.25:1.5);
+        }
+      }
+      if (!scene.blind) disc(x,y,scene.moon?r*.7:r,scene.moon?2:1);
+      if (scene.veiled) for(const [u,v,k] of [[.35,.35,1],[-.75,.75,.8]]) {
+        paint(5,"#ffffff",x+(u-2*k)*r,y+(v-2*k)*r,4*k*r,4*k*r);
+      }
+      const slide=(land+rise*1.5+(big?16:0))*(1-ease(hills,320));
+      function hill(i,c,base,amp,wave,phase) {
+        const depth=.35+i*.3, left=dx*depth-6, width=W+12;
+        const b=base+slide+dy*depth, h=rise*amp, w=wave*(phone ? .8 : 1.15);
+        const ridge=u=>b-h*(Math.sin(phase+w*6.28318*u)+.35*Math.sin(2*phase+w*5*u));
+        if (big && i===1) {
+          const size=phone?13:20;
+          const sites=[.72,.32,.87,.15,.57,.95,.44,.06,.24,.66,.5,.38,.83,.19,.03,.91];
+          // Choose lots at rest so parallax cannot move a house to another hill.
+          const clear=u=>width*u<saying.from-size || width*u-12>saying.to+size ||
+            ridge(u)-slide-dy*depth>saying.bottom+size+4;
+          const lots=sites.filter(clear);
+          for(let j=0;j<8;j++){
+            const u=lots[j];
+            const up=glide("h"+j,+(j<scene.count),500,0);
+            if(up && u!=null) paint(3,"#482f43",left+width*u-size*.5,ridge(u)-size*up,size,size*1.3);
+          }
+          for(const u of (phone?[.21,.78,.81]:[.1,.12,.27,.36,.55,.63,.75,.76,.8,.91])){
+            if (!clear(u) || lots.slice(0,8).some(v=>Math.abs(v-u)*width<size)) continue;
+            const t=size*(1.2+.36*Math.sin(u*160));
+            paint(4,"#17304a",left+width*u-t*.23,ridge(u)-t,t*.46,t*1.15);
+          }
+        }
+        const top=b-1.35*h-10;
+        if(top<H) paint(2,c,left,top,width,H-top,b,h,w,phase);
+      }
+      hill(0,"#3f7284",horizon+rise*.1,.55,1,.4);
+      hill(1,"#235066",horizon+rise*.45,.4,1.4,2.4);
+      hill(2,"#17304a",H-land+rise*.15,.2,1.2,4.4);
+      return moving;
+    }
+    return {draw};
+  } catch { return null; }
+}
+// ---- end paper sky ----
+const paperMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const fineSky = matchMedia("(hover: hover) and (pointer: fine)");
+function paperLayer(id, intro=false) {
+  const host=$(id), canvas=document.createElement("canvas");
+  canvas.setAttribute("aria-hidden","true");
+  Object.assign(canvas.style, { position:"absolute", inset:"0", width:"100%", height:"100%", pointerEvents:"none" });
+  canvas.hidden=true;
+  let scene, key, renderer, frame, pending, failed, shown, fade;
+  const svg=()=>intro?host.firstElementChild:host;
+  function hide() {
+    cancelAnimationFrame(frame);
+    frame=0;
+    fade?.cancel();
+    canvas.hidden=true;
+    shown=false;
+    if (scene) svg().style.visibility="";
+  }
+  function paint(now) {
+    frame=0;
+    if (!scene || document.hidden || failed || paperMotion.matches) return;
+    try {
+      const scale=Math.min(devicePixelRatio,2);
+      const w=Math.round(scene.W*scale), h=Math.round(scene.H*scale);
+      if (canvas.width!==w || canvas.height!==h) {
+        canvas.width=w;
+        canvas.height=h;
+      }
+      // Only an unfinished ease requests another frame. At rest we wait for an event.
+      if (renderer.draw(scene,now)) frame=requestAnimationFrame(paint);
+      scene.settle=false;
+      if (!shown) {
+        shown=true;
+        canvas.hidden=false;
+        fade=canvas.animate([{opacity:0},{opacity:1}],120);
+        fade.onfinish=()=>{ if(shown) svg().style.visibility="hidden"; };
+      }
+    } catch { failed=true; hide(); }
+  }
+  function wake() {
+    if (!scene || failed || pending || document.hidden || paperMotion.matches || !S.live) return;
+    if (renderer) {
+      if (!frame) frame=requestAnimationFrame(paint);
+      return;
+    }
+    pending=true;
+    (window.requestIdleCallback || setTimeout)(()=>{
+      pending=false;
+      if (!scene || document.hidden || paperMotion.matches || failed) return;
+      if (intro) host.firstElementChild.after(canvas);
+      else host.after(canvas);
+      renderer=paperSky(canvas);
+      if (!renderer) failed=true;
+      else paint(performance.now());
+    });
+  }
+  canvas.addEventListener("webglcontextlost",e=>{
+    e.preventDefault();
+    failed=true;
+    hide();
+  });
+  function resume() {
+    if (!scene) return;
+    scene.settle=true;
+    scene.x=scene.y=0;
+    if (document.hidden || paperMotion.matches) hide();
+    else wake();
+  }
+  canvas.addEventListener("webglcontextrestored",()=>{
+    renderer=null;
+    failed=false;
+    resume();
+  });
+  paperMotion.addEventListener("change",resume);
+  document.addEventListener("visibilitychange",resume);
+  if (intro) {
+    $("welcome").addEventListener("close",()=>{
+      hide();
+      scene=null;
+      if (renderer || failed) canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+      renderer=null;
+      canvas.remove();
+    });
+  } else {
+    function drift(e) {
+      if (!renderer || !scene?.big || scene.phone || !fineSky.matches || paperMotion.matches || welcome.open) return;
+      if (e.clientY>scene.H) return leave();
+      const rect=$("sky").getBoundingClientRect();
+      const x=(e.clientX-rect.left)/rect.width-.5, y=(e.clientY-rect.top)/rect.height-.5;
+      const k=Math.abs(x)<=.5 && Math.abs(y)<=.5 ? 6/Math.max(.5,Math.hypot(x,y)) : 0;
+      if (scene.x===x*k && scene.y===y*k) return;
+      scene.x=x*k;
+      scene.y=y*k;
+      wake();
+    }
+    document.addEventListener("pointermove",drift,{passive:true});
+    function leave() {
+      if (!scene || !(scene.x || scene.y)) return;
+      scene.x=scene.y=0;
+      wake();
+    }
+    document.documentElement.addEventListener("pointerleave",leave);
+    fineSky.addEventListener("change",leave);
+    addEventListener("scroll",leave,{passive:true});
+  }
+  return next=>{
+    if (PARAMS.has("snapshot")) return;
+    const signature=JSON.stringify(next);
+    if (key===signature && renderer) return;
+    key=signature;
+    next.settle=scene?.settle || document.hidden;
+    if (!next.phone && next.big && scene?.big) {
+      next.x=scene.x;
+      next.y=scene.y;
+    }
+    scene=next;
+    wake();
+  };
+}
+const dashboardPaper=paperLayer("skyPicture"), welcomePaper=paperLayer("welcomeSky",true);
+function welcomeLight() {
+  if (!welcome.open) return;
+  const host=$("welcomeSky"), W=host.clientWidth, H=host.clientHeight;
+  const colors=W<=1180?WELCOME_SKY.slice(0,5):WELCOME_SKY;
+  const strips=Array.from({length:25},(_,i)=>skyMix(WELCOME_SKY,i/24));
+  const range=document.createRange();
+  let to=0;
+  for (const el of document.querySelectorAll(".welcome-say > *")) {
+    range.selectNodeContents(el);
+    to=Math.max(to,range.getBoundingClientRect().right+4);
+  }
+  // Keep the same night tones under every line, even when it wraps.
+  for(let i=0;i*W/25<to && i<25;i++) strips[i]=colors[Math.min(4,Math.floor(i*colors.length/25))];
+  welcomePaper({W,H,strips,intro:true,saying:{from:0,to,bottom:H},controls:[]});
+}
 function renderSky() {
   const box = $("sky"), W = box.clientWidth, H = box.clientHeight, L = S.live;
   if (!W || !H) return;
@@ -4948,7 +5292,8 @@ function renderSky() {
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
   // The buttons in the bar change width with their labels, and what is behind them with it.
   const onSky = [...document.querySelectorAll("[data-on-sky]")];
-  const key = JSON.stringify([onSky.map((el) => !el.closest("#sky") && el.offsetWidth), W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
+  const count = Math.min(8, Number($("topWorking").firstElementChild.textContent) || 0);
+  const key = JSON.stringify([count, Boolean(L), onSky.map((el) => !el.closest("#sky") && el.offsetWidth), W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
   if (key === SKY.key) return;
   SKY.key = key;
   box.dataset.kind = state.kind;
@@ -5006,11 +5351,14 @@ function renderSky() {
   const n1 = (v) => v.toFixed(1);
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
   strips.forEach((fill, i) => { s += `<rect data-strip x="${n1(i * sw)}" width="${n1(sw + 0.6)}" height="${H}" fill="${fill}"/>`; });
+  const stars = [];
+  let trail;
   const last = parts.at(-1);
   const saying = { from: best.left - 10, to: best.left + Math.max(...parts.map((el) => el.offsetWidth)) + 10, bottom: last.offsetTop + last.offsetHeight + 10 };
   for (const [fx, fy, size] of SKY.stars) {
     const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
     if (skyContrast("#ffffff", strips[i]) < 11 || (x > saying.from && x < saying.to && y < saying.bottom) || Math.hypot(x - sun.x, y - sun.y) < r * 2) continue;
+    stars.push([x,y,big ? size : 1.1]);
     s += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${big ? size : 1.1}" fill="#fff"/>`;
   }
   if (big && timed && !moon && state.landing != null) {
@@ -5019,6 +5367,7 @@ function renderSky() {
     const dx = to.x - sun.x, dy = to.y - sun.y, long = Math.hypot(dx, dy) || 1;
     let from = Math.min(1, (r + 10) / long);
     if (sun.x < saying.to && to.x > saying.from && sun.y < saying.bottom && dy > 0) from = Math.max(from, Math.min(1, (saying.bottom - sun.y) / dy));
+    if (from < 1) trail = { from, dx, dy, long };
     if (from < 1) s += `<path d="M${n1(sun.x + dx * from)} ${n1(sun.y + dy * from)}L${n1(to.x)} ${n1(to.y)}" fill="none" stroke="#fff" stroke-width="${phone ? 2.5 : 3}" stroke-dasharray="1 10" stroke-linecap="round"/>`;
   }
   if (moon) s += `<path fill="#fff6dd" d="M${n1(sun.x)} ${n1(sun.y - r * 0.7)}a${n1(r * 0.7)} ${n1(r * 0.7)} 0 1 0 ${n1(r * 0.7)} ${n1(r * 0.8)}a${n1(r * 0.62)} ${n1(r * 0.62)} 0 0 1 ${n1(-r * 0.7)} ${n1(-r * 0.8)}Z"/>`;
@@ -5039,6 +5388,14 @@ function renderSky() {
   s += `<path fill="#3f7284" d="${hill(horizon + rise * 0.1, rise * 0.55, waves, 0.4)}"/><path fill="#235066" d="${hill(horizon + rise * 0.45, rise * 0.4, waves * 1.4, 2.4)}"/>`;
   s += `<path fill="${SKY_INK}" d="${hill(H - land + rise * 0.15, rise * 0.2, waves * 1.2, 4.4)}"/></svg>`;
   $("skyPicture").innerHTML = s;
+  if (L) {
+    const controls = [...document.querySelectorAll(".room-rail, .room-actions, .room-mobile-brand")].flatMap(el => {
+      const { left, right, width, top } = el.getBoundingClientRect();
+      return width && top < H ? [[left-origin-2, right-origin+2]] : [];
+    });
+    dashboardPaper({ W,H,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,controls,bar,phone,big,count });
+    welcomeLight();
+  }
 
   const marks = $("skyMarks");
   setRoomHtml(marks, big ? skyMarks(state, phone).map((mark) => `<span><b>${esc(mark.text)}</b> ${esc(mark.note)}</span>`).join("") : "");
@@ -5076,6 +5433,7 @@ function openWelcome() {
     `<svg class="welcome-land" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="790" cy="250" r="150" fill="#fff6dd"/><circle cx="790" cy="250" r="122" fill="#ffdf94"/>` +
     `<path fill="#3f7284" d="M0 300C180 180 420 230 640 262S1130 190 1440 262V420H0Z"/><path fill="#235066" d="M0 292C200 300 360 372 560 336S1000 262 1440 330V420H0Z"/><path fill="#17304a" d="M0 372C220 330 420 330 640 356S1120 392 1440 348V420H0Z"/></svg>`;
   welcome.showModal();
+  welcomeLight();
   renderWelcome();
 }
 $("welcomeOpen").addEventListener("click", () => welcome.close());
