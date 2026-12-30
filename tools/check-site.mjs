@@ -175,7 +175,7 @@ const sizes = [[1440, 900], [1024, 768], [420, 844], [390, 844], [320, 700]];
 const requiredIds = ['live', 'limits', 'history', 'saving', 'alerts', 'evidence', 'install'];
 
 // These functions run in the inspected page.
-async function inspectPage(ids, scripted) {
+async function inspectPage(ids, scripted, day) {
   const errors = [];
   const all = selector => [...document.querySelectorAll(selector)];
   const visible = el => el?.checkVisibility({visibilityProperty: true, opacityProperty: true});
@@ -204,19 +204,21 @@ async function inspectPage(ids, scripted) {
       errors.push('Broken anchor ' + a.hash);
     }
   }
+  // Dawn is checked in its own viewport after the sky has turned.
+  const pending = el => day && el.matches('.dawn h2');
   const headings = all('h1,h2,h3,h4,h5,h6');
   if (all('h1').length !== 1) errors.push('Expected one h1');
   let level = 0;
   for (const h of headings) {
     const next = Number(h.tagName[1]);
-    if (!visible(h) || !h.innerText.trim() || next > level + 1) errors.push('Heading ' + h.outerHTML);
+    if ((!visible(h) && !pending(h)) || !h.innerText.trim() || next > level + 1) errors.push('Heading ' + h.outerHTML);
     level = next;
   }
   if (scripted !== Boolean(document.querySelector('.command button'))) errors.push('Unexpected script state');
   if (!scripted && !all('nav a').every(visible)) errors.push('Navigation requires JavaScript');
   if (all('.shot img').length < 6 || all('.command code').length < 6) errors.push('Incomplete gallery or commands');
   const content = all('h1,h2,h3,p,dt,dd,a,code,img').map(el => {
-    if (!visible(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
+    if (!visible(el) && !pending(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
       errors.push('Hidden content ' + el.outerHTML.slice(0, 80));
     }
     return [el.textContent, el.getAttribute('href') || el.getAttribute('src')];
@@ -226,8 +228,12 @@ async function inspectPage(ids, scripted) {
 
 // Sample a text-free render. Range rectangles follow actual line breaks across
 // strips, hills, and command boxes. The inspector rule leaves geometry intact.
-async function contrast(png) {
-  const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+async function contrast(png, viewport = false, empty = false, offset = 0) {
+  const data = atob(png);
+  const bytes = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  const dx = viewport ? 0 : scrollX;
+  const dy = viewport ? 0 : scrollY - offset;
   const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
   const {width, height} = bitmap;
   const ctx = new OffscreenCanvas(width, height).getContext('2d');
@@ -245,27 +251,80 @@ async function contrast(png) {
   let samples = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.textContent.trim()) continue;
+    if (!node.parentElement.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
     const style = getComputedStyle(node.parentElement);
+    let opacity = 1;
+    for (let el = node.parentElement; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
     const size = parseFloat(style.fontSize);
     const threshold = size >= 24 || (size >= 18.667 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
-    const ink = lum(...style.color.match(/\d+/g).map(Number));
+    const rgb = style.color.match(/\d+/g).map(Number);
+    const ink = lum(...rgb);
     range.selectNodeContents(node);
     let worst = Infinity;
     for (const rect of range.getClientRects()) {
-      const left = Math.max(0, Math.ceil(rect.left + scrollX));
-      const top = Math.max(0, Math.ceil(rect.top + scrollY));
-      for (let y = top; y < Math.min(height, Math.floor(rect.bottom + scrollY)); y++) {
-        for (let x = left; x < Math.min(width, Math.floor(rect.right + scrollX)); x++) {
+      const left = Math.max(0, Math.ceil(rect.left + dx));
+      const top = Math.max(0, Math.ceil(rect.top + dy));
+      for (let y = top; y < Math.min(height, Math.floor(rect.bottom + dy)); y++) {
+        for (let x = left; x < Math.min(width, Math.floor(rect.right + dx)); x++) {
           const i = (y * width + x) * 4;
           const paper = lum(pixels[i], pixels[i+1], pixels[i+2]);
-          worst = Math.min(worst, Math.max(ink, paper) / Math.min(ink, paper));
+          const colour = opacity === 1 ? ink : lum(...rgb.map((v, j) => Math.round(v * opacity + pixels[i+j] * (1 - opacity))));
+          worst = Math.min(worst, Math.max(colour, paper) / Math.min(colour, paper));
           samples++;
         }
       }
     }
     if (!(worst >= threshold)) errors.push('Contrast ' + worst.toFixed(2) + ' for ' + node.textContent.trim().slice(0, 45));
   }
-  if (!samples) errors.push('No pixels sampled');
+  if (!samples && !empty) errors.push('No pixels sampled');
+  return errors;
+}
+
+function layout(fit = false) {
+  const errors = [];
+  const visible = el => el.checkVisibility({visibilityProperty: true, opacityProperty: true});
+  if (fit) {
+    const elements = [...document.querySelectorAll('h1,.lead,.actions a,.forecast time')].filter(visible);
+    if (elements.length !== 6) errors.push('Missing hero content');
+    for (const el of elements) {
+      const r = el.getBoundingClientRect();
+      if (!visible(el) || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) {
+        errors.push('Hero does not fit ' + el.outerHTML);
+      }
+    }
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const boxes = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!node.textContent.trim() || !visible(el)) continue;
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+      for (const b of boxes) {
+        // Lines in a single heading can share font leading.
+        if (b.el === el || b.el.contains(el) || el.contains(b.el)) continue;
+        if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 1 &&
+            Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 1) {
+          errors.push('Overlap ' + b.text + ' / ' + node.textContent.trim());
+        }
+      }
+      boxes.push({el, r, text: node.textContent.trim()});
+    }
+  }
+  return errors;
+}
+
+function flat(scripted) {
+  const errors = [];
+  if (document.documentElement.classList.contains('day') || !document.querySelector('.sky').checkVisibility() ||
+      document.querySelector('#day').checkVisibility()) errors.push('Expected SVG fallback');
+  for (const stage of document.querySelectorAll('.stage')) {
+    if (getComputedStyle(stage.firstElementChild).position === 'sticky' ||
+        stage.offsetHeight > stage.firstElementChild.offsetHeight + 1) errors.push('Tall or sticky ' + stage.dataset.scene);
+  }
+  if (scripted && document.querySelectorAll('.strips i').length !== 25) errors.push('Missing flat strips');
   return errors;
 }
 
@@ -291,6 +350,7 @@ function focusInfo() {
   return {
     index: [...document.querySelectorAll('a,button,summary')].indexOf(el),
     label: el.outerHTML.slice(0, 100), ok: ring && visible,
+    agent: el.closest('.example') && el.getAttribute('aria-label'),
     menu: el.id === 'menu', summary: el.tagName === 'SUMMARY',
   };
 }
@@ -324,7 +384,8 @@ async function check(cdp, origin, output) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   };
-  async function load(scripted) {
+  const frames = () => evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+  async function load(scripted, day = false) {
     await send('Emulation.setScriptExecutionDisabled', {value: !scripted});
     let loaded = false;
     cdp.events.set('Page.loadEventFired', () => { loaded = true; });
@@ -336,28 +397,49 @@ async function check(cdp, origin, output) {
       // Re-enable inspector evaluation after the script-free document has loaded.
       await send('Emulation.setScriptExecutionDisabled', {value: false});
     }
-    const inspection = await evaluate(inspectPage, requiredIds, scripted);
+    if (day) {
+      await until(() => evaluate(() => document.documentElement.classList.contains('day')),
+        'day class (WebGL unavailable or first draw failed)', 5000);
+    }
+    await frames();
+    const inspection = await evaluate(inspectPage, requiredIds, scripted, day);
+    if (!day) (await evaluate(flat, scripted)).forEach(record);
     inspection.errors.forEach(record);
     return inspection.content;
   }
-  async function screenshot(full) {
-    const options = {format: 'png', captureBeyondViewport: full};
-    if (full) {
+  async function screenshot(full, clip) {
+    const options = {format: 'png', captureBeyondViewport: full, optimizeForSpeed: true};
+    if (clip) options.clip = clip;
+    else if (full) {
       const {width, height} = (await send('Page.getLayoutMetrics')).cssContentSize;
       options.clip = {x: 0, y: 0, width, height, scale: 1};
     }
     return (await send('Page.captureScreenshot', options)).data;
   }
-  async function measureContrast() {
+  async function inspector() {
+    const {frameTree} = await send('Page.getFrameTree');
+    const {styleSheetId} = await send('CSS.createStyleSheet', {frameId: frameTree.frame.id});
+    return text => send('CSS.setStyleSheetText', {styleSheetId, text});
+  }
+  const erase = '* { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important }';
+  async function measureContrast(sheets = false) {
     // What a closed section holds counts too, so each is open while this measures.
     const fold = open => evaluate(open => { for (const el of document.querySelectorAll('details')) el.open = open; }, open);
     await fold(true);
-    const {frameTree} = await send('Page.getFrameTree');
-    const {styleSheetId} = await send('CSS.createStyleSheet', {frameId: frameTree.frame.id});
-    const set = text => send('CSS.setStyleSheetText', {styleSheetId, text});
-    await set('* { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important }');
+    const set = await inspector();
+    await set(erase + ' .shot img { visibility: hidden } .rise { animation: none !important }');
     try {
-      (await evaluate(contrast, await screenshot(true))).forEach(record);
+      // A full document capture cannot show each sticky scene at its own scroll position.
+      if (sheets) {
+        const clips = await evaluate(() => [...document.querySelectorAll('.sheet,footer')].map(el => ({
+          x: 0, y: el.offsetTop, width: innerWidth, height: el.offsetHeight, scale: 1,
+        })));
+        for (const clip of clips) {
+          (await evaluate(contrast, await screenshot(true, clip), false, false, clip.y)).forEach(record);
+        }
+      } else {
+        (await evaluate(contrast, await screenshot(true))).forEach(record);
+      }
     } finally {
       await set('');
       await fold(false);
@@ -369,7 +451,8 @@ async function check(cdp, origin, output) {
     await send('Input.dispatchKeyEvent', {...params, ...down});
     await send('Input.dispatchKeyEvent', {...params, type: 'keyUp'});
   }
-  async function walk() {
+  async function walk(scripted) {
+    const agents = new Set();
     const seen = new Set();
     let state = await evaluate(targets);
     state.errors.forEach(record);
@@ -382,6 +465,15 @@ async function check(cdp, origin, output) {
       }
       seen.add(item.index);
       if (!item.ok) record('Missing visible focus ' + item.label);
+      if (item.agent) {
+        agents.add(item.agent);
+        if (item.agent === 'Add an agent') {
+          const count = () => evaluate(() => Number(document.querySelector('.example span').textContent));
+          const before = await count();
+          await press('Enter', 13);
+          if (await count() !== before + 1) record('Keyboard agent change');
+        }
+      }
       if (item.menu || item.summary) {
         await press('Enter', 13);
         const next = await evaluate(targets);
@@ -396,30 +488,156 @@ async function check(cdp, origin, output) {
         state = next;
       }
     }
+    if (scripted && agents.size !== 2) record('Keyboard missed agent buttons');
     if (seen.size !== state.count) record('Tab reached ' + seen.size + ' of ' + state.count);
+  }
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+  const motion = value => send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]});
+  const top = async () => {
+    await evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+    await frames();
+  };
+  async function fits(width, height) {
+    const extra = width === 1440 ? [[1024, 600], [1440, 780], [1920, 900], [2560, 1300]]
+      : width === 390 ? [[360, 640]] : [];
+    for (const [w, h] of [...extra, [width, height]]) {
+      await resize(w, h);
+      await frames();
+      for (const error of await evaluate(layout, true)) record(w + 'x' + h + ' ' + error);
+    }
+  }
+  async function anchors() {
+    await top();
+    const menu = await evaluate(() => {
+      const button = document.querySelector('#menu');
+      if (button.checkVisibility() && button.getAttribute('aria-expanded') !== 'true') {
+        button.focus();
+        return true;
+      }
+      return false;
+    });
+    if (menu) await press('Enter', 13);
+    await evaluate(() => document.querySelector('nav a').focus());
+    await press('Enter', 13);
+    for (const id of requiredIds) {
+      if (id !== 'live') await evaluate(id => { location.hash = id; }, id);
+      await frames();
+      const landed = await evaluate(id => {
+        const heading = document.getElementById(id).querySelector('h2,h3');
+        const rect = heading.getBoundingClientRect();
+        return location.hash === '#' + id && rect.top >= -1 && rect.bottom <= innerHeight;
+      }, id);
+      if (!landed) record('Missed anchor #' + id);
+    }
+    await evaluate(() => history.replaceState(null, '', location.pathname + location.search));
+    await top();
+  }
+  async function control() {
+    const outputs = await evaluate(() => {
+      const [minus, plus] = document.querySelectorAll('.example button');
+      const read = () => document.querySelector('output').textContent;
+      for (let i = 0; i < 6; i++) minus.click();
+      const result = [minus.disabled, read()];
+      for (let i = 0; i < 6; i++) {
+        plus.click();
+        result.push(read());
+      }
+      return [...result, plus.disabled];
+    });
+    assert.deepEqual(outputs, [true, 'No agents. Light until 19:20.', '1 agent. Light until 19:20.',
+      '2 agents. Dark at 17:54, 1 h 26 min early.', '3 agents. Dark at 16:43, 2 h 37 min early.',
+      '4 agents. Dark at 16:07, 3 h 13 min early.', '5 agents. Dark at 15:46, 3 h 34 min early.',
+      '6 agents. Dark at 15:31, 3 h 49 min early.', true]);
+  }
+  async function scenes(width) {
+    const set = await inspector();
+    for (const scene of ['hero', 'agents', 'lamps', 'night', 'dawn']) {
+      for (const p of [0, .1, .35, .5, .8, 1]) {
+        const name = 'stage-' + scene + '-' + p + '-' + width;
+        await evaluate((scene, p) => {
+          const el = document.querySelector('[data-scene="' + scene + '"]');
+          scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
+        }, scene, p);
+        await frames();
+        const report = error => record(name + ' ' + error);
+        (await evaluate(layout)).forEach(report);
+        const state = await evaluate(() => {
+          const visible = selector => document.querySelector(selector).checkVisibility({visibilityProperty: true, opacityProperty: true});
+          return {
+            day: document.documentElement.classList.contains('day'),
+            count: document.querySelector('.example span').textContent,
+            lit: document.querySelectorAll('dl .lit').length,
+            dawn: visible('.dawn h2'),
+            captions: [...document.querySelectorAll('.caption')].map(el => getComputedStyle(el).visibility === 'visible'),
+          };
+        });
+        if (!state.day) throw Error('WebGL unavailable during ' + name);
+        if (scene === 'agents' && Number(state.count) !== Math.min(4, 1 + Math.floor(p * 4))) report('Automatic agent count');
+        if (scene === 'lamps' && state.lit !== [.22, .36, .5, .64, .78].filter(at => p >= at).length) report('Lamp timing');
+        if (scene === 'dawn' && state.dawn !== (p > .5)) report('Dawn timing');
+        if (scene === 'hero' && (state.captions[0] !== (p === .35) || state.captions[1] !== (p === .8))) report('Caption timing');
+        await writeFile(join(output, name + '.png'), Buffer.from(await screenshot(false), 'base64'));
+        await set(erase);
+        try {
+          const empty = scene === 'dawn' && p <= .5 || scene === 'hero' && (p === .5 || p === 1);
+          (await evaluate(contrast, await screenshot(false), true, empty)).forEach(report);
+        } finally {
+          await set('');
+        }
+      }
+    }
+    await top();
   }
   for (const [width, height] of sizes) {
     try {
-      await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
-      const motion = value => send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]});
+      await resize(width, height);
       await motion('no-preference');
       const plain = await load(false);
-      await walk();
-      await evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+      await fits(width, height);
+      await walk(false);
+      await anchors();
       await measureContrast();
-      const enhanced = await load(true);
-      if (JSON.stringify(plain) !== JSON.stringify(enhanced)) {
-        record('Different content without JavaScript');
+      const compare = content => {
+        if (JSON.stringify(plain) !== JSON.stringify(content)) record('Different content without JavaScript');
+      };
+      const {identifier} = await send('Page.addScriptToEvaluateOnNewDocument', {source: `
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return /webgl/i.test(type) ? null : get.call(this, type, ...args);
+        };`});
+      try {
+        compare(await load(true));
+        await evaluate(async () => {
+          await import('/day.js').catch(() => { throw Error('WebGL unavailable, day.js failed to load'); });
+          await document.fonts.ready;
+        });
+        await frames();
+        (await evaluate(flat, true)).forEach(record);
+      } finally {
+        await send('Page.removeScriptToEvaluateOnNewDocument', {identifier});
       }
       for (const full of [false, true]) {
         const name = 'site-' + width + (full ? '' : '-first') + '.png';
         await writeFile(join(output, name), Buffer.from(await screenshot(full), 'base64'));
       }
+      await fits(width, height);
       await measureContrast();
-      await walk();
-      await evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+      await walk(true);
+      await top();
       await measureContrast();
+      await control();
+      await anchors();
+      compare(await load(true, true));
+      await fits(width, height);
+      await measureContrast(true);
+      if (width === 1440 || width === 390) await scenes(width);
+      await walk(true);
+      await control();
+      await anchors();
       await motion('reduce');
+      await frames();
+      (await evaluate(flat, true)).forEach(record);
+      compare(await load(true));
       const positions = () => [...document.querySelectorAll('.hero svg, .hero svg *')].map(el => {
         const r = el.getBoundingClientRect();
         return [r.x, r.y + scrollY, r.width, r.height];
