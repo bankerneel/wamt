@@ -121,14 +121,13 @@ async function word() {
   return stars;
 }
 
-const boards = new Map();
-async function picture(url) {
+async function picture(url, size) {
   const img = new Image();
   img.src = url;
   await img.decode();
   const texture = document.createElement('canvas');
-  texture.width = texture.height = 2048;
-  texture.getContext('2d').drawImage(img, 0, 0, 2048, 2048);
+  texture.width = texture.height = size;
+  texture.getContext('2d').drawImage(img, 0, 0, size, size);
   return texture;
 }
 
@@ -155,7 +154,13 @@ const clock = find('.clock span');
 const hint = find('.hint');
 const target = {x: 0, y: 0, on: 0};
 let day, active, raf, generation = 0;
-let width, height, ratio, end, last = 0, slow = 0;
+let width, height, ratio, end;
+let timer, last, busyUntil = 0, idleUntil = 0;
+let samples = 0, total = 0, before = 0, fixedRatio = false;
+const fullRatio = () => Math.min(1.75, devicePixelRatio);
+const install = sections.find(s => s.el.id === 'install');
+const shortcut = find('.shortcut');
+let previousY = scrollY, peak = scrollY;
 let scrolled = scrollY > 0;
 const rises = new IntersectionObserver(entries => {
   for (const entry of entries) {
@@ -178,8 +183,8 @@ function hero(p) {
   fade(lead, strength, 48);
   fade(actions, clamp(1 - p / .09));
   fade(times, clamp(1 - p / .095));
-  fade(captions[0], Number(p >= .28 && p <= .46));
-  fade(captions[1], Number(p >= .72 && p <= .92));
+  fade(captions[0], Number(p >= .24 && p <= .48));
+  fade(captions[1], Number(p >= .72 && p <= .98));
 }
 
 // The hour each part after the first screen starts: one day, into the next morning.
@@ -195,6 +200,10 @@ function hour(y) {
 function update() {
   if (!day) return;
   const y = scrollY;
+  const between = y >= stages[0].bottom && y < install.top;
+  if (!between || y > previousY) peak = y;
+  shortcut.hidden = !between || peak - y <= 60;
+  previousY = y;
   active = stages.find(s => y + height > s.top && y < s.bottom);
   if (active) {
     if (root.dataset.scene !== active.scene) {
@@ -202,6 +211,7 @@ function update() {
       root.dataset.scene = active.scene;
     }
     frame.p = clamp((y - active.top) / active.travel);
+    root.toggleAttribute('data-blue', active.scene === 'hero' && frame.p >= .74);
   }
   const p = clamp(y / stages[0].travel);
   hero(p);
@@ -228,30 +238,64 @@ function update() {
     const tilt = 24 * clamp(((shot.top - y) / height - .22) / .78);
     shot.el.style.setProperty('--tilt', tilt + 'deg');
   }
-  if (active && !document.hidden && !raf) raf = requestAnimationFrame(draw);
-  if (!active || document.hidden) {
-    cancelAnimationFrame(raf);
-    raf = last = 0;
+  wake();
+}
+
+function sleep() {
+  clearTimeout(timer);
+  cancelAnimationFrame(raf);
+  raf = timer = last = null;
+}
+
+function wake(animate = true) {
+  if (!day || !active || document.hidden) return sleep();
+  clearTimeout(timer);
+  if (animate) idleUntil = performance.now() + 6000;
+  raf ??= requestAnimationFrame(draw);
+}
+
+// Compare consecutive batches of busy frames. A capped display gains
+// nothing from smaller buffers, so undo the trial and stop testing.
+function sample(elapsed) {
+  if (fixedRatio || (!before && ratio <= .75)) return;
+  total += elapsed;
+  if (++samples < 20) return;
+  const average = total / samples;
+  samples = total = 0;
+  if (before && average > before * .85) {
+    fixedRatio = true;
+    ratio = fullRatio();
+  } else {
+    before = 0;
+    if (average <= 28 || ratio <= .75) return;
+    before = average;
+    ratio = Math.max(.75, ratio - .25);
   }
+  day.resize(width, height, ratio);
+  last = null;
 }
 
 function draw(now) {
-  const elapsed = last ? now - last : 16;
-  last = now;
-  slow = elapsed > 28 ? slow + 1 : Math.max(0, slow - 1);
-  if (slow >= 12 && ratio > .75) {
-    ratio = Math.max(.75, ratio - .25);
-    day.resize(width, height, ratio);
-    slow = 0;
-  }
+  raf = null;
+  const elapsed = last == null ? 16 : now - last;
   frame.time = now / 1000;
-  const t = 1 - (1 - clamp((now - changed) / 600)) ** 3;
-  frame.agents = fromCount + (count - fromCount) * t;
-  frame.dark = fromLit + (lit - fromLit) * t;
-  const ease = 1 - Math.exp(-elapsed / 110);
-  for (const key in target) frame.pointer[key] += (target[key] - frame.pointer[key]) * ease;
-  day.draw(frame);
-  if (day && active && !document.hidden) raf = requestAnimationFrame(draw);
+  const t = frame.scene === 'agents' ? 1 - (1 - clamp((now - changed) / 600)) ** 3 : 1;
+  frame.agents = t === 1 ? count : fromCount + (count - fromCount) * t;
+  frame.dark = t === 1 ? lit : fromLit + (lit - fromLit) * t;
+  let busy = now < busyUntil || frame.agents !== count || frame.dark !== lit;
+  for (const key in target) {
+    const gap = (target[key] - frame.pointer[key]) * Math.exp(-elapsed / 110);
+    frame.pointer[key] = Math.abs(gap) < .001 ? target[key] : target[key] - gap;
+    if (frame.pointer[key] !== target[key]) busy = true;
+  }
+  const continuous = last != null && busy;
+  last = busy ? now : null;
+  if (continuous) sample(elapsed);
+  const animated = day.draw(frame);
+  if (busy) raf = requestAnimationFrame(draw);
+  else if (animated && now < idleUntil) {
+    timer = setTimeout(() => { raf = requestAnimationFrame(draw); }, 40);
+  }
 }
 
 function bounds() {
@@ -291,7 +335,9 @@ function measure() {
   if (resized) {
     width = w;
     height = h;
-    ratio = Math.min(1.75, devicePixelRatio);
+    ratio = fullRatio();
+    samples = total = before = 0;
+    last = null;
     day.resize(width, height, ratio);
     restore(pos);
   }
@@ -318,22 +364,25 @@ for (const shot of shots) {
   }, {passive: true});
 }
 window.addEventListener('pointermove', event => {
+  wake();
   if (!day || !fine.matches) return;
   target.x = 2 * event.clientX / width - 1;
   target.y = 2 * event.clientY / height - 1;
   target.on = 1;
 }, {passive: true});
-document.addEventListener('pointerleave', () => { target.on = 0; }, {passive: true});
+document.addEventListener('pointerleave', () => { target.on = 0; wake(); }, {passive: true});
+window.addEventListener('click', () => wake());
 window.addEventListener('scroll', () => {
   if (paused && scrollY !== paused.y) paused = null;
   scrolled = true;
+  busyUntil = performance.now() + 300;
   hint.classList.remove('show');
   update();
 }, {passive: true});
 let viewportWidth = innerWidth;
 let cramped = compact.matches;
 window.addEventListener('resize', () => {
-  if (touch.matches && viewportWidth === innerWidth) return;
+  if (touch.matches && viewportWidth === innerWidth) return wake();
   viewportWidth = innerWidth;
   if (cramped !== compact.matches) {
     cramped = compact.matches;
@@ -366,21 +415,26 @@ window.addEventListener('pagehide', () => {
 
 function switchLayout(enabled) {
   if (enabled) bounds();
-  const pos = saved || paused?.pos || position(scrollY);
+  // A small scroll before WebGL loads should not skip the whole hero.
+  const y = scrollY;
+  const entering = enabled && y < stages[0].bottom;
+  const pos = saved || paused?.pos || (entering ? null : position(y));
   const anchor = document.getElementById(location.hash.slice(1));
   const aligned = !saved && !paused && anchor && Math.abs(anchor.getBoundingClientRect().top) < 1;
   saved = null;
   root.classList.toggle('day', enabled);
   bounds();
   if (aligned) anchor.scrollIntoView();
+  else if (!pos && entering) scrollTo(0, y);
   else restore(pos);
   paused = !enabled && pos?.progress != null ? {pos, y: scrollY} : null;
 }
 
 function stop() {
   generation++;
-  cancelAnimationFrame(raf);
-  raf = last = 0;
+  sleep();
+  shortcut.hidden = true;
+  root.removeAttribute('data-blue');
   const old = day;
   day = null;
   rises.disconnect();
@@ -404,11 +458,11 @@ async function start() {
     day = createDay(canvas, {
       stars,
       board: {dark: '/img/screenshots/now-dark.webp?v=daylight2', light: '/img/screenshots/now-light.webp?v=daylight2'},
-      async load(url) {
+      async load(url, size) {
         await idle;
-        if (!boards.has(url)) boards.set(url, picture(url));
-        return boards.get(url);
+        if (id === generation) return picture(url, size);
       },
+      changed: () => wake(false),
       lost() { if (id === generation) stop(); },
     });
     if (!day) throw Error('no WebGL');
@@ -429,5 +483,6 @@ async function start() {
     stop();
   }
 }
+canvas.addEventListener('webglcontextrestored', start);
 reduced.addEventListener('change', () => reduced.matches ? stop() : start());
 start();

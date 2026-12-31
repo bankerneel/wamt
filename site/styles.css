@@ -287,15 +287,34 @@ output { font-weight: 700 }
 }
 
 .day body { background: var(--ink) }
-.day[data-scene="agents"] body { background: #e3bf89 }
-.day[data-scene="lamps"] body { background: #4b3561 }
+.day[data-blue] body { background: #acd5e5 }
+.day[data-scene="agents"] body { background: #f4dfb8 }
+.day[data-scene="lamps"] body { background: linear-gradient(to right, #7d466a, #302c56) }
 .day[data-scene="night"] body { background: #1e2349 }
 .day #day { display: block; position: fixed; inset: 0; width: 100%; height: 100svh; pointer-events: none }
+/* Blend the turning slats into the strip exposed by a shrinking toolbar. */
+@media (pointer: coarse) {
+  .day #day { mask-image: linear-gradient(black calc(100% - min(4svh, 100dvh - 100svh)), transparent) }
+}
+.day .shortcut {
+  position: fixed;
+  top: 1rem;
+  right: var(--edge);
+  z-index: 2;
+  background: var(--ink);
+  color: white;
+  padding: .55rem 1.15rem;
+  border-radius: 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.day .shortcut:hover { text-decoration: underline }
 .day main { position: relative; overflow: clip }
 .day .stage { height: 180svh }
 .day [data-scene="hero"] { height: 340svh }
-.day [data-scene="agents"] { height: 280svh }
-.day [data-scene="lamps"] { height: 260svh }
+.day [data-scene="agents"] { height: 240svh }
+.day [data-scene="lamps"] { height: 230svh }
 .day .stage > div { position: sticky; top: 0; height: 100svh; background: transparent }
 .day .hero svg, .day .strips { display: none }
 .day .caption, .day .hint, .day .clock {
@@ -314,7 +333,7 @@ output { font-weight: 700 }
   left: var(--edge);
   font-size: .9375rem;
 }
-.hint::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #ffdf94; animation: nod 1.6s ease-in-out infinite }
+.hint::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #ffdf94; animation: nod 1.6s ease-in-out 2 }
 @keyframes nod { 50% { transform: translateY(.25rem) } }
 @media (min-width: 56rem) {
   .day .clock {

@@ -154,7 +154,7 @@ class Cdp {
     }
   }
 
-  async send(method, params = {}) {
+  async send(method, params = {}, sessionId) {
     assert.equal(this.socket.readyState, WebSocket.OPEN, `Browser disconnected before ${method}`);
     const id = ++this.sequence;
     let timer;
@@ -162,7 +162,7 @@ class Cdp {
       return await new Promise((resolve, reject) => {
         timer = setTimeout(() => reject(new Error(`Timed out waiting for CDP ${method}`)), 15_000);
         this.pending.set(id, { method, resolve, reject });
-        this.socket.send(JSON.stringify({ id, method, params }));
+        this.socket.send(JSON.stringify({ id, method, params, sessionId }));
       });
     } finally {
       clearTimeout(timer);
@@ -223,7 +223,7 @@ async function inspectPage(ids, scripted, day) {
   if (scripted !== Boolean(document.querySelector('.command button'))) errors.push('Unexpected script state');
   if (!scripted && !all('nav a').every(visible)) errors.push('Navigation requires JavaScript');
   if (all('.shot img').length < 6 || all('.command code').length < 6) errors.push('Incomplete gallery or commands');
-  const content = all('h1,h2,h3,p,dt,dd,a,code,img').map(el => {
+  const content = all('h1,h2,h3,p,dt,dd,a:not(.shortcut),code,img').map(el => {
     if (!present(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
       errors.push('Hidden content ' + el.outerHTML.slice(0, 80));
     }
@@ -391,6 +391,104 @@ function focusInfo() {
   };
 }
 
+function evaluator(send) {
+  return async (fn, ...args) => {
+    const expression = '(' + fn + ')(...' + JSON.stringify(args) + ')';
+    const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true});
+    if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  };
+}
+
+// Separate windows share the seven second wait and use native animation frames.
+// Never run this probe in a document instrumented by stepCanvas.
+function countDraws(scene) {
+  if (!document.documentElement.classList.contains('day')) return false;
+  if (window.paintStep || document.hidden) throw Error('Expected a visible page with native frames');
+  const canvas = document.querySelector('#day');
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  const draw = gl.drawArrays;
+  const clear = gl.clear;
+  window.calls = 0;
+  window.scenes = {};
+  let stats;
+  gl.clear = function (...args) {
+    const name = document.documentElement.dataset.scene;
+    stats = window.scenes[name] ??= {frames: 0, calls: 0};
+    stats.frames++;
+    return clear.apply(this, args);
+  };
+  gl.drawArrays = function (...args) {
+    window.calls++;
+    stats.calls++;
+    return draw.apply(this, args);
+  };
+  const stage = document.querySelector('.stage[data-scene="' + scene + '"]');
+  scrollTo(0, stage.offsetTop + (stage.offsetHeight - canvas.clientHeight) * .5);
+  return true;
+}
+
+async function scrollPage() {
+  const end = document.documentElement.scrollHeight - innerHeight;
+  window.scenes = {};
+  for (let i = 1; i <= 60; i++) {
+    scrollTo(0, end * i / 60);
+    await new Promise(requestAnimationFrame);
+  }
+  return window.scenes;
+}
+
+async function performanceCheck(browser, origin) {
+  const pages = [];
+  let timer;
+  async function probe([width, height], scene) {
+    const label = width + 'x' + height + ' ' + scene;
+    const {targetId} = await browser.send('Target.createTarget', {url: 'about:blank', newWindow: true});
+    pages.push(targetId);
+    const {sessionId} = await browser.send('Target.attachToTarget', {targetId, flatten: true});
+    const send = (method, params) => browser.send(method, params, sessionId);
+    const evaluate = evaluator(send);
+    // Match the scene captures on software WebGL.
+    await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: .5, mobile: false});
+    await send('Page.navigate', {url: origin});
+    await until(() => evaluate(countDraws, scene), label + ' load');
+    await delay(7000);
+    const start = await evaluate(() => window.calls);
+    assert.ok(start > 0 && await evaluate(() => !document.hidden && document.documentElement.dataset.scene) === scene, label);
+    await delay(500);
+    assert.equal(await evaluate(() => window.calls), start, label + ' drew at rest');
+    await evaluate(() => scrollBy(0, 10));
+    await until(() => evaluate(n => window.calls > n, start), label + ' scroll wake', 1500);
+    if (scene !== 'hero') return;
+    await send('Performance.enable');
+    const metrics = async () => Object.fromEntries((await send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+    await evaluate(() => { scrollTo(0, 0); return new Promise(requestAnimationFrame); });
+    const before = await metrics();
+    const scenes = await evaluate(scrollPage);
+    const after = await metrics();
+    const times = ['TaskDuration', 'ScriptDuration', 'LayoutDuration'].map(key =>
+      key + ' ' + ((after[key] - before[key]) * 1000 / 60).toFixed(2));
+    const calls = Object.entries(scenes).map(([name, s]) => name + ' ' + (s.calls / s.frames).toFixed(1));
+    console.log(width + 'x' + height, 'ms/frame', ...times, 'drawArrays/frame', ...calls);
+  }
+  try {
+    const checks = sizes.slice(0, 2).flatMap(size => ['hero', 'agents', 'lamps'].map(scene => probe(size, scene)));
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('Performance checks exceeded 14.5 seconds')), 14_500);
+    });
+    const results = await Promise.race([Promise.allSettled(checks), timeout]);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        process.exitCode = 1;
+        console.error('FAIL', result.reason.message);
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+    await Promise.all(pages.map(targetId => browser.send('Target.closeTarget', {targetId})));
+  }
+}
+
 async function check(cdp, origin, output) {
   const send = cdp.send.bind(cdp);
   const errors = new Set();
@@ -416,12 +514,7 @@ async function check(cdp, origin, output) {
   for (const domain of ['Network', 'Log', 'Runtime', 'Page', 'DOM', 'CSS']) await send(domain + '.enable');
   await send('Network.setCacheDisabled', {cacheDisabled: true});
   await send('Emulation.setScrollbarsHidden', {hidden: true});
-  const evaluate = async (fn, ...args) => {
-    const expression = '(' + fn + ')(...' + JSON.stringify(args) + ')';
-    const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true});
-    if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    return result.value;
-  };
+  const evaluate = evaluator(send);
   const frames = () => evaluate(() => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('Timed out waiting for paint')), 3000);
     const next = window.paintStep || requestAnimationFrame;
@@ -853,7 +946,9 @@ async function runBrowser(executable, output, appPort) {
     const target = targets.find((item) => item.type === 'page');
     assert.ok(target?.webSocketDebuggerUrl, 'Browser did not expose a page target');
     cdp = await Cdp.connect(target.webSocketDebuggerUrl);
-    await check(cdp, 'http://127.0.0.1:' + appPort, output);
+    const origin = 'http://127.0.0.1:' + appPort;
+    await check(cdp, origin, output);
+    await performanceCheck(session, origin);
   } finally {
     try {
       await stopBrowser(browser, session, profile);

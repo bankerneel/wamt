@@ -427,7 +427,7 @@ export function createDay(canvas, options) {
     options.lost()
   }
   canvas.addEventListener('webglcontextlost', lost)
-  function texture(index, url, color) {
+  function texture(index, color) {
     const tex = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0+index)
     gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -436,21 +436,26 @@ export function createDay(canvas, options) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    options.load(url).then(img => {
-      if (disposed) return
+    return tex
+  }
+  const dark = texture(0, night)
+  const light = texture(1, 0xfff6dd)
+  let boardSize, boardWidth
+  function upload(index, tex, url, size) {
+    options.load(url, size).then(img => {
+      if (disposed || size!==boardSize) return
       gl.activeTexture(gl.TEXTURE0+index)
       gl.bindTexture(gl.TEXTURE_2D, tex)
       if (img.data) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, img.data)
       } else {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+        img.width = img.height = 0
       }
       gl.generateMipmap(gl.TEXTURE_2D)
+      options.changed?.()
     }).catch(() => {})
-    return tex
   }
-  const dark = texture(0, options.board.dark, night)
-  const light = texture(1, options.board.light, 0xfff6dd)
   gl.uniform1i(u.darkBoard, 0)
   gl.uniform1i(u.lightBoard, 1)
 
@@ -460,6 +465,13 @@ export function createDay(canvas, options) {
     h = max(1, height)
     portrait = w<h
     focal = max(w, h)*1.65
+    boardWidth = min(w*(portrait ? .92 : .74), h*1.248)
+    const size = boardWidth*ratio<=1024 ? 1024 : 2048
+    if (size!==boardSize) {
+      boardSize = size
+      upload(0, dark, options.board.dark, size)
+      upload(1, light, options.board.light, size)
+    }
     canvas.width = Math.round(w*ratio)
     canvas.height = Math.round(h*ratio)
     gl.viewport(0, 0, canvas.width, canvas.height)
@@ -607,8 +619,7 @@ export function createDay(canvas, options) {
   function board(p) {
     const enter = ease(.417, .674, p)
     const square = ease(.68, .94, p)
-    const full = min(w*(portrait ? .92 : .74), h*1.248)
-    const width = full*(.47+.41*enter+.12*square)
+    const width = boardWidth*(.47+.41*enter+.12*square)
     const height = width/1.6
     const z = .19+.055*enter
     const yaw = -.44*(1-square), pitch = .23*(1-square)
@@ -628,7 +639,7 @@ export function createDay(canvas, options) {
       gl.uniform3f(u.axisX, x*(a*c-b*d*r), x*b*s, x*(-a*d-b*c*r))
       gl.uniform3f(u.axisY, y*s*d, y*r, y*s*c)
       gl.uniform3f(u.axisZ, t*(b*c+a*d*r), -t*a*s, t*(-b*d+a*c*r))
-      gl.uniform2f(u.scale, full/25, full/1.6)
+      gl.uniform2f(u.scale, boardWidth/25, boardWidth/1.6)
       color(u.front, 0x334063)
       color(u.back, 0xe5ccb0)
       shade(angle, i)
@@ -807,6 +818,7 @@ export function createDay(canvas, options) {
     }
   }
 
+  // Only visible stars and cookies need another frame at rest.
   function draw(state) {
     if (disposed) return
     const {scene, p, pointer, time} = state
@@ -821,6 +833,10 @@ export function createDay(canvas, options) {
       wall(scene, p, pointer)
       stars((p-.1)/.5, 1, 0, time, true)
     } else landscape(state)
+    if (scene==='agents') return state.agents>0 && p>.18
+    if (scene==='hero') return p<.94
+    if (scene==='dawn') return p<.55
+    return scene==='night'
   }
   function destroy() {
     disposed = true
