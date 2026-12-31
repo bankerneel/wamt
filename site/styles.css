@@ -126,25 +126,25 @@ time { display: block; font: 400 min(2.125rem, 4.4svh)/1.1 var(--display) }
 
 /* Each band takes its color from one strip of sky. */
 .band { padding: 7.78vw var(--edge) 8.06vw }
+.book { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+#live, #limits { grid-column: span 2 }
+.page:not(#live, #limits) { padding-block: 5vw }
+.page:not(#live, #limits) .title { display: block }
+.page:not(#live, #limits) p { width: auto; margin-top: .5rem }
 #live { background: #acd5e5 }
-.agents, #limits { background: #ecd29e }
+.agents, .page { background: #ecd29e }
 .lamps { background: #f2a263 }
-#evidence { background: #7d466a; color: white }
+#saving, #evening { background: #7d466a; color: white }
 .night, #install { background: #1e2349; color: white }
 .closing, .dawn, footer { background: #f6d3bd }
-.intro p { max-width: 82vw; font: 400 4.305vw/1.16 var(--display); letter-spacing: -.015em }
+.statement p { max-width: 86vw; font: 400 4.305vw/1.16 var(--display); letter-spacing: -.015em }
 .title { display: flex; justify-content: space-between; align-items: end; margin-bottom: 2.5vw }
 .title h2, .dawn h2 { max-width: 57vw }
 .title p { width: 30vw; flex-shrink: 0 }
 .shot { display: block; border-radius: 1.4vw }
 .shot img { width: 100%; height: auto; border-radius: inherit }
 .shot:hover { outline: 2px solid currentColor; outline-offset: 3px }
-.pair, .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.78vw }
-#limits .pair { margin-top: 5vw }
-.pair > * { display: flex; flex-direction: column }
-.pair .shot { margin-top: auto }
-.pair :is(h2, h3) { font-size: clamp(2.25rem, 3.2vw, 4rem) }
-.pair p { margin: .25rem 0 1.125rem }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.78vw }
 dl > div {
   display: flex;
   align-items: baseline;
@@ -232,13 +232,14 @@ footer .brand { font-size: 1.6875rem }
   .actions a { flex: 1; font-size: clamp(.875rem, 4vw, 1.125rem); padding: min(.72em, 1.2svh) .25em }
   .horizon { padding: 0 var(--edge) 1.2svh; display: flex; flex-direction: column; justify-content: end }
   .band { padding-block: 3.875rem 4.125rem }
-  .intro p { max-width: none; font-size: clamp(1.8rem, 8.46vw, 3rem) }
+  .book { display: block }
+  .page:not(#live, #limits) { padding-block: 3.875rem 4.125rem }
+  .statement p { max-width: none; font-size: clamp(1.8rem, 8.46vw, 3rem) }
   .title { display: block; margin-bottom: 1.5rem }
   .title h2, .dawn h2 { max-width: none; font-size: clamp(2.5rem, 12.82vw, 4.5rem) }
   .title p { width: auto; margin-top: .875rem }
   .shot { border-radius: .5625rem }
-  .pair, .facts { grid-template-columns: minmax(0, 1fr); gap: 2.875rem }
-  #limits .pair { margin-top: 2.875rem }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 2.875rem }
   dl { font-size: 1.0625rem }
   li { display: block; padding: 1.125rem 0 1.25rem }
   li::before { display: block; font-size: 4.75rem }
@@ -251,8 +252,8 @@ footer .brand { font-size: 1.6875rem }
   footer p { margin-top: 2rem }
 }
 
-#day, .clock, .caption, .hint, .edge, .strips:empty { display: none }
-.morning { background: #dfe9e1 }
+#day, .clock, .caption, .hint, .edge, .tear, .blackout, .ask, .caught, .strips:empty { display: none }
+.statement { background: #dfe9e1; padding: 7.78vw var(--edge) }
 .closing { padding-top: 0 }
 .night { text-align: center; font: 400 clamp(2rem, 4vw, 5rem)/1.1 var(--display) }
 .strips { display: flex; height: clamp(5rem, 13vw, 14rem); margin: 2rem 0 }
@@ -289,6 +290,7 @@ output { font-weight: 700 }
 .day body { background: var(--ink) }
 .day[data-blue] body { background: #acd5e5 }
 .day[data-scene="agents"] body { background: #f4dfb8 }
+.day[data-scene="book"] body { background: #4b3561 }
 .day[data-scene="lamps"] body { background: linear-gradient(to right, #7d466a, #302c56) }
 .day[data-scene="night"] body { background: #1e2349 }
 .day #day { display: block; position: fixed; inset: 0; width: 100%; height: 100svh; pointer-events: none }
@@ -312,9 +314,11 @@ output { font-weight: 700 }
 .day .shortcut:hover { text-decoration: underline }
 .day main { position: relative; overflow: clip }
 .day .stage { height: 180svh }
-.day [data-scene="hero"] { height: 340svh }
+.day [data-scene="hero"] { height: 580svh }
 .day [data-scene="agents"] { height: 240svh }
-.day [data-scene="lamps"] { height: 230svh }
+.day [data-scene="book"] { height: 560svh }
+.day [data-scene="lamps"] { height: 320svh }
+.day [data-scene="dawn"] { height: 240svh }
 .day .stage > div { position: sticky; top: 0; height: 100svh; background: transparent }
 .day .hero svg, .day .strips { display: none }
 .day .caption, .day .hint, .day .clock {
@@ -353,8 +357,7 @@ output { font-weight: 700 }
   .ticks { display: grid; position: relative; gap: 2px; height: min(28svh, 14rem); width: .45rem }
   .ticks i { background: #a8cedb }
   .ticks::after { content: ""; position: absolute; width: .8rem; height: .8rem; border-radius: 50%; background: #ffdf94; top: var(--sun); left: 50%; transform: translate(-50%, -50%) }
-  .day .sheet, .day #live, .day footer { padding-right: max(var(--edge), 4rem) }
-  .day .morning { padding-right: 0 }
+  .day .sheet, .day footer { padding-right: max(var(--edge), 4rem) }
 }
 
 .day .stage .band { padding-block: 4svh }
@@ -375,21 +378,57 @@ output { font-weight: 700 }
 .day dl .lit { color: white; font-weight: 700 }
 .day dd { margin-top: .6em }
 .day .stage .night { display: grid; align-items: end; padding-bottom: 12svh }
-.day .dawn h2 { max-width: 59vw; margin-top: 6svh; font-size: min(6vw, 8.5svh) }
+.day .dawn h2 { max-width: 13em; margin: 26svh auto 0; text-align: center; font-size: min(5.4vw, 9svh) }
+.day .stage { position: relative }
+.day .tear { display: block; position: absolute; z-index: 1; top: -1.6svh; width: 100%; height: 3.2svh; fill: #fff6dd }
+
+/* The story of the first screen: big words in the dark. */
+.day :is(.blackout, .ask, .caught) {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  position: absolute;
+  inset: 0;
+  color: white;
+  font: 400 min(8vw, 12svh)/1 var(--display);
+  letter-spacing: -.03em;
+  opacity: 0;
+  pointer-events: none;
+}
+.day .blackout time { font-size: min(36vw, 62svh); line-height: .82; letter-spacing: -.05em }
+.day .ask { bottom: auto; height: 34% }
+.day .caught { bottom: auto; height: 38%; font-size: min(17vw, 27svh) }
+.day .hero h1, .day .hero .lead { will-change: opacity }
+
+/* The pop-up book: words above, and a link where each picture stands. */
+.day .book { display: block; color: white }
+@media (min-width: 56.01rem) {
+  .day .page:not(#live, #limits) .title { display: flex }
+  .day .page:not(#live, #limits) p { width: 30vw; margin-top: 0 }
+}
+.day .page {
+  position: absolute;
+  inset: 0;
+  background: none;
+  color: white;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+.day .page.open { opacity: 1; pointer-events: auto }
+.day .page .shot { position: absolute; left: 22vw; top: 29svh; width: 56vw; height: min(35vw, 58svh); border-radius: .5vw; margin: 0 }
+.day .page .shot img { height: 100%; opacity: 0; transform: none }
 .day .sheet { position: relative; min-height: 100lvh; align-content: center; fill: var(--paper) }
 /* Only a sheet with a stage on both sides has to hide the whole screen. */
 .day .closing { min-height: 0 }
-.day .morning { --paper: #dfe9e1 }
-.day #limits { --paper: #ecd29e }
-.day #evidence { --paper: #7d466a }
+.day .statement { --paper: #dfe9e1 }
 .day #install { --paper: #1e2349 }
 .day .closing { --paper: #f6d3bd; padding-top: 9svh; padding-bottom: 2svh }
 .day .edge { display: block; position: absolute; bottom: calc(100% - 1px); width: 100%; height: 3.5svh; left: 0 }
-.day .shot img {
+.day .sheet .shot img {
   transform-origin: center top;
   transform: perspective(130vw) rotateX(calc(-1 * var(--tilt, 0deg) + var(--x, 0deg))) rotateY(var(--y, 0deg));
 }
-.day .shot:focus-visible img { transform: none }
 .day .rise { animation: rise .6s ease-out both }
 @keyframes rise { from { transform: translateY(1.75rem); opacity: 0 } }
 
@@ -400,7 +439,11 @@ output { font-weight: 700 }
   .day .stage h2 { font-size: min(10vw, 5.2svh) }
   .day .lamps h2 { font-size: min(9vw, 4.5svh) }
   .day .stage .title p { margin-top: 1svh; line-height: 1.25 }
-  .day .dawn h2 { font-size: min(9.6vw, 6.2svh) }
+  .day .dawn h2 { margin-top: 30svh; font-size: min(9.6vw, 6.2svh); max-width: 9.5em }
+  .day .page .shot { left: 5vw; top: 32svh; width: 90vw; height: 56.25vw }
+  .day .page h2 { font-size: min(10vw, 5.2svh) }
+  .day .ask { font-size: min(12vw, 8svh); height: 30% }
+  .day .blackout span { font-size: min(11vw, 8svh); margin-top: 2svh }
   .day .example { bottom: 5%; gap: .65svh; font-size: min(4.15vw, 1rem) }
   .day dl { display: block; top: 42%; text-align: left; font-size: min(4.3vw, 2.4svh) }
   .day dl > div { display: flex; padding: 1.35svh 0; border-top: 1px solid }

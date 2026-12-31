@@ -154,29 +154,19 @@
           <a href="https://github.com/bankerneel/wamt">Read the code</a>
         </div>
       </div>
-      <span class="caption">17:15. Out of tokens.</span>
+      <p class="blackout" aria-hidden="true"><time>17:15</time> <span>Out of tokens.</span></p>
+      <p class="ask" aria-hidden="true">So who ate them?</p>
+      <p class="caught" aria-hidden="true">Caught.</p>
       <span class="caption">19:20. The light comes back.</span>
-      <span class="hint" aria-hidden="true">Scroll to run the clock</span>
+      <span class="hint" aria-hidden="true">Scroll. Something is hungry.</span>
     </div>
   </div>
 
-  <div class="sheet morning">
+  <div class="sheet statement">
     <svg class="edge" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 52Q280 -16 620 25T1120 31Q1310 5 1440 36V80H0Z"/>
     </svg>
-    <div class="band intro">
-      <p>Think of Claude’s five-hour window as daylight. One agent on a big job can use it up by mid afternoon. WAMT estimates when it will get dark at your current pace.</p>
-    </div>
-
-    <section class="band" id="live">
-      <div class="title">
-        <h2>See who needs you now.</h2>
-        <p>Now shows who’s working, who’s waiting and what just happened. All five views here use built-in demo data.</p>
-      </div>
-      <a class="shot" href="/img/screenshots/now-light.webp?v=daylight2">
-        <img src="/img/screenshots/now-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Now with requests for approval, working agents and recent events">
-      </a>
-    </section>
+    <p>Think of Claude’s five-hour window as daylight. One agent on a big job can use it up by mid afternoon. WAMT estimates when it will get dark at your current pace.</p>
   </div>
 
   <section class="stage" data-scene="agents">
@@ -198,35 +188,66 @@
     </div>
   </section>
 
-  <div class="sheet band" id="limits">
-    <svg class="edge" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 52Q280 -16 620 25T1120 31Q1310 5 1440 36V80H0Z"/>
-    </svg>
-    <section>
-      <div class="title">
-        <h2>Spend</h2>
-        <p>Spend tracks limits and daily use for Claude Code and Codex. Dollar amounts are estimates at API list prices.</p>
-      </div>
-      <a class="shot" href="/img/screenshots/spend-light.webp?v=daylight2">
-        <img src="/img/screenshots/spend-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Spend overview with today's token use, the week's estimated cost as seven skies and the weekly limit">
-      </a>
-    </section>
-    <div class="pair">
-      <section id="history">
-        <h2>Agents</h2>
-        <p>Who was working when, and what each agent used.</p>
+  <div class="stage" data-scene="book">
+    <div class="book">
+      <section class="band page" id="live">
+        <div class="title">
+          <h2>See who needs you now.</h2>
+          <p>Now shows who’s working, who’s waiting and what just happened. All five views here use built-in demo data.</p>
+        </div>
+        <a class="shot" href="/img/screenshots/now-light.webp?v=daylight2">
+          <img src="/img/screenshots/now-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Now with requests for approval, working agents and recent events">
+        </a>
+      </section>
+      <section class="band page" id="limits">
+        <div class="title">
+          <h2>Spend</h2>
+          <p>Spend tracks limits and daily use for Claude Code and Codex. Dollar amounts are estimates at API list prices.</p>
+        </div>
+        <a class="shot" href="/img/screenshots/spend-light.webp?v=daylight2">
+          <img src="/img/screenshots/spend-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Spend overview with today's token use, the week's estimated cost as seven skies and the weekly limit">
+        </a>
+      </section>
+      <section class="band page" id="history">
+        <div class="title">
+          <h2>Agents</h2>
+          <p>Who was working when, and what each agent used.</p>
+        </div>
         <a class="shot" href="/img/screenshots/agents-light.webp?v=daylight2">
           <img src="/img/screenshots/agents-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Agents grouped by family with details for the selected agent">
         </a>
       </section>
-      <section id="saving">
-        <h2>Board</h2>
-        <p>The same work in five columns, by where it stands.</p>
+      <section class="band page" id="evidence">
+        <div class="title">
+          <h2>PRs</h2>
+          <p>Pull requests, checks and agent links recorded by T3.</p>
+        </div>
+        <a class="shot" href="/img/screenshots/prs-light.webp?v=daylight2">
+          <img src="/img/screenshots/prs-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Pull requests by project with recorded checks and review states">
+        </a>
+      </section>
+      <section class="band page" id="saving">
+        <div class="title">
+          <h2>Board</h2>
+          <p>The same work in five columns, by where it stands.</p>
+        </div>
         <a class="shot" href="/img/screenshots/board-light.webp?v=daylight2">
           <img src="/img/screenshots/board-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Board with work grouped by project and status">
         </a>
       </section>
+      <section class="band page" id="evening">
+        <div class="title">
+          <h2>Dark theme</h2>
+          <p>When night falls, keep an eye on the same work.</p>
+        </div>
+        <a class="shot" href="/img/screenshots/now-dark.webp?v=daylight2">
+          <img src="/img/screenshots/now-dark.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Now in the dark theme with waiting requests and recent activity">
+        </a>
+      </section>
     </div>
+    <svg class="tear" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 14L46 11 83 16 131 9 190 13 236 8 301 15 347 11 412 17 455 12 520 14 577 7 633 13 688 10 741 16 803 12 858 8 922 14 968 11 1031 17 1077 10 1140 13 1192 9 1255 15 1301 11 1366 14 1440 9V30L1398 27 1340 32 1287 26 1231 30 1170 25 1122 31 1060 28 1003 33 950 27 893 31 829 26 780 30 717 28 661 33 602 27 549 31 484 26 430 32 377 28 311 31 262 25 199 30 141 27 88 32 40 28 0 31Z"/>
+    </svg>
   </div>
 
   <section class="stage" data-scene="lamps" id="alerts">
@@ -243,30 +264,16 @@
         <div><dt>A project over its daily budget</dt><dd>you set it</dd></div>
       </dl>
     </div>
-  </section>
-
-  <div class="sheet band pair" id="evidence">
-    <svg class="edge" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 52Q280 -16 620 25T1120 31Q1310 5 1440 36V80H0Z"/>
+    <svg class="tear" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 14L46 11 83 16 131 9 190 13 236 8 301 15 347 11 412 17 455 12 520 14 577 7 633 13 688 10 741 16 803 12 858 8 922 14 968 11 1031 17 1077 10 1140 13 1192 9 1255 15 1301 11 1366 14 1440 9V30L1398 27 1340 32 1287 26 1231 30 1170 25 1122 31 1060 28 1003 33 950 27 893 31 829 26 780 30 717 28 661 33 602 27 549 31 484 26 430 32 377 28 311 31 262 25 199 30 141 27 88 32 40 28 0 31Z"/>
     </svg>
-    <section>
-      <h2>PRs</h2>
-      <p>Pull requests, checks and agent links recorded by T3.</p>
-      <a class="shot" href="/img/screenshots/prs-light.webp?v=daylight2">
-        <img src="/img/screenshots/prs-light.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Pull requests by project with recorded checks and review states">
-      </a>
-    </section>
-    <section>
-      <h2>Dark theme</h2>
-      <p>When night falls, keep an eye on the same work.</p>
-      <a class="shot" href="/img/screenshots/now-dark.webp?v=daylight2">
-        <img src="/img/screenshots/now-dark.webp?v=daylight2" width="2880" height="1800" loading="lazy" alt="Now in the dark theme with waiting requests and recent activity">
-      </a>
-    </section>
-  </div>
+  </section>
 
   <div class="stage" data-scene="night">
     <div class="band night"><p>One command, and it is dark enough to see.</p></div>
+    <svg class="tear" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 14L46 11 83 16 131 9 190 13 236 8 301 15 347 11 412 17 455 12 520 14 577 7 633 13 688 10 741 16 803 12 858 8 922 14 968 11 1031 17 1077 10 1140 13 1192 9 1255 15 1301 11 1366 14 1440 9V30L1398 27 1340 32 1287 26 1231 30 1170 25 1122 31 1060 28 1003 33 950 27 893 31 829 26 780 30 717 28 661 33 602 27 549 31 484 26 430 32 377 28 311 31 262 25 199 30 141 27 88 32 40 28 0 31Z"/>
+    </svg>
   </div>
 
   <section class="sheet band" id="install">

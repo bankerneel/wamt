@@ -139,7 +139,8 @@ const touch = matchMedia('(pointer: coarse)');
 const fine = matchMedia('(pointer: fine)');
 const sections = all('main > *, footer').map(el => ({el, scene: el.dataset.scene}));
 const stages = sections.filter(s => s.scene);
-const shots = all('.shot').map(el => ({el}));
+const at = name => stages.find(s => s.scene === name);
+const pages = all('.page');
 const rules = all('dl > div');
 const header = find('header');
 const title = find('h1');
@@ -147,7 +148,11 @@ const lead = find('.lead');
 const actions = find('.actions');
 const times = find('.forecast');
 const captions = all('.caption');
+const blackout = find('.blackout');
+const ask = find('.ask');
+const caught = find('.caught');
 const night = find('.night p');
+const rulesText = [find('.lamps .title'), find('dl')];
 const example = find('.example');
 const dawn = find('.dawn h2');
 const clock = find('.clock span');
@@ -176,25 +181,69 @@ function fade(el, strength, lift = 0) {
   if (lift) el.style.translate = '0 ' + (strength - 1) * lift + 'px';
 }
 
+// Bites cut the title with the same mouthfuls that the scene takes from the sky.
+let mouthfuls, biteOpen, cut = '';
+function bite(p) {
+  let mask = '';
+  const bites = mouthfuls?.[width < height ? 'tall' : 'wide'];
+  if (bites && p > .04) {
+    const box = title.offsetLeft, top = title.offsetTop;
+    const side = Math.max(width, height);
+    for (let i = 0; i < bites.length; i++) {
+      const open = Math.round(biteOpen(i, p) * 8) / 8;
+      if (!open) continue;
+      const [x, y, r] = bites[i];
+      const size = Math.round(r * side * open);
+      mask += (mask && ', ') + `radial-gradient(circle at ${Math.round(x * width - box)}px ${Math.round(y * height - top)}px, transparent ${size}px, black ${size + 1}px)`;
+    }
+  }
+  if (mask === cut) return;
+  cut = mask;
+  title.style.maskImage = title.style.webkitMaskImage = mask;
+}
+const span = (p, from, to, soft = .012) => clamp((p - from) / soft) * clamp((to - p) / soft);
+
 function hero(p) {
-  fade(header, clamp(1 - (p / .095) ** 3));
-  const strength = clamp(1 - (Math.max(0, p - .03) / .13) ** 4);
-  fade(title, strength, 48);
-  fade(lead, strength, 48);
-  fade(actions, clamp(1 - p / .09));
-  fade(times, clamp(1 - p / .095));
-  fade(captions[0], Number(p >= .24 && p <= .48));
-  fade(captions[1], Number(p >= .72 && p <= .98));
+  fade(header, clamp(1 - (p / .045) ** 3));
+  fade(title, clamp((.325 - p) / .02));
+  fade(lead, clamp(1 - (Math.max(0, p - .02) / .035) ** 2));
+  fade(actions, clamp(1 - p / .045));
+  fade(times, clamp(1 - p / .045));
+  bite(p);
+  title.toggleAttribute('data-bitten', p > .045);
+  fade(blackout, span(p, .412, .492));
+  blackout.style.scale = 1 + .12 * clamp((p - .41) / .085);
+  fade(ask, span(p, .505, .672));
+  fade(caught, span(p, .712, .83, .006));
+  caught.style.scale = 1 + .35 * (1 - clamp((p - .71) / .014)) ** 2;
+  fade(captions[0], Number(p >= .88 && p <= .99));
 }
 
 // The hour each part after the first screen starts: one day, into the next morning.
-const hours = [8, 11, 14.5, 18, 20.5, 22, 24.5, 29, 31, 31.5, 32];
+const hours = [8, 10, 14, 20.3, 22.5, 25, 29.3, 31, 31.5, 32];
 function hour(y) {
   const i = sections.findLastIndex(s => s.top <= y);
   if (!i) return 1160;
   const to = Math.min(sections[i + 1]?.top ?? end, end);
   const t = clamp((y - sections[i].top) / (to - sections[i].top || 1));
   return 60 * (hours[i - 1] + (hours[i] - hours[i - 1]) * t);
+}
+
+// Two stages can share the screen. Each is drawn on its own side of the line
+// between them, and stays put while the line moves.
+const ahead = {...frame};
+let next, line;
+function pose(state, stage, y) {
+  state.scene = stage.scene;
+  state.p = clamp((y - stage.top) / stage.travel);
+}
+function paint() {
+  let moving = day.draw(frame, 0, line);
+  if (next) {
+    for (const key of ['time', 'agents', 'dark']) ahead[key] = frame[key];
+    if (day) moving = day.draw(ahead, line, height) || moving;
+  }
+  return moving;
 }
 
 function update() {
@@ -205,39 +254,44 @@ function update() {
   shortcut.hidden = !between || peak - y <= 60;
   previousY = y;
   active = stages.find(s => y + height > s.top && y < s.bottom);
+  next = active && stages.find(s => s.top === active.bottom && y + height > s.top);
   if (active) {
-    if (root.dataset.scene !== active.scene) {
-      frame.scene = active.scene;
-      root.dataset.scene = active.scene;
-    }
-    frame.p = clamp((y - active.top) / active.travel);
-    root.toggleAttribute('data-blue', active.scene === 'hero' && frame.p >= .74);
+    pose(frame, active, y);
+    if (next) pose(ahead, next, y);
+    line = next ? next.top - y : height;
+    // The page behind the canvas shows under a phone's shrunken toolbar.
+    root.dataset.scene = (next || active).scene;
+    root.toggleAttribute('data-blue', active.scene === 'hero' && frame.p >= .9);
   }
-  const p = clamp(y / stages[0].travel);
+  const first = stages[0];
+  const p = clamp(y / first.travel);
   hero(p);
-  const minute = Math.round(y <= stages[0].travel
-    ? 980 + 55 * clamp(p / .4) + 125 * clamp((p - .68) / .26)
+  const minute = Math.round(y <= first.travel
+    ? 980 + 55 * clamp(p / .31) + 125 * clamp((p - .84) / .12)
     : hour(y)) % 1440;
   const label = clockTime(minute);
   if (clock.textContent !== label) clock.textContent = label;
   ticks.style.setProperty('--sun', (minute + 1080) % 1440 / 14.4 + '%');
-  if (active?.scene === 'agents' && !manual) {
-    const step = Math.floor(clamp((y - active.top + .5) / active.travel) * 4);
+  const fan = at('agents'), lamps = at('lamps'), dark = at('night'), sunrise = at('dawn'), book = at('book');
+  if (active === fan && !manual) {
+    const step = Math.floor(clamp((y - fan.top + .5) / fan.travel) * 4);
     setCount(1 + Math.min(3, step));
   }
   // On its way out this would cross the slats, which stay put.
-  fade(example, 1 - clamp((y - stages[1].top - stages[1].travel) / (height * .15)));
+  fade(example, 1 - clamp((y - fan.top - fan.travel) / (height * .15)));
+  const turn = clamp((y - book.top) / book.travel);
+  const open = turn > .915 ? 5 : Math.min(4, Math.max(0, Math.floor((turn - .02) / .17)));
+  const still = turn > .915 || turn < .05 || turn - .02 - open * .17 < .155;
+  for (let i = 0; i < 6; i++) pages[i].classList.toggle('open', i === open && still);
+  const watch = clamp((y - lamps.top) / lamps.travel);
   for (let i = 0; i < 5; i++) {
-    const on = y >= stages[2].top + stages[2].travel * (.22 + .14 * i) - .5;
+    const on = watch >= (.22 + .14 * i) * .72 - .0015;
     frame.lamps[i] = Number(on);
     rules[i].classList.toggle('lit', on);
   }
-  fade(night, Number(y >= stages[3].top + stages[3].travel * .55 - .5));
-  fade(dawn, Number(y > stages[4].top + stages[4].travel * .5 + .5));
-  for (const shot of shots) {
-    const tilt = 24 * clamp(((shot.top - y) / height - .22) / .78);
-    shot.el.style.setProperty('--tilt', tilt + 'deg');
-  }
+  for (const el of rulesText) fade(el, clamp((.735 - watch) / .025));
+  fade(night, Number(y >= dark.top + dark.travel * .55 - .5));
+  fade(dawn, Number(y > sunrise.top + sunrise.travel * .55 + .5));
   wake();
 }
 
@@ -291,7 +345,7 @@ function draw(now) {
   const continuous = last != null && busy;
   last = busy ? now : null;
   if (continuous) sample(elapsed);
-  const animated = day.draw(frame);
+  const animated = paint();
   if (busy) raf = requestAnimationFrame(draw);
   else if (animated && now < idleUntil) {
     timer = setTimeout(() => { raf = requestAnimationFrame(draw); }, 40);
@@ -341,28 +395,10 @@ function measure() {
     day.resize(width, height, ratio);
     restore(pos);
   }
-  for (const shot of shots) {
-    const rect = shot.el.getBoundingClientRect();
-    shot.top = rect.top + scrollY;
-    shot.left = rect.left;
-    shot.width = rect.width;
-    shot.height = rect.height;
-  }
   end = root.scrollHeight - height;
   update();
 }
 
-for (const shot of shots) {
-  shot.el.addEventListener('pointermove', event => {
-    if (!day || !fine.matches) return;
-    shot.el.style.setProperty('--x', 3 - 6 * clamp((event.clientY + scrollY - shot.top) / shot.height) + 'deg');
-    shot.el.style.setProperty('--y', 6 * clamp((event.clientX - shot.left) / shot.width) - 3 + 'deg');
-  }, {passive: true});
-  shot.el.addEventListener('pointerleave', () => {
-    shot.el.style.removeProperty('--x');
-    shot.el.style.removeProperty('--y');
-  }, {passive: true});
-}
 window.addEventListener('pointermove', event => {
   wake();
   if (!day || !fine.matches) return;
@@ -396,12 +432,28 @@ document.addEventListener('focusin', event => {
   const stage = stages.find(s => s.el.contains(event.target));
   if (!stage) return;
   if (stage.scene === 'hero') scrollTo(0, 0);
+  else if (stage.scene === 'book') turnTo(pages.findIndex(page => page.contains(event.target)));
   else if (scrollY < stage.top || scrollY > stage.top + stage.travel) {
     scrollTo(0, stage.top + stage.travel * .25);
   }
   update();
 });
 document.addEventListener('visibilitychange', update);
+// A link to a page of the book opens it there.
+function turnTo(i) {
+  const book = at('book');
+  scrollTo(0, book.top + book.travel * (i === 5 ? .97 : .1 + .17 * i));
+}
+function follow() {
+  const i = day ? pages.findIndex(page => '#' + page.id === location.hash) : -1;
+  if (i >= 0) turnTo(i);
+  return i >= 0;
+}
+window.addEventListener('hashchange', follow);
+document.addEventListener('click', event => {
+  const link = event.target.closest?.('a[href^="#"]');
+  if (link && link.hash === location.hash && follow()) event.preventDefault();
+});
 new ResizeObserver(measure).observe(document.body);
 
 // A history traversal can restore scroll before the tall stages exist.
@@ -424,8 +476,9 @@ function switchLayout(enabled) {
   saved = null;
   root.classList.toggle('day', enabled);
   bounds();
-  if (aligned) anchor.scrollIntoView();
-  else if (!pos && entering) scrollTo(0, y);
+  if (aligned) {
+    if (!follow()) anchor.scrollIntoView();
+  } else if (!pos && entering) scrollTo(0, y);
   else restore(pos);
   paused = !enabled && pos?.progress != null ? {pos, y: scrollY} : null;
 }
@@ -451,13 +504,17 @@ async function start() {
   if (reduced.matches || cramped || day) return;
   const id = ++generation;
   try {
-    const [{createDay}, stars] = await Promise.all([import('/day.js'), word()]);
+    const [{createDay, BITES, biteOpen: opened}, stars] = await Promise.all([import('/day.js'), word()]);
     if (generation !== id) return;
     let ready;
     const idle = new Promise(resolve => { ready = resolve; });
+    mouthfuls = BITES;
+    biteOpen = opened;
+    const screen = name => '/img/screenshots/' + name + '.webp?v=daylight2';
     day = createDay(canvas, {
       stars,
-      board: {dark: '/img/screenshots/now-dark.webp?v=daylight2', light: '/img/screenshots/now-light.webp?v=daylight2'},
+      board: {dark: screen('now-dark'), light: screen('now-light')},
+      book: {pages: ['now', 'spend', 'agents', 'prs', 'board'].map(name => screen(name + '-light')), dark: screen('now-dark')},
       async load(url, size) {
         await idle;
         if (id === generation) return picture(url, size);
@@ -469,7 +526,7 @@ async function start() {
     width = height = 0;
     switchLayout(true);
     measure();
-    if (active) day.draw(frame);
+    if (active) paint();
     if (!day) return;
     for (const h of all('.sheet h2, .sheet h3')) rises.observe(h);
     if (window.requestIdleCallback) window.requestIdleCallback(ready, {timeout: 1500});

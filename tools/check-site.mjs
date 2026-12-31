@@ -172,6 +172,15 @@ class Cdp {
 }
 
 const sizes = [[1440, 900], [390, 844], [1024, 768], [420, 844], [320, 700]];
+// The places in each scene that are pictured and checked.
+const moments = {
+  hero: [0, .1, .2, .28, .36, .45, .58, .76, .92, 1],
+  agents: [0, .35, .5, .8, 1],
+  book: [.1, .19, .27, .44, .61, .78, .97],
+  lamps: [0, .2, .4, .6, .85, 1],
+  night: [.2, .7, 1],
+  dawn: [.2, .4, .7, 1],
+};
 const requiredIds = ['live', 'limits', 'history', 'saving', 'alerts', 'evidence', 'install'];
 
 // These functions run in the inspected page.
@@ -179,6 +188,9 @@ async function inspectPage(ids, scripted, day) {
   const errors = [];
   const all = selector => [...document.querySelectorAll(selector)];
   const visible = el => el?.checkVisibility({visibilityProperty: true, opacityProperty: true});
+  // Timed text must still have a layout box and remain accessible.
+  const present = el => visible(el) || (day && el.matches('.dawn h2,.night p,.sheet h2,.sheet h3,.page :is(h2,p,a,img)') &&
+    el.checkVisibility({visibilityProperty: true}) && !el.closest('[aria-hidden="true"],[inert]'));
   await document.fonts.ready;
   for (const font of document.fonts) {
     if (font.status !== 'loaded') errors.push('Missing font ' + font.family);
@@ -187,7 +199,7 @@ async function inspectPage(ids, scripted, day) {
     img.loading = 'eager';
     try {
       await img.decode();
-      if (!visible(img) || !img.naturalWidth) errors.push('Hidden image ' + img.src);
+      if (!present(img) || !img.naturalWidth) errors.push('Hidden image ' + img.src);
       if (img.closest('a') && (img.closest('a').href !== img.src || !img.alt ||
           img.naturalWidth !== Number(img.getAttribute('width')) ||
           img.naturalHeight !== Number(img.getAttribute('height')))) errors.push('Check image link, alt or dimensions ' + img.src);
@@ -197,16 +209,13 @@ async function inspectPage(ids, scripted, day) {
   }));
   if (document.documentElement.scrollWidth > innerWidth) errors.push('Horizontal overflow');
   for (const id of ids) {
-    if (!visible(document.getElementById(id))) errors.push('Missing section #' + id);
+    if (!document.getElementById(id)?.checkVisibility()) errors.push('Missing section #' + id);
   }
   for (const a of all('a[href]')) {
     if (a.origin === location.origin && a.hash && !document.getElementById(decodeURIComponent(a.hash.slice(1)))) {
       errors.push('Broken anchor ' + a.hash);
     }
   }
-  // Timed text must still have a layout box and remain accessible.
-  const present = el => visible(el) || (day && el.matches('.dawn h2,.night p,.sheet h2,.sheet h3') &&
-    el.checkVisibility({visibilityProperty: true}) && !el.closest('[aria-hidden="true"],[inert]'));
   const headings = all('h1,h2,h3,h4,h5,h6');
   if (all('h1').length !== 1) errors.push('Expected one h1');
   let level = 0;
@@ -215,15 +224,15 @@ async function inspectPage(ids, scripted, day) {
     if (!present(h) || !h.innerText.trim() || next > level + 1) errors.push('Heading ' + h.outerHTML);
     level = next;
   }
-  for (const id of ['limits', 'history', 'saving']) {
+  for (const id of ['live', 'limits', 'history', 'evidence', 'saving', 'evening']) {
     const section = document.getElementById(id);
-    if (section?.closest('.sheet') !== document.getElementById('limits') ||
+    if (!section?.closest('.book') ||
         section?.querySelector('h2,h3')?.tagName !== 'H2') errors.push('Expected peer heading in #' + id);
   }
   if (scripted !== Boolean(document.querySelector('.command button'))) errors.push('Unexpected script state');
   if (!scripted && !all('nav a').every(visible)) errors.push('Navigation requires JavaScript');
   if (all('.shot img').length < 6 || all('.command code').length < 6) errors.push('Incomplete gallery or commands');
-  const content = all('h1,h2,h3,p,dt,dd,a:not(.shortcut),code,img').map(el => {
+  const content = all('h1,h2,h3,p:not([aria-hidden]),dt,dd,a:not(.shortcut),code,img').map(el => {
     if (!present(el) && !el.closest('details:not([open])') && !(scripted && el.closest('nav'))) {
       errors.push('Hidden content ' + el.outerHTML.slice(0, 80));
     }
@@ -262,6 +271,8 @@ async function contrast(png, viewport = false, empty = false, offset = 0) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.textContent.trim()) continue;
     if (!node.parentElement.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+    // The bites take this heading with the sky behind it.
+    if (node.parentElement.closest('[data-bitten]')) continue;
     const style = getComputedStyle(node.parentElement);
     let opacity = 1;
     for (let el = node.parentElement; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
@@ -472,7 +483,7 @@ async function performanceCheck(browser, origin) {
     console.log(width + 'x' + height, 'ms/frame', ...times, 'drawArrays/frame', ...calls);
   }
   try {
-    const checks = sizes.slice(0, 2).flatMap(size => ['hero', 'agents', 'lamps'].map(scene => probe(size, scene)));
+    const checks = sizes.slice(0, 2).flatMap(size => ['hero', 'book', 'lamps'].map(scene => probe(size, scene)));
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(Error('Performance checks exceeded 14.5 seconds')), 14_500);
     });
@@ -679,9 +690,11 @@ async function check(cdp, origin, output) {
       if (id !== 'live') await evaluate(id => { location.hash = id; }, id);
       await frames();
       const landed = await evaluate(id => {
-        const heading = document.getElementById(id).querySelector('h2,h3');
+        const el = document.getElementById(id);
+        const heading = el.querySelector('h2,h3');
         const rect = heading.getBoundingClientRect();
-        return location.hash === '#' + id && rect.top >= -1 && rect.bottom <= innerHeight;
+        const closed = document.documentElement.classList.contains('day') && el.matches('.page:not(.open)');
+        return !closed && location.hash === '#' + id && rect.top >= -1 && rect.bottom <= innerHeight;
       }, id);
       if (!landed) record('Missed anchor #' + id);
     }
@@ -711,8 +724,8 @@ async function check(cdp, origin, output) {
       const pictures = await Promise.all(shots.map(async shot =>
         createImageBitmap(new Blob([Uint8Array.fromBase64 ? Uint8Array.fromBase64(shot) : Uint8Array.from(atob(shot), c => c.charCodeAt(0))]))));
       const wide = pictures[0].width > pictures[0].height;
-      const columns = wide ? 6 : 15;
-      const width = wide ? 480 : 195;
+      const columns = wide ? 5 : 12;
+      const width = wide ? 560 : 195;
       const height = Math.round(width * pictures[0].height / pictures[0].width);
       const sheet = new OffscreenCanvas(columns * (width + 6), Math.ceil(pictures.length / columns) * (height + 6));
       const ctx = sheet.getContext('2d');
@@ -731,16 +744,15 @@ async function check(cdp, origin, output) {
   async function scenes(width, height, full) {
     const shots = [];
     const set = await inspector();
-    const stages = full ? ['hero', 'agents', 'lamps', 'night', 'dawn'] : ['hero'];
-    for (const scene of stages) {
-      for (const p of full ? [0, .1, .35, .5, .8, 1] : [0]) {
+    for (const [scene, stops] of Object.entries(full ? moments : {hero: [0]})) {
+      for (const p of stops) {
         const name = 'stage-' + scene + '-' + p + '-' + width;
         await evaluate((scene, p) => {
           const el = document.querySelector('.stage[data-scene="' + scene + '"]');
           scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
         }, scene, p);
         await frames();
-        if (scene === 'agents' && [.35, .5, .8].includes(p)) {
+        if (scene === 'agents' && [.35, .5, .8].includes(p) || scene === 'book') {
           await delay(600);
           await frames();
         }
@@ -754,20 +766,22 @@ async function check(cdp, origin, output) {
             lit: document.querySelectorAll('dl .lit').length,
             dawn: visible('.dawn h2'),
             night: visible('.night p'),
-            captions: [...document.querySelectorAll('.caption')].map(el => el.checkVisibility({visibilityProperty: true, opacityProperty: true})),
+            words: ['.blackout', '.ask', '.caught', '.caption'].findIndex(visible),
+            page: [...document.querySelectorAll('.page')].findIndex(el => el.checkVisibility({opacityProperty: true})),
           };
         });
         if (!state.day) throw Error('WebGL unavailable during ' + name);
         if (scene === 'agents' && Number(state.count) !== Math.min(4, 1 + Math.floor(p * 4))) report('Automatic agent count');
-        if (scene === 'lamps' && state.lit !== [.22, .36, .5, .64, .78].filter(at => p >= at).length) report('Lamp timing');
+        if (scene === 'lamps' && state.lit !== [.16, .26, .36, .46, .56].filter(at => p >= at).length) report('Lamp timing');
         if (scene === 'night' && state.night !== (p >= .55)) report('Night timing');
-        if (scene === 'dawn' && state.dawn !== (p > .5)) report('Dawn timing');
-        if (scene === 'hero' && (state.captions[0] !== (p === .35) || state.captions[1] !== (p === .8))) report('Caption timing');
+        if (scene === 'dawn' && state.dawn !== (p > .55)) report('Dawn timing');
+        if (scene === 'hero' && state.words !== [.45, .58, .76, .92].indexOf(p)) report('Words of the story');
+        if (scene === 'book' && state.page !== [.1, .27, .44, .61, .78, .97].indexOf(p)) report('Page of the book');
         const png = await screenshot(false);
         await writeFile(join(output, name + '.png'), Buffer.from(png, 'base64'));
         if (full) shots.push(png);
-        const empty = scene === 'dawn' && p <= .5 || scene === 'night' && p < .55 ||
-          scene === 'hero' && (p === .5 || p === 1);
+        const empty = scene === 'dawn' && p <= .55 || scene === 'night' && p < .55 || scene === 'lamps' && p > .73 ||
+          scene === 'hero' && [.36, 1].includes(p) || scene === 'book' && state.page < 0;
         // Only visible type needs a second, text-free background sample.
         const eraseText = !empty || width >= 896;
         if (eraseText) await set(erase);
