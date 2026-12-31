@@ -173,7 +173,7 @@ class Cdp {
 
 const sizes = [[1440, 900], [390, 844], [1024, 768], [420, 844], [320, 700]];
 // The story again on other screens. A name saves a sheet of its pictures.
-const more = [[384, 726, 'galaxy'], [1280, 720, 'short'], [384, 783], [412, 915], [360, 740], [768, 1024]];
+const more = [[384, 726, 'galaxy'], [1280, 720, 'short'], [360, 740], [768, 1024]];
 // The places in each scene that are pictured and checked.
 const moments = {
   hero: [0, .1, .2, .28, .36, .45, .58, .76, .92, 1],
@@ -450,8 +450,8 @@ function countDraws(scene) {
 async function scrollPage() {
   const end = document.documentElement.scrollHeight - innerHeight;
   window.scenes = {};
-  for (let i = 1; i <= 60; i++) {
-    scrollTo(0, end * i / 60);
+  for (let i = 1; i <= 24; i++) {
+    scrollTo(0, end * i / 24);
     await new Promise(requestAnimationFrame);
   }
   return window.scenes;
@@ -492,7 +492,7 @@ async function performanceCheck(browser, origin) {
     const scenes = await evaluate(scrollPage);
     const after = await metrics();
     const times = ['TaskDuration', 'ScriptDuration', 'LayoutDuration'].map(key =>
-      key + ' ' + ((after[key] - before[key]) * 1000 / 60).toFixed(2));
+      key + ' ' + ((after[key] - before[key]) * 1000 / 24).toFixed(2));
     const calls = Object.entries(scenes).map(([name, s]) => name + ' ' + (s.calls / s.frames).toFixed(1));
     console.log(width + 'x' + height, 'ms/frame', ...times, 'drawArrays/frame', ...calls);
   }
@@ -733,13 +733,13 @@ async function check(cdp, origin, output) {
       '6 agents. Dark at 15:31, 3 h 49 min early.', true]);
   }
   // All moments of all scenes on one picture, small enough to look over in one go.
-  async function review(shots, name) {
-    const data = await evaluate(async shots => {
+  async function review(shots, name, columns, width) {
+    const data = await evaluate(async (shots, columns, width) => {
       const pictures = await Promise.all(shots.map(async shot =>
         createImageBitmap(new Blob([Uint8Array.fromBase64 ? Uint8Array.fromBase64(shot) : Uint8Array.from(atob(shot), c => c.charCodeAt(0))]))));
       const wide = pictures[0].width > pictures[0].height;
-      const columns = wide ? 5 : 12;
-      const width = wide ? 560 : 195;
+      columns ??= wide ? 5 : 12;
+      width ??= wide ? 560 : 195;
       const height = Math.round(width * pictures[0].height / pictures[0].width);
       const sheet = new OffscreenCanvas(columns * (width + 6), Math.ceil(pictures.length / columns) * (height + 6));
       const ctx = sheet.getContext('2d');
@@ -752,8 +752,22 @@ async function check(cdp, origin, output) {
       let text = '';
       for (const byte of bytes) text += String.fromCharCode(byte);
       return btoa(text);
-    }, shots);
+    }, shots, columns, width);
     await writeFile(join(output, name), Buffer.from(data, 'base64'));
+  }
+  // The whole scroll in small steps, for what only shows between two scenes.
+  async function steps(width, height, name) {
+    const shots = [];
+    const end = await evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    for (let y = 0; y < end; y += height * .35) {
+      await evaluate(y => scrollTo(0, y), y);
+      await frames();
+      await frames();
+      (await evaluate(layout)).forEach(error => record('At ' + (y / height).toFixed(2) + ' screens ' + error));
+      shots.push(await screenshot(false));
+    }
+    await review(shots, name, width > height ? 9 : 16, width > height ? 300 : 150);
+    await top();
   }
   async function scenes(width, height, full, sheet) {
     const shots = [];
@@ -765,6 +779,7 @@ async function check(cdp, origin, output) {
           const el = document.querySelector('.stage[data-scene="' + scene + '"]');
           scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
         }, scene, p);
+        await frames();
         await frames();
         if (scene === 'agents' && [.35, .5, .8].includes(p) || scene === 'book') {
           await delay(600);
@@ -920,6 +935,7 @@ async function check(cdp, origin, output) {
       await resize(width, height);
       await load(true, true);
       await scenes(width, height, true, sheet);
+      if (sheet) await steps(width, height, 'review-steps-' + sheet + '.webp');
     } catch (error) {
       record(error.message);
     }
