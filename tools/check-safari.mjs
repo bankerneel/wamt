@@ -161,6 +161,7 @@ const pace = (session) => session.wait(async () => {
 });
 
 async function landing(session, where, screen) {
+  if (!existsSync(join(ROOT, 'site/day.js'))) return [];
   await session.go(urls.site);
   still = await session.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (still) {
@@ -223,7 +224,7 @@ try {
   await call('POST', `${mac.base}/window/rect`, { x: 0, y: 0, width: 1440, height: 900 });
   const wide = await landing(mac, 'Mac');
   const pages = await control(mac, 'Mac');
-  await sheet(mac, wide, 6, 440, 'review-safari.jpg');
+  if (wide.length) await sheet(mac, wide, 6, 440, 'review-safari.jpg');
   await sheet(mac, pages, 2, 900, 'review-safari-dash.jpg');
   await mac.close();
 
