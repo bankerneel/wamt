@@ -799,6 +799,8 @@ async function check(cdp, origin, output) {
         (await evaluate(gaps)).forEach(error => record(Math.round(tall) + ' ' + error));
       }
       await resize(width, height);
+      // A resize first puts the page back where it was.
+      await frames();
       await evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await frames();
       const last = await evaluate(() => document.querySelector('.clock span').textContent);
