@@ -1045,6 +1045,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 }
 @media (max-width: 850px) {
   .room-top { gap: 4px; }
+  .attention-list { grid-template-columns: minmax(0, 1fr); }
   .room-summary { gap: 10px; padding-inline: 11px; }
   .room-summary :is(span, a, button) { font-size: 13px; }
   .room-summary b { font-size: 18px; }
@@ -1229,6 +1230,11 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-more { justify-self: start; border: 1.5px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 11px; padding: 3px 7px; cursor: pointer; font-weight: 600; }
 .board-more:hover { background: var(--panel-2); }
 .board-loading { padding: 16px 4px; }
+@media (max-width: 960px) {
+  .board-colheads span { padding-inline: 7px; font-size: 16px; }
+  .board-card-top { flex-wrap: wrap; }
+  .board-card-title { flex: 1 0 100%; -webkit-line-clamp: 3; }
+}
 @media (max-width: 690px) {
   .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
   .board-search, .board-window button, .board-lane > summary[data-board-lane], .board-more { min-height: 40px; }
@@ -5412,16 +5418,18 @@ function renderSky() {
   sun.y = veiled || moon ? high + (horizon - high) * 0.3 : timed ? high + (horizon - high) * Math.min(1, state.pct) : horizon;
 
   // Where the words go: beside the sun and on colors that let them read. The
-  // title may take two lines for that, and a cloud behind it is the last resort.
+  // title may take two lines or shrink for that, and a cloud behind it is the last resort.
   const behind = (from, to) => strips.filter((_, i) => (i + 1) * sw > from && i * sw < to);
   const parts = big && !phone ? [say, more] : [say];
   const edge = phone ? 12 : W > 1100 ? 36 : 20, clear = phone ? 1 : 8, apart = phone && !big ? 8 : 12;
   let best = null;
+  $("skyTitle").style.fontSize = "";
   const em = parseFloat(getComputedStyle($("skyTitle")).fontSize);
   // Measured without a cloud from last time, which would pad them.
   for (const el of [say, more]) delete el.dataset.tone;
   const under = () => { more.style.top = parts[1] ? say.offsetTop + say.offsetHeight + 7 + "px" : ""; };
-  for (const [wrap, narrow, price] of [["", "", 0], ...(big ? [[em * 6.6 + "px", "", 1], [em * 5 + "px", "", 2]] : []), ...(parts[1] ? [["", "19em", 1], ["", "13.5em", 2]] : [])]) {
+  for (const [wrap, narrow, price, size = ""] of [["", "", 0], ...(big ? [[em * 6.6 + "px", "", 1], [em * 5 + "px", "", 2]] : []), ...(parts[1] ? [["", "19em", 1], ["", "13.5em", 2], ["", "", 1.5, em * 0.72 + "px"], ["", "19em", 2.5, em * 0.72 + "px"]] : [])]) {
+    $("skyTitle").style.fontSize = size;
     say.style.maxWidth = wrap;
     more.style.maxWidth = narrow;
     if (say.offsetHeight > em * 3) continue;
@@ -5432,10 +5440,11 @@ function renderSky() {
       if (left < edge || left + width > W - 5) continue;
       const cost = boxes.reduce((sum, box) => sum + (skyTone(behind(left, left + box.w)) === "cloud" ? left + box.w + (phone ? 22 : 34) > W ? 9 : 3 : 0) + (parts[1] && box.bottom > horizon - 6 ? 9 : 0) +
         (sun.x + reach + apart > left && sun.x - reach - apart < left + box.w && sun.y + r + clear > box.top && sun.y - r - clear < box.bottom ? 9 : 0), price);
-      if (!best || cost < best.cost) best = { cost, left, wrap, narrow };
+      if (!best || cost < best.cost) best = { cost, left, wrap, narrow, size };
     }
   }
-  best ??= { left: edge, wrap: "", narrow: "" };
+  best ??= { left: edge, wrap: "", narrow: "", size: "" };
+  $("skyTitle").style.fontSize = best.size;
   say.style.maxWidth = best.wrap;
   more.style.maxWidth = best.narrow;
   under();
