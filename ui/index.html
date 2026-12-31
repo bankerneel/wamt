@@ -2006,6 +2006,8 @@ function skyStrips(state, now, n = SKY_STRIPS) {
     }
     const x = at(i);
     if (state.kind === "night") return skyMix(SKY_LIGHT, dark > 0 ? x / dark : 1);
+    // A window that just opened and has no pace yet is a morning, not a guess.
+    if (state.kind === "day" && state.landing == null && state.pct < .1 && x > here) return skyMix(SKY_DAWN, .29 + .71 * (x - here) / (1 - here));
     const used = x <= here || state.landing == null ? state.pct * (here > 0 ? Math.min(1, x / here) : 1)
       : state.pct + (state.landing - state.pct) * (x - here) / ((dark ?? 1) - here);
     return skyMix(SKY_LIGHT, used);
@@ -2656,7 +2658,7 @@ function ccWindow(win) {
 }
 function ccPlate() { return ccWindow("five_hour"); }
 function ccWeek() { return ccWindow("seven_day"); }
-function pctText(v) { return v < 10 ? v.toFixed(1) : String(Math.round(v)); }
+function pctText(v) { return v > 0 && v < 10 ? v.toFixed(1) : String(Math.round(v)); }
 
 function plateOf(L) {
   const w = L && L.window;

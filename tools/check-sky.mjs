@@ -55,6 +55,14 @@ test('Without a pace nothing is forecast', () => {
   assert.equal(strips[12], strips[24], 'the light stays as it is');
 });
 
+test('A window that just opened is a morning, without a night', () => {
+  const fresh = state({ plate: plate({ start_ms: NOW, end_ms: NOW + 5 * HOUR, pct: 0, eta_ms: null, rate_per_min: 0 }) });
+  assert.deepEqual([fresh.kind, fresh.landing], ['day', null]);
+  const strips = skyStrips(fresh, NOW);
+  assert.ok(new Set(strips).size > 10, 'more than one color');
+  assert.ok(strips.every((strip) => skyContrast('#17304a', strip) >= 4.5), 'dark words read everywhere');
+});
+
 test('Night is certain only when a limit was really hit', () => {
   const past = state({ plate: plate({ pct: 1.08, eta_ms: NOW }) });
   assert.deepEqual([past.kind, past.sure, past.dark], ['night', false, NOW]);

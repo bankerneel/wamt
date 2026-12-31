@@ -903,7 +903,7 @@ async function run(cdp, outputDir) {
       const take = async () => moments.push((await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true })).data);
       for (const theme of ['light', 'dark']) {
         await size(...sizes[0]);
-        await load('demo', 'now', theme);
+        await load('demo', 'now', theme, { snapshot: null });
         await routeReady('now', 'demo');
         await pictureReady();
         await take();
