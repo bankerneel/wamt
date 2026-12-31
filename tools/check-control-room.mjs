@@ -807,21 +807,19 @@ async function run(cdp, outputDir) {
     await frames();
   };
 
-  async function phoneReview(shots) {
-    assert.equal(shots.length, 12);
-    const data = await dom(async (shots) => {
-      const width = 260, height = Math.round(width * 844 / 390);
-      const sheet = new OffscreenCanvas(6 * (width + 6), 2 * (height + 6));
+  // Many pictures on one, small enough to look over in one go.
+  async function reviewSheet(name, shots, columns, width) {
+    const data = await dom(async (shots, columns, width) => {
+      const pictures = await Promise.all(shots.map((shot) =>
+        createImageBitmap(new Blob([Uint8Array.from(atob(shot), c => c.charCodeAt(0))], { type: 'image/webp' }))));
+      const height = Math.round(width * pictures[0].height / pictures[0].width);
+      const sheet = new OffscreenCanvas(columns * (width + 6), Math.ceil(shots.length / columns) * (height + 6));
       const ctx = sheet.getContext('2d');
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, sheet.width, sheet.height);
       ctx.imageSmoothingQuality = 'high';
-      for (const [i, shot] of shots.entries()) {
-        const bytes = Uint8Array.from(atob(shot), c => c.charCodeAt(0));
-        const picture = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
-        if (picture.width !== 390 || picture.height !== 844) throw Error('Unexpected phone viewport');
-        ctx.drawImage(picture, i % 6 * (width + 6), Math.floor(i / 6) * (height + 6), width, height);
-        picture.close();
+      for (const [i, picture] of pictures.entries()) {
+        ctx.drawImage(picture, i % columns * (width + 6), Math.floor(i / columns) * (height + 6), width, height);
       }
       for (const quality of [.85, .75, .65, .55, .4, .25]) {
         const blob = await sheet.convertToBlob({ type: 'image/webp', quality });
@@ -830,9 +828,9 @@ async function run(cdp, outputDir) {
         for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
         return btoa(text);
       }
-      throw Error('Could not encode the phone sheet under 650 KB');
-    }, shots);
-    const path = join(outputDir, 'review-dash-phone.webp');
+      throw Error('Could not encode the sheet under 650 KB');
+    }, shots, columns, width);
+    const path = join(outputDir, name + '.webp');
     await writeFile(path, Buffer.from(data, 'base64'));
     report.screenshots.push(path);
   }
@@ -896,7 +894,36 @@ async function run(cdp, outputDir) {
         });
       }
     }
-    await check('Phone review sheet', () => phoneReview(shots));
+    await check('Phone review sheet', () => {
+      assert.equal(shots.length, 12);
+      return reviewSheet('review-dash-phone', shots, 6, 260);
+    });
+    await check('Moments of the sky, on sample data', async () => {
+      const moments = [];
+      const take = async () => moments.push((await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true })).data);
+      for (const theme of ['light', 'dark']) {
+        await size(...sizes[0]);
+        await load('demo', 'now', theme);
+        await routeReady('now', 'demo');
+        await pictureReady();
+        await take();
+        const buttons = await dom(() => all('#trySky button').map((el) => el.textContent));
+        assert.equal(buttons.length, 6);
+        for (const label of theme === 'light' ? buttons : ['Out of tokens']) {
+          for (const wait of label === 'Out of tokens' ? [700, 1500] : [800]) {
+            await dom((label) => all('#trySky button').find((el) => el.textContent === label).click(), label);
+            await delay(wait);
+            await take();
+            await pictureReady();
+          }
+        }
+      }
+      await load('demo', '', 'light', { welcome: '' });
+      await waitVisible('#welcomeOpen');
+      await pictureReady();
+      await take();
+      await reviewSheet('review-dash-wide', moments, 3, 640);
+    });
   }
 
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
@@ -2435,6 +2462,12 @@ async function run(cdp, outputDir) {
           await load('demo', route, 'light', { snapshot: null });
           await pictureReady();
           await until(paper, 'settled canvas and hidden SVG on ' + what, 4000);
+          assert.equal(await count('#trySky button'), 6);
+          assert.equal(await visible('#trySky'), route === 'now');
+          assert.equal(await dom(() => all('#skyLinks a').length === 8 && all('#skyLinks a').every(a =>
+            a.tabIndex === -1 && a.getAttribute('aria-hidden') === 'true' && a.title && a.hash.startsWith('#/agents?')
+            && a.offsetWidth >= 24 && a.offsetHeight >= 24)), true, what);
+          assert.equal(await count('#skyPicture [data-actor]'), 8);
           // Count callbacks as they run. Scroll stops have their own frame when
           // a table changes. No polling or harness frames during this interval.
           const runs = await dom(async () => {

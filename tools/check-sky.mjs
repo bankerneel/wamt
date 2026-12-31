@@ -8,8 +8,8 @@ const html = readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
 const from = html.indexOf('// ---- sky ----');
 const to = html.indexOf('// ---- end sky ----', from);
 assert.ok(from > 0 && to > from, 'sky block not found in ui/index.html');
-const { skySlat, skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN } = new Function(
-  `"use strict";${html.slice(from, to)}\nreturn { skySlat, skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN };`)();
+const { skyCast, skyMoments, skySeats, skySlat, skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN } = new Function(
+  `"use strict";${html.slice(from, to)}\nreturn { skyCast, skyMoments, skySeats, skySlat, skyState, skyStrips, skyTone, skyContrast, firstLight, SKY_LIGHT, SKY_OVERCAST, SKY_DAWN };`)();
 
 const NOW = 1_795_018_800_000, HOUR = 3_600_000;
 const START = NOW - 2 * HOUR, END = NOW + 3 * HOUR;
@@ -106,6 +106,68 @@ test('Only a substantial crossing between light and night turns a rested slat', 
   assert.equal(skySlat('#ffffff', '#202044', 600000), 'turn');
 });
 
+const node = (id, status='live', provider='codex') => ({ id, root_id:'family a', title:'Agent '+id, provider, status, since:NOW-1000 });
+const cast = (...attention) => skyCast({attention,at:NOW});
+const frame = (people,forecast=state(),extra={}) => ({...people,at:NOW,forecast,...extra});
+test('The hills show real lineage agents in stable order, with the same deep links', () => {
+  const rows = [node('d','failed','opencode'),node('b','waiting','claudeAgent'),node('a'),node('c','live','antigravity'),node('e','live','other')];
+  const people = cast(...rows,node('z','idle'),{...node('expired','failed'),since:NOW-7*HOUR},node('a'));
+  assert.deepEqual(people.cast,cast(...rows.reverse()).cast);
+  assert.deepEqual(people.cast.map(a=>[a.key,a.app,a.mood]),[
+    ['a','codex','working'],['b','claude','waiting'],['c','gemini','working'],['d','opencode','failed'],['e','unknown','working']
+  ]);
+  assert.equal(people.cast[0].href,'#/agents?family=family+a&agent=a');
+  assert.equal(people.cast[1].name,'Agent b');
+  assert.deepEqual(cast().cast,[]);
+  const full=cast(...Array.from({length:11},(_,i)=>node(String(i))));
+  assert.deepEqual([full.cast.length,full.rest],[8,3]);
+  assert.deepEqual(skyMoments(frame(full),frame(cast(...Array.from({length:10},(_,i)=>node(String(i+1)))))),[{kind:'finish',key:'0'}]);
+});
+test('Moments compare facts once, in order, across the same visible view', () => {
+  const work=cast(node('a')), empty=cast(), f=state();
+  const earlier=minutes=>({...f,dark:f.dark-minutes*60000});
+  const night={...f,kind:'night',sure:true};
+  const crowd=Array.from('abcde',id=>node(id));
+  for(const [label,a,b,expected] of [
+    ['first',null,frame(work),[]],
+    ['first summary',frame(skyCast({at:NOW})),frame(work),[]],
+    ['start',frame(empty),frame(work),['start']],
+    ['finish',frame(work),frame(empty),['finish']],
+    ['answer',frame(cast(node('a','waiting'))),frame(work),[]],
+    ['fail',frame(work),frame(cast(node('a','failed'))),['fail']],
+    ['expired failure',frame(cast(node('a','failed'))),frame(empty),[]],
+    ['wait and bite',frame(work),frame(cast(node('a','waiting')),earlier(11)),['waiting','bite']],
+    ['boundary',frame(work),frame(work,earlier(10)),[]],
+    ['estimate',frame(work),frame(work,{...night,sure:false}),[]],
+    ['out',frame(work),frame(work,night),['out']],
+    ['still out',frame(work,night),frame(work,night),[]],
+    ['reset',frame(work,night),frame(work,{kind:'closed'},{at:END}),['light']],
+    ['four',frame(empty),frame(cast(...crowd.slice(1))),Array(4).fill('start')],
+    ['five',frame(empty),frame(cast(...crowd)),[]],
+    ['five with forecast',frame(empty),frame(cast(...crowd.slice(1)),night),[]],
+    ['hidden',frame(work),frame(empty,f,{hidden:true}),[]],
+    ['back',frame(work,f,{hidden:true}),frame(empty),[]],
+    ...['theme','route','filter'].map(context=>[context,frame(work),frame(empty,f,{context}),[]]),
+  ]) assert.deepEqual(skyMoments(a,b).map(e=>e.kind),expected,label);
+});
+test('The demo fills the ridge and keeps every seat clear of the words and the sun', () => {
+  const demo=JSON.parse(readFileSync(new URL('../ui/assets/demo/lineage.json', import.meta.url)));
+  const {cast,rest}=skyCast({attention:demo.attention,at:demo.now});
+  assert.equal(rest,1);
+  for(const [W,H,bar,land] of [[1440,285,49,46],[1280,252,49,46],[768,347,49,46],[390,157,41,20],[1440,112,49,0],[390,50,0,0],[390,236,41,70],[320,104,41,0]]) {
+    const phone=W<600,big=H>120;
+    const saying={from:0,to:W*.49,bottom:phone?bar+26:big?180:90};
+    const sun={x:W*.4,y:H-land-20,r:phone?9:big?38:13};
+    const seats=skySeats({W,H,bar,land,rise:big?20:9,phone,big,sun,saying,edge:W*.64},cast);
+    assert.equal(seats.length,8,W+'x'+H);
+    for(const [i,s] of seats.entries()) {
+      assert.ok(!i || s.x-seats[i-1].x>=23.99);
+      assert.ok(s.x-s.r>saying.to || s.y-s.r>saying.bottom);
+      assert.ok(Math.hypot(s.x-sun.x,s.y-sun.y)>sun.r+s.r);
+    }
+  }
+});
+
 // Run the real draw loop at 60 Hz. Only the GPU calls are stubs.
 function paper() {
   const start = html.indexOf('// ---- paper sky ----'), end = html.indexOf('// ---- end paper sky ----', start);
@@ -119,7 +181,7 @@ function paper() {
     },
   }, { get: (target, name) => target[name] ?? (() => true) });
   const renderer = make({ width: 390, height: 236, getContext: () => gl });
-  const base = { W: 390, H: 236, big: true, phone: true, count: 3, end: END, horizon: 158, land: 70,
+  const base = { W: 390, H: 236, big: true, phone: true, end: END, horizon: 158, land: 70,
     rise: 14, stars: [], saying: { from: 0, to: 0, bottom: 0 }, controls: [] };
   return (tick, strips, extra = {}) => {
     const scene = { ...base, strips, sun: { x: 156 + tick * .65, y: 115, r: 17 }, ...extra };
@@ -174,9 +236,47 @@ test('Small moves settle on the first paint, larger moves and color blends ease'
     const sun = { x: 156.2, y: moon ? 115 : 115.3, r: 17 };
     assert.equal(draw(1, strips, { moon, sun, x: .2, trail: { ...trail, dx: 70.2 } }).frames, 1);
   }
-  assert.ok(draw(2, strips, { count: 4 }).frames > 1);
+  assert.equal(draw(2, strips, { seats: [] }).frames, 1);
   const changed = strips.slice();
   changed[0] = '#ffffff';
-  assert.deepEqual(draw(3, changed, { count: 4 }), { frames: 37, turns: 0 });
+  assert.deepEqual(draw(3, changed, {}), { frames: 37, turns: 0 });
   assert.equal(draw(4, strips, { settle: true }).frames, 1);
+});
+
+test('Two moments play once in sequence, a hidden tab drops the queue, and the layer sleeps', () => {
+  const start = html.indexOf('function paperLayer('), end = html.indexOf('const dashboardPaper=',start);
+  const noop = () => {};
+  const host = { style:{}, dataset:{}, after:noop, toggleAttribute:noop };
+  const canvas = { style:{}, addEventListener:noop, setAttribute:noop, animate:()=>({cancel:noop}) };
+  const listeners = {};
+  const document = { hidden:false, createElement:()=>canvas, documentElement:{addEventListener:noop},
+    addEventListener:(name,fn)=>{ listeners[name]=fn; } };
+  let pending, tick, shown;
+  const media = {matches:false,addEventListener:noop};
+  const env = { document, $:()=>host, S:{live:{}}, DEMO:false, PARAMS:new URLSearchParams(),
+    window:{requestIdleCallback:true}, requestIdleCallback:fn=>{ pending=fn; return 1; },
+    paperMotion:media, fineSky:media, devicePixelRatio:1, addEventListener:noop,
+    requestAnimationFrame:fn=>{ tick=fn; return 1; }, cancelAnimationFrame:()=>{ tick=null; },
+    paperSky:()=>({draw:scene=>{ shown=scene.moment?.kind; return false; }}) };
+  const layer = new Function(...Object.keys(env),html.slice(start,end)+';return paperLayer("skyPicture");')(...Object.values(env));
+  const scene = () => ({ W:390,H:110,strips:skyStrips(state(),NOW),seats:[{key:'a'}],saying:{from:0,to:100},controls:[] });
+  const play = () => layer(scene(),[{kind:'waiting',key:'a'},{kind:'out'}]);
+  const advance = time => { const fn=tick; tick=null; fn(time); return shown; };
+  layer(scene());
+  pending();
+  assert.equal(shown,undefined);
+  play();
+  assert.equal(advance(0),'waiting');
+  assert.equal(advance(1700),'out');
+  assert.equal(advance(4200),undefined);
+  assert.equal(tick,null);
+  play();
+  assert.equal(advance(5000),'waiting');
+  document.hidden=true;
+  listeners.visibilitychange();
+  assert.equal(tick,null);
+  document.hidden=false;
+  listeners.visibilitychange();
+  assert.equal(advance(5100),undefined);
+  assert.equal(tick,null);
 });

@@ -63,7 +63,8 @@ const dashboard = await listen(async (path, response) => {
   if (path.startsWith('/assets/')) return send(response, join(ROOT, 'ui/assets'), path.slice(8));
   if (path !== '/') return response.writeHead(404).end();
   const nonce = randomBytes(16).toString('hex');
-  const page = (await readFile(join(ROOT, 'ui/index.html'), 'utf8')).replace('<script>', `<script nonce="${nonce}">`);
+  let page = (await readFile(join(ROOT, 'ui/index.html'), 'utf8')).replace('<script>', `<script nonce="${nonce}">`);
+  if (still) page = page.replaceAll('matchMedia("(prefers-reduced-motion: reduce)")', 'matchMedia("not all")');
   response.writeHead(200, { 'Content-Type': TYPES['.html'], 'Content-Security-Policy': `${dashboardPolicy}; script-src 'nonce-${nonce}'` }).end(page);
 });
 const urls = { site: `http://127.0.0.1:${site.address().port}/`, dashboard: `http://127.0.0.1:${dashboard.address().port}/?demo` };
@@ -201,6 +202,8 @@ async function landing(session, where, screen) {
 
 async function control(session, where, screen) {
   const shots = [];
+  await session.go(urls.dashboard);
+  still = await session.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   // The simulator needs ten seconds for a picture, so it shows two pages.
   for (const route of screen ? ['now', 'spend'] : ['now', 'agents', 'spend', 'prs', 'board']) {
     await session.go('about:blank');

@@ -215,7 +215,7 @@ jobs:
             done
           }
           if [ "$SAVE" = review ]; then
-            for sheet in site/review-wide.webp site/review-phone.webp walk/review-dash-phone.webp \
+            for sheet in site/review-wide.webp site/review-phone.webp walk/review-dash-phone.webp walk/review-dash-wide.webp \
               safari/review-safari.jpg safari/review-safari-dash.jpg safari/review-iphone.jpg; do
               if [ -e "$REPORT/$sheet" ]; then save "$REPORT/$sheet" docs/screenshots; fi
             done

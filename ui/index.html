@@ -528,6 +528,14 @@ html { scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transpar
 .room-shell { position: relative; min-height: 100dvh; padding-top: var(--top); }
 .sky { position: absolute; inset: 0 0 auto; height: var(--top); overflow: hidden; background: #b9d7e2; color: #17304a; }
 .sky svg { display: block; }
+#skyLinks a { position: absolute; border-radius: 50%; }
+#skyLinks a:hover { outline: 1px solid #fff6dd; }
+#skyLinks b { position: absolute; right: -2px; bottom: 94%; padding: 0 3px; border: 1px solid #593844; background: #fff0c9; color: #312039; font: 700 12px/15px "Figtree", sans-serif; transform: rotate(7deg); }
+#skyPicture[data-moment] ~ #skyLinks b { display: none; }
+.sky-marks { pointer-events: none; }
+.now-head:has(.try-sky:not([hidden])) { flex-wrap: wrap; }
+.try-sky { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.try-sky .iconbtn { padding: 4px 9px; font-size: 13px; }
 .sky-say { position: absolute; left: 36px; top: 58px; width: max-content; max-width: calc(100% - 72px); padding: 0 2px; }
 .sky-say p { margin: 0; }
 .sky-title { font: 400 25px/1.1 var(--display); letter-spacing: -.01em; }
@@ -538,8 +546,9 @@ body[data-route="now"] .sky-sub { display: block; }
 /* The words and controls on the sky take ink by day and light by night. Where
    neither reads on every color behind them, they sit on a cloud. */
 [data-tone="ink"], [data-tone="cloud"] { --on-sky: #17304a; --on-sky-fill: #ffffff; color: #17304a; }
-[data-tone="light"] { --on-sky: #ffffff; --on-sky-fill: #17304a; color: #ffffff; }
+[data-tone="light"], body:has(#skyPicture[data-black]) [data-on-sky][data-tone] { --on-sky: #ffffff; --on-sky-fill: #17304a; color: #ffffff; }
 [data-tone="cloud"] { background: #f5f8f8; border-radius: 22px; }
+body:has(#skyPicture[data-black]) [data-on-sky][data-tone="cloud"] { background: transparent; }
 .sky-say[data-tone="cloud"] { padding: 3px 18px 8px; }
 .sky-sub[data-tone="cloud"] { padding: 5px 14px 7px; }
 .sky-marks { position: absolute; inset: auto 0 0; height: 40px; }
@@ -551,7 +560,7 @@ body[data-route="now"] .sky-sub { display: block; }
 .welcome > * { position: relative; }
 #welcomeSky { position: fixed; inset: 0; }
 #welcomeSky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#welcomeSky .welcome-land { inset: auto 0 0; height: 46%; }
+#welcomeSky[data-paper] .welcome-land { visibility: hidden; }
 .welcome-say p { max-width: min(18em, 28vw); margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .welcome-say .welcome-brand { display: flex; align-items: center; gap: 12px; max-width: none; font: 400 25px/1 var(--display); }
 .welcome-say h1 { width: min-content; margin: clamp(20px, 9dvh, 110px) 0 26px; font: 400 clamp(64px, 10vw, 148px)/.94 var(--display); letter-spacing: -.02em; }
@@ -1038,6 +1047,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .sky-say { left: 20px; }
   .now-page { padding-inline: 20px; }
   .room-projects { display: none; }
+  .try-sky { flex-basis: 100%; }
   .now-project-picker { display: block; margin-left: auto; }
   #nowTitle { max-width: 46%; }
   .now-head #status { margin-left: 0; }
@@ -1077,6 +1087,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 }
 @media (max-width: 690px) {
   body { --top: 74px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
+  body[data-cast]:not([data-route="now"]) { --top: 110px; }
   body[data-route="now"] { --top: 236px; }
   .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
   .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border-top: 1px solid var(--rule); background: var(--ground); padding: 0 5px env(safe-area-inset-bottom); }
@@ -1335,6 +1346,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 
   <section class="sky" id="sky" aria-label="Your 5-hour window">
     <div id="skyPicture"></div>
+    <div id="skyLinks" aria-hidden="true"></div>
     <div class="sky-say" id="skySay" data-on-sky><p class="sky-title" id="skyTitle">Reading your window</p></div>
     <p class="sky-sub" id="skySub" data-on-sky></p>
     <div class="sky-marks" id="skyMarks"></div>
@@ -1370,6 +1382,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         </section>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
+        <div class="try-sky" id="trySky" role="group" aria-label="Try a moment" hidden>Try a moment</div>
       </div>
       <div class="banner" id="banner" hidden></div>
       <div class="t3-notice" data-t3-notice hidden></div>
@@ -2004,6 +2017,105 @@ function skyStrips(state, now, n = SKY_STRIPS) {
 // asked. A control mode link has its own errand, and its answer must stay in sight.
 function firstLight({ asked, stored, demo, snapshot, hash }) {
   return asked || !(stored || demo || snapshot || hash.startsWith("#control="));
+}
+function agentHref(familyId, agentId) {
+  const params = new URLSearchParams();
+  if (familyId) params.set("family", familyId);
+  if (agentId) params.set("agent", agentId);
+  return "#/agents" + (params.size ? "?" + params : "");
+}
+function linProv(p) {
+  p = p || "";
+  if (p.startsWith("claude")) return ["claude", "Claude"];
+  if (p.startsWith("codex")) return ["codex", "Codex"];
+  if (p.startsWith("opencode")) return ["opencode", "OpenCode"];
+  if (p.startsWith("antigravity")) return ["gemini", "Antigravity"];
+  return ["unknown", p || "Unknown"];
+}
+const ERROR_AGE = 6 * 60 * 60 * 1000;
+// Keep overflow identities too. A seat opening up is not a new run.
+function skyCast({ attention, at }) {
+  const all = new Map();
+  for (const n of attention || []) {
+    const mood = n.status === "live" ? "working" : n.status;
+    if (!n.id || !n.root_id || !["working", "waiting", "failed"].includes(mood)) continue;
+    if (mood === "failed" && !(n.since > 0 && at - n.since <= ERROR_AGE)) continue;
+    all.set(n.id, mood);
+  }
+  const actors = (attention || []).filter(n => all.has(n.id)).sort((a,b) => a.id.localeCompare(b.id));
+  const cast = [];
+  for (const n of actors) {
+    if (cast.length === 8) break;
+    if (cast.some(a => a.key === n.id)) continue;
+    cast.push({ key:n.id, name:n.title || n.id, app:n.provider?.startsWith("gemini") ? "gemini" : linProv(n.provider)[0],
+      mood:all.get(n.id), href:agentHref(n.root_id,n.id) });
+  }
+  return { cast, rest:all.size-cast.length, all, ready:!!attention };
+}
+function skyMoments(before, after) {
+  if (!before || before.hidden || after.hidden || before.context !== after.context ||
+      !before.ready || !after.ready) return [];
+  const events = [];
+  let changes = 0;
+  for (const [key,mood] of after.all) {
+    if (before.all.get(key) === mood) continue;
+    changes++;
+    if (mood === "working" && before.all.get(key) === "waiting") continue;
+    if (after.cast.some(a => a.key === key)) events.push({ kind:mood === "working" ? "start" : mood === "failed" ? "fail" : "waiting", key });
+  }
+  for (const [key,mood] of before.all) {
+    if (after.all.has(key)) continue;
+    changes++;
+    if (mood !== "failed" && before.cast.some(a => a.key === key)) events.push({ kind:"finish", key });
+  }
+  const a = before.forecast, b = after.forecast;
+  let kind;
+  if (a.end && after.at >= a.end && (b.kind === "closed" || b.start >= a.end)) kind = "light";
+  else if (a.end && a.end === b.end && a.source === b.source) {
+    if (b.kind === "night" && b.sure && !(a.kind === "night" && a.sure)) kind = "out";
+    else if (b.kind === "dusk" && (a.kind === "dusk" || a.kind === "day" && a.landing != null)
+        && (a.dark ?? a.end) - b.dark > 600000) kind = "bite";
+  }
+  if (kind) { events.push({ kind }); changes++; }
+  return changes >= 5 ? [] : events;
+}
+const coats = { claude:"#e86757", codex:"#2e8f8c", opencode:"#edb05e", gemini:"#7a63a3", unknown:"#8a3e67" };
+function skySeats(scene, cast) {
+  const { W,H,land,rise,phone,big,sun,saying,bar,intro } = scene;
+  const small = phone || !big, floor = H-land;
+  const edge = scene.edge ?? W*(intro ? .51 : .74);
+  const seats = [];
+  if (!cast.length) return seats;
+  // Pack outwards from the cut. Leave room for the flag and the sun's rim.
+  const most = intro ? (phone ? 23 : 46) : small ? 13 : 23;
+  for (let step=intro ? most*3 : small ? 34 : 70; step>=24; step-=2) {
+    const r=Math.min(most,step*.39);
+    const slots=[];
+    const center=Math.max(step/2,Math.min(W-step/2,edge));
+    for (let j=-Math.floor(center/step);j<=(W-center)/step;j++) {
+      const x=center+j*step;
+      if (x<step/2 || x>W-step/2) continue;
+      const u=x/W*(phone ? .8 : 1.15)*1.2;
+      const lip=floor+rise*(.15-.2*(Math.sin(4.4+6.28318*u)+.35*Math.sin(8.8+5*u)));
+      const y=Math.min(floor-(small ? .61 : .98)*r,lip-(small ? .51 : .9)*r);
+      const top=y-1.49*r;
+      if (top<bar || (x+step*.55>saying.from && x-step*.55<saying.to && top<saying.bottom)) continue;
+      if (!intro && Math.abs(x-sun.x)<sun.r+step*.55 && top<sun.y+sun.r+5) continue;
+      slots.push({x,y,r,small});
+    }
+    slots.sort((a,b)=>Math.abs(a.x-edge)-Math.abs(b.x-edge));
+    if (slots.length<cast.length && step>24) continue;
+    slots.length=Math.min(slots.length,cast.length);
+    slots.sort((a,b)=>a.x-b.x);
+    for (let i=0;i<slots.length;i++) {
+      const actor=cast[i], seat=slots[i];
+      const seed=actor.key.split("").reduce((v,c)=>(v*31+c.charCodeAt(0))|0,0)>>>0;
+      seat.r*=.92+.04*(seed%4);
+      seats.push({...seat,...actor,seed,coat:coats[actor.app],rgb:parseInt(coats[actor.app].slice(1),16)});
+    }
+    break;
+  }
+  return seats;
 }
 // ---- end sky ----
 
@@ -4352,6 +4464,7 @@ let resumeStream = null;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   WHEN.back = true;
+  if (ROOM.refresh) SKY.resumeSummary=ROOM.summary;
   SKY.key = "";
   resumeStream?.();
   drawAll();
@@ -4486,14 +4599,6 @@ function connect() {
 
 let cookieSequence = 0;
 const LIN_LOGO = { claude: "logo-claude", codex: "logo-codex", opencode: "logo-opencode", gemini: "logo-antigravity" };
-function linProv(p) {
-  p = p || "";
-  if (p.startsWith("claude")) return ["claude", "Claude"];
-  if (p.startsWith("codex")) return ["codex", "Codex"];
-  if (p.startsWith("opencode")) return ["opencode", "OpenCode"];
-  if (p.startsWith("antigravity")) return ["gemini", "Antigravity"];
-  return ["unknown", p || "Unknown"];
-}
 function linColor(p) {
   const k = linProv(p)[0];
   return k === "claude" ? "var(--m1)" : k === "codex" ? "var(--m4)" : k === "gemini" ? "var(--m0)" : k === "opencode" ? "var(--m2)" : "var(--m3)";
@@ -4537,7 +4642,6 @@ const ROOM = {
   rows: new Map(), foldedOpen: new Set(), cursor: -1, displayCount: 20, queueOpen: false,
   nextExpiry: Infinity, t3Down: false, lineageError: false
 };
-const ERROR_AGE = 6 * 60 * 60 * 1000;
 const PROJECT_AGE = 24 * 60 * 60 * 1000;
 const UNFILED = "No project";
 const projectName = (name) => !name || name === UNFILED ? "Unfiled" : name;
@@ -4610,12 +4714,6 @@ function syncRouteNotice(route) {
   if (route.unknown && route.canonical) history.replaceState(null, "", route.canonical);
 }
 $("routeNoticeClose").addEventListener("click", () => { $("routeNotice").hidden = true; });
-function agentHref(familyId, agentId) {
-  const params = new URLSearchParams();
-  if (familyId) params.set("family", familyId);
-  if (agentId) params.set("agent", agentId);
-  return "#/agents" + (params.size ? "?" + params : "");
-}
 function projectHref(project) {
   return "#/now?" + new URLSearchParams({ project });
 }
@@ -4989,6 +5087,84 @@ function paperSky(canvas) {
       uniform vec4 a, title, more;
       uniform vec3 color, back;
       uniform int kind;
+      uniform vec4 pose, face, cut;
+      float ink(float d) { return 1.-smoothstep(-.65/a.x,.65/a.x,d); }
+      vec4 creature(vec2 v) {
+        float fall=a.y, flag=a.z, stretch=a.w;
+        v.y/=1.-.32*fall;
+        float angle=pose.x, cs=cos(angle), sn=sin(angle);
+        vec2 q=mat2(cs,-sn,sn,cs)*v;
+        q.x*=pose.y;
+        q.y/=(1.+.22*stretch);
+        vec3 dark=vec3(.074,.065,.15), milk=vec3(1.,.963,.843);
+        vec2 g=q;
+        g.x*=1.+.17*q.y;
+        float cheek=length((q-vec2(.62,.1))*vec2(1.,1.1))-.498;
+        float body=min(max(length(g)-.948,q.y-.75),cheek);
+        float foot=length(vec2(abs(q.x)-.46,(q.y-.77+pose.z*sign(q.x))*1.42))-.235;
+        vec3 c=mix(color*.44,color*.71,ink(foot));
+        c=mix(c,color*(.98-.21*q.y-.095*q.x),ink(body));
+        c+=vec3(.45,.29,.13)*ink(body)*exp(-abs(body)*17.)*max(0.,-q.y-.3*q.x);
+        c+=vec3(.14,.05,.01)*ink(cheek)*(.7-q.y);
+        float skin=min(foot,body);
+        float hand=length(vec2(abs(q.x)-.81-.2*stretch,q.y-.4+.85*stretch))-.188;
+        c=mix(c,color*.59,ink(hand-.05));
+        c=mix(c,color*1.18,ink(hand));
+        float cover=ink(min(skin,hand)-.054);
+        if(flag>0.){
+          vec2 f=(v-vec2(.91,.35))/flag;
+          float pole=max(abs(f.x)-.038,abs(f.y+.84)-.87);
+          float cloth=max(max(-f.x,f.x-.72+.48*abs(f.y+1.46)),abs(f.y+1.46)-.26);
+          float lamp=length((v-vec2(-.91,.03))*vec2(1.,.79))-.246*flag;
+          float shape=min(pole,min(cloth,lamp));
+          c=mix(c,dark,ink(shape-.05));
+          c=mix(c,vec3(1.,.66,.22),ink(min(cloth,lamp)));
+          c=mix(c,milk,ink(min(cloth+.092,lamp+.065)));
+          float glow=exp(-max(0.,lamp)*4.)*flag;
+          c+=vec3(.42,.25,.03)*glow;
+          cover=max(cover,max(ink(shape-.05),glow*.54));
+        }else if(stretch<.8){
+          vec2 snack=mix(q-vec2(-.57+.26*pose.w,.35-.22*pose.w),v-vec2(1.39,.43),fall)*2.21;
+          float roll=fall*5.;
+          snack=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*snack;
+          float biscuit=length(snack)-.92;
+          bool scrap=face.w>0. && fall==0.;
+          if(scrap) biscuit=max(abs(snack.x+.24*snack.y)-.76,abs(snack.y)-.78);
+          float notch=min(length(snack-vec2(.16,-.9)),length(snack-vec2(.55,-.66)));
+          notch=min(notch,length(snack-vec2(.84,-.34)));
+          if(pose.w<.48) biscuit=max(biscuit,.33-notch);
+          float crumb=min(length(snack-vec2(-.46,-.24)),length(snack-vec2(.14,.21)));
+          crumb=min(crumb,length(snack-vec2(-.29,.52)));
+          vec3 cake=mix(vec3(1.,.69,.286),vec3(.41,.18,.12),ink(crumb-.155));
+          if(scrap) cake=mix(vec3(.99,.72,.56),vec3(.56,.83,.92),step(.1,snack.x));
+          c=mix(c,vec3(.43,.21,.134),ink(biscuit-.092));
+          c=mix(c,cake,ink(biscuit));
+          cover=max(cover,ink(biscuit-.092));
+          if(fall==0.) c=mix(c,color*1.19,ink(length(snack-vec2(-.75,.41))-.34));
+        }
+        float mouth=length((q-vec2(.055,.175))*vec2(.72,1.))-.075-.09*pose.w;
+        c=mix(c,dark,ink(mouth));
+        float crumbs=min(length(q-vec2(.35,.32)),length(q-vec2(.52,.62)));
+        crumbs=min(crumbs,length(q-vec2(.68,.24)));
+        c=mix(c,vec3(1.,.788,.44),ink(crumbs-.061));
+        vec2 eye=q+vec2(.08,.313);
+        eye.x=abs(eye.x)-.304;
+        if(q.x<-.08) eye.x*=-1.;
+        float ball=length(eye)-.282;
+        float lid=.285-.58*face.x;
+        float white=max(ball,lid-eye.y);
+        float line=max(abs(eye.y-.055+1.92*eye.x*eye.x)-.036,abs(eye.x)-.21);
+        if(face.x<.09) c=mix(c,dark,ink(line));
+        else {
+          c=mix(c,vec3(.32,.24,.29),ink(white-.033));
+          c=mix(c,milk*(1.-.15*exp(-abs(eye.y-lid)*21.)),ink(white));
+          vec2 iris=eye-face.yz*.122;
+          c=mix(c,dark,ink(length(iris)-.142)*ink(white));
+          c=mix(c,milk,ink(length(iris+vec2(.033,.047))-.034)*ink(white));
+        }
+        if(cut.w>0.) cover=ink(white);
+        return vec4(c,cover);
+      }
       void main(){
         vec3 c=color;
         float alpha=1.;
@@ -5004,12 +5180,21 @@ function paperSky(canvas) {
             c=(f>0.?back:color)*(.73+.27*abs(f)+.165*sin(2.*a.x)-.15*side*pow(abs(2.*d),6.));
           else if(abs(x)<edge+thick) c=vec3(.96,.85,.69);
           if(text || (a.z>0. && p.y<title.w)) c=color;
-          else c*=1.-.10*max(0.,1.-q.x*a.y);
+          else {
+            c*=1.-.10*max(0.,1.-q.x*a.y);
+            if(cut.x>=0. && p.y>=title.w && p.x<cut.x && p.x>cut.x-cut.y*1.3){
+              float t=mod(p.y-title.w,cut.y*2.)/cut.y-1.;
+              float scallop=sqrt(max(0.,1.-t*t))*(.88+.088*cos(10.*t));
+              float d=cut.x-p.x-cut.y*scallop*(.91+.19*sin(floor((p.y-title.w)/(2.*cut.y))*9.));
+              if(d<0.) c=d> -cut.z ? vec3(1.,.89,.67) : vec3(.27,.18,.35)*(.68+.32*smoothstep(0.,9.,-d));
+            }
+          }
+          if(cut.w>0.) c=vec3(.045,.055,.127);
         }else{
           // The sun, moon and cloud are placed clear of the words and stay whole.
           // Only their shadows give way.
           bool quiet=text || p.y<title.w;
-          if(quiet && kind!=1 && kind!=5) discard;
+          if(quiet && (kind!=1 || a.z>0.) && kind!=5) discard;
           vec2 v=q*2.-1.;
           if(kind==1){
             // Radial paper shadow, rim and face, or a crescent.
@@ -5041,16 +5226,8 @@ function paperSky(canvas) {
               c=vec3(.06,.1,.18);
             }else c+=vec3(.23,.21,.16)*max(0.,1.-d*.72);
           }else if(kind==3){
-            float x=abs(v.x);
-            if(q.y<.38){
-              if(x>q.y*2.65) discard;
-            }else if(x>.75) discard;
-            else if(abs(v.x+.22)<.19 && abs(v.y-.08)<.17) c=vec3(1,.84,.44);
-            else c=v.x>.22?vec3(.64,.34,.25):vec3(.94,.67,.44);
-          }else{
-            float tier=floor(q.y*3.);
-            if(abs(v.x)>1.8*q.y-.42*tier) discard;
-            if(v.x<0.) c+=vec3(.04,.1,.09);
+            gl_FragColor=creature(v*2.);
+            return;
           }
         }
         gl_FragColor=vec4(c,alpha);
@@ -5069,8 +5246,10 @@ function paperSky(canvas) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DITHER);
-    const [view,box,kind,color,back,a,title,more] = "view box kind color back a title more".split(" ").map(k=>gl.getUniformLocation(program,k));
-    const tint = (u,c) => gl.uniform3fv(u,[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255));
+    const [view,box,kind,color,back,a,title,more,pose,face,cut] =
+      "view box kind color back a title more pose face cut".split(" ").map(k=>gl.getUniformLocation(program,k));
+    const rgb = c => parseInt(c.slice(1),16);
+    function tint(u,c) { gl.uniform3f(u,(c>>16)/255,((c>>8)&255)/255,(c&255)/255); }
     function paint(k,c,x,y,w,h,b=0,d=0,e=0,f=0) {
       gl.uniform1i(kind,k);
       tint(color,c);
@@ -5078,121 +5257,192 @@ function paperSky(canvas) {
       gl.uniform4f(a,b,d,e,f);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
-    let old, hills;
-    // Keep independent start times so a pointer move or a new count
-    // cannot restart a slat or interrupt the sun.
-    const tracks = {};
-    function draw(scene, now) {
-      const {W,H,sun,strips,phone,big,rise,land,horizon,saying,intro} = scene;
-      const page = old && big!==old.big;
-      const snap = scene.settle || page || old && (W!==old.W || H!==old.H);
-      const open = !old || old.end !== scene.end;
-      if (page || snap || !old) hills=page && !scene.settle ? now : -Infinity;
-      let moving=false;
-      function ease(start,duration) {
-        if (now>=start+duration) return 1;
-        moving=true;
-        const t=Math.max(0,(now-start)/duration);
-        return t*t*(3-2*t);
+    function disc(x,y,r,type=0) {
+      paint(1,type?0xfff6dd:0xffffff,x-r*1.5,y-r*1.5,3*r,3*r,r,type,+(type===1 && maskSun));
+    }
+    function smooth(t) {
+      t=Math.min(1,Math.max(0,t));
+      return t*t*(3-2*t);
+    }
+    const tracks=Array.from({length:25},()=>({turned:-Infinity,crossed:-Infinity}));
+    const tx={}, ty={}, sy={};
+    let old, now, moving, snap, open, dx, dy, maskSun;
+    function ease(start,ms) {
+      if (now>=start+ms) return 1;
+      moving=true;
+      return smooth((now-start)/ms);
+    }
+    function glide(t,to,ms,initial=to) {
+      if (snap || open || t.to!==to) {
+        const from=snap?to:open?initial:t.value??to;
+        t.from=Math.abs(from-to)<.5?to:from;
+        t.to=to;
+        t.start=now;
+        t.ms=ms;
       }
-      function glide(key,to,ms,initial=to,pixels=1) {
-        let t=tracks[key];
-        if (!t || snap || open || t.to!==to) {
-          const from = snap ? to : open ? initial : t?.value ?? to;
-          t=tracks[key]={from:Math.abs(from-to)*pixels<.5 ? to : from,to,start:now,ms};
+      return t.value=t.from===to?to:t.from+(to-t.from)*ease(t.start,t.ms);
+    }
+    function hill(scene,i,c,base,amp,wave,phase) {
+      const depth=.35+i*.3, left=dx*depth-6, width=scene.W+12;
+      const b=base+dy*depth, h=scene.rise*amp, w=wave*(scene.phone ? .8 : 1.15);
+      const top=b-1.35*h-10;
+      if(top<scene.H) paint(2,c,left,top,width,scene.H-top,b,h,w,phase);
+    }
+    function crumbs(x,y,r,t) {
+      for(let j=0;j<8;j++) {
+        const u=x+Math.cos(j*17)*r*t*2, v=y+r*t*(3*t-1-j%3);
+        paint(1,j%3?0xffcf78:0xa24a30,u-3,v-3,6,6,0,0,1);
+      }
+    }
+    function actor(scene,s,event,p) {
+      const {r,seed}=s;
+      let x=s.x, y=s.y, stride=0, bite=0, stretch=0;
+      let fall=+(s.mood==="failed"), flag=+(s.mood==="waiting");
+      let angle=(seed%7-3)*.046, eyes=1, gaze=flag?0:seed%3-1;
+      let mirror=flag?1:seed%2?1:-1;
+      if(event==="start" || event==="finish") {
+        flag=0;
+        const enter=event==="start", run=smooth(enter?p/.55:(p-.28)/.72);
+        const hop=Math.sin(Math.PI*smooth(enter?(p-.38)/.32:p/.32));
+        x+=(scene.W+r*2-x)*(enter?1-run:run);
+        stride=Math.sin(run*38)*.19;
+        y-=r*(Math.abs(stride)+hop*.85);
+        angle+=stride;
+        mirror=enter?1:-1;
+        if(enter) {
+          bite=Math.sin(Math.PI*smooth((p-.62)/.28));
+          if(p>.74) crumbs(x,y,r,(p-.74)/.26);
         }
-        return t.value=t.from===to?to:t.from+(to-t.from)*ease(t.start,t.ms);
+      } else if(event==="fail") {
+        fall=smooth((p-.12)/.56);
+        y-=Math.sin(fall*Math.PI)*r*.45;
+      } else if(event==="waiting") {
+        y-=r*Math.sin(Math.PI*smooth(p/.66));
+        flag=smooth((p-.24)/.25);
+      } else if(event==="light") {
+        const wake=smooth((p-.28-.035*(seed%7))/.42);
+        eyes=wake;
+        stretch=Math.sin(wake*Math.PI);
+        y-=r*.27*stretch;
       }
+      if(event==="out" && p>=.42 && p<.76) {
+        eyes=1;
+        fall=angle=0;
+        gaze=-.7;
+        y-=r*(seed%5)*.22;
+      }
+      angle+=fall*1.57;
+      y+=fall*r*.27;
+      if (fall && s.small) y-=fall*r*.22;
+      gl.uniform4f(pose,angle,mirror,stride,bite);
+      gl.uniform4f(face,eyes*(1-fall),gaze,scene.intro||stretch?-.88:flag?0:.26,+(event==="finish" || event!=="start" && seed%3===0));
+      paint(3,s.rgb,x-2*r,y-2*r,4*r,4*r,r,fall,flag,stretch);
+    }
+    function draw(scene,time) {
+      const {W,H,sun,strips,phone,land,rise,horizon,saying,intro,moment}=scene;
+      const event=moment?.kind, p=scene.progress??1;
+      const light=event==="light", out=event==="out", bite=event==="bite";
+      const black=out && p>=.42 && p<.76;
+      maskSun=!!event;
+      now=time;
+      moving=false;
+      snap=scene.settle || old && (W!==old.W || H!==old.H || scene.big!==old.big);
+      open=!old || old.end!==scene.end;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.uniform2f(view,W,H);
-      const [first,second]=scene.lines || [saying];
+      const first=scene.lines?.[0]||saying, second=scene.lines?.[1];
       gl.uniform4f(title,first.from,first.to,first.bottom,scene.bar||0);
       gl.uniform4f(more,second?.from||0,second?.to||0,second?.bottom||0,0);
       const sw=W/strips.length;
+      let edge=scene.edge??-1, radius=scene.radius||0;
+      if(bite || out) {
+        const t=bite?smooth((p-.18)/.14):Math.min(1,Math.floor(p*7.2)/3);
+        edge+=(moment.from-edge)*(1-t);
+        radius*=1+Math.sin(Math.PI*t);
+      }
+      gl.uniform4f(cut,edge,radius,phone?1.2:2.5,+black);
       let n=0;
-      strips.forEach((c,i)=>{
-        const x=i*sw;
-        const fixed=(x<saying.to && x+sw>saying.from) ||
-          scene.controls.some(([l,r])=>x<r && x+sw>l);
-        const t=tracks[i] ??= {turned:-Infinity,crossed:-Infinity};
-        if (fixed || snap) {
-          t.mode="set";
-          t.shown=c;
-        } else if (open || c!==old.strips[i]) {
+      for(let i=0;i<strips.length;i++) {
+        const x=i*sw, c=strips[i], t=tracks[i];
+        const fixed=scene.fixed?.[i]??false;
+        if(snap || fixed || event) t.mode="set";
+        else if(open || c!==old.strips[i]) {
           const from=open?"#1e2349":t.shown;
           t.mode=open?"turn":skySlat(from,c,now-t.turned,now-t.crossed);
-          if (open || skyNight(old.strips[i])!==skyNight(c)) t.crossed=now;
+          if(open || skyNight(old.strips[i])!==skyNight(c)) t.crossed=now;
           t.from=from;
+          t.rear=rgb(from);
           t.start=now;
-          if (t.mode==="turn") {
+          if(t.mode==="turn") {
             t.turned=now;
             t.start+=(open?i:n++)*25;
           }
         }
-        let angle=Math.PI;
-        if (t.mode==="turn") {
-          const progress=ease(t.start,intro?600:420);
-          angle*=progress;
-          t.shown=progress<.5?t.from:c;
-          if (progress===1) t.mode="set";
-        } else if (t.mode==="blend") {
-          const progress=ease(t.start,600);
-          t.shown=skyMix([t.from,c],progress);
-          if (progress===1) t.mode="set";
-        } else t.shown=c;
-        tint(back,t.from||c);
-        paint(0,t.mode==="blend"?t.shown:c,x,0,sw,H,angle,sw,+fixed);
-      });
-      old={big,W,H,end:scene.end,strips:strips.slice()};
-      if (intro) return moving;
-      const dx=glide("x",scene.x||0,240), dy=glide("y",scene.y||0,240);
-      function disc(x,y,r,type=0) {
-        paint(1,type?"#fff6dd":"#ffffff",x-r*1.5,y-r*1.5,3*r,3*r,r,type);
-      }
-      for (const [x,y,r] of scene.stars) disc(x+dx*.25,y+dy*.25,r);
-      // Horizontal position is the clock. A tick needs just one paint.
-      const r=sun.r, x=sun.x+dx;
-      const y=glide("sy",sun.y,open?1020:600,horizon+rise+2*r)+dy;
-      if (scene.trail) {
-        const {from,long,dx,dy}=scene.trail;
-        for(let s=from*long;s<long;s+=11) {
-          const t=s/long;
-          disc(sun.x+dx*t,sun.y+dy*t,phone?1.25:1.5);
-        }
-      }
-      if (!scene.blind) disc(x,y,scene.moon?r*.7:r,scene.moon?2:1);
-      if (scene.veiled) for(const [u,v,k] of [[.35,.35,1],[-.75,.75,.8]]) {
-        paint(5,"#ffffff",x+(u-2*k)*r,y+(v-2*k)*r,4*k*r,4*k*r);
-      }
-      const slide=(land+rise*1.5+(big?16:0))*(1-ease(hills,320));
-      function hill(i,c,base,amp,wave,phase) {
-        const depth=.35+i*.3, left=dx*depth-6, width=W+12;
-        const b=base+slide+dy*depth, h=rise*amp, w=wave*(phone ? .8 : 1.15);
-        const ridge=u=>b-h*(Math.sin(phase+w*6.28318*u)+.35*Math.sin(2*phase+w*5*u));
-        if (big && i===1) {
-          const size=phone?13:20;
-          const sites=[.72,.32,.87,.15,.57,.95,.44,.06,.24,.66,.5,.38,.83,.19,.03,.91];
-          // Choose lots at rest so parallax cannot move a house to another hill.
-          const clear=u=>width*u<saying.from-size || width*u-12>saying.to+size ||
-            ridge(u)-slide-dy*depth>saying.bottom+size+4;
-          const lots=sites.filter(clear);
-          for(let j=0;j<8;j++){
-            const u=lots[j];
-            const up=glide("h"+j,+(j<scene.count),500,0,size);
-            if(up && u!=null) paint(3,"#482f43",left+width*u-size*.5,ridge(u)-size*up,size,size*1.3);
+        if(t.hex!==c) { t.hex=c; t.rgb=rgb(c); }
+        let angle=Math.PI, front=t.rgb, rear=t.rgb;
+        if((out || bite) && !fixed && x+sw*.5<edge && x>=scene.edge && moment.colors) front=moment.colors[i];
+        if(light && !fixed) {
+          angle*=smooth((p-i*.014)/.34);
+          rear=0x1e2349;
+          t.mode="set";
+        } else if(t.mode==="turn" || t.mode==="blend") {
+          const turn=t.mode==="turn", progress=ease(t.start,turn?420:600);
+          rear=t.rear;
+          if(turn) angle*=progress;
+          else {
+            const red=Math.round((rear>>16)*(1-progress)+(front>>16)*progress);
+            const green=Math.round(((rear>>8)&255)*(1-progress)+((front>>8)&255)*progress);
+            front=(red<<16)+(green<<8)+Math.round((rear&255)*(1-progress)+(front&255)*progress);
           }
-          for(const u of (phone?[.21,.78,.81]:[.1,.12,.27,.36,.55,.63,.75,.76,.8,.91])){
-            if (!clear(u) || lots.slice(0,8).some(v=>Math.abs(v-u)*width<size)) continue;
-            const t=size*(1.2+.36*Math.sin(u*160));
-            paint(4,"#17304a",left+width*u-t*.23,ridge(u)-t,t*.46,t*1.15);
-          }
+          if(progress===1) t.mode="set";
         }
-        const top=b-1.35*h-10;
-        if(top<H) paint(2,c,left,top,width,H-top,b,h,w,phase);
+        t.shown=angle<Math.PI*.5?t.from:c;
+        tint(back,rear);
+        paint(0,front,x,0,sw,H,angle,sw,+fixed);
       }
-      hill(0,"#3f7284",horizon+rise*.1,.55,1,.4);
-      hill(1,"#235066",horizon+rise*.45,.4,1.4,2.4);
-      hill(2,"#17304a",H-land+rise*.15,.2,1.2,4.4);
+      old=scene;
+      dx=glide(tx,scene.x||0,240);
+      dy=glide(ty,scene.y||0,240);
+      if(!black) {
+        for(let i=0;i<scene.stars.length;i++) {
+          const star=scene.stars[i];
+          disc(star[0]+dx*.25,star[1]+dy*.25,star[2]);
+        }
+        let r=sun.r, x=sun.x+dx;
+        let y=glide(sy,sun.y,open?1020:600,horizon+rise+2*r)+dy;
+        if(light) {
+          const t=smooth((p-.14)/.76);
+          y=sun.y+(horizon+2*r-sun.y)*(1-t)-r*Math.sin(t*Math.PI);
+          r*=1+1.1*Math.sin(t*Math.PI);
+          if(!intro) {
+            const side=x<saying.from?saying.from-x:x-saying.to;
+            if(y-r<saying.bottom && side>=0 && side<r) x+=(x<saying.from?-1:1)*(r-side);
+            x=Math.max(r,Math.min(W-r,x));
+            r=Math.min(r,Math.max(sun.r,y-(scene.bar||0)));
+          }
+        } else if(bite) {
+          y=sun.y-(sun.y-(moment.sun?.y??sun.y-r*.8))*(1-smooth((p-.25)/.5));
+          if(p>.24 && p<.8) crumbs(edge-radius,horizon*.55,r,(p-.24)/.56);
+        }
+        if(scene.trail && !out) {
+          const {from,long,dx,dy}=scene.trail;
+          for(let s=from*long;s<long;s+=11) disc(sun.x+dx*s/long,sun.y+dy*s/long,phone?1.25:1.5);
+        }
+        if(!scene.blind) disc(x,y,scene.moon && !(out && p<.42)?r*.7:r,scene.moon && !(out && p<.42)?2:1);
+        if(scene.veiled) {
+          paint(5,0xffffff,x-1.65*r,y-1.65*r,4*r,4*r);
+          paint(5,0xffffff,x-2.35*r,y-.85*r,3.2*r,3.2*r);
+        }
+        hill(scene,0,0x3f7284,horizon+rise*.1,.55,1,.4);
+        hill(scene,1,0x235066,horizon+rise*.45,.4,1.4,2.4);
+      }
+      const seats=scene.seats;
+      if(!black && seats && !seats.length) crumbs(edge<0?W*.74:edge,H-land-6,14,.55);
+      for(let i=0;i<seats?.length;i++) {
+        const s=seats[i];
+        actor(scene,s,moment?.key && moment.key!==s.key?"":event,p);
+      }
+      if(!black) hill(scene,2,0x17304a,H-land+rise*.15,.2,1.2,4.4);
       return moving;
     }
     return {draw};
@@ -5207,6 +5457,7 @@ function paperLayer(id, intro=false) {
   const svg=()=>intro?host.firstElementChild:host;
   let scene, key, canvas, renderer, frame, pending, failed, fade;
   function hide() {
+    stop();
     if (pending!=null) {
       if (window.requestIdleCallback) cancelIdleCallback(pending);
       else clearTimeout(pending);
@@ -5231,7 +5482,7 @@ function paperLayer(id, intro=false) {
       retired.remove();
       retired.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
     }
-    scene=key=lastPaint=null;
+    scene=key=lastWall=null;
     failed=false;
   }
   function active() {
@@ -5240,16 +5491,55 @@ function paperLayer(id, intro=false) {
   function settled() {
     if (frame==null && !fade) host.dataset.paper="settled";
   }
-  let lastPaint;
+  const queue=[];
+  let began, lastWall, lastTime;
+  function stop() {
+    queue.length=0;
+    began=null;
+    delete host.dataset.moment;
+    delete host.dataset.black;
+  }
+  function play(next,events) {
+    if (intro && queue.length) queue[0].seats=next.seats;
+    if (queue.length+events.length>=5) { stop(); return; }
+    if (next.settle || paperMotion.matches || next.replace) stop();
+    if (next.settle || paperMotion.matches || !events.length) return;
+    let seats=next.seats;
+    if(events.some(e=>e.kind==="finish")) seats=scene?.seats || seats;
+    else if(events.length>1) {
+      seats=seats.flatMap(s=>{
+        if(!events.some(e=>e.key===s.key)) return s;
+        const old=scene?.seats.find(a=>a.key===s.key);
+        return old?{...s,mood:old.mood}:[];
+      });
+    }
+    for(const moment of events) {
+      const {kind,key}=moment;
+      const finish=kind==="finish";
+      if(key && !finish) {
+        const actor=next.seats.find(s=>s.key===key);
+        if(!actor) continue;
+        seats=seats.filter(s=>s.key!==key).concat(actor);
+      }
+      const duration=kind==="light"?2700:kind==="out"?2450:kind==="bite"?1100:1650;
+      const shot=key?seats:next.seats;
+      queue.push({...next,seats:shot,moment:{...moment,from:scene?.edge??next.W,
+        colors:scene?.strips.map(c=>parseInt(c.slice(1),16)),sun:scene?.sun},duration});
+      if(finish) seats=seats.filter(s=>s.key!==key);
+    }
+  }
+
   function paint(now) {
     frame=null;
     // Some laptops suspend the animation clock during sleep.
     const wall=Date.now();
-    if (lastPaint && wall-lastPaint.wall-(now-lastPaint.now)>2000) {
+    if (lastWall && wall-lastWall-(now-lastTime)>2000) {
+      stop();
       scene.settle=true;
       scene.x=scene.y=0;
     }
-    lastPaint={wall,now};
+    lastWall=wall;
+    lastTime=now;
     if (!active()) return;
     try {
       const scale=Math.min(devicePixelRatio,2);
@@ -5259,7 +5549,23 @@ function paperLayer(id, intro=false) {
         canvas.height=h;
       }
       // Only an unfinished ease requests another frame. At rest we wait for an event.
-      if (renderer.draw(scene,now)) frame=requestAnimationFrame(paint);
+      let shot=queue[0];
+      if(shot && began!=null && now-began>=shot.duration) {
+        queue.shift();
+        began=null;
+        shot=queue[0];
+        delete host.dataset.moment;
+        delete host.dataset.black;
+      }
+      if(shot) {
+        if(began==null) {
+          began=now;
+          host.dataset.moment=shot.moment.kind;
+        }
+        shot.progress=(now-began)/shot.duration;
+        if(shot.moment.kind==="out") host.toggleAttribute("data-black",shot.progress>=.42 && shot.progress<.76);
+      }
+      if (renderer.draw(shot || scene,now) || shot) frame=requestAnimationFrame(paint);
       scene.settle=false;
       if (canvas.hidden) {
         canvas.hidden=false;
@@ -5344,14 +5650,21 @@ function paperLayer(id, intro=false) {
     fineSky.addEventListener("change",leave);
     addEventListener("scroll",leave,{passive:true});
   }
-  return next=>{
+  return (next,events=[])=>{
     if (PARAMS.has("snapshot") && !still) return;
     // A second showModal can run before the previous close event.
     if (intro && canvas && !canvas.isConnected) discard();
+    next.fixed=next.strips.map((_,i)=>{
+      const x=i*next.W/25, end=x+next.W/25;
+      return x<next.saying.to && end>next.saying.from || next.controls.some(([l,r])=>x<r && end>l);
+    });
     const signature=JSON.stringify([devicePixelRatio,next]);
-    if (key===signature && renderer) return;
+    if (key===signature && renderer && !events.length && !next.replace) return;
     key=signature;
-    next.settle=still || scene?.settle || document.hidden;
+    next.settle=still || document.hidden || (!intro && (!scene || next.replace && !events.length)) ||
+      scene && (scene.W!==next.W || scene.H!==next.H);
+    if(intro && !scene) events=[{kind:"light"}];
+    play(next,events);
     if (!next.phone && next.big && scene?.big) {
       next.x=scene.x;
       next.y=scene.y;
@@ -5361,6 +5674,49 @@ function paperLayer(id, intro=false) {
   };
 }
 const dashboardPaper=paperLayer("skyPicture"), welcomePaper=paperLayer("welcomeSky",true);
+function skyPeople(seats, intro=false) {
+  let s="";
+  for(const {x,y,r,mood,coat,seed} of seats) {
+    const wait=mood==="waiting", fallen=mood==="failed", mirror=!wait && seed%2===0?-1:1;
+    const cookie='<path fill="#ffb447" stroke="#713721" stroke-width="1.5" d="M0 -9A9 9 0 1 0 9 -2Q5 0 5 -4Q0 -3 0 -9Z"/><path stroke="#632d23" stroke-width="3" stroke-linecap="round" d="M-4 -2h.1M1 2h.1M-3 5h.1"/>';
+    s+=`<g data-actor transform="translate(${x} ${y+(fallen?r*.2:0)}) scale(${r/22})">
+      <g transform="rotate(${fallen?90:(seed%7-3)*2}) scale(${mirror} ${fallen ? .85 : 1})">
+      <g fill="${coat}" stroke="#40213c" stroke-width="1.4">
+      <ellipse cx="-10" cy="16" rx="5" ry="4"/><ellipse cx="10" cy="16" rx="5" ry="4"/>
+      <path d="M-18 12C-30 -31 16 -30 21 -7Q32 4 17 12Q15 20 -11 17Q-16 17 -18 12Z"/>
+      <ellipse cx="18" cy="9" rx="4" ry="4"/><ellipse cx="-18" cy="9" rx="4" ry="4"/></g>`;
+    for(const e of [-8,5]) {
+      s+=fallen?`<path d="M${e-4} -8q4 4 8 0" fill="none" stroke="#171329" stroke-width="1.8"/>`:
+        `<ellipse cx="${e}" cy="-7" rx="6.4" ry="6.4" fill="#fff6d7" stroke="#40213c"/><ellipse cx="${e+(wait?0:seed%3-1)*2}" cy="${intro?-9:-7}" rx="3.3" ry="3.3" fill="#171329"/>`;
+    }
+    s+='<path d="M1 4h.2" stroke="#171329" stroke-width="4" stroke-linecap="round"/><path d="M7 7h.1M12 13h.1M15 5h.1" stroke="#ffcb72" stroke-width="2.5" stroke-linecap="round"/>';
+    if(!fallen && !wait) s+='<g transform="translate(-12 7)">'+(seed%3?cookie:'<path fill="#91d5ed" stroke="#713721" d="M-6 -8H1Q0 -4 4 -5Q4 -2 8 -2L6 8H-9Z"/><path fill="#ffb98f" d="M-6 -8H0L-2 8H-9Z"/>')+'</g>';
+    s+='</g>';
+    if(fallen) s+='<g transform="translate(29 9)">'+cookie+'</g>';
+    if(wait) s+='<path stroke="#38233b" stroke-width="2" fill="#ffca56" d="M20 7V-30H36L33 -24L36 -18H20"/><ellipse cx="-20" cy="0" rx="6" ry="8" fill="#fff6c2" stroke="#ef9424" stroke-width="3"/>';
+    s+='</g>';
+  }
+  return s;
+}
+function skyLinks(seats,rest) {
+  const host=$("skyLinks"), height=host.parentNode.clientHeight;
+  setRoomHtml(host,seats.map((s,i)=>`<a href="${esc(s.href)}" title="${esc(s.name)}" aria-hidden="true" tabindex="-1">${rest && i===seats.length-1?`<b>+${rest}</b>`:""}</a>`).join(""));
+  seats.forEach(({x,y,r},i)=>{
+    const size=Math.max(24,Math.round(r*1.94));
+    Object.assign(host.children[i].style,{left:x-size/2+"px",top:Math.min(y-size/2,height-size)+"px",width:size+"px",height:size+"px"});
+  });
+}
+function skyEdge(scene) {
+  const {edge,radius,bar,H,saying,phone}=scene;
+  if(edge==null) return "";
+  const top=edge>saying.from && edge-radius<saying.to?Math.max(bar,saying.bottom):bar;
+  let d="";
+  for(let y=bar;y<H;y+=2*radius) {
+    if(y<top) continue;
+    d+=`M${edge} ${y}q${-radius*.86} 1 ${-radius*.68} ${radius*.46}q${-radius*.52} ${radius*.46} ${-radius*.09} ${radius*.81}Q${edge-radius*.78} ${y+radius*1.9} ${edge} ${y+2*radius}`;
+  }
+  return `<path d="${d}" fill="#49305c" stroke="#ffe3ab" stroke-width="${phone?1:2}"/>`;
+}
 function welcomeLight() {
   if (!welcome.open) return;
   const host=$("welcomeSky"), W=host.clientWidth, H=host.clientHeight;
@@ -5376,32 +5732,126 @@ function welcomeLight() {
   }
   // Keep the same night tones under every line, even when it wraps.
   for(let i=0;i*W/25<to && i<25;i++) strips[i]=colors[Math.min(4,Math.floor(i*colors.length/25))];
-  welcomePaper({W,H,strips,intro:true,saying:{from:0,to,bottom:H},controls:[]});
+  const bottom=document.querySelector(".welcome-say").getBoundingClientRect().bottom+8;
+  const r=Math.min(W*.13,H*.15), sun={x:W*.51,y:H*.82,r};
+  const scene={W,H,strips,intro:true,saying:{from:0,to,bottom},controls:[],bar:0,stars:[],
+    big:true,phone:W<690,horizon:H*.87,land:H*.06,rise:H*.07,sun};
+  scene.seats=skySeats(scene,currentCast(now()).cast);
+  const land=host.querySelector(".welcome-land");
+  land.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  land.innerHTML=`<circle cx="${sun.x}" cy="${sun.y}" r="${r}" fill="#fff6dd"/><circle cx="${sun.x}" cy="${sun.y}" r="${r*.81}" fill="#ffdf94"/>
+    <path fill="#3f7284" d="M0 ${H*.89}Q${W*.3} ${H*.8} ${W} ${H*.88}V${H}H0Z"/>
+    <path fill="#235066" d="M0 ${H*.89}Q${W*.6} ${H*.97} ${W} ${H*.87}V${H}H0Z"/>${skyPeople(scene.seats,true)}
+    <path fill="#17304a" d="M0 ${H*.94}H${W}V${H}H0Z"/>`;
+  welcomePaper(scene);
+}
+function currentCast(at) {
+  const summary=t3Fault() ? null : ROOM.summary;
+  if (SKY.summary!==summary || at>=SKY.expiry || !SKY.people) {
+    SKY.summary=summary;
+    SKY.people=skyCast({attention:summary?.attention,at});
+    SKY.expiry=Infinity;
+    for(const n of summary?.attention || []) {
+      if(n.status==="failed" && n.since+ERROR_AGE>=at) SKY.expiry=Math.min(SKY.expiry,n.since+ERROR_AGE+1);
+    }
+  }
+  return SKY.people;
+}
+function endPreview() {
+  clearTimeout(SKY.timer);
+  SKY.preview=null;
+  SKY.lightAt=null;
+  SKY.before=null;
+  SKY.key="";
+}
+if(DEMO) {
+  const row=$("trySky");
+  row.hidden=false;
+  for(const [kind,label] of [["start","Agent starts"],["finish","Agent finishes"],["waiting","Needs you"],["bite","A bite"],["out","Out of tokens"],["light","Light returns"]]) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="iconbtn";
+    button.textContent=label;
+    button.onclick=()=>{
+      endPreview();
+      SKY.preview=kind;
+      renderSky();
+      SKY.timer=setTimeout(()=>{ endPreview(); renderSky(); },kind==="light"?3000:kind==="out"?2750:1950);
+    };
+    row.append(button);
+  }
+}
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) endPreview(); });
+function previewSky(frame,kind) {
+  const f=frame.forecast;
+  const workers=frame.cast.filter(a=>a.mood==="working");
+  const actor=workers[Math.floor(workers.length/2)];
+  const before={...frame,all:new Map(frame.all)};
+  if(kind==="bite") frame.forecast={...f,kind:"dusk",pct:.84,dark:frame.at+12*60000};
+  else if(kind==="light") {
+    before.forecast={...f,end:frame.at};
+    frame.forecast={kind:"day",start:frame.at,end:frame.at+18000000,pct:0,landing:null};
+  } else if(kind==="out") frame.forecast={...f,kind:"night",pct:1,sure:true,dark:frame.at};
+  else if(actor) {
+    frame.all=new Map(frame.all);
+    if(kind==="start") before.all.delete(actor.key);
+    if(kind==="finish") {
+      frame.cast=frame.cast.filter(a=>a!==actor);
+      frame.all.delete(actor.key);
+    }
+    if(kind==="waiting") {
+      frame.cast=frame.cast.map(a=>a===actor?{...a,mood:"waiting"}:a);
+      frame.all.set(actor.key,"waiting");
+    }
+  }
+  return before;
 }
 function renderSky() {
-  const box = $("sky"), W = box.clientWidth, H = box.clientHeight, L = S.live;
-  if (!W || !H) return;
+  const box = $("sky"), L = S.live;
   const big = ROOM.route?.name === "now", phone = SHEET.matches;
   // Without a connection the clock runs on but the numbers do not, so the sky stays where it was.
   const at = L && !S.connected ? L.now : now();
+  const people=currentCast(at);
+  document.body.toggleAttribute("data-cast",!!people.cast.length);
+  const W=box.clientWidth, H=box.clientHeight;
+  if (!W || !H) return;
   const plate = L && plateOf(L), codex = L?.codex_limit;
-  const state = skyState({ now: at, ready: Boolean(L?.health.tx_ready && (S.days || plate?.active || L.today.tokens)), blind: L?.health.claude_root_ok === false, plate, codex,
+  let state = skyState({ now: at, ready: Boolean(L?.health.tx_ready && (S.days || plate?.active || L.today.tokens)), blind: L?.health.claude_root_ok === false, plate, codex,
     used: Boolean(L?.today.tokens || S.days?.month?.some((day) => day.w > 0 || day.codex_tokens > 0)) });
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
   // The buttons in the bar change width with their labels, and what is behind them with it.
   const onSky = [...document.querySelectorAll("[data-on-sky]")];
-  const count = Math.min(8, Number($("topWorking").firstElementChild.textContent) || 0);
+  const context=JSON.stringify([ROOM.route,document.documentElement.dataset.theme,phone,W,H,S.connected,ROOM.view]);
+  if(SKY.preview && (!big || SKY.before && SKY.before.context!==context)) endPreview();
+  const frame={...people,at,forecast:state,context,hidden:document.hidden};
+  const preview=SKY.preview;
+  if(preview && SKY.before) return;
+  const before=preview?previewSky(frame,preview):SKY.before;
+  state=frame.forecast;
   // Live packets can change the raw fraction and ETA every second.
   // Sample the forecast twice a minute, but show status, window and layout changes immediately.
-  const key = JSON.stringify([count, Boolean(L), phone, devicePixelRatio, W, H, big,
+  const key = JSON.stringify([context,preview,frame.cast,frame.rest,frame.ready,Boolean(L),devicePixelRatio,
     onSky.map((el) => !el.closest("#sky") && el.offsetWidth), document.fonts.status,
     state.kind, state.source, state.start, state.end, state.sure, stale, Math.floor(at / 30000)]);
-  if (key === SKY.key) return;
+  const returning=SKY.resumeSummary && SKY.resumeSummary!==ROOM.summary;
+  if(returning) SKY.resumeSummary=null;
+  if (key === SKY.key) {
+    if(SKY.before) SKY.before.all=frame.all;
+    return;
+  }
   SKY.key = key;
+  const events=PARAMS.has("snapshot") || returning?[]:skyMoments(before,frame);
+  if(events.some(e=>e.kind==="out")) SKY.lightAt=state.end;
+  if(SKY.lightAt!==state.end || state.kind!=="night") SKY.lightAt=null;
+  const changed=before && (before.rest!==frame.rest || before.cast.length!==frame.cast.length ||
+    before.cast.some((a,i)=>a.key!==frame.cast[i].key || a.mood!==frame.cast[i].mood));
+  const replace=!!preview || !!returning || !before || before.context!==context || !before.ready || !frame.ready || changed && !events.length;
+  SKY.before=frame;
   let [title, sub] = skyWords(state, plate, codex);
   // The thin bar on a phone, or a narrow one, has room for the sun and a few words.
   if (phone && (!big || W < 360)) title = title.replace(" of light left", " left").replace(" so far", "").replace("last time's", "last").replace("Codex has", "Codex");
   if (W < 360) sub = sub.replace(" No Claude window is open.", "");
+  if(SKY.lightAt && state.end-state.start<20*3600e3) title="Light again at "+hhmm(state.end);
   box.dataset.kind = state.kind;
   setRoomText($("skyTitle"), title);
   setRoomText($("skySub"), stale && W < 900 ? stale.trim() : stale + sub);
@@ -5465,6 +5915,12 @@ function renderSky() {
   const last = parts.at(-1);
   const lines = parts.map((el) => ({ from: best.left - 10, to: best.left + el.offsetWidth + 10, bottom: el.offsetTop + el.offsetHeight }));
   const saying = { from: best.left - 10, to: best.left + Math.max(...parts.map((el) => el.offsetWidth)) + 10, bottom: last.offsetTop + last.offsetHeight + 10 };
+  const firstDark=state.dark==null?null:Math.ceil(place(state.dark)/sw-.5);
+  const scene={ W,H,end:state.end,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,saying,lines,bar,phone,big,replace,
+    edge:firstDark==null || firstDark>=strips.length?null:firstDark*sw, radius:phone?10:big?Math.min(32,H*.11):15 };
+  scene.seats=skySeats(scene,frame.cast);
+  skyLinks(scene.seats,frame.rest);
+  s+=skyEdge(scene);
   for (const [fx, fy, size] of SKY.stars) {
     const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
     if (skyContrast("#ffffff", strips[i]) < 11 || (x > saying.from && x < saying.to && y < saying.bottom) || Math.hypot(x - sun.x, y - sun.y) < r * 2) continue;
@@ -5496,6 +5952,8 @@ function renderSky() {
   };
   const waves = phone ? 0.8 : 1.15;
   s += `<path fill="#3f7284" d="${hill(horizon + rise * 0.1, rise * 0.55, waves, 0.4)}"/><path fill="#235066" d="${hill(horizon + rise * 0.45, rise * 0.4, waves * 1.4, 2.4)}"/>`;
+  s += skyPeople(scene.seats);
+  if(!scene.seats.length) s+=`<path stroke="#ffcb72" stroke-width="3" stroke-linecap="round" d="M${scene.edge??W*.74} ${H-land-7}h.1m7 -2h.1m-14 -2h.1"/>`;
   s += `<path fill="${SKY_INK}" d="${hill(H - land + rise * 0.15, rise * 0.2, waves * 1.2, 4.4)}"/></svg>`;
   $("skyPicture").innerHTML = s;
   if (L) {
@@ -5503,7 +5961,7 @@ function renderSky() {
       const { left, right, width, top } = el.getBoundingClientRect();
       return width && top < H ? [[left-origin-2, right-origin+2]] : [];
     });
-    dashboardPaper({ W,H,end:state.end,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,lines,controls,bar,phone,big,count });
+    dashboardPaper({...scene,trail,controls},events);
     welcomeLight();
   }
 
@@ -5541,8 +5999,7 @@ function openWelcome() {
   const W = 1440, H = 900, sw = W / colors.length;
   $("welcomeSky").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
     colors.map((fill, i) => `<rect x="${(i * sw).toFixed(1)}" width="${(sw + 1).toFixed(1)}" height="${H}" fill="${fill}"/>`).join("") + "</svg>" +
-    `<svg class="welcome-land" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="790" cy="250" r="150" fill="#fff6dd"/><circle cx="790" cy="250" r="122" fill="#ffdf94"/>` +
-    `<path fill="#3f7284" d="M0 300C180 180 420 230 640 262S1130 190 1440 262V420H0Z"/><path fill="#235066" d="M0 292C200 300 360 372 560 336S1000 262 1440 330V420H0Z"/><path fill="#17304a" d="M0 372C220 330 420 330 640 356S1120 392 1440 348V420H0Z"/></svg>`;
+    '<svg class="welcome-land" aria-hidden="true"></svg>';
   welcome.showModal();
   welcomeLight();
   renderWelcome();
