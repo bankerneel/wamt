@@ -357,12 +357,14 @@ output { font-weight: 700 }
 .day dd { margin-top: .6em }
 .day .stage .night { display: grid; align-items: end; padding-bottom: 12svh }
 .day .dawn h2 { max-width: 59vw; margin-top: 6svh; font-size: min(6vw, 8.5svh) }
-.day .sheet { position: relative; min-height: 100lvh; fill: var(--paper) }
+.day .sheet { position: relative; min-height: 100lvh; align-content: center; fill: var(--paper) }
+/* Only a sheet with a stage on both sides has to hide the whole screen. */
+.day .closing { min-height: 0 }
 .day .morning { --paper: #dfe9e1 }
 .day #limits { --paper: #ecd29e }
-.day #evidence { --paper: #7d466a; align-content: center }
+.day #evidence { --paper: #7d466a }
 .day #install { --paper: #1e2349 }
-.day .closing { --paper: #f6d3bd; padding-top: 14svh }
+.day .closing { --paper: #f6d3bd; padding-top: 9svh; padding-bottom: 2svh }
 .day .edge { display: block; position: absolute; bottom: calc(100% - 1px); width: 100%; height: 3.5svh; left: 0 }
 .day .shot img {
   transform-origin: center top;

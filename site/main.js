@@ -182,6 +182,16 @@ function hero(p) {
   fade(captions[1], Number(p >= .72 && p <= .92));
 }
 
+// The hour each part after the first screen starts: one day, into the next morning.
+const hours = [8, 11, 14.5, 18, 20.5, 22, 24.5, 29, 31, 31.5, 32];
+function hour(y) {
+  const i = sections.findLastIndex(s => s.top <= y);
+  if (!i) return 1160;
+  const to = Math.min(sections[i + 1]?.top ?? end, end);
+  const t = clamp((y - sections[i].top) / (to - sections[i].top || 1));
+  return 60 * (hours[i - 1] + (hours[i] - hours[i - 1]) * t);
+}
+
 function update() {
   if (!day) return;
   const y = scrollY;
@@ -197,10 +207,10 @@ function update() {
   hero(p);
   const minute = Math.round(y <= stages[0].travel
     ? 980 + 55 * clamp(p / .4) + 125 * clamp((p - .68) / .26)
-    : 860 + 300 * clamp((y - stages[0].travel) / (end - stages[0].travel)));
+    : hour(y)) % 1440;
   const label = clockTime(minute);
   if (clock.textContent !== label) clock.textContent = label;
-  ticks.style.setProperty('--sun', (minute - 860) / 3 + '%');
+  ticks.style.setProperty('--sun', (minute + 1080) % 1440 / 14.4 + '%');
   if (active?.scene === 'agents' && !manual) {
     const step = Math.floor(clamp((y - active.top + .5) / active.travel) * 4);
     setCount(1 + Math.min(3, step));

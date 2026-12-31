@@ -326,6 +326,32 @@ function layout(fit = false) {
   return errors;
 }
 
+// The tallest stretch of an opaque part with nothing in it, so no visitor
+// scrolls through an empty screen.
+function gaps() {
+  const errors = [];
+  const boxes = [];
+  const shown = '.sheet, footer';
+  for (const el of document.querySelectorAll(':is(' + shown + ') :is(h2, h3, p, a, button, img, dt, dd, code, summary, li, .hills), .facts > div')) {
+    if (!el.checkVisibility()) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxes.push([r.top + scrollY, r.bottom + scrollY]);
+  }
+  for (const part of document.querySelectorAll(shown)) {
+    const r = part.getBoundingClientRect();
+    const top = r.top + scrollY, bottom = r.bottom + scrollY;
+    let reached = top;
+    const inside = boxes.filter(b => b[1] > top && b[0] < bottom).sort((a, b) => a[0] - b[0]);
+    for (const [from, to] of [...inside, [bottom, bottom]]) {
+      if (from - reached > innerHeight * .4) {
+        errors.push('Empty ' + Math.round(from - reached) + ' px in ' + (part.id || part.className || 'footer'));
+      }
+      reached = Math.max(reached, to);
+    }
+  }
+  return errors;
+}
+
 function flat(scripted) {
   const errors = [];
   if (document.documentElement.classList.contains('day') || !document.querySelector('.sky').checkVisibility() ||
@@ -609,7 +635,7 @@ async function check(cdp, origin, output) {
     }, shots);
     await writeFile(join(output, name), Buffer.from(data, 'base64'));
   }
-  async function scenes(width, full) {
+  async function scenes(width, height, full) {
     const shots = [];
     const set = await inspector();
     const stages = full ? ['hero', 'agents', 'lamps', 'night', 'dawn'] : ['hero'];
@@ -658,6 +684,18 @@ async function check(cdp, origin, output) {
           if (eraseText) await set('');
         }
       }
+    }
+    if (full) {
+      for (const tall of [height, height * 1.35]) {
+        await resize(width, Math.round(tall));
+        await frames();
+        (await evaluate(gaps)).forEach(error => record(Math.round(tall) + ' ' + error));
+      }
+      await resize(width, height);
+      await evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await frames();
+      const last = await evaluate(() => document.querySelector('.clock span').textContent);
+      if (!/^[78]:/.test(last)) record('The page ends in the morning, but the clock says ' + last);
     }
     if (full) await review(shots, width > 600 ? 'review-wide.webp' : 'review-phone.webp');
     await top();
@@ -712,7 +750,7 @@ async function check(cdp, origin, output) {
         await send('Page.removeScriptToEvaluateOnNewDocument', step);
       }
       await fits(width, height);
-      await scenes(width, full);
+      await scenes(width, height, full);
       if (full) {
         await measureContrast(true);
         await walk(true);
