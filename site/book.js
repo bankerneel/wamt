@@ -720,9 +720,9 @@ export function createBook(gl, options) {
       const t = ease(.918+.007*(i%5),.984+.004*(i%5),p)
       if (!t) continue
       const s = i%2 ? 1 : -1
-      const x = s*(.5-(phone ? .014+.022*(i>>1) : .042+.046*(i>>1)))/sx
+      const x = s*(.5-(phone ? .012+.018*(i>>1) : .042+.046*(i>>1)))/sx
       const y = ((phone ? .286-.01*(i>>1) : .36+.071*(i%4))-.72*(1-t)-base)/sy
-      const r = .024+.009*cos(i*7)
+      const r = (.024+.009*cos(i*7))*(phone ? .7 : 1)
       const a = x+.009*sin(time+i)
       strip(x,-base/sy,a,y,phone ? .003 : .0018,0,sand)
       for (let j=0;j<10;j++) {

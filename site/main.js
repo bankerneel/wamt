@@ -154,6 +154,7 @@ const caught = find('.caught');
 const night = find('.night p');
 const rulesText = [find('.lamps .title'), find('dl')];
 const example = find('.example');
+const feast = find('.agents .title');
 const dawn = find('.dawn h2');
 const clock = find('.clock span');
 const hint = find('.hint');
@@ -277,11 +278,14 @@ function update() {
     const step = Math.floor(clamp((y - fan.top + .5) / fan.travel) * 4);
     setCount(1 + Math.min(3, step));
   }
-  // On its way out this would cross the slats, which stay put.
-  fade(example, 1 - clamp((y - fan.top - fan.travel) / (height * .15)));
+  // The picture stays put while words come and go, so they would cross it.
+  const leaving = stage => 1 - clamp((y - stage.top - stage.travel) / (height * .1));
+  const arriving = stage => clamp((y - stage.top) / (height * .12) + 1);
+  fade(feast, arriving(fan));
+  fade(example, Math.min(arriving(fan), leaving(fan)));
   const turn = clamp((y - book.top) / book.travel);
   const open = turn > .915 ? 5 : Math.min(4, Math.max(0, Math.floor((turn - .03) / .17)));
-  const still = open === 5 || turn - .03 - open * .17 < .14;
+  const still = y > book.top - height * .06 && (open === 5 || turn - .03 - open * .17 < .14);
   for (let i = 0; i < 6; i++) pages[i].classList.toggle('open', i === open && still);
   const watch = clamp((y - lamps.top) / lamps.travel);
   for (let i = 0; i < 5; i++) {
@@ -290,7 +294,7 @@ function update() {
     rules[i].classList.toggle('lit', on);
   }
   for (const el of rulesText) fade(el, clamp((.735 - watch) / .025));
-  fade(night, Number(y >= dark.top + dark.travel * .55 - .5));
+  fade(night, y >= dark.top + dark.travel * .55 - .5 ? leaving(dark) : 0);
   fade(dawn, Number(y > sunrise.top + sunrise.travel * .55 + .5));
   wake();
 }
@@ -496,6 +500,7 @@ function stop() {
   fade(dawn, 1);
   fade(night, 1);
   fade(example, 1);
+  fade(feast, 1);
   delete root.dataset.scene;
   old?.destroy();
 }

@@ -415,11 +415,12 @@ output { font-weight: 700 }
   color: white;
   opacity: 0;
   pointer-events: none;
-  transition: opacity .25s;
+  transition: opacity .12s;
 }
 .day :is(#live, #saving, #evening) { background: none }
 .day .page:focus-within { transition: none }
-.day .page.open { opacity: 1; pointer-events: auto }
+/* The next page waits until the last one is gone. */
+.day .page.open { opacity: 1; pointer-events: auto; transition: opacity .25s .12s }
 .day .page .shot { position: absolute; left: 22vw; top: 29svh; width: 56vw; height: min(35vw, 58svh); border-radius: .5vw; margin: 0 }
 .day .page .shot img { height: 100%; opacity: 0; transform: none }
 .day .sheet { position: relative; min-height: 100lvh; align-content: center; fill: var(--paper) }
@@ -434,7 +435,7 @@ output { font-weight: 700 }
   transform: perspective(130vw) rotateX(calc(-1 * var(--tilt, 0deg) + var(--x, 0deg))) rotateY(var(--y, 0deg));
 }
 .day .rise { animation: rise .6s ease-out both }
-@keyframes rise { from { transform: translateY(1.75rem); opacity: 0 } }
+@keyframes rise { from { transform: translateY(.75rem); opacity: 0 } }
 
 @media (max-width: 56rem) {
   .day .hint.show { bottom: 18% }
