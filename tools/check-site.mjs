@@ -422,7 +422,8 @@ function evaluator(send) {
 // Separate windows share the seven second wait and use native animation frames.
 // Never run this probe in a document instrumented by stepCanvas.
 function countDraws(scene) {
-  if (!document.documentElement.classList.contains('day')) return false;
+  // The page may still be on its way.
+  if (!document.documentElement?.classList.contains('day')) return false;
   if (window.paintStep || document.hidden) throw Error('Expected a visible page with native frames');
   const canvas = document.querySelector('#day');
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
@@ -512,7 +513,7 @@ async function performanceCheck(browser, origin) {
     }
   } finally {
     clearTimeout(timer);
-    await Promise.all(pages.map(targetId => browser.send('Target.closeTarget', {targetId})));
+    await Promise.all(pages.map(targetId => browser.send('Target.closeTarget', {targetId}).catch(() => {})));
   }
 }
 
