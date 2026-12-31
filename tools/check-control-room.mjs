@@ -2462,7 +2462,7 @@ async function run(cdp, outputDir) {
           await load('demo', route, 'light', { snapshot: null });
           await pictureReady();
           await until(paper, 'settled canvas and hidden SVG on ' + what, 4000);
-          assert.equal(await count('#trySky button'), 6);
+          assert.equal(await dom(() => all('#trySky button').length), 6);
           assert.equal(await visible('#trySky'), route === 'now');
           assert.equal(await dom(() => all('#skyLinks a').length === 8 && all('#skyLinks a').every(a =>
             a.tabIndex === -1 && a.getAttribute('aria-hidden') === 'true' && a.title && a.hash.startsWith('#/agents?')
