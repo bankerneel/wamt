@@ -172,6 +172,8 @@ class Cdp {
 }
 
 const sizes = [[1440, 900], [390, 844], [1024, 768], [420, 844], [320, 700]];
+// The story again on other screens. A name saves a sheet of its pictures.
+const more = [[384, 726, 'galaxy'], [1280, 720, 'short'], [384, 783], [412, 915], [360, 740], [768, 1024]];
 // The places in each scene that are pictured and checked.
 const moments = {
   hero: [0, .1, .2, .28, .36, .45, .58, .76, .92, 1],
@@ -747,7 +749,7 @@ async function check(cdp, origin, output) {
     }, shots);
     await writeFile(join(output, name), Buffer.from(data, 'base64'));
   }
-  async function scenes(width, height, full) {
+  async function scenes(width, height, full, sheet) {
     const shots = [];
     const set = await inspector();
     for (const [scene, stops] of Object.entries(full ? moments : {hero: [0]})) {
@@ -812,8 +814,16 @@ async function check(cdp, origin, output) {
       const last = await evaluate(() => document.querySelector('.clock span').textContent);
       if (!/^[78]:/.test(last)) record('The page ends in the morning, but the clock says ' + last);
     }
-    if (full) await review(shots, width > 600 ? 'review-wide.webp' : 'review-phone.webp');
+    if (sheet) await review(shots, 'review-' + sheet + '.webp');
     await top();
+  }
+  function done(width, height, passed) {
+    const size = width + 'x' + height;
+    if (errors.size) {
+      process.exitCode = 1;
+      for (const error of errors) console.error('FAIL', size, error);
+    } else console.log('PASS', size, passed);
+    errors.clear();
   }
   for (const [width, height] of sizes) {
     try {
@@ -865,7 +875,7 @@ async function check(cdp, origin, output) {
         await send('Page.removeScriptToEvaluateOnNewDocument', step);
       }
       await fits(width, height);
-      await scenes(width, height, full);
+      await scenes(width, height, full, full && (width > 600 ? 'wide' : 'phone'));
       if (full) {
         await measureContrast(true);
         await walk(true);
@@ -894,13 +904,20 @@ async function check(cdp, origin, output) {
     } catch (error) {
       record(error.message);
     }
-    if (errors.size) {
-      process.exitCode = 1;
-      for (const error of errors) console.error('FAIL', width + 'x' + height, error);
-    } else {
-      console.log('PASS', width + 'x' + height, 'load, CSP, images, layout, headings, anchors, Tab, targets, contrast, reduced motion, no JS');
+    done(width, height, 'load, CSP, images, layout, headings, anchors, Tab, targets, contrast, reduced motion, no JS');
+  }
+  scale = .5;
+  await motion('no-preference');
+  await send('Page.addScriptToEvaluateOnNewDocument', {source: '(' + stepCanvas + ')()'});
+  for (const [width, height, sheet] of more) {
+    try {
+      await resize(width, height);
+      await load(true, true);
+      await scenes(width, height, true, sheet);
+    } catch (error) {
+      record(error.message);
     }
-    errors.clear();
+    done(width, height, 'every scene, layout, contrast');
   }
 }
 
