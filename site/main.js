@@ -185,7 +185,7 @@ function fade(el, strength, lift = 0) {
 let mouthfuls, biteOpen, cut = '';
 function bite(p) {
   let mask = '';
-  const bites = mouthfuls?.[width < height ? 'tall' : 'wide'];
+  const bites = mouthfuls?.[Number(width < height)];
   if (bites && p > .04) {
     const box = title.offsetLeft, top = title.offsetTop;
     const side = Math.max(width, height);
