@@ -471,8 +471,14 @@ async function performanceCheck(browser, origin) {
     await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: .5, mobile: false});
     await send('Page.navigate', {url: origin});
     await until(() => evaluate(countDraws, scene), label + ' load');
-    await delay(7000);
-    const start = await evaluate(() => window.calls);
+    await delay(6500);
+    // Pictures that arrive late each draw once more.
+    let start;
+    await until(async () => {
+      start = await evaluate(() => window.calls);
+      await delay(800);
+      return await evaluate(() => window.calls) === start;
+    }, label + ' rest', 15_000).catch(() => {});
     assert.ok(start > 0 && await evaluate(() => !document.hidden && document.documentElement.dataset.scene) === scene, label);
     await delay(500);
     assert.equal(await evaluate(() => window.calls), start, label + ' drew at rest');

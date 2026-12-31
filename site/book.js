@@ -715,11 +715,12 @@ export function createBook(gl, options) {
   }
   function stars(p,time) {
     hinge(0,0,0,0)
-    for (let i=0;i<8;i++) {
+    // On a phone the threads hang in the margins, beside the words.
+    for (let i=0;i<(phone ? 4 : 8);i++) {
       const t = ease(.918+.007*(i%5),.984+.004*(i%5),p)
       if (!t) continue
       const s = i%2 ? 1 : -1
-      const x = s*(.5-(.042+.046*(i>>1)))/sx
+      const x = s*(.5-(phone ? .014+.022*(i>>1) : .042+.046*(i>>1)))/sx
       const y = ((phone ? .286-.01*(i>>1) : .36+.071*(i%4))-.72*(1-t)-base)/sy
       const r = .024+.009*cos(i*7)
       const a = x+.009*sin(time+i)
