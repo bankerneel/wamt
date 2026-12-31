@@ -2467,7 +2467,7 @@ async function run(cdp, outputDir) {
           assert.equal(await dom(() => all('#skyLinks a').length === 8 && all('#skyLinks a').every(a =>
             a.tabIndex === -1 && a.getAttribute('aria-hidden') === 'true' && a.title && a.hash.startsWith('#/agents?')
             && a.offsetWidth >= 24 && a.offsetHeight >= 24)), true, what);
-          assert.equal(await count('#skyPicture [data-actor]'), 8);
+          assert.equal(await dom(() => all('#skyPicture [data-actor]').length), 8);
           // Count callbacks as they run. Scroll stops have their own frame when
           // a table changes. No polling or harness frames during this interval.
           const runs = await dom(async () => {

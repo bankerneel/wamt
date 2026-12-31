@@ -533,8 +533,7 @@ html { scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transpar
 #skyLinks b { position: absolute; right: -2px; bottom: 94%; padding: 0 3px; border: 1px solid #593844; background: #fff0c9; color: #312039; font: 700 12px/15px "Figtree", sans-serif; transform: rotate(7deg); }
 #skyPicture[data-moment] ~ #skyLinks b { display: none; }
 .sky-marks { pointer-events: none; }
-.now-head:has(.try-sky:not([hidden])) { flex-wrap: wrap; }
-.try-sky { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.try-sky:not([hidden]) { flex: none; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
 .try-sky .iconbtn { padding: 4px 9px; font-size: 13px; }
 .sky-say { position: absolute; left: 36px; top: 58px; width: max-content; max-width: calc(100% - 72px); padding: 0 2px; }
 .sky-say p { margin: 0; }
@@ -1047,7 +1046,6 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .sky-say { left: 20px; }
   .now-page { padding-inline: 20px; }
   .room-projects { display: none; }
-  .try-sky { flex-basis: 100%; }
   .now-project-picker { display: block; margin-left: auto; }
   #nowTitle { max-width: 46%; }
   .now-head #status { margin-left: 0; }
@@ -1382,8 +1380,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
         </section>
         <select class="now-project-picker" id="nowProject" aria-label="Filter by T3 project"><option value="">All projects</option></select>
         <span id="status" role="status">Connecting</span>
-        <div class="try-sky" id="trySky" role="group" aria-label="Try a moment" hidden>Try a moment</div>
       </div>
+      <div class="try-sky" id="trySky" role="group" aria-label="Try a moment" hidden>Try a moment</div>
       <div class="banner" id="banner" hidden></div>
       <div class="t3-notice" data-t3-notice hidden></div>
       <div class="now-grid">
