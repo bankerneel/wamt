@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The sky has layers like cut paper. On Now, a house lights up for each working agent, up to eight. The sky comes to rest after each change. With reduced motion on, the picture stays still.
+- The sky is cut paper, and your agents live in it. Each agent that works, waits for you or has failed is one small paper character on the hills, at the bitten edge where the light ends. It eats while it works, puts up a flag when it needs you and falls over when it fails. Point at it for its name, press it to open it. Short moments play once when something happens: an agent starts or finishes, the forecast gets worse by more than ten minutes, the window runs out, the light returns. In between the picture rests. With reduced motion on, it changes without moving. Demo mode has a row to try the moments.
 
 ## 0.1.4 (28 Dec 2026)
 
