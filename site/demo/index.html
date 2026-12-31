@@ -1134,14 +1134,22 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .spend-page { padding-inline: 11px 4px; }
   .spend-body, .prs-groups { padding-inline-end: 8px; }
   .spend-page .monthhead { margin-top: 14px; }
-  .spend-tabs a { padding: 5px 8px; font-size: 11px; background: transparent; border-radius: 999px; font-weight: 600; color: var(--muted); }
+  .spend-tabs a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 5px 6px; font-size: 11px; background: transparent; border-radius: 999px; font-weight: 600; color: var(--muted); }
   .spend-foot { font-size: 11px; gap: 0 10px; margin-bottom: -4px; }
   .spend-foot :is(.foot-t3, .foot-detail) { display: none; }
   .route-notice { padding: 6px 9px; font-size: 11.5px; }
-  .prs-filter button { padding: 6px 7px; font-size: 11px; }
+  .spend-page .seg { flex-wrap: wrap; }
+  .spend-page .seg button, .agent-controls :is(button, select, input), .agent-helpers a,
+  .agent-fold, #closeAgent, .prs-filter button { min-height: 40px; min-width: 40px; }
+  .prs-actions a, .prs-actions a.pr-ext, .agent-prs a.pr-ext { display: inline-flex; align-items: center; min-height: 40px; }
+  .prs-by, .prs-actions a { min-width: 0; overflow-wrap: anywhere; }
+  .prs-filter button { align-items: center; padding: 6px 7px; font-size: 11px; }
   .agents-page { padding: 11px 8px 8px; gap: 8px; }
   .agent-split { grid-template-columns: minmax(0, 1fr); }
-  .agent-row .agent-time { display: inline; }
+  .agent-row { grid-template-columns: 20px 20px minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; row-gap: 0; }
+  .agent-row > :nth-child(-n+3) { grid-row: 1 / -1; }
+  .agent-row .agent-status, .agent-row .agent-time { display: block; grid-column: 4; text-align: right; }
+  .agent-row .agent-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   .agent-legend .agent-keys { display: none; }
   .agent-detail { display: none; position: fixed; z-index: 11; inset: auto 0 0; max-height: 82dvh; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; border: 1px solid var(--rule); background: var(--panel); box-shadow: 0 12px 40px rgb(23 48 74 / .18); }
   .agents-page[data-sheet] .agent-detail { display: block; }
@@ -1159,6 +1167,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .room-summary :is(span, a, button) { font-size: 11.5px; }
   .room-actions { gap: 3px; }
   .agent-row .agent-time { display: none; }
+  .agent-row .agent-status { grid-row: 1 / -1; }
 }
 
 /* Control Board: a read only view of agent work in one scrollable viewport. */
@@ -1222,6 +1231,8 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
 .board-loading { padding: 16px 4px; }
 @media (max-width: 690px) {
   .board-page { height: calc(100dvh - var(--top) - var(--tabs)); padding: 10px 10px 8px; }
+  .board-search, .board-window button, .board-lane > summary[data-board-lane], .board-more { min-height: 40px; }
+  .board-card-reason, .board-lane-name { white-space: normal; overflow-wrap: anywhere; }
   .board-stages { display: flex; flex: 1 1 100%; }
   .board-search { flex: 1 1 100%; margin-left: 0; border: 1px solid color-mix(in srgb, var(--ink) 45%, var(--rule)); border-radius: 10px; background: var(--panel); font-weight: 500; }
   /* One column at a time: each button counts its cards, and a lane without one steps aside. */
@@ -1894,6 +1905,16 @@ const SKY_STRIPS = 25;
 const SKY_INK = "#17304a", SKY_NIGHT = "#1e2349";
 
 const skyChannels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+const skyNight = (color) => skyContrast("#ffffff", color) >= 4.5;
+// A forecast can cross the same strip repeatedly. After a crossing, let
+// that edge stay on one side for two minutes before another turn.
+function skySlat(shown, next, sinceTurn, sinceCross = Infinity) {
+  const a = skyChannels(shown), b = skyChannels(next);
+  const distance = Math.hypot(...a.map((v, i) => v - b[i]));
+  if (distance < 6) return "set";
+  return distance > 60 && skyNight(shown) !== skyNight(next) &&
+    sinceTurn >= 600000 && sinceCross >= 120000 ? "turn" : "blend";
+}
 // The color at `at` (0 to 1) along a list of stops.
 function skyMix(stops, at) {
   const x = Math.min(1, Math.max(0, at)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x));
@@ -2070,9 +2091,9 @@ document.addEventListener("scroll", () => { if (tipFor?.isConnected && tip.class
     const next = isDark() ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("sb-theme", next); } catch (_) {}
-    label(); redrawSpendCharts();
+    label(); redrawSpendCharts(); refreshSky();
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); redrawSpendCharts(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); redrawSpendCharts(); refreshSky(); });
 })();
 
 // ------------------------------------------------------------------ header + readout
@@ -4325,6 +4346,7 @@ let resumeStream = null;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   WHEN.back = true;
+  SKY.key = "";
   resumeStream?.();
   drawAll();
 });
@@ -5058,7 +5080,7 @@ function paperSky(canvas) {
       const {W,H,sun,strips,phone,big,rise,land,horizon,saying,intro} = scene;
       const page = old && big!==old.big;
       const snap = scene.settle || page || old && (W!==old.W || H!==old.H);
-      const open = !old || old.moon && !scene.moon;
+      const open = !old || old.end !== scene.end;
       if (page || snap || !old) hills=page && !scene.settle ? now : -Infinity;
       let moving=false;
       function ease(start,duration) {
@@ -5067,11 +5089,11 @@ function paperSky(canvas) {
         const t=Math.max(0,(now-start)/duration);
         return t*t*(3-2*t);
       }
-      function glide(key,to,ms,initial=to) {
+      function glide(key,to,ms,initial=to,pixels=1) {
         let t=tracks[key];
         if (!t || snap || open || t.to!==to) {
           const from = snap ? to : open ? initial : t?.value ?? to;
-          t=tracks[key]={from,to,start:now,ms};
+          t=tracks[key]={from:Math.abs(from-to)*pixels<.5 ? to : from,to,start:now,ms};
         }
         return t.value=t.from===to?to:t.from+(to-t.from)*ease(t.start,t.ms);
       }
@@ -5086,21 +5108,44 @@ function paperSky(canvas) {
         const x=i*sw;
         const fixed=(x<saying.to && x+sw>saying.from) ||
           scene.controls.some(([l,r])=>x<r && x+sw>l);
-        let t=tracks[i];
-        if (fixed || snap) t=tracks[i]=null;
-        else if (open || c!==old.strips[i])
-          t=tracks[i]={from:open?"#1e2349":old.strips[i],start:now+(open?i:n++)*25};
-        tint(back,t?t.from:c);
-        paint(0,c,x,0,sw,H,Math.PI*(t?ease(t.start,intro?600:420):1),sw,+fixed);
+        const t=tracks[i] ??= {turned:-Infinity,crossed:-Infinity};
+        if (fixed || snap) {
+          t.mode="set";
+          t.shown=c;
+        } else if (open || c!==old.strips[i]) {
+          const from=open?"#1e2349":t.shown;
+          t.mode=open?"turn":skySlat(from,c,now-t.turned,now-t.crossed);
+          if (open || skyNight(old.strips[i])!==skyNight(c)) t.crossed=now;
+          t.from=from;
+          t.start=now;
+          if (t.mode==="turn") {
+            t.turned=now;
+            t.start+=(open?i:n++)*25;
+          }
+        }
+        let angle=Math.PI;
+        if (t.mode==="turn") {
+          const progress=ease(t.start,intro?600:420);
+          angle*=progress;
+          t.shown=progress<.5?t.from:c;
+          if (progress===1) t.mode="set";
+        } else if (t.mode==="blend") {
+          const progress=ease(t.start,600);
+          t.shown=skyMix([t.from,c],progress);
+          if (progress===1) t.mode="set";
+        } else t.shown=c;
+        tint(back,t.from||c);
+        paint(0,t.mode==="blend"?t.shown:c,x,0,sw,H,angle,sw,+fixed);
       });
-      old={big,W,H,moon:scene.moon,strips:strips.slice()};
+      old={big,W,H,end:scene.end,strips:strips.slice()};
       if (intro) return moving;
       const dx=glide("x",scene.x||0,240), dy=glide("y",scene.y||0,240);
       function disc(x,y,r,type=0) {
         paint(1,type?"#fff6dd":"#ffffff",x-r*1.5,y-r*1.5,3*r,3*r,r,type);
       }
       for (const [x,y,r] of scene.stars) disc(x+dx*.25,y+dy*.25,r);
-      const r=sun.r, x=glide("sx",sun.x,600)+dx;
+      // Horizontal position is the clock. A tick needs just one paint.
+      const r=sun.r, x=sun.x+dx;
       const y=glide("sy",sun.y,open?1020:600,horizon+rise+2*r)+dy;
       if (scene.trail) {
         const {from,long,dx,dy}=scene.trail;
@@ -5127,7 +5172,7 @@ function paperSky(canvas) {
           const lots=sites.filter(clear);
           for(let j=0;j<8;j++){
             const u=lots[j];
-            const up=glide("h"+j,+(j<scene.count),500,0);
+            const up=glide("h"+j,+(j<scene.count),500,0,size);
             if(up && u!=null) paint(3,"#482f43",left+width*u-size*.5,ridge(u)-size*up,size,size*1.3);
           }
           for(const u of (phone?[.21,.78,.81]:[.1,.12,.27,.36,.55,.63,.75,.76,.8,.91])){
@@ -5180,7 +5225,7 @@ function paperLayer(id, intro=false) {
       retired.remove();
       retired.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
     }
-    scene=key=null;
+    scene=key=lastPaint=null;
     failed=false;
   }
   function active() {
@@ -5189,8 +5234,16 @@ function paperLayer(id, intro=false) {
   function settled() {
     if (frame==null && !fade) host.dataset.paper="settled";
   }
+  let lastPaint;
   function paint(now) {
     frame=null;
+    // Some laptops suspend the animation clock during sleep.
+    const wall=Date.now();
+    if (lastPaint && wall-lastPaint.wall-(now-lastPaint.now)>2000) {
+      scene.settle=true;
+      scene.x=scene.y=0;
+    }
+    lastPaint={wall,now};
     if (!active()) return;
     try {
       const scale=Math.min(devicePixelRatio,2);
@@ -5289,7 +5342,7 @@ function paperLayer(id, intro=false) {
     if (PARAMS.has("snapshot") && !still) return;
     // A second showModal can run before the previous close event.
     if (intro && canvas && !canvas.isConnected) discard();
-    const signature=JSON.stringify(next);
+    const signature=JSON.stringify([devicePixelRatio,next]);
     if (key===signature && renderer) return;
     key=signature;
     next.settle=still || scene?.settle || document.hidden;
@@ -5306,6 +5359,8 @@ function welcomeLight() {
   if (!welcome.open) return;
   const host=$("welcomeSky"), W=host.clientWidth, H=host.clientHeight;
   const colors=W<=1180?WELCOME_SKY.slice(0,5):WELCOME_SKY;
+  // Keep the SVG fallback on the same dark strips when zoom changes the layout.
+  host.firstElementChild.setAttribute("viewBox", `0 0 ${colors.length*96} 900`);
   const strips=Array.from({length:25},(_,i)=>skyMix(WELCOME_SKY,i/24));
   const range=document.createRange();
   let to=0;
@@ -5326,17 +5381,21 @@ function renderSky() {
   const plate = L && plateOf(L), codex = L?.codex_limit;
   const state = skyState({ now: at, ready: Boolean(L?.health.tx_ready && (S.days || plate?.active || L.today.tokens)), blind: L?.health.claude_root_ok === false, plate, codex,
     used: Boolean(L?.today.tokens || S.days?.month?.some((day) => day.w > 0 || day.codex_tokens > 0)) });
-  let [title, sub] = skyWords(state, plate, codex);
-  // The thin bar on a phone, or a narrow one, has room for the sun and a few words.
-  if (phone && (!big || W < 360)) title = title.replace(" of light left", " left").replace(" so far", "").replace("last time's", "last").replace("Codex has", "Codex");
-  if (W < 360) sub = sub.replace(" No Claude window is open.", "");
   const stale = L && !S.connected ? `Not connected. This is how it stood at ${hhmm(L.now)}. ` : "";
   // The buttons in the bar change width with their labels, and what is behind them with it.
   const onSky = [...document.querySelectorAll("[data-on-sky]")];
   const count = Math.min(8, Number($("topWorking").firstElementChild.textContent) || 0);
-  const key = JSON.stringify([count, Boolean(L), onSky.map((el) => !el.closest("#sky") && el.offsetWidth), W, H, big, state, title, sub, stale, Math.floor(at / 30000), document.fonts.status]);
+  // Live packets can change the raw fraction and ETA every second.
+  // Sample the forecast twice a minute, but show status, window and layout changes immediately.
+  const key = JSON.stringify([count, Boolean(L), phone, devicePixelRatio, W, H, big,
+    onSky.map((el) => !el.closest("#sky") && el.offsetWidth), document.fonts.status,
+    state.kind, state.source, state.start, state.end, state.sure, stale, Math.floor(at / 30000)]);
   if (key === SKY.key) return;
   SKY.key = key;
+  let [title, sub] = skyWords(state, plate, codex);
+  // The thin bar on a phone, or a narrow one, has room for the sun and a few words.
+  if (phone && (!big || W < 360)) title = title.replace(" of light left", " left").replace(" so far", "").replace("last time's", "last").replace("Codex has", "Codex");
+  if (W < 360) sub = sub.replace(" No Claude window is open.", "");
   box.dataset.kind = state.kind;
   setRoomText($("skyTitle"), title);
   setRoomText($("skySub"), stale && W < 900 ? stale.trim() : stale + sub);
@@ -5435,7 +5494,7 @@ function renderSky() {
       const { left, right, width, top } = el.getBoundingClientRect();
       return width && top < H ? [[left-origin-2, right-origin+2]] : [];
     });
-    dashboardPaper({ W,H,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,lines,controls,bar,phone,big,count });
+    dashboardPaper({ W,H,end:state.end,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,trail,saying,lines,controls,bar,phone,big,count });
     welcomeLight();
   }
 
@@ -5469,7 +5528,7 @@ function renderWelcome() {
 function openWelcome() {
   if (welcome.open) return;
   // On a narrow window the words cross the whole sky, so it stays night behind them.
-  const colors = matchMedia("(max-width: 1180px)").matches ? WELCOME_SKY.slice(0, 5) : WELCOME_SKY;
+  const colors = WELCOME_SKY;
   const W = 1440, H = 900, sw = W / colors.length;
   $("welcomeSky").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
     colors.map((fill, i) => `<rect x="${(i * sw).toFixed(1)}" width="${(sw + 1).toFixed(1)}" height="${H}" fill="${fill}"/>`).join("") + "</svg>" +
@@ -5487,8 +5546,21 @@ welcome.addEventListener("close", () => { if (!DEMO) savePreference("wamt.welcom
   try { stored = localStorage.length > 0; } catch (_) { /* Without storage it would come back on every load. */ }
   if (firstLight({ asked: params.has("welcome"), stored, demo: DEMO, snapshot: params.has("snapshot"), hash: location.hash })) openWelcome();
 }
-addEventListener("resize", () => renderSky());
-document.fonts.addEventListener("loadingdone", () => renderSky());
+function refreshSky() {
+  SKY.key="";
+  renderSky();
+  if (!S.live) welcomeLight();
+}
+function watchSkyScale() {
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener("change", () => {
+    watchSkyScale();
+    refreshSky();
+  }, {once:true});
+}
+watchSkyScale();
+addEventListener("resize", refreshSky);
+addEventListener("pageshow", e => { if (e.persisted) refreshSky(); });
+document.fonts.addEventListener("loadingdone", refreshSky);
 setInterval(() => { if (!document.hidden) renderSky(); }, 30000);
 // One chosen project narrows all of Now but the header and the Today strip.
 // What belongs to no single project, such as the 5-hour plate, always shows.

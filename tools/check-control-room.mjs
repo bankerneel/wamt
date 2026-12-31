@@ -807,7 +807,39 @@ async function run(cdp, outputDir) {
     await frames();
   };
 
+  async function phoneReview(shots) {
+    assert.equal(shots.length, 12);
+    const data = await dom(async (shots) => {
+      const width = 260, height = Math.round(width * 844 / 390);
+      const sheet = new OffscreenCanvas(6 * (width + 6), 2 * (height + 6));
+      const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      ctx.imageSmoothingQuality = 'high';
+      for (const [i, shot] of shots.entries()) {
+        const bytes = Uint8Array.from(atob(shot), c => c.charCodeAt(0));
+        const picture = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
+        if (picture.width !== 390 || picture.height !== 844) throw Error('Unexpected phone viewport');
+        ctx.drawImage(picture, i % 6 * (width + 6), Math.floor(i / 6) * (height + 6), width, height);
+        picture.close();
+      }
+      for (const quality of [.85, .75, .65, .55, .4, .25]) {
+        const blob = await sheet.convertToBlob({ type: 'image/webp', quality });
+        if (blob.type !== 'image/webp' || blob.size >= 650000) continue;
+        let text = '';
+        for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
+        return btoa(text);
+      }
+      throw Error('Could not encode the phone sheet under 650 KB');
+    }, shots);
+    const path = join(outputDir, 'review-dash-phone.webp');
+    await writeFile(path, Buffer.from(data, 'base64'));
+    report.screenshots.push(path);
+  }
+
   async function walkViews() {
+    const shots = [];
+    const review = ['now', 'agents', 'spend-overview', 'prs', 'board'];
     // The page carries the chosen stage too, so name the button.
     const stage = (name) => () => click(`button[data-board-stage="${name}"]`,
       async () => (await attr(`button[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', `${name} column`);
@@ -843,6 +875,7 @@ async function run(cdp, outputDir) {
             report.walk ??= {};
             report.walk[title] = view;
             const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true });
+            if (viewport === sizes[2] && review.includes(name)) shots.push(data);
             const path = join(outputDir, `${title.replaceAll(' ', '-')}.webp`);
             await writeFile(path, Buffer.from(data, 'base64'));
             report.screenshots.push(path);
@@ -854,8 +887,16 @@ async function run(cdp, outputDir) {
             for (const [key, found] of Object.entries(measures)) console.log(`  = ${key}: ${Array.isArray(found) ? found.join('; ') || 'none' : found}`);
           });
         }
+        if (viewport === sizes[2]) await check(`walk welcome 390 ${theme}`, async () => {
+          await load('demo', '', theme, { welcome: '' });
+          await waitVisible('#welcomeOpen');
+          await pictureReady();
+          const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true });
+          shots.push(data);
+        });
       }
     }
+    await check('Phone review sheet', () => phoneReview(shots));
   }
 
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
