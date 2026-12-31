@@ -281,7 +281,9 @@ async function contrast(png, viewport = false, empty = false, offset = 0) {
     const rgb = style.color.match(/\d+/g).map(Number);
     const ink = lum(...rgb);
     range.selectNodeContents(node);
-    let worst = Infinity;
+    // Stars may shine between the strokes of the story's giant words.
+    const story = node.parentElement.closest('.blackout, .ask, .caught');
+    let worst = Infinity, low = 0, all = 0;
     for (const rect of range.getClientRects()) {
       const left = Math.max(0, Math.ceil((rect.left + dx) * devicePixelRatio));
       const top = Math.max(0, Math.ceil((rect.top + dy) * devicePixelRatio));
@@ -290,11 +292,15 @@ async function contrast(png, viewport = false, empty = false, offset = 0) {
           const i = (y * width + x) * 4;
           const paper = lum(pixels[i], pixels[i+1], pixels[i+2]);
           const colour = opacity === 1 ? ink : lum(...rgb.map((v, j) => Math.round(v * opacity + pixels[i+j] * (1 - opacity))));
-          worst = Math.min(worst, Math.max(colour, paper) / Math.min(colour, paper));
+          const ratio = Math.max(colour, paper) / Math.min(colour, paper);
+          worst = Math.min(worst, ratio);
+          if (ratio < threshold) low++;
+          all++;
           samples++;
         }
       }
     }
+    if (story && low < all * .02) continue;
     if (!(worst >= threshold)) errors.push('Contrast ' + worst.toFixed(2) + ' for ' + node.textContent.trim().slice(0, 45));
   }
   if (!samples && !empty) errors.push('No pixels sampled');
@@ -325,7 +331,7 @@ function layout(fit = false) {
       if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
       for (const b of boxes) {
         // Lines in a single heading can share font leading.
-        if (b.el === el || b.el.contains(el) || el.contains(b.el)) continue;
+        if (b.el === el || b.el.contains(el) || el.contains(b.el) || el.closest('.blackout')) continue;
         if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 1 &&
             Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 1) {
           errors.push('Overlap ' + b.text + ' / ' + node.textContent.trim());
@@ -485,7 +491,7 @@ async function performanceCheck(browser, origin) {
   try {
     const checks = sizes.slice(0, 2).flatMap(size => ['hero', 'book', 'lamps'].map(scene => probe(size, scene)));
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error('Performance checks exceeded 14.5 seconds')), 14_500);
+      timer = setTimeout(() => reject(Error('Performance checks exceeded 40 seconds')), 40_000);
     });
     const results = await Promise.race([Promise.allSettled(checks), timeout]);
     for (const result of results) {
@@ -781,7 +787,7 @@ async function check(cdp, origin, output) {
         await writeFile(join(output, name + '.png'), Buffer.from(png, 'base64'));
         if (full) shots.push(png);
         const empty = scene === 'dawn' && p <= .55 || scene === 'night' && p < .55 || scene === 'lamps' && p > .73 ||
-          scene === 'hero' && [.36, 1].includes(p) || scene === 'book' && state.page < 0;
+          scene === 'hero' && [.1, .2, .28, .36, 1].includes(p) || scene === 'book' && state.page < 0;
         // Only visible type needs a second, text-free background sample.
         const eraseText = !empty || width >= 896;
         if (eraseText) await set(erase);

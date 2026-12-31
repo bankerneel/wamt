@@ -33,13 +33,146 @@ void main() {
 }
 `
 // Materials in order: desk, cut paper, spread, shadow, two prints, leaf,
-// star, page edges and the pool of light under the open gate.
+// star, page edges, gate light, five coats and the bitten column.
 const fragment = common + `
 uniform sampler2D picture, midnight;
 float grain() {
   vec3 a = fract(gl_FragCoord.xyx*vec3(.1031,.103,.0973));
   a += dot(a,a.yzx+33.33);
   return fract((a.x+a.y)*a.z)-.5;
+}
+float ink(float d) {
+  return 1.-smoothstep(-.022,.022,d);
+}
+vec3 creature() {
+  vec2 q = uv;
+  float id = material-9.;
+  vec3 coat = id<.5 ? vec3(.54,.245,.405) : id<1.5 ? vec3(.91,.405,.34) :
+    id<2.5 ? vec3(.93,.69,.37) : id<3.5 ? vec3(.18,.56,.55) : vec3(.48,.39,.64);
+  vec3 dark = vec3(.074,.065,.15), milk = vec3(1.,.963,.843);
+  float head = length(q*vec2(1.+.17*q.y,1.))-.948;
+  float cheek = length((q-vec2(.62,.1))*vec2(1.,1.1))-.498;
+  float body = min(max(head,q.y-.75),cheek);
+  float foot = length(vec2(abs(q.x)-.46,(q.y-.77)*1.42))-.235;
+  float hand = length(vec2(abs(q.x)-.81,q.y-.4))-.188;
+  float edge = min(min(body,foot),hand);
+  vec3 c = mix(coat*.34,coat*.71,ink(foot));
+  c = mix(c,coat*(.98-.21*q.y-.095*q.x),ink(body));
+  c += vec3(.45,.29,.13)*ink(body)*exp(-abs(body)*17.)*max(0.,-q.y-.3*q.x);
+  c += vec3(.14,.05,.01)*ink(cheek)*(.7-q.y);
+  c = mix(c,coat*.54,ink(hand-.04));
+  c = mix(c,coat*1.18,ink(hand));
+  if (tint.z>.5) {
+    vec2 s = (q-vec2(-.57,.35))*2.21;
+    float cake = length(s)-.92;
+    if (tint.z>1.5) cake = max(abs(s.x+.24*s.y)-.76,abs(s.y)-.78);
+    float bite = min(length(s-vec2(.16,-.9)),length(s-vec2(.55,-.66)));
+    cake = max(cake,.33-min(bite,length(s-vec2(.84,-.34))));
+    float chip = min(length(s-vec2(-.46,-.24)),length(s-vec2(.14,.21)));
+    chip = min(chip,length(s-vec2(-.29,.52)));
+    vec3 fill = mix(vec3(1.,.69,.286),vec3(.41,.18,.12),ink(chip-.144));
+    if (tint.z>1.5) fill = mix(vec3(.99,.72,.56),vec3(.56,.83,.92),step(.1,s.x));
+    if (tint.z>2.5) fill = mix(vec3(.9,.5,.35),vec3(1.,.68,.44),step(.48,s.x));
+    c = mix(c,vec3(.43,.21,.134),ink(cake-.092));
+    c = mix(c,fill,ink(cake));
+    c = mix(c,coat*1.19,ink(length(s-vec2(-.75,.41))-.34));
+    edge = min(edge,cake-.04);
+  }
+  if (edge>.045) discard;
+  c = mix(c,dark,ink(length((q-vec2(.055,.175))*vec2(.72,1.))-.067));
+  for (int i=0;i<9;i++) {
+    vec3 seed = fract((float(i)+id*13.+1.)*vec3(.437,.721,.337));
+    vec2 at = vec2(.31)+(.5-seed.xy)*vec2(.83,.61);
+    c = mix(c,vec3(1.,.788,.44),ink(length(q-at)-.034-.032*seed.z));
+  }
+  vec2 eye = q+vec2(.08,.313);
+  eye.x += eye.x<0. ? .304 : -.304;
+  float sleep = smoothstep(.15,.89,light.z);
+  float lid = sleep*.58-.295;
+  float white = max(length(eye)-.282,lid-eye.y);
+  float line = max(abs(eye.y-.055+1.92*eye.x*eye.x)-.032,abs(eye.x)-.21);
+  float open = 1.-smoothstep(.87,1.,sleep);
+  c = mix(c,dark,ink(line)*(1.-open));
+  c = mix(c,vec3(.32,.24,.29),ink(white-.033)*open);
+  c = mix(c,milk*(1.-.15*exp(-abs(eye.y-lid)*21.)),ink(white)*open);
+  vec2 iris = eye-tint.xy*.122;
+  c = mix(c,dark,ink(length(iris)-.142)*ink(white)*open);
+  c = mix(c,milk,ink(length(iris+vec2(.033,.047))-.029)*ink(white)*open);
+  return mix(c,c*vec3(.57,.62,.83)+vec3(.02,.025,.09),light.z);
+}
+float stamp(float d) {
+  return 1.-smoothstep(-.002,.002,d);
+}
+float paw(vec2 p) {
+  float pad = length(p*vec2(1.2,1.))-.055;
+  p.y = abs(p.y);
+  float toes = min(length(p-vec2(-.05,.062)),length(p-vec2(-.082,.022)));
+  return stamp(min(pad,toes-.02));
+}
+float spark(vec2 p, float r) {
+  return stamp(dot(abs(p),vec2(1.5,1.))-r);
+}
+vec3 printPage(vec3 paper, vec2 page, float id) {
+  vec2 p = vec2(abs(page.x)-.776,page.y-.51);
+  p.y += .041*sign(page.x);
+  float mark = 0., accent = 0.;
+  if (id<.5) {
+    vec2 trail = mat2(.82,.57,-.57,.82)*p;
+    trail.y += .09*sin(7.*trail.x);
+    float i = floor(trail.x/.17+.5);
+    trail.x -= i*.17;
+    trail.y += .06*cos(i*3.14159);
+    mark = paw(trail);
+    accent = stamp(length(trail-vec2(.03,.145))-.017)
+           + stamp(length(trail-vec2(.065,.188))-.009);
+  } else if (id<1.5) {
+    vec2 q = p*vec2(1.14,.88);
+    float cut = min(length(q-vec2(-.15,.052)),length(q-vec2(-.099,.136)));
+    cut = min(cut,length(q-vec2(-.012,.17)));
+    float biscuit = max(length(q)-.158,.059-cut);
+    float chips = min(length(q-vec2(.081,.05)),length(q-vec2(-.055,-.088)));
+    chips = min(chips,min(length(q-vec2(.047,-.072)),length(q+vec2(.043,.006))));
+    mark = .58*stamp(biscuit)+stamp(abs(biscuit-.013)-.003);
+    accent = stamp(chips-.023)+stamp(length(q-vec2(-.118,.13))-.019);
+    float ray = abs(fract(atan(q.y,q.x)*2.865+.5)-.5);
+    accent += stamp(max(abs(length(q)-.239)-.033,ray-.041));
+  } else if (id<2.5) {
+    vec2 q = mat2(.86,-.51,.51,.86)*p;
+    q.x -= .1*sin(q.y*6.);
+    mark = stamp(abs(q.x)-.005);
+    q.y += .046*sign(q.x);
+    q.x = abs(q.x);
+    q.y = mod(q.y+.076,.152)-.076;
+    vec2 l = q-vec2(.069,.011);
+    l.y -= l.x*.53;
+    float leaf = length(vec2(l.x,abs(l.y)+.046))-.085;
+    mark += .84*stamp(leaf)*(1.-stamp(abs(l.y)-.003));
+    accent = stamp(length(q-vec2(.15,-.05))-.016);
+  } else if (id<3.5) {
+    vec2 q = mat2(.86,.51,-.51,.86)*p;
+    float wing = max(abs(q.y)-.37*(q.x+.208),q.x+.43*abs(q.y)-.174);
+    mark = stamp(wing)*(.54+.46*step(0.,q.y));
+    accent = stamp(max(wing,abs(q.y+.078*(q.x+.208))-.004));
+    vec2 loop = (q-vec2(.27,-.138))*vec2(.9,1.);
+    mark += stamp(abs(length(loop)-.119)-.004)*step(.42,fract(atan(loop.y,loop.x)*2.4));
+  } else {
+    vec2 q = p*vec2(1.14,.88);
+    mark = stamp(max(length(q)-.168,.154-length(q+vec2(.069,-.04))));
+    accent = spark(q+vec2(.062,-.025),.067)+spark(q+vec2(.16,-.122),.036);
+    mark += stamp(abs(length(q)-.216)-.0025);
+  }
+  accent += spark(p-vec2(-.133,.307),.045)+spark(p-vec2(.062,-.329),.035);
+  accent += stamp(length(p-vec2(.14,.267))-.013)+stamp(length(p+vec2(.176,.255))-.01);
+  // A smaller trail crosses the part normally hidden under the picture.
+  if (id>.5 && p.x<-.29) {
+    vec2 trail = mat2(.94,.34,-.34,.94)*(p+vec2(.52,-.068));
+    float stepNo = floor(trail.x/.15+.5);
+    trail -= vec2(stepNo*.15,.046*cos(stepNo*3.14159));
+    mark += .65*paw(trail*1.35);
+    accent += stamp(length(trail-vec2(.04,.098))-.011);
+  }
+  vec3 dye = id>1.5 && id<3.5 ? vec3(.36,.25,.14) : vec3(.11,.31,.42);
+  return paper*(1.-dye*min(1.,mark)*.72-vec3(.08,.22,.36)*min(1.,accent));
 }
 void main() {
   vec2 d = screen-vec2(.16,.55)-light.xy*.07;
@@ -61,10 +194,7 @@ void main() {
     edge += .25*(1.-smoothstep(.001,.004,min(rule,abs(rule-.012))));
     edge += .24*smoothstep(.29,.9,uv.y)+.085*smoothstep(.47,.89,x);
     c *= (1.-fold-edge)*(.49+.58*lamp);
-    vec2 page = vec2(x,uv.y);
-    float arc = length((page-vec2(.78,.64))*vec2(1.,.85));
-    float foil = 1.-smoothstep(.001,.0035,abs(arc-.2));
-    c *= 1.-.22*foil*smoothstep(.52,.63,x);
+    if (view.x<.7) c = printPage(c,uv,(material-1.)*16.);
     c += vec3(.04,.014,.018)*exp(-abs(x-.13)*13.);
   } else if (material < 2.5) {
     alpha = tint.r*pow(max(0.,1.-dot(uv,uv)),2.);
@@ -74,16 +204,27 @@ void main() {
   } else if (material < 4.5) {
     c *= texture2D(midnight,uv).rgb;
   } else if (material < 5.5) {
+    float back = gl_FrontFacing ? 1. : 0.;
+    vec2 page = vec2(uv.x*(1.-2.*back),uv.y);
+    if (view.x>.7) page.y -= .33;
+    c = printPage(c,page,(material-5.)*16.+back);
     c *= .84+.22*lamp;
     c *= 1.-.69*(1.-smoothstep(.21,.48,screen.y));
   }
-  if (material > 7.5) {
+  if (material > 13.5) {
+    float bite = min(length(uv-vec2(.006,.021)),length(uv-vec2(.027,.014)));
+    if (min(bite,length(uv-vec2(.042,-.003)))<.014) discard;
+    c *= vec3(.73,.68,.71)+lamp*vec3(.39,.37,.29);
+    c *= 1.+.3*stamp(uv.y-.005);
+  } else if (material > 8.5) {
+    c = creature();
+  } else if (material > 7.5) {
     alpha = .82*pow(max(0.,1.-dot(uv,uv)),2.);
   } else if (material > 6.5) {
     float line = fract(uv.y*7.);
     c *= (.72+.31*lamp-.29*uv.y)*(.72+.28*smoothstep(.0,.53,line));
   }
-  if (material < 2.5 || material>6.5) c = mix(c,c*vec3(.28,.39,.65)+vec3(.024,.033,.106),light.z);
+  if (material < 2.5 || (material>6.5 && material<8.5)) c = mix(c,c*vec3(.28,.39,.65)+vec3(.024,.033,.106),light.z);
   gl_FragColor = vec4(c+grain()*(material<2.5?.027:.009),alpha);
 }
 `
@@ -114,7 +255,7 @@ export function createBook(gl, options) {
   const midnight = gl.getUniformLocation(program, 'midnight')
   const attrs = ['position','color','data'].map(n => gl.getAttribLocation(program, n))
   const buffer = gl.createBuffer()
-  const vertices = new Float32Array(9*3*3584)
+  const vertices = new Float32Array(9*3*2048)
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW)
   let disposed = false
@@ -141,7 +282,7 @@ export function createBook(gl, options) {
     return tex
   })
 
-  let sx, sy, base, phone, near, far, dx, dy, opening, flip
+  let sx, sy, base, phone, near, far, dx, dy, tracking, opening, flip
   function resize(w, h, ratio) {
     phone = w<h
     sx = min(phone ? .9 : .56, .84*h/w)
@@ -250,7 +391,7 @@ export function createBook(gl, options) {
   function pageHeight(x) {
     return -.069*exp(-abs(x)*16)-.059*x*x
   }
-  function book() {
+  function book(left,right) {
     hinge(0,0,0,0)
     paint(ink,1,-1)
     rect(0,0,1,1)
@@ -261,7 +402,7 @@ export function createBook(gl, options) {
     for (let i=0;i<64;i++) {
       const x = (i-32)*.04, r = x+.04
       const a = pageHeight(x), b = pageHeight(r)
-      paint(0xffe6b9,1,1)
+      paint(0xffe6b9,1,1+(x<0 ? left : right)/16)
       point(x,far,a,x,near-far)
       point(r,far,b,r,near-far)
       point(r,near,b,r,0)
@@ -275,22 +416,6 @@ export function createBook(gl, options) {
       repeat(27)
       repeat(18)
       point(x,near,-.119,0,1)
-    }
-    if (!phone) {
-      for (let s=-1;s<=1;s+=2) {
-        for (let i=0;i<6;i++) {
-          const a = i*1.047+.32
-          const x = s*(.78+.2*cos(a)), y = near-.64+.235*sin(a)
-          const r = i%2 ? .011 : .024
-          const z = pageHeight(x)+.005
-          paint(0xd6ad72,.86)
-          for (let j=-1;j<=1;j+=2) {
-            point(x,y-r*1.8,z)
-            point(x+r*.63*j,y,z)
-            point(x,y+r*1.8,z)
-          }
-        }
-      }
     }
     // A silk marker comes out of the binding.
     paint(rose)
@@ -311,7 +436,7 @@ export function createBook(gl, options) {
   }
 
   // Integrate tangent angles along the curl so the sheet keeps its length.
-  function leaf() {
+  function leaf(left) {
     if (!flip) return
     hinge(0,0)
     const bend = sin(flip), sweep = bend*(phone ? .38 : .91)
@@ -322,13 +447,13 @@ export function createBook(gl, options) {
       const a = x+.016*cos(angle)
       const b = z+.016*sin(angle)+(1-bend)*(pageHeight(a)-pageHeight(x))
       const shade = .78+.21*cos(angle-.82)+.12*sin(7*t)
-      paint(0xffe7ba,shade,5)
-      point(x,far,z)
-      point(a,far,b)
-      point(a,near+sweep*(t+.0125),b)
+      paint(0xffe7ba,shade,5+left/16)
+      point(x,far,z,t*1.28,near-far)
+      point(a,far,b,(t+.0125)*1.28,near-far)
+      point(a,near+sweep*(t+.0125),b,(t+.0125)*1.28,0)
       repeat(27)
       repeat(18)
-      point(x,near+sweep*t,z)
+      point(x,near+sweep*t,z,t*1.28,0)
       paint(sand,shade*.65)
       point(x,near+sweep*t,z)
       point(a,near+sweep*(t+.0125),b)
@@ -377,68 +502,67 @@ export function createBook(gl, options) {
     }
   }
 
-  function friend(i,x,d,r,c,flag) {
+  // Reuse the color channels for the gaze and the snack on each cutout.
+  function face(id,x,y,r,z,side,food=0,gaze=0,down=-.58,bottom=1) {
+    const w = 1-.32*(oz+sa*y+ca*z)
+    const tx = dx*.5*w/sx-ox-x
+    const ty = (dy*.5+.5-base)*w/sy-oy-ca*y+sa*z
+    const dist = max(r,hypot(tx,ty))
+    red = side*(tracking ? tx/dist : gaze)
+    green = tracking ? ty/dist : down
+    blue = food
+    kind = 9+id
+    rect(x-1.19*r,y-r,2.38*r,(1+bottom)*r,z,-1.19*side,-1,1.19*side,bottom)
+  }
+  function friend(i,x,d,r,flag) {
     const t = pop(i+1)
     hinge(0,0)
     shadow(x+r*.55,d+r*.28,2*r,r,.64)
     shadow(x,d,r*1.45,r*.45,.92,.006)
     hinge(x,d,.008,flat*(1-t)+.085*t)
     if (flag) {
-      const a = flag*r*.83, b = flag*r*(phone ? 1.09 : 1.24)
-      const top = i===4 ? (phone ? 2.13 : 2.39) : 2.84
-      strip(a,-r*.57,b,-r*top,.079*r,.009,ink)
+      const a = flag*r*.81, b = flag*r*(phone ? 1.09 : 1.24)
+      const top = i===0 ? (phone ? 2.13 : 2.39) : phone ? 2.19 : 2.84
+      strip(a,-r*.48,b,-r*top,.079*r,.009,ink)
       paint(i===1 ? gold : rose)
       point(b,-r*top,.01)
       point(b+flag*r*.89,-r*(top-.39),.01)
       point(b-flag*r*.132,-r*(top-.65),.01)
-      disc(a,-r*.57,r*.21,.013,c)
     }
-    for (let j=0;j<2;j++) {
-      const y = (.065*j-1)*r, z = .006*j, shade = j===0 ? .58 : 1
-      disc(0,y,.93*r,z,c,1.07*r,40,shade)
-      paint(c,shade)
-      rect(-.93*r,y,1.86*r,.81*r,z)
-      disc(0,y+.81*r,.93*r,z,c,.19*r,32,shade)
-      disc(.62*r,y+.37*r,.5*r,z,c,.51*r,32,shade)
-    }
-    for (let s=-1;s<=1;s+=2) {
-      const a = s*.365*r, b = -1.19*r
-      disc(a,b+.038*r,.358*r,.008,ink,r*.36,32,.68)
-      disc(a,b,.35*r,.009,ivory)
-      const px = a+(.119*dx-.11*x)*r, py = b+(.115*dy-.035)*r
-      disc(px,py,.172*r,.01,ink)
-      disc(px-.052*r,py-.069*r,.047*r,.011,ivory,.047*r,12)
-    }
-    disc(.23*r,-.62*r,.09*r,.01,ink,.063*r,16)
-    for (let j=0;j<5;j++) {
-      disc((.42+.168*j)*r,(-.56+.32*sin(j*5))*r,.061*r,.012,j%2 ? gold : 0x80432d,.06*r,6)
-    }
+    face(i,0,-r,r,.012,flag ? -flag : Math.sign(x),flag ? 0 : 1,-x)
   }
   function now() {
     if (phone) {
-      friend(0,-.333,near*.4,.103,teal,1)
-      friend(1,.29,near*.39,.113,coral,-1)
-      friend(2,-.062,near*.45,.12,plum,0)
-      friend(3,-.218,near*.76,.111,rose,0)
-      friend(4,.108,near*.81,.13,0x9fcde3,-1)
+      friend(3,-.343,near*.42,.103,1)
+      friend(1,.29,near*.44,.113,-1)
+      friend(4,-.037,near*.45,.12,0)
+      friend(2,-.218,near*.76,.111,0)
+      friend(0,.118,near*.83,.13,1)
     } else {
-      friend(0,-.688,-.365,.118,teal,-1)
-      friend(1,.704,-.405,.116,rose,1)
-      friend(2,-.697,.022,.099,coral,0)
-      friend(3,.664,.057,.103,0x9fcde3,0)
-      friend(4,-.392,near*.81,.081,plum,-1)
+      friend(3,-.726,-.365,.118,-1)
+      friend(1,.736,-.405,.116,1)
+      friend(2,-.697,.022,.099,0)
+      friend(4,.664,.057,.103,0)
+      friend(0,-.304,near*.97,.066,-1)
     }
   }
 
   function spend() {
     for (let i=0;i<7;i++) {
       const x = (i-3)*(phone ? .118 : .202)
-      const w = phone ? .091 : .15, d = near*.83
+      const w = phone ? .091 : .15, d = near*(phone ? .83 : .91)
       const t = pop(i), h = heights[i]*(phone ? 1.53 : .86)
       hinge(0,0)
       shadow(x+.032,d,w*1.24,.095,.74)
       hinge(x,d,.004,flat*(1-t)+t*.16)
-      box(-w/2,-h,w,h,0,.048*t,colors[i])
+      if (i===4) {
+        paint(coral,1,14)
+        rect(-w/2,-h,w,h,0,0,0,w,h)
+      } else {
+        box(-w/2,-h,w,h,0,.048*t,colors[i])
+        paint(colors[i],1.3)
+        rect(-w/2,-h,w,.005,.001)
+      }
       paint(colors[i],.73)
       point(w/2,-h,0)
       point(w/2,0,0)
@@ -446,8 +570,13 @@ export function createBook(gl, options) {
       repeat(27)
       repeat(18)
       point(w/2+.022*t,-h+.01,-.018*t)
-      paint(colors[i],1.3)
-      rect(-w/2,-h,w,.005,.001)
+      if (i===4) {
+        const r = phone ? .063 : .046
+        face(3,w*(phone ? .04 : .16),-h-r*.88,r,.006,1,3,-.44,.86)
+        for (let j=0;j<3;j++) {
+          disc(-w*.5+.008*j,-h+.013-.012*j,.004,.008,j===1 ? gold : coral,.004,6)
+        }
+      }
       if (i===6) {
         for (let j=0;j<9;j++) {
           const a = PI*(j/8-1)
@@ -485,7 +614,7 @@ export function createBook(gl, options) {
       node(x,y,phone ? .058 : .045,plum,.014)
     }
     hinge(0,d,.008,flat*(1-pop(0)))
-    node(0,root,phone ? .076 : .061,teal,.024)
+    face(0,0,root,phone ? .104 : .079,.024,-1,0,.31,-.91)
   }
   function roads() {
     const w = phone ? .236 : .438
@@ -540,13 +669,17 @@ export function createBook(gl, options) {
       }
       disc(0,-h+.01,.033,.02,ink)
       disc(0,-h+.01,.024,.021,s<0 ? gold : rose)
+      if (s>0) {
+        const r = phone ? .079 : .066
+        face(2,.125,-r*.87,r,.034,1,2,-.91,-.34)
+      }
       if (s<0) disc(0,-h+.01,.015,.022,ivory)
     }
   }
-  function board() {
+  function board(night) {
     const w = phone ? .14 : .204
     for (let i=0;i<5;i++) {
-      const x = (i-2)*w*1.19, d = near*.84, t = pop(i)
+      const x = (i-2)*w*1.19, d = near*(phone ? .84 : .974), t = pop(i)
       hinge(0,0)
       shadow(x+.038,d,w,.126,.82)
       hinge(x,d,.008,flat*(1-t)+.19*t)
@@ -565,7 +698,13 @@ export function createBook(gl, options) {
         rect(a+.012,-h+.029,w*.53,.003,z+.001)
         rect(a+.012,-h+.038,w*.36,.003,z+.001)
       }
-      const lip = phone ? .112 : .07
+      const lip = phone ? .112 : .062
+      const peek = i===2 ? 1 : ease(.04+.055*i,.64+.055*i,night)
+      if (peek) {
+        const r = w*(phone ? .436 : .306)
+        const bottom = 1.34*peek-1
+        face(i,0,-lip-r*bottom,r,.001,i%2 ? -1 : 1,0,-.62,-.58,bottom+.04)
+      }
       box(-w/2,-lip,w,lip,.006,.01,c)
       paint(0x9fcde3)
       rect(-w/2,-lip,w,.005,.007)
@@ -599,6 +738,7 @@ export function createBook(gl, options) {
   function draw(state) {
     if (disposed) return
     const {p,pointer,time} = state
+    tracking = pointer.on
     dx = pointer.x*pointer.on
     dy = pointer.y*pointer.on
     const index = min(4,max(0,Math.floor((p-.02)/.17)))
@@ -613,12 +753,14 @@ export function createBook(gl, options) {
     const night = clamp((p-.9)*10)
     shadowEnd = 0
     n = shadowSpace
-    book()
+    // During a turn the exposed pages stay put until the leaf lands.
+    const left = flip && since<0 ? index-1 : index
+    book(left,flip ? left+1 : left)
     if (opening>0) {
       const first = n
       const before = shadowEnd
       card(night)
-      pieces[index]()
+      pieces[index](night)
       // The last fold draws the flat inserts into the binding.
       if (opening<.16) {
         const f = ease(0,.16,opening)
@@ -630,7 +772,7 @@ export function createBook(gl, options) {
         }
       }
     }
-    leaf()
+    leaf(left)
     stars(p,time)
     gl.useProgram(program)
     gl.enable(gl.DEPTH_TEST)

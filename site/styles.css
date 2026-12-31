@@ -328,7 +328,7 @@ output { font-weight: 700 }
   border-radius: 3rem;
   padding: .45em 1em;
 }
-.day .caption { display: block; pointer-events: none; left: var(--edge); bottom: 6%; opacity: 0; font-weight: 600 }
+.day .caption { display: block; pointer-events: none; left: var(--edge); bottom: 21%; opacity: 0; font-weight: 600 }
 .day .hint.show {
   display: flex;
   align-items: center;
@@ -377,8 +377,8 @@ output { font-weight: 700 }
 .day dl > div { display: block; border: 0; padding: 0 1.4vw; color: #f7f1f8 }
 .day dl .lit { color: white; font-weight: 700 }
 .day dd { margin-top: .6em }
-.day .stage .night { display: grid; align-items: end; padding-bottom: 12svh }
-.day .dawn h2 { max-width: 13em; margin: 26svh auto 0; text-align: center; font-size: min(5.4vw, 9svh) }
+.day .stage .night { display: grid; align-items: end; padding-bottom: 23svh }
+.day .dawn h2 { max-width: 13em; margin: 25svh auto 0; text-align: center; font-size: min(6.2vw, 10.5svh) }
 .day .stage { position: relative }
 .day .tear { display: block; position: absolute; z-index: 1; top: -1.6svh; width: 100%; height: 3.2svh; fill: #fff6dd }
 
@@ -395,10 +395,12 @@ output { font-weight: 700 }
   opacity: 0;
   pointer-events: none;
 }
-.day .blackout time { font-size: min(36vw, 62svh); line-height: .82; letter-spacing: -.05em }
-.day .ask { bottom: auto; height: 34% }
+.day .blackout time { font-size: min(31vw, 56svh); line-height: .82; letter-spacing: -.05em }
+.day .blackout span { margin-top: 5svh }
+.day .ask { bottom: auto; height: 34%; padding-right: 14vw }
 .day .caught { bottom: auto; height: 38%; font-size: min(17vw, 27svh) }
-.day .hero h1, .day .hero .lead { will-change: opacity }
+/* Every bite takes its part of the heading away. */
+.day h1 { -webkit-mask-composite: source-in; mask-composite: intersect }
 
 /* The pop-up book: words above, and a link where each picture stands. */
 .day .book { display: block; color: white }
@@ -415,6 +417,8 @@ output { font-weight: 700 }
   pointer-events: none;
   transition: opacity .25s;
 }
+.day :is(#live, #saving, #evening) { background: none }
+.day .page:focus-within { transition: none }
 .day .page.open { opacity: 1; pointer-events: auto }
 .day .page .shot { position: absolute; left: 22vw; top: 29svh; width: 56vw; height: min(35vw, 58svh); border-radius: .5vw; margin: 0 }
 .day .page .shot img { height: 100%; opacity: 0; transform: none }
@@ -434,16 +438,16 @@ output { font-weight: 700 }
 
 @media (max-width: 56rem) {
   .day .hint.show { bottom: 18% }
-  .day .caption { font-size: 1rem }
+  .day .caption { bottom: 13%; font-size: 1rem }
   .day .stage .band { padding-top: 3svh }
   .day .stage h2 { font-size: min(10vw, 5.2svh) }
   .day .lamps h2 { font-size: min(9vw, 4.5svh) }
   .day .stage .title p { margin-top: 1svh; line-height: 1.25 }
-  .day .dawn h2 { margin-top: 30svh; font-size: min(9.6vw, 6.2svh); max-width: 9.5em }
+  .day .dawn h2 { margin-top: 34svh; font-size: min(9.6vw, 6.2svh); max-width: 9em }
   .day .page .shot { left: 5vw; top: 32svh; width: 90vw; height: 56.25vw }
   .day .page h2 { font-size: min(10vw, 5.2svh) }
-  .day .ask { font-size: min(12vw, 8svh); height: 30% }
-  .day .blackout span { font-size: min(11vw, 8svh); margin-top: 2svh }
+  .day .ask { font-size: min(12vw, 8svh); inset: 20% 0 auto; height: 14%; padding: 0 }
+  .day .blackout span { font-size: min(11vw, 8svh) }
   .day .example { bottom: 5%; gap: .65svh; font-size: min(4.15vw, 1rem) }
   .day dl { display: block; top: 42%; text-align: left; font-size: min(4.3vw, 2.4svh) }
   .day dl > div { display: flex; padding: 1.35svh 0; border-top: 1px solid }

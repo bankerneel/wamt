@@ -280,8 +280,8 @@ function update() {
   // On its way out this would cross the slats, which stay put.
   fade(example, 1 - clamp((y - fan.top - fan.travel) / (height * .15)));
   const turn = clamp((y - book.top) / book.travel);
-  const open = turn > .915 ? 5 : Math.min(4, Math.max(0, Math.floor((turn - .02) / .17)));
-  const still = turn > .915 || turn < .05 || turn - .02 - open * .17 < .155;
+  const open = turn > .915 ? 5 : Math.min(4, Math.max(0, Math.floor((turn - .03) / .17)));
+  const still = open === 5 || turn - .03 - open * .17 < .14;
   for (let i = 0; i < 6; i++) pages[i].classList.toggle('open', i === open && still);
   const watch = clamp((y - lamps.top) / lamps.travel);
   for (let i = 0; i < 5; i++) {
@@ -515,7 +515,8 @@ async function start() {
       stars,
       board: {dark: screen('now-dark'), light: screen('now-light')},
       book: {pages: ['now', 'spend', 'agents', 'prs', 'board'].map(name => screen(name + '-light')), dark: screen('now-dark')},
-      async load(url, size) {
+      // The pictures in the book are over half as wide as the screen.
+      async load(url, size = width * devicePixelRatio > 1200 ? 2048 : 1024) {
         await idle;
         if (id === generation) return picture(url, size);
       },
