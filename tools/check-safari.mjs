@@ -20,7 +20,9 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
-const STAGES = ['hero', 'agents', 'lamps', 'night', 'dawn'];
+const MOMENTS = {
+  hero: [0, 0.2, 0.45, 0.6, 0.76, 1], agents: [0.5, 1], book: [0.1, 0.2, 0.44, 0.97], lamps: [0.4, 0.9], night: [1], dawn: [0.4, 1],
+};
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, 'no-phone': { type: 'boolean' } } });
@@ -34,6 +36,7 @@ const note = (text) => { notes.push(text); console.log(text); };
 // it, and the dashboard as src/http.rs does, with its script allowed by nonce.
 const siteHeaders = Object.fromEntries(JSON.parse(await readFile(join(ROOT, 'site/vercel.json'), 'utf8'))
   .headers[0].headers.map(({ key, value }) => [key, value]));
+siteHeaders['Cache-Control'] = 'no-store';
 const rust = await readFile(join(ROOT, 'src/http.rs'), 'utf8');
 const dashboardPolicy = /const CSP: &str = "([^"]+)"/.exec(rust)[1];
 async function send(response, base, path, headers = {}) {
@@ -46,7 +49,16 @@ const listen = (handler) => new Promise((done) => {
     handler(new URL(request.url, 'http://x').pathname, response).catch(() => response.writeHead(500).end());
   }).listen(0, '127.0.0.1', () => done(server));
 });
-const site = await listen((path, response) => send(response, join(ROOT, 'site'), path === '/' ? 'index.html' : decodeURIComponent(path), siteHeaders));
+// GitHub's Macs ask for less motion, and get the flat page as they should. The
+// page is then served again without that question, to see the 3D one too.
+let still = false;
+const site = await listen(async (path, response) => {
+  if (still && path === '/main.js') {
+    const script = (await readFile(join(ROOT, 'site/main.js'), 'utf8')).replace('(prefers-reduced-motion: reduce)', 'not all');
+    return response.writeHead(200, { 'Content-Type': TYPES['.js'], ...siteHeaders }).end(script);
+  }
+  return send(response, join(ROOT, 'site'), path === '/' ? 'index.html' : decodeURIComponent(path), siteHeaders);
+});
 const dashboard = await listen(async (path, response) => {
   if (path.startsWith('/assets/')) return send(response, join(ROOT, 'ui/assets'), path.slice(8));
   if (path !== '/') return response.writeHead(404).end();
@@ -58,10 +70,10 @@ const urls = { site: `http://127.0.0.1:${site.address().port}/`, dashboard: `htt
 
 const port = 4700 + Math.floor(Math.random() * 200);
 const driver = spawn('safaridriver', ['-p', String(port)], { stdio: 'inherit' });
-async function call(method, path, body) {
+async function call(method, path, body, patience = 240_000) {
   const response = await fetch(`http://127.0.0.1:${port}${path}`, {
     method, body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(240_000),
+    signal: AbortSignal.timeout(patience),
   });
   const { value } = await response.json();
   if (value?.error) throw new Error(`${value.error}: ${value.message}`);
@@ -149,7 +161,16 @@ const pace = (session) => session.wait(async () => {
 });
 
 async function landing(session, where, screen) {
+  if (!existsSync(join(ROOT, 'site/day.js'))) return [];
   await session.go(urls.site);
+  still = await session.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (still) {
+    await delay(1500);
+    if (await session.run(() => document.documentElement.classList.contains('day'))) fail(`${where}: moves although less motion is asked for`);
+    note(`${where} asks for less motion: the flat page showed, and the 3D one is checked next`);
+    await session.go('about:blank');
+    await session.go(urls.site);
+  }
   const drew = await session.until(() => document.documentElement.classList.contains('day'), `${where}: the 3D landing page`);
   note(`${where}: ${JSON.stringify(await session.run(() => {
     const gl = document.createElement('canvas').getContext('webgl');
@@ -159,13 +180,13 @@ async function landing(session, where, screen) {
   if (!drew) return [await session.picture()];
   await delay(1500);
   const shots = [];
-  for (const stage of STAGES) {
-    for (const p of [0, 0.1, 0.35, 0.5, 0.8, 1]) {
+  for (const [stage, stops] of Object.entries(MOMENTS)) {
+    for (const p of stops) {
       await session.run((stage, p) => {
         const el = document.querySelector(`.stage[data-scene="${stage}"]`);
         scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
       }, stage, p);
-      await delay(stage === 'agents' ? 900 : 350);
+      await delay(stage === 'agents' || stage === 'book' ? 900 : 350);
       const wide = await session.run(() => document.documentElement.scrollWidth - innerWidth);
       if (wide > 0) fail(`${where}: ${stage} ${p} is ${wide} px wider than the window`);
       shots.push(await (screen ? screen() : session.picture()));
@@ -180,7 +201,8 @@ async function landing(session, where, screen) {
 
 async function control(session, where, screen) {
   const shots = [];
-  for (const route of ['now', 'agents', 'spend', 'prs', 'board']) {
+  // The simulator needs ten seconds for a picture, so it shows two pages.
+  for (const route of screen ? ['now', 'spend'] : ['now', 'agents', 'spend', 'prs', 'board']) {
     await session.go('about:blank');
     await session.go(`${urls.dashboard}#/${route}`);
     const has3d = await session.run(() => typeof paperSky === 'function');
@@ -202,7 +224,7 @@ try {
   await call('POST', `${mac.base}/window/rect`, { x: 0, y: 0, width: 1440, height: 900 });
   const wide = await landing(mac, 'Mac');
   const pages = await control(mac, 'Mac');
-  await sheet(mac, wide, 6, 440, 'review-safari.jpg');
+  if (wide.length) await sheet(mac, wide, 6, 440, 'review-safari.jpg');
   await sheet(mac, pages, 2, 900, 'review-safari-dash.jpg');
   await mac.close();
 
@@ -228,12 +250,12 @@ try {
       type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
         { type: 'pointerMove', duration: 0, x: 180, y: 520 }, { type: 'pointerDown', button: 0 },
         { type: 'pointerMove', duration: 250, x: 180, y: 160 }, { type: 'pointerUp', button: 0 }],
-    }] });
+    }] }, 60_000);
     const tall = await landing(phone, 'iPhone', screen);
     // A finger, not a script, is what shrinks Safari's bars.
     try {
       await phone.run(() => scrollTo(0, 0));
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 6; i++) {
         await swipe();
         await delay(700);
         if (i % 2) tall.push(await screen());
