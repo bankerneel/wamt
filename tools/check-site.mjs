@@ -447,14 +447,9 @@ function countDraws(scene) {
   return true;
 }
 
-async function scrollPage() {
-  const end = document.documentElement.scrollHeight - innerHeight;
-  window.scenes = {};
-  for (let i = 1; i <= 24; i++) {
-    scrollTo(0, end * i / 24);
-    await new Promise(requestAnimationFrame);
-  }
-  return window.scenes;
+function scrollStep(part) {
+  scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
+  return new Promise(resolve => requestAnimationFrame(() => resolve(true)));
 }
 
 async function performanceCheck(browser, origin) {
@@ -484,29 +479,36 @@ async function performanceCheck(browser, origin) {
     assert.equal(await evaluate(() => window.calls), start, label + ' drew at rest');
     await evaluate(() => scrollBy(0, 10));
     await until(() => evaluate(n => window.calls > n, start), label + ' scroll wake', 1500);
-    if (scene !== 'hero') return;
+    if (scene === 'hero') return {width, height, send, evaluate};
+    await send('Target.closeTarget', {targetId}).catch(() => {});
+  }
+  // One page at a time, in short calls, since a slow machine needs seconds for a few pictures.
+  async function measure({width, height, send, evaluate}) {
+    const steps = 16;
     await send('Performance.enable');
     const metrics = async () => Object.fromEntries((await send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
-    await evaluate(() => { scrollTo(0, 0); return new Promise(requestAnimationFrame); });
+    await evaluate(scrollStep, 0);
+    await evaluate(() => { window.scenes = {}; });
     const before = await metrics();
-    const scenes = await evaluate(scrollPage);
+    for (let i = 1; i <= steps; i++) await evaluate(scrollStep, i / steps);
     const after = await metrics();
+    const scenes = await evaluate(() => window.scenes);
     const times = ['TaskDuration', 'ScriptDuration', 'LayoutDuration'].map(key =>
-      key + ' ' + ((after[key] - before[key]) * 1000 / 24).toFixed(2));
+      key + ' ' + ((after[key] - before[key]) * 1000 / steps).toFixed(2));
     const calls = Object.entries(scenes).map(([name, s]) => name + ' ' + (s.calls / s.frames).toFixed(1));
     console.log(width + 'x' + height, 'ms/frame', ...times, 'drawArrays/frame', ...calls);
   }
   try {
     const checks = sizes.slice(0, 2).flatMap(size => ['hero', 'book', 'lamps'].map(scene => probe(size, scene)));
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error('Performance checks exceeded 40 seconds')), 40_000);
+      timer = setTimeout(() => reject(Error('Performance checks exceeded 60 seconds')), 60_000);
     });
     const results = await Promise.race([Promise.allSettled(checks), timeout]);
     for (const result of results) {
       if (result.status === 'rejected') {
         process.exitCode = 1;
         console.error('FAIL', result.reason.message);
-      }
+      } else if (result.value) await Promise.race([measure(result.value), timeout]);
     }
   } finally {
     clearTimeout(timer);
