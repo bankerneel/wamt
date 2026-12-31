@@ -191,7 +191,7 @@ async function inspectPage(ids, scripted, day) {
   const all = selector => [...document.querySelectorAll(selector)];
   const visible = el => el?.checkVisibility({visibilityProperty: true, opacityProperty: true});
   // Timed text must still have a layout box and remain accessible.
-  const present = el => visible(el) || (day && el.matches('.dawn h2,.night p,.sheet h2,.sheet h3,.page :is(h2,p,a,img)') &&
+  const present = el => visible(el) || (day && el.matches('.dawn h2,.night p,.sheet h2,.sheet h3,.agents .title *,.page :is(h2,p,a,img)') &&
     el.checkVisibility({visibilityProperty: true}) && !el.closest('[aria-hidden="true"],[inert]'));
   await document.fonts.ready;
   for (const font of document.fonts) {

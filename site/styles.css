@@ -418,9 +418,9 @@ output { font-weight: 700 }
   transition: opacity .12s;
 }
 .day :is(#live, #saving, #evening) { background: none }
-.day .page:focus-within { transition: none }
 /* The next page waits until the last one is gone. */
 .day .page.open { opacity: 1; pointer-events: auto; transition: opacity .25s .12s }
+.day .page:focus-within { transition: none }
 .day .page .shot { position: absolute; left: 22vw; top: 29svh; width: 56vw; height: min(35vw, 58svh); border-radius: .5vw; margin: 0 }
 .day .page .shot img { height: 100%; opacity: 0; transform: none }
 .day .sheet { position: relative; min-height: 100lvh; align-content: center; fill: var(--paper) }
