@@ -202,6 +202,84 @@ float pool(vec3 source) {
 float ink(float d) {
   return 1.-smoothstep(-extra.w,extra.w,d);
 }
+// Each fold carries the same continuous landscape. A second sheet of
+// midnight paper is visible through the holes in the illustrated one.
+vec3 feast() {
+  vec2 at = pixel+view.xy*.5;
+  float x = (at.x-story.x)/story.y;
+  float y = .5+.5*local.y;
+  float fold = local.x*local.z;
+  float dusk = story.z;
+  float edge = at.x-story.w;
+  float gap = -edge;
+  float hole = view.x;
+  float notch = view.x;
+  float shade = 0.;
+  for (int i=0; i<6; i++) {
+    vec4 bite = cuts[i];
+    if (bite.z<=0.) continue;
+    vec2 v = at-bite.xy;
+    bool top = bite.w>0.;
+    if (top) v.x *= bite.w;
+    float d = length(v);
+    if (d<bite.z*1.6) {
+      float rim = d-bite.z*scallop(v,10.,float(i)*.7);
+      if (top) {
+        notch = min(notch,rim+.31*bite.z);
+        hole = min(hole,rim);
+      } else {
+        hole = min(hole,max(rim,edge));
+      }
+      shade = max(shade,1.-smoothstep(.0,1.52,d/bite.z));
+    }
+  }
+  if (notch<0.) discard;
+  gap = min(gap,hole);
+  float m = y+.085*sin(x*10.)+.052*sin(x*23.+.7);
+  float n = y+.079*sin(x*13.-1.)+.027*sin(x*32.);
+  float l = y+.034*sin(x*17.+.2);
+  vec3 c;
+  float thick = extra.x;
+  if (gap<0.) {
+    c = mix(vec3(.105,.126,.278),vec3(.365,.25,.437),y*y);
+    vec2 cell = at/extra.y;
+    vec2 key = floor(cell);
+    float r = grain(key);
+    vec2 a = abs(fract(cell)-.5-vec2(r,grain(key.yx+7.))*.62);
+    float star = length(a)+min(a.x,a.y)*3.;
+    if (r>.31 && star<.158) c = vec3(1.,.86,.58);
+    else if (length(a)<.017+.021*r) c = vec3(.96,.94,.85);
+    if (m>.68) c = vec3(.176,.192,.358);
+    if (n>.79) c = vec3(.102,.142,.286);
+    if (l>.92) c = vec3(.071,.086,.194);
+    c *= .62+.38*smoothstep(0.,thick*4.,-gap);
+    if (hole<0.) {
+      c *= .76;
+      if (notch<thick || (hole> -thick && edge<0.)) c = mix(detail*.59,vec3(1.,.8,.59),.7+.28*sin(at.x*.06));
+    }
+  } else {
+    c = mix(detail,vec3(1.,.773,.538),y*.67);
+    c = mix(c,vec3(.92,.409,.35),dusk*(.32+.59*y));
+    vec2 d = (at-sun.xy)/sun.z;
+    float dist = length(d);
+    c += vec3(.18,.104,.032)*max(0.,1.-dist*.37);
+    if (dist<1.85) c += vec3(.04,.042,.028);
+    if (dist<1.42) c += vec3(.047,.046,.034);
+    if (dist<1.05) c *= .9;
+    if (dist<1.) c = vec3(1.,.973,.858);
+    if (dist<.82) c = vec3(1.,.862,.51);
+    if (m>.68) c = mix(vec3(.298,.53,.58),vec3(.498,.285,.421),dusk);
+    if (n>.79) c = mix(vec3(.138,.317,.405),vec3(.252,.196,.37),dusk);
+    if (l>.92) c = vec3(.09,.188,.29);
+    if (min(abs(m-.68),min(abs(n-.79),abs(l-.92)))<.004) c += .089;
+    if (gap<thick*.55) c = vec3(1.,.942,.762);
+  }
+  c *= 1.-.38*shade;
+  c *= .953+.048*local.z+.047*fold-.13*smoothstep(.8,1.,fold);
+  if (1.-abs(local.x)<extra.z) c *= fold<0. ? 1.17 : .68;
+  if (y<extra.w) c += .126;
+  return c*(1.-.16*smoothstep(.92,1.,y));
+}
 vec3 creature() {
   vec2 q = local.xy*1.37;
   float id = floor(tag+.5);
@@ -209,18 +287,22 @@ vec3 creature() {
   vec3 plum = vec3(.54,.245,.405);
   vec3 coat = tint<.5 ? plum : tint<1.5 ? vec3(.91,.405,.34) :
     tint<2.5 ? vec3(.93,.69,.37) : tint<3.5 ? vec3(.18,.56,.55) : vec3(.48,.39,.64);
+  if (room == 8 && id>4.5) coat = vec3(.275,.52,.748);
   vec3 dark = vec3(.074,.065,.15);
   vec3 milk = vec3(1.,.963,.843);
   float light = param.x;
   float open = local.z;
-  float wake = detail.z;
-  q.x *= mod(id,2.)>.5 ? -1. : 1.;
+  float wake = room == 8 ? 0. : detail.z;
+  bool mirror = room == 8 ? id>4.5 : mod(id,2.)>.5;
+  q.x *= mirror ? -1. : 1.;
   vec2 g = q;
   g.x *= 1.+.17*q.y;
   float head = length(g)-.948;
   float cheek = length((q-vec2(.62,.1))*vec2(1.,1.1))-.498;
   float body = min(max(head,q.y-.75),cheek);
-  float foot = length(vec2(abs(q.x)-.46,(q.y-.77)*1.42))-.235;
+  float stride = room == 8 ? max(0.,-detail.z-1.) : 0.;
+  float lift = stride>0. ? (stride-.5)*sign(q.x)*.36 : 0.;
+  float foot = length(vec2(abs(q.x)-.46,(q.y-.77+lift)*1.42))-.235;
   float shape = min(foot, body);
   float rim = ink(shape-.045);
   vec3 c = mix(coat*.44,coat*.71,ink(foot));
@@ -234,9 +316,11 @@ vec3 creature() {
   c = mix(c,coat*.59,ink(hand-.04));
   c = mix(c,coat*1.18,ink(hand));
   cover = max(cover,ink(hand-.04));
-  vec2 snack = (q-vec2(-.57,.35+param.z*step(34.5,id)))*2.21;
+  vec2 carry = vec2(-.57,.35+param.z*step(34.5,id));
+  if (room == 8) carry += vec2(.21,-.12)*max(0.,detail.z);
+  vec2 snack = (q-carry)*2.21;
   float biscuit = length(snack)-.92;
-  bool scrap = mod(id,3.)<.8;
+  bool scrap = room == 8 || mod(id,3.)<.8;
   if (scrap) biscuit = max(abs(snack.x+.24*snack.y)-.76,abs(snack.y)-.78);
   float cut = min(length(snack-vec2(.16,-.9)),length(snack-vec2(.55,-.66)));
   cut = min(cut,length(snack-vec2(.84,-.34)));
@@ -253,6 +337,7 @@ vec3 creature() {
   float paw = length(snack-vec2(-.75,.41))-.34;
   c = mix(c,coat*1.19,ink(paw)*hold*(1.-step(34.5,id)*smoothstep(.0,.32,param.z)));
   float mouth = length((q-vec2(.055,.175))*vec2(.72,1.))-.067;
+  if (room == 8) mouth -= .097*max(0.,detail.z);
   c = mix(c,dark,ink(mouth));
   for (int i=0; i<9; i++) {
     float k = float(i)+id*13.;
@@ -265,7 +350,7 @@ vec3 creature() {
   eye.x = abs(eye.x)-.304;
   float pupil = .142-.065*param.y;
   vec2 look = detail.xy;
-  if (mod(id,2.)>.5) look.x *= -1.;
+  if (mirror) look.x *= -1.;
   if (q.x<-.08) eye.x *= -1.;
   float ball = length(eye)-.282;
   float lid = .285-.58*open;
@@ -370,11 +455,26 @@ void main() {
     alpha *= alpha;
   } else if (kind == 9) {
     c = mix(front, back, smoothstep(-.5, .5, local.y));
+    if (room == 9) {
+      vec2 q = pixel+view.xy*.5;
+      float dusk = story.z;
+      float reach = view.y*(.014+.032*dusk);
+      float t = max(0.,(q.y-story.w)/reach);
+      float x = (q.x-story.x-reach*t*(.46+1.26*dusk))/story.y;
+      float foot = abs(fract(x*12.5)*2.-1.);
+      float dy = q.y-story.w-extra.x*(2.*x-1.)*(2.*x-1.)+extra.y*(2.*foot-1.);
+      float shade = 1.-smoothstep(.72,1.05,dy/reach);
+      shade *= smoothstep(-.01,.01,x)*(1.-smoothstep(.99,1.01,x));
+      c = mix(c,vec3(.17,.115,.237),shade*(.23+.34*dusk));
+    }
   } else if (kind == 11) {
     c = .68*mix(front, back, param.x);
     if (room == 4) c = torn(c);
   }
-  if (kind == 17) {
+  if (kind == 18) {
+    c = feast();
+    paper = pixel;
+  } else if (kind == 17) {
     vec2 q = local.xy;
     vec3 rim = mix(vec3(.61,.72,.93),vec3(1.,.56,.22),param.x);
     float d;
@@ -831,7 +931,8 @@ export function createDay(canvas, options) {
   }
   // 0 plain, 1 slat, 2 board, 3 stars, 4 trail, 5 ridge, 6 disc,
   // 7 lantern paper, 8 soft shadow, 9 floor or wall, 10 ridge cutouts, 11 lining,
-  // 12 scraps, 13 creatures, 14 sunrise, 15 festival, 16 shooting star, 17 audience.
+  // 12 scraps, 13 creatures, 14 sunrise, 15 festival, 16 shooting star, 17 audience,
+  // 18 the folded day.
   function paint(shape, kind) {
     gl.uniform1i(u.kind, kind)
     if (shape===shapes.slat) gl.enable(gl.CULL_FACE)
@@ -870,7 +971,7 @@ export function createDay(canvas, options) {
     bindBuffer(stream)
     gl.bufferSubData(gl.ARRAY_BUFFER,0,batch)
     group.count = used/10
-    if (kind===13 || kind===15 || kind===17) paint(group, kind)
+    if (kind===13 || kind===15 || kind===17 || kind===18) paint(group, kind)
     else {
       gl.enable(gl.BLEND)
       gl.depthMask(false)
@@ -1249,79 +1350,145 @@ export function createDay(canvas, options) {
     if (p<.56) stars(0,1,ease(.09,.56,p),time)
   }
 
+  const diners = new Float32Array(6*5)
   function agents(state) {
-    const {p, agents, dark, time} = state
-    place(.5, .31, 0)
-    axes(0, w, .62*h, 0)
-    color(u.front, sky[10])
-    color(u.back, 0xd3aa76)
-    paint(shapes.flat, 9)
-    place(.5, .81, 0)
-    axes(0, w, .38*h, 0)
-    color(u.front, 0xe3bf89)
-    color(u.back, 0xf4dfb8)
-    paint(shapes.flat, 9)
-    const step = w*.89/25
-    const height = h*.38
-    const used = (1-dark/25)*ease(0, 1, agents)
-    const sr = min(.067*w, .079*h)
-    const sx = .91-.84*used
-    // Lower the whole rim clear of the heading before crossing its edge.
-    const low = ease(.61+sr/w, .47+sr/w, sx)
-    const sy = mix(.231, .292+sr/h, low)
-    sunshine(sx, sy, sr, used)
-    gl.uniform1i(u.room, 3)
-    for (let i=0; i<25; i++) {
-      const f = (i-12)/12
-      const x = .5+f*.427
-      const y = .7+.039*f*f
-      const z = .16+.066*f*f
-      const rise = ease(i*.0058, i*.0058+.11, p)
-      const pitch = (1-rise)*1.48
-      const yaw = turn(i+1-dark)-f*.47
-      const a = cos(yaw), b = sin(yaw), c = cos(pitch), d = sin(pitch)
-      const breadth = step*(.93+.24*f*f)
-      const thickness = step*.19
-      shadow(x+.13*step/w, y+.003, .08, step*1.16, h*.022, .63)
-      color(u.front, sky[Math.floor(i*14/24)], sky[Math.ceil(i*14/24)], (i*14/24)%1)
-      color(u.back, sky[17], sky[19], (i%4)/3)
-      const k = 1-z
-      gl.uniform3f(u.origin, (x-.5)*w*k, ((y-.5)*h-height*c*.5)*k, z*focal-height*d*.5*k)
-      gl.uniform3f(u.axisX, breadth*a*k, breadth*b*d*k, -breadth*b*c*k)
-      gl.uniform3f(u.axisY, 0, height*c*k, height*d*k)
-      gl.uniform3f(u.axisZ, thickness*b*k, -thickness*a*d*k, thickness*a*c*k)
-      gl.uniform2f(u.scale, breadth, height)
-      const radius = max(breadth, 18)
-      gl.uniform4f(u.extra, radius/height, radius/breadth-1, 0, 0)
-      shade(yaw, i)
-      paint(shapes.fan[i], 1)
-    }
-    gl.uniform1i(u.room, 0)
-    const r = min((portrait ? .042 : .031)*w, .049*h)
-    const span = (agents-1)*2.13*r/w
-    const end = .055+dark*step/w+(agents-1)*r/w
-    const beside = sx+(sr+1.18*r)/w+span
-    const start = min(.945-r/w, max(.053+r/w+span, mix(end, beside, low)))
+    const {p, agents, dark, time, pointer} = state
+    const dusk = clamp((25-dark)/19)*ease(0,1,agents)
+    const width = w*(portrait ? .948 : .926)
+    const left = (w-width)*.5
+    const step = width/25
+    const edge = left+width*mix(1,dark/25,ease(0,1,agents))
+    const high = h*(portrait ? .302 : .34)
+    const height = h*(portrait ? .398 : .423)
+    const bow = h*(portrait ? .024 : .038)
+    const pleat = min(step*.112,h*.008)
+    const r = min(width*.088,height*.145)
+    const base = high+height
+    const horizon = .61
+    gl.uniform2f(u.drift,0,0)
+    place(.5,horizon*.5,0)
+    axes(0,w,h*horizon,0)
+    color(u.front,0xf9e9d0,0xf6d3bd,dusk)
+    color(u.back,0xe6be83,0x935071,dusk)
+    paint(shapes.flat,9)
+    gl.uniform1i(u.room,9)
+    gl.uniform4f(u.story,left,width,dusk,base)
+    gl.uniform4f(u.extra,bow,pleat,0,0)
+    place(.5,.5+horizon*.5,0)
+    axes(0,w,h*(1-horizon),0)
+    color(u.front,0xe6ba81,0x623e61,dusk)
+    color(u.back,0xffebc6,0xf3c198,dusk)
+    paint(shapes.flat,9)
+
+    gl.uniform1i(u.room,0)
     for (let i=0; i<6; i++) {
-      const size = r*ease(i, i+1, agents)*ease(.18, .25, p)
-      if (!size) continue
-      const phase = time*2.4+i*3.2
-      const x = start-i*r*2.13/w
-      const y = .321+.039*((x-.5)/.427)**2-size*(.86+.085*sin(phase))/h
-      place(x, y, .29)
-      axes(.29, size, size, .28*size, -.27, .27, -.41+.12*sin(phase))
-      color(u.front, 0xf0af55)
-      color(u.back, 0x773c31)
-      paint(shapes.cookie, 6)
-      for (let j=0; j<3; j++) {
-        const t = (time*.64+i*.32+j/3)%1
-        const radius = size*(.055+.024*j)*sin(PI*t)
-        place(x+size*(.66+t*.72)/w, y+size*(t*t*1.4-.29)/h, .3)
-        axes(.3, radius, radius, 1)
-        color(u.front, j===1 ? 0x773c31 : 0xe59744)
-        paint(shapes.spot, 0)
+      const t = clamp(agents-i)
+      const side = i===1 || i===3
+      const seat = i===0 ? 0 : i===2 ? 1 : i-2
+      const spacing = min(.205*width,4.06*r)
+      const start = min(edge-1.04*r,left+width-r*1.32-max(0,min(3,(agents-1)*.56))*spacing)
+      const x = side ? edge : start+spacing*seat
+      const top = high+bow*((x-w*.5)/(.5*width))**2
+      const y = top+(side ? height*(i===1 ? .365 : .742) : 0)
+      const k = i*4
+      const depth = ease(.79,1,t)*(1.12+.39*ease(i,i+3,agents)+.44*p)
+      cuts[k] = x+r*(side ? .34 : -.62)
+      cuts[k+1] = y
+      cuts[k+2] = r*depth*(side ? .91 : i===2 ? 1.24 : i===4 ? .77 : 1)
+      cuts[k+3] = side ? 0 : (portrait ? 1.48 : .93)
+
+      // Reversing the same arc lets a departing diner hop to the table.
+      const run = ease(0,.62,t)
+      const up = ease(.55,.96,t)
+      const gait = t*PI*13
+      const foot = base+bow+r*.36
+      const cx = mix(w+1.6*r,x,run)+r*(side ? 1.87-.67*depth : .26)*up
+      const cy = mix(foot-r*(.97+.19*abs(sin(gait))),y+(side ? 0 : cuts[k+2]-.88*r),up)
+        -r*sin(PI*up)*1.21
+      const a = i*5
+      diners[a] = cx
+      diners[a+1] = cy
+      diners[a+2] = up
+      const dx = (.5+.5*pointer.x)*w-cx, dy = (.5+.5*pointer.y)*h-cy
+      diners[a+3] = pointer.on*ease(4*r,2.55*r,Math.sqrt(dx*dx+dy*dy))
+      if (t>0 && up<1) shadow(cx/w,foot/h,.28,r*1.4,r*.25,.78*(1-up))
+      diners[a+4] = t
+    }
+    for (let i=0; i<25; i++) {
+      const f = (i-12)/12.5
+      const x = left+(i+.5)*step
+      const y = base+bow*f*f
+      shadow((x+step*(.08+dusk*.18))/w,y/h+.002+.003*dusk,.04,
+        step*1.42,h*(.017+.014*dusk),.71)
+      const sign = i%2 ? 1 : -1
+      const index = i*14/24
+      const a = sky[Math.floor(index)], b = sky[Math.ceil(index)]
+      const t = index%1
+      const first = used
+      piece(x,y-height*.5,.22,step*.5,height*.5,0,sign,
+        mix(a>>16,b>>16,t)/255,mix(a>>8&255,b>>8&255,t)/255,mix(a&255,b&255,t)/255,0)
+      for (let j=first; j<used; j+=10) {
+        const side = batch[j+3]
+        batch[j+1] += bow*((f+side/25)**2-f*f)+side*sign*pleat
+        batch[j+2] += side*sign*.012
       }
     }
+    const sr = min(width*.083,height*.18)
+    gl.uniform3f(u.sun,mix(left+width*.69,edge-sr*1.59,ease(0,.68,dusk)),
+      high+height*(.276+dusk*.235+p*.033),sr)
+    gl.uniform4f(u.story,left,width,dusk,edge)
+    gl.uniform4f(u.extra,max(1.6,r*.104),r*.94,.048,.008)
+    gl.uniform4fv(u.cuts,cuts)
+    flush(18)
+
+    gl.uniform1i(u.room,8)
+    gl.uniform4f(u.param,1,.14*dusk,0,0)
+    gl.uniform4f(u.extra,0,0,0,.85/r)
+    for (let i=0; i<6; i++) {
+      const a = i*5
+      if (!diners[a+4]) continue
+      const x = diners[a], y = diners[a+1], up = diners[a+2]
+      const dx = (.5+.5*pointer.x)*w-x, dy = (.5+.5*pointer.y)*h-y
+      const dist = Math.sqrt(dx*dx+dy*dy)
+      const look = diners[a+3]
+      const phase = time*(7.5+i*.41)+i*4
+      const chew = (.5+.5*sin(phase))**2*(1-look)*up
+      const blink = ease(.09,.018,abs((time*.33+i*.39)%1-.5))*(1-look)
+      const gait = sin(diners[a+4]*PI*13)
+      const tilt = mix(.14*gait,(i===5 ? -.32 : i%2 ? -.13 : .18)+.11*chew,up)*(1-look)
+      const gx = mix(i%2 ? -.85 : -.42,dx/max(r,dist),look)
+      const gy = mix(.71,dy/max(r,dist),look)
+      const size = r*1.37
+      piece(x,y+chew*r*.104,.64+i*.01,size*(1+.065*chew),size*(1-.097*chew),
+        tilt,1-blink,gx,gy,up<1 ? -1.5-.49*gait : chew,i)
+    }
+    flush(13)
+    gl.uniform1i(u.room,0)
+    gl.uniform4f(u.extra,1,0,0,0)
+    for (let i=0; i<6; i++) {
+      const a = i*5
+      if (diners[a+4]<=.94) continue
+      const x = diners[a], y = diners[a+1]
+      const stop = diners[a+3]
+      const scatter = r*ease(.94,1,diners[a+4])
+      for (let j=0; j<14; j++) {
+        const k = i*14+j
+        const t = (time*.94+noise(k))%1
+        const s = scatter*(.05+.115*noise(k+2))*sin(PI*t)*(1-stop)
+        const px = x+r*((i===5 ? .6 : -.6)+(noise(k+4)-.5)*3*t)
+        const py = y+.51*r+(base+bow-y-.51*r)*t*t
+        piece(px,py,.54,s,s*.72,k+t*6,.04,1,.66+.29*noise(k+3),.34+.38*noise(k+1),j%3)
+      }
+      for (let j=0; j<10; j++) {
+        const k = i*17+j
+        const px = x+r*((noise(k)-.5)*3.1-.36)
+        const py = base+bow*((px-w*.5)/(.5*width))**2+r*(.2+.42*noise(k+1))
+        const s = scatter*(.05+.17*noise(k+3))
+        piece(px+s*.41,py+s*.32,.42,s*1.42,s*.46,0,.26,.22,.12,.19,0)
+        piece(px,py,.51,s,s*.62,noise(k+6)*1.6,.045,1,.6+.3*noise(k+2),.42,j%3)
+      }
+    }
+    flush(12)
   }
 
   const sources = [u.lamp0, u.lamp1, u.lamp2, u.lamp3, u.lamp4]
@@ -1490,7 +1657,7 @@ export function createDay(canvas, options) {
       }
     } else if (scene==='hero') hero(state)
     else sunrise(state)
-    if (scene==='agents') return state.agents>0 && p>.18
+    if (scene==='agents') return state.agents>0
     return scene!=='lamps' || p>.72
   }
   function destroy() {
