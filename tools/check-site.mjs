@@ -331,7 +331,7 @@ async function edges(png, quad, page) {
       : page === 1 && quad[0] - quad[6] > 5 ? [.08, .28, .36, .38, .62, .64, .69, .71, .92]
       : page === 4 ? [.015, .025, .29, .31, .69, .71, .975, .985]
       : [.01, .02, .04, .17, .83, .94, .96, .98, .99];
-    let hits = 0;
+    let hits = 0, seen = '';
     for (const t of points) {
       const sample = d => {
         const u = Math.floor((x + dx * t - dy * d) * devicePixelRatio);
@@ -343,8 +343,9 @@ async function edges(png, quad, page) {
       const paper = r > 180 && g > 155 && blue > 135 && r > blue ||
         page === 6 && r > 55 && g > 75 && blue > 130 && blue > r;
       if (paper && Math.hypot(r - pixels[b], g - pixels[b + 1], blue - pixels[b + 2]) > 40) hits++;
+      else seen ||= [r, g, blue, 'beside', ...pixels.slice(b, b + 3)].join(' ');
     }
-    if (hits <= points.length / 2) errors.push(edge + ' edge ' + hits + '/' + points.length);
+    if (hits <= points.length / 2) errors.push(edge + ' edge ' + hits + '/' + points.length + ', saw ' + seen);
   }
   return errors;
 }
@@ -838,7 +839,14 @@ async function check(cdp, origin, output) {
     const {nodeId} = await send('DOM.querySelector', {nodeId: root.nodeId, selector: '.page.open .shot'});
     if (!nodeId) return report('Missing open link on page ' + page);
     const {model: {border}} = await send('DOM.getBoxModel', {nodeId});
-    for (const error of await evaluate(edges, png, border, page)) report('Page ' + page + ' ' + error);
+    let wrong = await evaluate(edges, png, border, page);
+    // A slow machine can show the canvas a little after the page around it.
+    for (let i = 0; wrong.length && i < 5; i++) {
+      await delay(200);
+      await frames();
+      wrong = await evaluate(edges, await screenshot(false), border, page);
+    }
+    for (const error of wrong) report('Page ' + page + ' ' + error);
     if (!hover) return;
     await move((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
     await frames();
@@ -848,10 +856,11 @@ async function check(cdp, origin, output) {
       return link.matches(':hover') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 &&
         style.outlineColor !== 'rgba(0, 0, 0, 0)' && link.checkVisibility({opacityProperty: true, visibilityProperty: true});
     })) report('Missing hover outline on page ' + page);
-    const path = join(output, 'hover-' + page + '-' + width + '.png');
-    await writeFile(path, Buffer.from(await screenshot(false), 'base64'));
+    const shot = await screenshot(false);
+    await writeFile(join(output, 'hover-' + page + '-' + width + '.png'), Buffer.from(shot, 'base64'));
     await move(0, 0);
     await frames();
+    return shot;
   }
   async function scenes(width, height, full, sheet) {
     const shots = [];
@@ -1030,7 +1039,21 @@ async function check(cdp, origin, output) {
       await resize(width, height);
       await load(true, true);
       await scenes(width, height, true, sheet);
-      if (sheet) await steps(width, height, 'review-steps-' + sheet + '.webp');
+      if (sheet === 'laptop') {
+        // The hovered pictures once more at full size, to look at closely.
+        scale = 1;
+        await resize(width, height);
+        const shots = [];
+        for (const [i, p] of [.1, .44, .97].entries()) {
+          await arrive('book', p);
+          shots.push(await picture([1, 3, 6][i], width, await screenshot(false), record, true));
+        }
+        await review(shots.filter(Boolean), 'review-hover.webp', 1, width);
+        scale = .5;
+        await resize(width, height);
+        await top();
+      }
+      if (sheet && sheet !== 'laptop') await steps(width, height, 'review-steps-' + sheet + '.webp');
     } catch (error) {
       record(error.message);
     }
