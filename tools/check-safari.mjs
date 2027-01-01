@@ -193,6 +193,8 @@ async function landing(session, where, screen) {
     return [await session.picture()];
   }
   await delay(1500);
+  const said = await session.run(() => window.said.slice(1));
+  if (said.length) note(`${where} says: ${said.join('; ')}`);
   const shots = [];
   for (const [stage, stops] of Object.entries(MOMENTS)) {
     for (const p of stops) {

@@ -98,7 +98,8 @@ for (const button of [minus, plus]) {
 }
 
 // A browser that will not hand the pixels over gets a sky of loose stars.
-function loose() {
+function loose(error) {
+  console.warn('The stars stay loose: ' + error.message);
   return Float32Array.from({length: 840}, (_, i) => Math.abs(Math.sin(i * 127.1 + 3.7) * 43758.5) % 1);
 }
 
