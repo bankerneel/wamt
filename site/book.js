@@ -283,7 +283,10 @@ export function createBook(gl, options) {
   })
 
   let sx, sy, base, phone, near, far, dx, dy, tracking, opening, flip
+  let width, height, lastCard
   function resize(w, h, ratio) {
+    width = w
+    height = h
     phone = w<h
     sx = min(phone ? .9 : .56, .84*h/w)
     sy = sx*w/h
@@ -464,6 +467,25 @@ export function createBook(gl, options) {
       x = a
       z = b
     }
+  }
+
+  // Project the frame at local z=0 with the same hinge and divide as the shader.
+  // Each CSS pixel down the link adds a constant to x, y and w before division.
+  function project(f) {
+    const scale = sy*height
+    const x = width*.5, y = base*height
+    const z = oz-sa*.643-.064*(1-f)
+    const w = 1-.32*z, dw = -.32*sa/scale
+    const matrix = [
+      f,0,0,0,
+      x*dw+dx*.022*sa,y*dw+ca+dy*.022*sa,0,dw,
+      0,0,1,0,
+      x*w+scale*(-.518*f+dx*.022*z),
+      y*w+scale*(oy-ca*.643+.09*(1-f)+dy*.022*z),0,w
+    ]
+    if (lastCard && matrix.every((v,i) => v===lastCard[i])) return
+    lastCard = matrix
+    options.project(1.036*sx*width,.658*scale,matrix)
   }
 
   function card(night) {
@@ -760,11 +782,12 @@ export function createBook(gl, options) {
     if (opening>0) {
       const first = n
       const before = shadowEnd
+      const f = ease(0,.16,opening)
       card(night)
+      if (options.project) project(f)
       pieces[index](night)
       // The last fold draws the flat inserts into the binding.
-      if (opening<.16) {
-        const f = ease(0,.16,opening)
+      if (f<1) {
         for (let j=before;j<shadowEnd;j+=9) vertices[j+3] *= f*f*f
         for (let j=first;j<n;j+=9) {
           vertices[j] *= f

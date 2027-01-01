@@ -300,7 +300,7 @@ output { font-weight: 700 }
 }
 .day .shortcut {
   position: fixed;
-  top: 1rem;
+  bottom: 1rem;
   right: var(--edge);
   z-index: 2;
   background: var(--ink);
@@ -340,6 +340,17 @@ output { font-weight: 700 }
 .hint::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #ffdf94; animation: nod 1.6s ease-in-out 2 }
 @keyframes nod { 50% { transform: translateY(.25rem) } }
 @media (min-width: 56rem) {
+  .day { --ticks: min(28svh, 14rem) }
+  .day .shortcut {
+    top: calc(50% + var(--ticks) / 2 + 2.5rem);
+    bottom: auto;
+    right: .3rem;
+    width: 3rem;
+    min-height: 2rem;
+    padding: .45rem 0;
+    font-size: .8rem;
+    text-align: center;
+  }
   .day .clock {
     position: fixed;
     display: grid;
@@ -350,14 +361,14 @@ output { font-weight: 700 }
     top: 50%;
     transform: translateY(-50%);
     width: 3rem;
-    font: 400 .875rem var(--display);
+    font: 400 .875rem/1.15rem var(--display);
     padding: 1rem 0;
     gap: .65rem;
   }
-  .ticks { display: grid; position: relative; gap: 2px; height: min(28svh, 14rem); width: .45rem }
+  .ticks { display: grid; position: relative; gap: 2px; height: var(--ticks); width: .45rem }
   .ticks i { background: #a8cedb }
   .ticks::after { content: ""; position: absolute; width: .8rem; height: .8rem; border-radius: 50%; background: #ffdf94; top: var(--sun); left: 50%; transform: translate(-50%, -50%) }
-  .day .sheet, .day footer { padding-right: max(var(--edge), 4rem) }
+  .day .sheet, .day footer, .day .stage .band:not(.night, .dawn) { padding-right: max(var(--edge), 4rem) }
 }
 
 .day .stage .band { padding-block: 4svh }
@@ -376,6 +387,9 @@ output { font-weight: 700 }
 }
 .day dl > div { display: block; border: 0; padding: 0 1.4vw; color: #f7f1f8 }
 .day dl .lit { color: white; font-weight: 700 }
+@media (min-width: 56rem) {
+  .day dl, .day .example { right: max(var(--edge), 4rem) }
+}
 .day dd { margin-top: .6em }
 .day .stage .night { display: grid; align-items: end; padding-bottom: 23svh }
 .day .dawn h2 { max-width: 13em; margin: 25svh auto 0; text-align: center; font-size: min(6.2vw, 10.5svh) }
@@ -403,7 +417,7 @@ output { font-weight: 700 }
 .day h1 { -webkit-mask-composite: source-in; mask-composite: intersect }
 
 /* The pop-up book: words above, and a link where each picture stands. */
-.day .book { display: block; color: white }
+.day .book { display: block; overflow: clip; color: white }
 @media (min-width: 56.01rem) {
   .day .page:not(#live, #limits) .title { display: flex }
   .day .page:not(#live, #limits) p { width: 30vw; margin-top: 0 }
@@ -421,8 +435,18 @@ output { font-weight: 700 }
 /* The next page waits until the last one is gone. */
 .day .page.open { opacity: 1; pointer-events: auto; transition: opacity .25s .12s }
 .day .page:focus-within { transition: none }
-.day .page .shot { position: absolute; left: 22vw; top: 29svh; width: 56vw; height: min(35vw, 58svh); border-radius: .5vw; margin: 0 }
-.day .page .shot img { height: 100%; opacity: 0; transform: none }
+.day .page .shot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-width);
+  height: var(--card-height);
+  transform-origin: 0 0;
+  transform: var(--card);
+  translate: 0 var(--slide);
+  border-radius: 0;
+}
+.day .page .shot img { height: 100%; opacity: 0 }
 .day .sheet { position: relative; min-height: 100lvh; align-content: center; fill: var(--paper) }
 /* Only a sheet with a stage on both sides has to hide the whole screen. */
 .day .closing { min-height: 0 }
@@ -430,10 +454,6 @@ output { font-weight: 700 }
 .day #install { --paper: #1e2349 }
 .day .closing { --paper: #f6d3bd; padding-top: 9svh; padding-bottom: 2svh }
 .day .edge { display: block; position: absolute; bottom: calc(100% - 1px); width: 100%; height: 3.5svh; left: 0 }
-.day .sheet .shot img {
-  transform-origin: center top;
-  transform: perspective(130vw) rotateX(calc(-1 * var(--tilt, 0deg) + var(--x, 0deg))) rotateY(var(--y, 0deg));
-}
 .day .rise { animation: rise .6s ease-out both }
 @keyframes rise { from { transform: translateY(.75rem); opacity: 0 } }
 
@@ -445,11 +465,10 @@ output { font-weight: 700 }
   .day .lamps h2 { font-size: min(9vw, 4.5svh) }
   .day .stage .title p { margin-top: 1svh; line-height: 1.25 }
   .day .dawn h2 { margin-top: 34svh; font-size: min(9.6vw, 6.2svh); max-width: 9em }
-  .day .page .shot { left: 5vw; top: 32svh; width: 90vw; height: 56.25vw }
   .day .page h2 { font-size: min(10vw, 5.2svh) }
   .day .ask { font-size: min(12vw, 8svh); inset: 20% 0 auto; height: 14%; padding: 0 }
   .day .blackout span { font-size: min(11vw, 8svh) }
-  .day .example { bottom: 5%; gap: .65svh; font-size: min(4.15vw, 1rem) }
+  .day .example { bottom: max(5%, 4rem); gap: .65svh; font-size: min(4.15vw, 1rem) }
   .day dl { display: block; top: 42%; text-align: left; font-size: min(4.3vw, 2.4svh) }
   .day dl > div { display: flex; padding: 1.35svh 0; border-top: 1px solid }
   .day dd { margin: 0; font-size: 1.16em }
