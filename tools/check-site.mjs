@@ -1111,7 +1111,7 @@ async function runBrowser(executable, output, appPort) {
         if (!['ENOENT', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
         return undefined;
       }
-    }, 'browser DevTools port', 30_000).catch((error) => {
+    }, 'browser DevTools port', 90_000).catch((error) => {
       throw new Error(`${error.message}. Browser output: ${browserLog.trim() || 'none'}`);
     });
     assert.ok(port >= 1024 && port <= 65535 && ![7317, 17317, appPort].includes(port), 'Unexpected DevTools port');
