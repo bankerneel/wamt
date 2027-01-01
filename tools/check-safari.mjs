@@ -21,7 +21,7 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
 const MOMENTS = {
-  hero: [0, 0.2, 0.45, 0.6, 0.76, 1], agents: [0.5, 1], book: [0.1, 0.2, 0.44, 0.97], lamps: [0.4, 0.9], night: [1], dawn: [0.4, 1],
+  hero: [0, 0.2, 0.45, 0.6, 0.76, 1], agents: [0.5, 1], book: [0.1, 0.27, 0.44, 0.97], lamps: [0.4, 0.9], night: [1], dawn: [0.4, 1],
 };
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -198,10 +198,14 @@ async function landing(session, where, screen) {
   const shots = [];
   for (const [stage, stops] of Object.entries(MOMENTS)) {
     for (const p of stops) {
-      await session.run((stage, p) => {
+      const y = await session.run((stage, p) => {
         const el = document.querySelector(`.stage[data-scene="${stage}"]`);
-        scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
+        const y = el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight);
+        scrollTo(0, y + 90);
+        return y;
       }, stage, p);
+      await delay(100);
+      await session.run(y => scrollTo(0, y), y);
       await delay(stage === 'agents' || stage === 'book' ? 900 : 350);
       const wide = await session.run(() => document.documentElement.scrollWidth - innerWidth);
       if (wide > 0) fail(`${where}: ${stage} ${p} is ${wide} px wider than the window`);

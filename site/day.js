@@ -885,7 +885,8 @@ export function createDay(canvas, options) {
 
   const pages = Array.isArray(options.book) ? options.book : options.book?.pages
   const book = pages?.length ? createBook(gl, {
-    load:options.load, pages, dark:options.book.dark ?? options.board.dark, changed:options.changed ?? (() => {})
+    load:options.load, pages, dark:options.book.dark ?? options.board.dark,
+    project:options.book.project, changed:options.changed ?? (() => {})
   }) : null
   restore()
   let w, h, focal, portrait

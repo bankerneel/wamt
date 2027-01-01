@@ -173,7 +173,7 @@ class Cdp {
 
 const sizes = [[1440, 900], [390, 844], [1024, 768], [420, 844], [320, 700]];
 // The story again on other screens. A name saves a sheet of its pictures.
-const more = [[384, 726, 'galaxy'], [1280, 720, 'short'], [360, 740], [768, 1024]];
+const more = [[1470, 836, 'laptop'], [384, 726, 'galaxy'], [1280, 720, 'short'], [360, 740], [768, 1024]];
 // The places in each scene that are pictured and checked.
 const moments = {
   hero: [0, .1, .2, .28, .36, .45, .58, .76, .92, 1],
@@ -309,6 +309,47 @@ async function contrast(png, viewport = false, empty = false, offset = 0) {
   return errors;
 }
 
+// CDP gives CSS pixels in clockwise order. Probe either side of each edge
+// along its normal. The paper turns blue at night.
+async function edges(png, quad, page) {
+  const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(png) : Uint8Array.from(atob(png), c => c.charCodeAt(0));
+  const bitmap = await createImageBitmap(new Blob([bytes]));
+  const {width, height} = bitmap;
+  const ctx = new OffscreenCanvas(width, height).getContext('2d');
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const errors = [];
+  for (const [i, edge] of ['top', 'right', 'bottom', 'left'].entries()) {
+    const x = quad[2 * i], y = quad[2 * i + 1];
+    const dx = quad[(2 * i + 2) % 8] - x, dy = quad[(2 * i + 3) % 8] - y;
+    const step = 2 / Math.hypot(dx, dy);
+    // Look between the cutouts, especially the rows of figures on page four.
+    const points = edge !== 'bottom' ? [.1, .2, .3, .4, .5, .6, .7, .8, .9]
+      : page >= 5 ? [.045, .07, .09, .12, .4, .43, .57, .6, .88, .91, .93, .955]
+      : page === 3 ? [.06, .08, .18, .34, .35, .65, .66, .82, .92, .94]
+      : page === 1 && quad[0] - quad[6] > 5 ? [.08, .28, .36, .38, .62, .64, .69, .71, .92]
+      : page === 4 ? [.015, .025, .29, .31, .69, .71, .975, .985]
+      : [.01, .02, .04, .17, .83, .94, .96, .98, .99];
+    let hits = 0, seen = '';
+    for (const t of points) {
+      const sample = d => {
+        const u = Math.floor((x + dx * t - dy * d) * devicePixelRatio);
+        const v = Math.floor((y + dy * t + dx * d) * devicePixelRatio);
+        return 4 * (u + v * width);
+      };
+      const a = sample(step), b = sample(-step);
+      const r = pixels[a], g = pixels[a + 1], blue = pixels[a + 2];
+      const paper = r > 180 && g > 155 && blue > 135 && r > blue ||
+        page === 6 && r > 55 && g > 75 && blue > 130 && blue > r;
+      if (paper && Math.hypot(r - pixels[b], g - pixels[b + 1], blue - pixels[b + 2]) > 40) hits++;
+      else seen ||= [r, g, blue, 'beside', ...pixels.slice(b, b + 3)].join(' ');
+    }
+    if (hits <= points.length / 2) errors.push(edge + ' edge ' + hits + '/' + points.length + ', saw ' + seen);
+  }
+  return errors;
+}
+
 function layout(fit = false) {
   const errors = [];
   const visible = el => el.checkVisibility({visibilityProperty: true, opacityProperty: true});
@@ -325,17 +366,20 @@ function layout(fit = false) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   const boxes = [];
+  const shortcut = document.querySelector('.shortcut');
+  if (visible(shortcut)) boxes.push({el: shortcut, r: shortcut.getBoundingClientRect(), text: 'Install button'});
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const el = node.parentElement;
-    if (!node.textContent.trim() || !visible(el)) continue;
+    if (el === shortcut || !node.textContent.trim() || !visible(el)) continue;
     range.selectNodeContents(node);
     for (const r of range.getClientRects()) {
       if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
       for (const b of boxes) {
         // Lines in a single heading can share font leading.
-        if (b.el === el || b.el.contains(el) || el.contains(b.el) || el.closest('.blackout')) continue;
-        if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 1 &&
-            Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 1) {
+        if (b.el === el || b.el.contains(el) || el.contains(b.el) || (b.el !== shortcut && el.closest('.blackout'))) continue;
+        const tolerance = b.el === shortcut ? 0 : 1;
+        if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > tolerance &&
+            Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > tolerance) {
           errors.push('Overlap ' + b.text + ' / ' + node.textContent.trim());
         }
       }
@@ -772,22 +816,60 @@ async function check(cdp, origin, output) {
     await review(shots, name, width > height ? 9 : 16, width > height ? 300 : 150);
     await top();
   }
+  // Come back up far enough to reveal Install wherever it belongs.
+  async function arrive(scene, p) {
+    const y = await evaluate((scene, p) => {
+      const el = document.querySelector('.stage[data-scene="' + scene + '"]');
+      const y = el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight);
+      scrollTo(0, y + 90);
+      return y;
+    }, scene, p);
+    await frames();
+    await evaluate(y => scrollTo(0, y), y);
+    await frames();
+    await frames();
+    if (scene === 'agents' || scene === 'book') {
+      await delay(600);
+      await frames();
+    }
+  }
+  const move = (x, y) => send('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
+  async function picture(page, width, png, report, hover) {
+    const {root} = await send('DOM.getDocument');
+    const {nodeId} = await send('DOM.querySelector', {nodeId: root.nodeId, selector: '.page.open .shot'});
+    if (!nodeId) return report('Missing open link on page ' + page);
+    const {model: {border}} = await send('DOM.getBoxModel', {nodeId});
+    let wrong = await evaluate(edges, png, border, page);
+    // A slow machine can show the canvas a little after the page around it.
+    for (let i = 0; wrong.length && i < 5; i++) {
+      await delay(200);
+      await frames();
+      wrong = await evaluate(edges, await screenshot(false), border, page);
+    }
+    for (const error of wrong) report('Page ' + page + ' ' + error);
+    if (!hover) return;
+    await move((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
+    await frames();
+    if (!await evaluate(() => {
+      const link = document.querySelector('.page.open .shot');
+      const style = getComputedStyle(link);
+      return link.matches(':hover') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 &&
+        style.outlineColor !== 'rgba(0, 0, 0, 0)' && link.checkVisibility({opacityProperty: true, visibilityProperty: true});
+    })) report('Missing hover outline on page ' + page);
+    const shot = await screenshot(false);
+    await writeFile(join(output, 'hover-' + page + '-' + width + '.png'), Buffer.from(shot, 'base64'));
+    await move(0, 0);
+    await frames();
+    return shot;
+  }
   async function scenes(width, height, full, sheet) {
     const shots = [];
     const set = await inspector();
-    for (const [scene, stops] of Object.entries(full ? moments : {hero: [0]})) {
+    for (const [scene, stops] of Object.entries(full ? moments : {hero: [0], book: moments.book})) {
       for (const p of stops) {
         const name = 'stage-' + scene + '-' + p + '-' + width;
-        await evaluate((scene, p) => {
-          const el = document.querySelector('.stage[data-scene="' + scene + '"]');
-          scrollTo(0, el.offsetTop + p * (el.offsetHeight - el.firstElementChild.offsetHeight));
-        }, scene, p);
-        await frames();
-        await frames();
-        if (scene === 'agents' && [.35, .5, .8].includes(p) || scene === 'book') {
-          await delay(600);
-          await frames();
-        }
+        if (scene === 'book' && p === stops[0]) await move(0, 0);
+        await arrive(scene, p);
         const report = error => record(name + ' ' + error);
         (await evaluate(layout)).forEach(report);
         const state = await evaluate(() => {
@@ -796,6 +878,7 @@ async function check(cdp, origin, output) {
             day: document.documentElement.classList.contains('day'),
             count: document.querySelector('.example span').textContent,
             lit: document.querySelectorAll('dl .lit').length,
+            shortcut: visible('.shortcut'),
             dawn: visible('.dawn h2'),
             night: visible('.night p'),
             words: ['.blackout', '.ask', '.caught', '.caption'].findIndex(visible),
@@ -803,6 +886,7 @@ async function check(cdp, origin, output) {
           };
         });
         if (!state.day) throw Error('WebGL unavailable during ' + name);
+        if (state.shortcut !== (scene !== 'hero' && scene !== 'dawn')) report('Install shortcut visibility');
         if (scene === 'agents' && Number(state.count) !== Math.min(4, 1 + Math.floor(p * 4))) report('Automatic agent count');
         if (scene === 'lamps' && state.lit !== [.16, .26, .36, .46, .56].filter(at => p >= at).length) report('Lamp timing');
         if (scene === 'night' && state.night !== (p >= .55)) report('Night timing');
@@ -812,10 +896,11 @@ async function check(cdp, origin, output) {
         const png = await screenshot(false);
         await writeFile(join(output, name + '.png'), Buffer.from(png, 'base64'));
         if (full) shots.push(png);
+        if (scene === 'book' && state.page >= 0) await picture(state.page + 1, width, png, report, true);
         const empty = scene === 'dawn' && p <= .55 || scene === 'night' && p < .55 || scene === 'lamps' && p > .73 ||
           scene === 'hero' && [.1, .2, .28, .36, 1].includes(p) || scene === 'book' && state.page < 0;
         // Only visible type needs a second, text-free background sample.
-        const eraseText = !empty || width >= 896;
+        const eraseText = !empty || state.shortcut || width >= 896;
         if (eraseText) await set(erase);
         try {
           (await evaluate(contrast, eraseText ? await screenshot(false) : png, true, empty)).forEach(report);
@@ -823,6 +908,22 @@ async function check(cdp, origin, output) {
           if (eraseText) await set('');
         }
       }
+    }
+    // Entering, just before the first turn, after the leaf clears, and leaving.
+    for (const [p, page] of [[-.01, 1], [.169, 1], [.21, 2], [1.02, 6]]) {
+      await arrive('book', p);
+      const report = error => record('Book ' + p + ' ' + error);
+      (await evaluate(layout)).forEach(report);
+      if (!await evaluate(page => document.querySelectorAll('.page')[page - 1].matches('.open'), page)) {
+        report('Expected page ' + page);
+      } else await picture(page, width, await screenshot(false), report, false);
+    }
+    const end = await evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    for (let y = end; y > 0; y -= height * .35) {
+      await evaluate(y => scrollTo(0, y), y);
+      await frames();
+      await frames();
+      (await evaluate(layout)).forEach(error => record('Up at ' + (y / height).toFixed(2) + ' screens ' + error));
     }
     if (full) {
       for (const tall of [height, height * 1.35]) {
@@ -938,7 +1039,21 @@ async function check(cdp, origin, output) {
       await resize(width, height);
       await load(true, true);
       await scenes(width, height, true, sheet);
-      if (sheet) await steps(width, height, 'review-steps-' + sheet + '.webp');
+      if (sheet === 'laptop') {
+        // The hovered pictures once more at full size, to look at closely.
+        scale = 1;
+        await resize(width, height);
+        const shots = [];
+        for (const [i, p] of [.1, .44, .97].entries()) {
+          await arrive('book', p);
+          shots.push(await picture([1, 3, 6][i], width, await screenshot(false), record, true));
+        }
+        await review(shots.filter(Boolean), 'review-hover.webp', 1, width);
+        scale = .5;
+        await resize(width, height);
+        await top();
+      }
+      if (sheet && sheet !== 'laptop') await steps(width, height, 'review-steps-' + sheet + '.webp');
     } catch (error) {
       record(error.message);
     }
