@@ -53,8 +53,15 @@ const listen = (handler) => new Promise((done) => {
 // page is then served again without that question, to see the 3D one too.
 let still = false;
 const site = await listen(async (path, response) => {
-  if (still && path === '/main.js') {
-    const script = (await readFile(join(ROOT, 'site/main.js'), 'utf8')).replace('(prefers-reduced-motion: reduce)', 'not all');
+  if (path === '/main.js') {
+    // The page says in the console why it stays flat, so keep what it says.
+    let script = `window.said = [${still}];
+      console.warn = (...words) => window.said.push(words.join(' '));
+      addEventListener('error', (event) => window.said.push(event.message));
+      addEventListener('unhandledrejection', (event) => window.said.push(String(event.reason)));
+      ` + await readFile(join(ROOT, 'site/main.js'), 'utf8');
+    script = script.replace("flat: ' + error.message", "flat: ' + error.message + ' ' + error.stack");
+    if (still) script = script.replace('(prefers-reduced-motion: reduce)', 'not all');
     return response.writeHead(200, { 'Content-Type': TYPES['.js'], ...siteHeaders }).end(script);
   }
   return send(response, join(ROOT, 'site'), path === '/' ? 'index.html' : decodeURIComponent(path), siteHeaders);
@@ -63,7 +70,8 @@ const dashboard = await listen(async (path, response) => {
   if (path.startsWith('/assets/')) return send(response, join(ROOT, 'ui/assets'), path.slice(8));
   if (path !== '/') return response.writeHead(404).end();
   const nonce = randomBytes(16).toString('hex');
-  const page = (await readFile(join(ROOT, 'ui/index.html'), 'utf8')).replace('<script>', `<script nonce="${nonce}">`);
+  let page = (await readFile(join(ROOT, 'ui/index.html'), 'utf8')).replace('<script>', `<script nonce="${nonce}">`);
+  if (still) page = page.replaceAll('matchMedia("(prefers-reduced-motion: reduce)")', 'matchMedia("not all")');
   response.writeHead(200, { 'Content-Type': TYPES['.html'], 'Content-Security-Policy': `${dashboardPolicy}; script-src 'nonce-${nonce}'` }).end(page);
 });
 const urls = { site: `http://127.0.0.1:${site.address().port}/`, dashboard: `http://127.0.0.1:${dashboard.address().port}/?demo` };
@@ -177,8 +185,16 @@ async function landing(session, where, screen) {
     const info = gl?.getExtension('WEBGL_debug_renderer_info');
     return { agent: navigator.userAgent, view: [innerWidth, innerHeight, devicePixelRatio], gl: gl && gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) };
   }))}`);
-  if (!drew) return [await session.picture()];
+  if (!drew) {
+    note(`${where}: ${JSON.stringify(await session.run(() => ({
+      said: window.said, ready: document.readyState, hidden: document.hidden, short: matchMedia('(max-height: 37rem), (max-width: 19.99rem)').matches,
+      loaded: performance.getEntriesByType('resource').map((file) => `${file.name.split('/').at(-1)} ${Math.round(file.startTime)}+${Math.round(file.duration)}`),
+    })))}`);
+    return [await session.picture()];
+  }
   await delay(1500);
+  const said = await session.run(() => window.said.slice(1));
+  if (said.length) note(`${where} says: ${said.join('; ')}`);
   const shots = [];
   for (const [stage, stops] of Object.entries(MOMENTS)) {
     for (const p of stops) {
@@ -201,6 +217,8 @@ async function landing(session, where, screen) {
 
 async function control(session, where, screen) {
   const shots = [];
+  await session.go(urls.dashboard);
+  still = await session.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   // The simulator needs ten seconds for a picture, so it shows two pages.
   for (const route of screen ? ['now', 'spend'] : ['now', 'agents', 'spend', 'prs', 'board']) {
     await session.go('about:blank');
@@ -252,18 +270,19 @@ try {
         { type: 'pointerMove', duration: 250, x: 180, y: 160 }, { type: 'pointerUp', button: 0 }],
     }] }, 60_000);
     const tall = await landing(phone, 'iPhone', screen);
-    // A finger, not a script, is what shrinks Safari's bars.
+    const small = await control(phone, 'iPhone', screen);
+    await sheet(phone, [...tall, ...small], 12, 215, 'review-iphone.jpg');
+    // A finger, not a script, is what shrinks Safari's bars. This comes last,
+    // since the simulator's driver answers nothing more once a swipe hangs.
     try {
-      await phone.run(() => scrollTo(0, 0));
+      await phone.go(urls.site);
+      await delay(3000);
       for (let i = 0; i < 6; i++) {
         await swipe();
         await delay(700);
-        if (i % 2) tall.push(await screen());
       }
       note(`iPhone after swipes: ${JSON.stringify(await phone.run(() => ({ y: Math.round(scrollY), inner: innerHeight, small: document.querySelector('#day').clientHeight })))}`);
     } catch (error) { note(`No swipes: ${error.message}`); }
-    const small = await control(phone, 'iPhone', screen);
-    await sheet(phone, [...tall, ...small], 12, 215, 'review-iphone.jpg');
     await phone.close();
   }
 } catch (error) {

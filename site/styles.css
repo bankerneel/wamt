@@ -254,7 +254,7 @@ footer .brand { font-size: 1.6875rem }
 
 #day, .clock, .caption, .hint, .edge, .tear, .blackout, .ask, .caught, .strips:empty { display: none }
 .statement { background: #dfe9e1; padding: 7.78vw var(--edge) }
-.closing { padding-top: 0 }
+.closing { display: flow-root; padding-top: 0 }
 .night { text-align: center; font: 400 clamp(2rem, 4vw, 5rem)/1.1 var(--display) }
 .strips { display: flex; height: clamp(5rem, 13vw, 14rem); margin: 2rem 0 }
 .strips i { flex: 1; background: var(--paper) }
