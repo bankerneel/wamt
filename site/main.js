@@ -265,7 +265,8 @@ function update() {
     (!rail.matches && !stages.some(s => y >= s.top && y <= s.top + s.travel));
   previousY = y;
   active = stages.find(s => y + height > s.top && y < s.bottom);
-  next = active && stages.find(s => s.top === active.bottom && y + height > s.top);
+  // Whole pixels can leave two neighbours one apart.
+  next = active && stages.find(s => s !== active && Math.abs(s.top - active.bottom) < 2 && y + height > s.top);
   if (active) {
     pose(frame, active, y);
     if (next) pose(ahead, next, y);
