@@ -158,11 +158,71 @@ test('Moments compare facts once, in order, across the same visible view', () =>
     ...['theme','route','filter'].map(context=>[context,frame(work),frame(empty,f,{context}),[]]),
   ]) assert.deepEqual(skyMoments(a,b).map(e=>e.kind),expected,label);
 });
+test('Forecasts compare known windows even when T3 cannot supply attention', () => {
+  const missing=skyCast({at:NOW}), working=cast(node('a'));
+  const day=state({plate:null,codex:{...codex,pct:99}});
+  const night=state({plate:null,codex:{...codex,pct:100}});
+  for (const [a,b] of [[missing,missing],[missing,working],[working,missing]]) {
+    assert.deepEqual(skyMoments(frame(a,day),frame(b,night)),[{kind:'out'}]);
+  }
+  assert.deepEqual(skyMoments(frame(missing),frame(missing,{kind:'closed'},{at:END})),[{kind:'light'}]);
+  assert.deepEqual(skyMoments(frame(missing,day),frame(missing,{kind:'closed'},{at:day.end})),[{kind:'light'}]);
+  for (const change of [{source:undefined},{start:START},{end:END},{pct:null,kind:'overcast'}]) {
+    assert.deepEqual(skyMoments(frame(missing,{...day,...change}),frame(missing,night)),[]);
+  }
+  assert.deepEqual(skyMoments(frame(working,{kind:'reading'}),frame(cast(),{kind:'blind'})),[{kind:'finish',key:'a'}]);
+});
+
+// Run the visibility handler and the frame comparison up to the first layout work.
+function skyFrames() {
+  const block = (a,b) => html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+  const SKY={}, ROOM={route:{name:'now'}}, events=[];
+  let resume, wall=NOW, time=0, forecast=state();
+  const document={addEventListener:(_,fn)=>{ resume=fn; },documentElement:{dataset:{}},
+    querySelectorAll:()=>[],fonts:{}};
+  const env={SKY,ROOM,document,eventsSeen:events,WHEN:{},S:{connected:true},SHEET:{},PARAMS:new URLSearchParams(),
+    $:()=>({clientWidth:390,clientHeight:236}),currentCast:()=>cast(),devicePixelRatio:1,
+    Date:{now:()=>wall},performance:{now:()=>time},now:()=>wall,skyState:()=>forecast,skyMoments};
+  const {draw,drain}=new Function(...Object.keys(env),`
+    ${block('function skyClockJump(', 'function paperLayer(')}
+    ${block('function endPreview()', 'if(DEMO)')}
+    ${block('let resumeStream = null;', 'function onLive(')}
+    ${block('function renderSky()', '  let [title, sub]')} return events; }
+    function drawAll() { for (const e of renderSky() || []) eventsSeen.push(e.kind); }
+    return {draw:drawAll,drain:fn=>{ resumeStream=fn; }};`)(...Object.values(env));
+  function packet(next,correction=0) {
+    time+=31000;
+    wall+=31000+correction;
+    forecast=next;
+    draw();
+  }
+  return {packet,events,SKY,resume:fn=>{ drain(fn); resume(); }};
+}
+test('Clock jumps set a fresh baseline while small corrections allow moments', () => {
+  for (const correction of [-1200000,-1999,1999,2000]) {
+    const {packet,events}=skyFrames();
+    const f=state();
+    packet(f);
+    packet({...f,dark:f.dark-1200000},correction);
+    packet({...f,kind:'night',sure:true});
+    assert.deepEqual(events,Math.abs(correction)<2000?['bite','out']:['out']);
+  }
+});
+test('Only the final frame after draining hidden packets seeds the comparison', () => {
+  const {packet,events,resume,SKY}=skyFrames();
+  const night={...state(),kind:'night',sure:true};
+  resume(()=>{ packet(state()); packet(night); });
+  assert.deepEqual(events,[]);
+  assert.equal(SKY.before.forecast,night);
+  packet(state());
+  packet(night);
+  assert.deepEqual(events,['out']);
+});
 test('The demo fills the ridge and keeps every seat clear of the words and the sun', () => {
   const demo=JSON.parse(readFileSync(new URL('../ui/assets/demo/lineage.json', import.meta.url)));
   const {cast,rest}=skyCast({attention:demo.attention,at:demo.now});
   assert.equal(rest,1);
-  for(const [W,H,bar,land] of [[1440,285,49,46],[1280,252,49,46],[768,347,49,46],[390,157,41,20],[1440,112,49,0],[390,50,0,0],[390,236,41,70],[320,104,41,0]]) {
+  for(const [W,H,bar,land] of [[1440,285,49,46],[1280,252,49,46],[768,347,49,46],[390,157,41,20],[1440,112,49,0],[390,50,0,0],[390,236,41,70],...[320,360,390,420].map(w=>[w,110,41,0])]) {
     const phone=W<600,big=H>120;
     const saying={from:0,to:W*.49,bottom:phone?bar+26:big?180:90};
     const sun={x:W*.4,y:H-land-20,r:phone?9:big?38:13};
@@ -251,40 +311,84 @@ test('Small moves settle on the first paint, larger moves and color blends ease'
   assert.equal(draw(4, strips, { settle: true }).frames, 1);
 });
 
-test('Two moments play once in sequence, a hidden tab drops the queue, and the layer sleeps', () => {
-  const start = html.indexOf('function paperLayer('), end = html.indexOf('const dashboardPaper=',start);
+function layerFixture() {
+  const start = html.indexOf('function skyClockJump('), end = html.indexOf('const dashboardPaper=',start);
   const noop = () => {};
   const host = { style:{}, dataset:{}, after:noop, toggleAttribute:noop };
-  const canvas = { style:{}, addEventListener:noop, setAttribute:noop, animate:()=>({cancel:noop}) };
+  const canvas = { style:{}, addEventListener:(name,fn)=>{ listeners[name]=fn; }, setAttribute:noop, animate:()=>({cancel:noop}) };
   const listeners = {};
   const document = { hidden:false, createElement:()=>canvas, documentElement:{addEventListener:noop},
     addEventListener:(name,fn)=>{ listeners[name]=fn; } };
-  let pending, tick, shown;
+  let pending, tick, shown, latest, clock=0, drift=0;
   const media = {matches:false,addEventListener:noop};
-  const env = { document, $:()=>host, S:{live:{}}, DEMO:false, PARAMS:new URLSearchParams(),
+  const env = { document, Date:{now:()=>NOW+clock+drift}, performance:{now:()=>clock}, $:()=>host, S:{live:{}}, DEMO:false, PARAMS:new URLSearchParams(),
     window:{requestIdleCallback:true}, requestIdleCallback:fn=>{ pending=fn; return 1; },
     paperMotion:media, fineSky:media, devicePixelRatio:1, addEventListener:noop,
     requestAnimationFrame:fn=>{ tick=fn; return 1; }, cancelAnimationFrame:()=>{ tick=null; },
-    paperSky:()=>({draw:scene=>{ shown=scene.moment?.kind; return false; }}) };
+    paperSky:()=>({draw:scene=>{ latest=scene; shown=scene.moment?.kind; return false; }}) };
   const layer = new Function(...Object.keys(env),html.slice(start,end)+';return paperLayer("skyPicture");')(...Object.values(env));
   const scene = () => ({ W:390,H:110,strips:skyStrips(state(),NOW),seats:[{key:'a'}],saying:{from:0,to:100},controls:[] });
   const play = () => layer(scene(),[{kind:'waiting',key:'a'},{kind:'out'}]);
-  const advance = time => { const fn=tick; tick=null; fn(time); return shown; };
+  const advance = time => { clock=time; const fn=tick; tick=null; fn(time); return shown; };
   layer(scene());
   pending();
   assert.equal(shown,undefined);
+  return {host,play,advance,document,listeners,layer,scene, idle:()=>tick==null,
+    jump:ms=>{ drift+=ms; }, latest:()=>latest, start:()=>pending(),
+    context:name=>listeners['webglcontext'+name]({target:canvas,preventDefault:noop})};
+}
+test('Two moments play once in sequence, a hidden tab drops the queue, and the layer sleeps', () => {
+  const {play,advance,document,listeners,idle}=layerFixture();
   play();
   assert.equal(advance(0),'waiting');
   assert.equal(advance(1700),'out');
   assert.equal(advance(4200),undefined);
-  assert.equal(tick,null);
+  assert.ok(idle());
   play();
   assert.equal(advance(5000),'waiting');
   document.hidden=true;
   listeners.visibilitychange();
-  assert.equal(tick,null);
+  assert.ok(idle());
   document.hidden=false;
   listeners.visibilitychange();
   assert.equal(advance(5100),undefined);
-  assert.equal(tick,null);
+  assert.ok(idle());
+});
+
+test('A jump during playback cancels the current and queued moments', () => {
+  for (const ms of [-2000,2000]) {
+    const {play,advance,jump,idle}=layerFixture();
+    play();
+    assert.equal(advance(0),'waiting');
+    jump(ms);
+    assert.equal(advance(16),undefined);
+    assert.ok(idle());
+  }
+});
+
+test('Agent links ignore pointers only while a moment is drawn', () => {
+  assert.match(html,/#skyPicture\[data-moment\] ~ #skyLinks a \{ pointer-events: none; \}/);
+  for (const end of ['finish','cancel','hide']) {
+    const {host,play,advance,layer,scene,document,listeners}=layerFixture();
+    play();
+    advance(0);
+    assert.equal(host.dataset.moment,'waiting');
+    if (end==='finish') { advance(1700); advance(4200); }
+    if (end==='cancel') layer({...scene(),replace:true});
+    if (end==='hide') { document.hidden=true; listeners.visibilitychange(); }
+    assert.equal(host.dataset.moment,undefined);
+  }
+});
+
+test('A lost context restores the latest scene without replaying missed work', () => {
+  const {layer,scene,context,start,latest,idle}=layerFixture();
+  context('lost');
+  const missed={kind:'start',key:'c',get from(){ assert.fail('queued while lost'); }};
+  layer({...scene(),seats:[{key:'c'}]},[missed]);
+  layer(scene(),[{kind:'finish',key:'c'}]);
+  context('restored');
+  start();
+  assert.equal(latest().moment,undefined);
+  assert.deepEqual(latest().seats,[{key:'a'}]);
+  assert.ok(idle());
 });

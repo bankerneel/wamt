@@ -907,15 +907,24 @@ async function run(cdp, outputDir) {
         await routeReady('now', 'demo');
         await pictureReady();
         await take();
+        const kinds = { 'Agent starts':'start', 'Agent finishes':'finish', 'Needs you':'waiting',
+          'A bite':'bite', 'Out of tokens':'out', 'Light returns':'light' };
         const buttons = await dom(() => all('#trySky button').map((el) => el.textContent));
-        assert.equal(buttons.length, 6);
+        assert.deepEqual(buttons, Object.keys(kinds));
+        const original = await attr('#sky', 'data-kind');
         for (const label of theme === 'light' ? buttons : ['Out of tokens']) {
-          for (const wait of label === 'Out of tokens' ? [700, 1500] : [800]) {
-            await dom((label) => all('#trySky button').find((el) => el.textContent === label).click(), label);
-            await delay(wait);
+          const kind = kinds[label];
+          await dom((label) => all('#trySky button').find((el) => el.textContent === label).click(), label);
+          await until(async () => await attr('#skyPicture', 'data-moment') === kind, label, 3000);
+          await delay(kind === 'out' ? 600 : 800);
+          await take();
+          if (kind === 'out') {
+            await until(() => dom(() => !!q('#skyPicture[data-moment="out"][data-black]')), 'the blackout', 2000);
             await take();
-            await pictureReady();
           }
+          await until(() => dom(() => !SKY.preview && !!q('#skyPicture[data-paper="settled"]:not([data-moment]):not([data-black])')),
+            label + ' to finish and settle', 5000);
+          assert.equal(await attr('#sky', 'data-kind'), original);
         }
       }
       await load('demo', '', 'light', { welcome: '' });

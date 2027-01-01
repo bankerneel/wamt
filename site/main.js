@@ -97,12 +97,18 @@ for (const button of [minus, plus]) {
   });
 }
 
+// A browser that will not hand the pixels over gets a sky of loose stars.
+function loose() {
+  return Float32Array.from({length: 840}, (_, i) => Math.abs(Math.sin(i * 127.1 + 3.7) * 43758.5) % 1);
+}
+
 async function word() {
   await document.fonts.load('200px Marcellus', 'wamt');
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  // Only ever read back, so it stays out of the graphics card.
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
   ctx.font = '340px Marcellus';
   ctx.textAlign = 'center';
   const metrics = ctx.measureText('wamt');
@@ -509,7 +515,7 @@ async function start() {
   if (reduced.matches || cramped || day) return;
   const id = ++generation;
   try {
-    const [{createDay, BITES, biteOpen: opened}, stars] = await Promise.all([import('/day.js'), word()]);
+    const [{createDay, BITES, biteOpen: opened}, stars] = await Promise.all([import('/day.js'), word().catch(loose)]);
     if (generation !== id) return;
     let ready;
     const idle = new Promise(resolve => { ready = resolve; });

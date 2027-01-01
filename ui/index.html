@@ -531,6 +531,7 @@ html { scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transpar
 #skyLinks a { position: absolute; border-radius: 50%; }
 #skyLinks a:hover { outline: 1px solid #fff6dd; }
 #skyLinks b { position: absolute; right: -2px; bottom: 94%; padding: 0 3px; border: 1px solid #593844; background: #fff0c9; color: #312039; font: 700 12px/15px "Figtree", sans-serif; transform: rotate(7deg); }
+#skyPicture[data-moment] ~ #skyLinks a { pointer-events: none; }
 #skyPicture[data-moment] ~ #skyLinks b { display: none; }
 .sky-marks { pointer-events: none; }
 .try-sky:not([hidden]) { flex: none; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
@@ -1084,8 +1085,7 @@ a.pr-ext svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stro
   .spend-page .board-plate .row { row-gap: 2px; }
 }
 @media (max-width: 690px) {
-  body { --top: 74px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
-  body[data-cast]:not([data-route="now"]) { --top: 110px; }
+  body { --top: 110px; --tabs: calc(52px + env(safe-area-inset-bottom)); padding-bottom: var(--tabs); }
   body[data-route="now"] { --top: 236px; }
   .room-shell { display: block; min-height: calc(100dvh - var(--tabs)); }
   .room-rail { position: fixed; inset: auto 0 0; z-index: 8; height: var(--tabs); border-top: 1px solid var(--rule); background: var(--ground); padding: 0 5px env(safe-area-inset-bottom); }
@@ -2053,25 +2053,27 @@ function skyCast({ attention, at }) {
   return { cast, rest:all.size-cast.length, all, ready:!!attention };
 }
 function skyMoments(before, after) {
-  if (!before || before.hidden || after.hidden || before.context !== after.context ||
-      !before.ready || !after.ready) return [];
+  if (!before || before.hidden || after.hidden || before.context !== after.context) return [];
   const events = [];
   let changes = 0;
-  for (const [key,mood] of after.all) {
-    if (before.all.get(key) === mood) continue;
-    changes++;
-    if (mood === "working" && before.all.get(key) === "waiting") continue;
-    if (after.cast.some(a => a.key === key)) events.push({ kind:mood === "working" ? "start" : mood === "failed" ? "fail" : "waiting", key });
-  }
-  for (const [key,mood] of before.all) {
-    if (after.all.has(key)) continue;
-    changes++;
-    if (mood !== "failed" && before.cast.some(a => a.key === key)) events.push({ kind:"finish", key });
+  if (before.ready && after.ready) {
+    for (const [key,mood] of after.all) {
+      if (before.all.get(key) === mood) continue;
+      changes++;
+      if (mood === "working" && before.all.get(key) === "waiting") continue;
+      if (after.cast.some(a => a.key === key)) events.push({ kind:mood === "working" ? "start" : mood === "failed" ? "fail" : "waiting", key });
+    }
+    for (const [key,mood] of before.all) {
+      if (after.all.has(key)) continue;
+      changes++;
+      if (mood !== "failed" && before.cast.some(a => a.key === key)) events.push({ kind:"finish", key });
+    }
   }
   const a = before.forecast, b = after.forecast;
   let kind;
-  if (a.end && after.at >= a.end && (b.kind === "closed" || b.start >= a.end)) kind = "light";
-  else if (a.end && a.end === b.end && a.source === b.source) {
+  const known = a.end && Number.isFinite(a.pct), same = a.source === b.source && Number.isFinite(b.pct);
+  if (known && after.at >= a.end && (b.kind === "closed" || same && b.start >= a.end)) kind = "light";
+  else if (known && same && a.start === b.start && a.end === b.end) {
     if (b.kind === "night" && b.sure && !(a.kind === "night" && a.sure)) kind = "out";
     else if (b.kind === "dusk" && (a.kind === "dusk" || a.kind === "day" && a.landing != null)
         && (a.dark ?? a.end) - b.dark > 600000) kind = "bite";
@@ -4465,8 +4467,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   WHEN.back = true;
   if (ROOM.refresh) SKY.resumeSummary=ROOM.summary;
-  SKY.key = "";
-  resumeStream?.();
+  SKY.draining=true;
+  try { resumeStream?.(); } finally { SKY.draining=false; }
+  endPreview();
   drawAll();
 });
 function onLive(L) {
@@ -4520,12 +4523,20 @@ function onFeed(items) {
 const PARAMS = new URLSearchParams(location.search);
 function connect() {
   function initial(state) {
+    const reconnect = S.loaded;
+    if (reconnect) {
+      // What changed meanwhile is news to the lists, not a moment for the sky.
+      ROOM.request++;
+      ROOM.requested = null;
+      SKY.resumeSummary = ROOM.summary;
+      endPreview();
+    }
     S.connected = true;
     S.loaded = true;
     onLive(state.live);
     onDays(JSON.stringify(state.days));
     onFeed(state.feed);
-    loadLineage();
+    loadLineage({ update: reconnect });
     if (PARAMS.get("thread")) openDrill(PARAMS.get("thread"), null, PARAMS.get("day"));
   }
   if (DEMO || PARAMS.has("snapshot")) {
@@ -4589,6 +4600,7 @@ function connect() {
   es.onopen = () => { S.connected = true; S.retry = 1000; };
   es.onerror = () => {
     S.connected = false;
+    endPreview();
     if (!document.hidden) renderStatus();
     if (es.readyState === EventSource.CLOSED) {
       S.retry = Math.min(30000, (S.retry || 1000) * 2);
@@ -5451,6 +5463,9 @@ function paperSky(canvas) {
 // ---- end paper sky ----
 const paperMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const fineSky = matchMedia("(hover: hover) and (pointer: fine)");
+function skyClockJump(wall,time,lastWall,lastTime) {
+  return lastWall!=null && Math.abs(wall-lastWall-(time-lastTime))>=2000;
+}
 function paperLayer(id, intro=false) {
   // Demo pictures use the same renderer, starting at the end of each ease.
   const host=$(id), still=DEMO && PARAMS.get("snapshot")==="paper";
@@ -5503,7 +5518,7 @@ function paperLayer(id, intro=false) {
     if (intro && queue.length) queue[0].seats=next.seats;
     if (queue.length+events.length>=5) { stop(); return; }
     if (next.settle || paperMotion.matches || next.replace) stop();
-    if (next.settle || paperMotion.matches || !events.length) return;
+    if (failed || next.settle || paperMotion.matches || !events.length) return;
     let seats=next.seats;
     if(events.some(e=>e.kind==="finish")) seats=scene?.seats || seats;
     else if(events.length>1) {
@@ -5533,7 +5548,7 @@ function paperLayer(id, intro=false) {
     frame=null;
     // Some laptops suspend the animation clock during sleep.
     const wall=Date.now();
-    if (lastWall && wall-lastWall-(now-lastTime)>2000) {
+    if (skyClockJump(wall,now,lastWall,lastTime)) {
       stop();
       scene.settle=true;
       scene.x=scene.y=0;
@@ -5600,6 +5615,7 @@ function paperLayer(id, intro=false) {
       });
       canvas.addEventListener("webglcontextrestored",e=>{
         if (e.target!==canvas) return;
+        stop();
         renderer=null;
         failed=false;
         resume();
@@ -5807,12 +5823,16 @@ function previewSky(frame,kind) {
   return before;
 }
 function renderSky() {
+  if (SKY.draining) return;
+  const wall=Date.now(), time=performance.now();
+  if (skyClockJump(wall,time,SKY.wall,SKY.time)) endPreview();
+  SKY.wall=wall;
+  SKY.time=time;
   const box = $("sky"), L = S.live;
   const big = ROOM.route?.name === "now", phone = SHEET.matches;
   // Without a connection the clock runs on but the numbers do not, so the sky stays where it was.
   const at = L && !S.connected ? L.now : now();
   const people=currentCast(at);
-  document.body.toggleAttribute("data-cast",!!people.cast.length);
   const W=box.clientWidth, H=box.clientHeight;
   if (!W || !H) return;
   const plate = L && plateOf(L), codex = L?.codex_limit;
@@ -5845,7 +5865,7 @@ function renderSky() {
   if(SKY.lightAt!==state.end || state.kind!=="night") SKY.lightAt=null;
   const changed=before && (before.rest!==frame.rest || before.cast.length!==frame.cast.length ||
     before.cast.some((a,i)=>a.key!==frame.cast[i].key || a.mood!==frame.cast[i].mood));
-  const replace=!!preview || !!returning || !before || before.context!==context || !before.ready || !frame.ready || changed && !events.length;
+  const replace=!!preview || !!returning || !before || before.context!==context || changed && !events.length;
   SKY.before=frame;
   let [title, sub] = skyWords(state, plate, codex);
   // The thin bar on a phone, or a narrow one, has room for the sun and a few words.
@@ -5919,7 +5939,8 @@ function renderSky() {
   const scene={ W,H,end:state.end,strips,sun,moon,veiled,blind:state.kind==="blind",horizon,land,rise,stars,saying,lines,bar,phone,big,replace,
     edge:firstDark==null || firstDark>=strips.length?null:firstDark*sw, radius:phone?10:big?Math.min(32,H*.11):15 };
   scene.seats=skySeats(scene,frame.cast);
-  skyLinks(scene.seats,frame.rest);
+  const stillSeats=preview==="start"?scene.seats.filter(s=>before.all.has(s.key)):scene.seats;
+  skyLinks(stillSeats,frame.rest);
   s+=skyEdge(scene);
   for (const [fx, fy, size] of SKY.stars) {
     const x = fx * W, y = bar + 4 + fy * (horizon - bar - 30), i = Math.floor(x / sw);
@@ -5952,7 +5973,7 @@ function renderSky() {
   };
   const waves = phone ? 0.8 : 1.15;
   s += `<path fill="#3f7284" d="${hill(horizon + rise * 0.1, rise * 0.55, waves, 0.4)}"/><path fill="#235066" d="${hill(horizon + rise * 0.45, rise * 0.4, waves * 1.4, 2.4)}"/>`;
-  s += skyPeople(scene.seats);
+  s += skyPeople(stillSeats);
   if(!scene.seats.length) s+=`<path stroke="#ffcb72" stroke-width="3" stroke-linecap="round" d="M${scene.edge??W*.74} ${H-land-7}h.1m7 -2h.1m-14 -2h.1"/>`;
   s += `<path fill="${SKY_INK}" d="${hill(H - land + rise * 0.15, rise * 0.2, waves * 1.2, 4.4)}"/></svg>`;
   $("skyPicture").innerHTML = s;

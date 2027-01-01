@@ -60,6 +60,7 @@ const site = await listen(async (path, response) => {
       addEventListener('error', (event) => window.said.push(event.message));
       addEventListener('unhandledrejection', (event) => window.said.push(String(event.reason)));
       ` + await readFile(join(ROOT, 'site/main.js'), 'utf8');
+    script = script.replace("flat: ' + error.message", "flat: ' + error.message + ' ' + error.stack");
     if (still) script = script.replace('(prefers-reduced-motion: reduce)', 'not all');
     return response.writeHead(200, { 'Content-Type': TYPES['.js'], ...siteHeaders }).end(script);
   }
