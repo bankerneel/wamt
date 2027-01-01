@@ -226,7 +226,7 @@ async function control(session, where, screen) {
     const has3d = await session.run(() => typeof paperSky === 'function');
     if (has3d) await session.until(() => document.querySelector('#sky canvas') && !document.querySelector('#sky canvas').hidden
       && document.querySelector('#skyPicture').dataset.paper === 'settled', `${where}: the paper sky on ${route}`);
-    else await session.until(() => document.querySelector('#skyTitle')?.textContent.includes('light'), `${where}: the sky on ${route}`);
+    else await session.until(() => document.querySelector('#skyTitle')?.textContent.includes('minutes'), `${where}: the sky on ${route}`);
     await delay(400);
     const wide = await session.run(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) fail(`${where}: ${route} is ${wide} px wider than the window`);
