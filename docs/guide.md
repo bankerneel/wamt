@@ -110,6 +110,8 @@ The sky at the top of every page is your 5-hour window, from the moment it opene
 - When no window is open, the sky shows a new day. Your next request starts one.
 - If WAMT only has Codex's own limit to go by, the sky shows that one and says so.
 
+Each paper character on the hills is one of your agents, up to eight, with a sign for the rest. It has a cookie or a scrap of light while it works, a flag and a lamp when it waits for you, and lies on its back when it failed. Point at it for its name, or press it to open it in Agents. A short moment plays when an agent starts, finishes, fails or needs you, when the forecast gets worse by more than ten minutes, when the window runs out and when the light returns. In between the picture rests. If you prefer a still picture, turn on reduced motion on your device. To see the moments without waiting for them, open the dashboard with `/?demo` and use the row Try a moment on Now.
+
 The five views are in the bar on the sky. On a phone they sit at the bottom.
 
 The top bar shows three totals across all projects: how many things need you, how many are working, and tokens today. The need you count adds up the cards and the alert rows on Now. Point at it, tab to it or tap it to see its parts, such as 3 waiting, 2 errors, 2 alerts. Clicking it opens Needs you. The browser tab title shows the same count in brackets.

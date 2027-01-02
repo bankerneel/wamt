@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The sky is cut paper, and your agents live in it. Each agent that works, waits for you or has failed is one small paper character on the hills, at the bitten edge where the light ends. It eats while it works, puts up a flag when it needs you and falls over when it fails. Point at it for its name, press it to open it. Short moments play once when something happens: an agent starts or finishes, the forecast gets worse by more than ten minutes, the window runs out, the light returns. In between the picture rests. With reduced motion on, it changes without moving. Demo mode has a row to try the moments.
+
 ## 0.1.4 (28 Dec 2026)
 
 - A new look of its own, Daylight. Your 5-hour window is a sky at the top of every page: the sun shows where you are and sinks as you use the window, and night starts when you would run out at this pace. Without a known limit it shows clouds and makes no guess. If no Claude window or limit is known, the sky can show Codex's own limit. The views moved from the side to a bar on the sky on wide screens, projects moved to a row on Now, and Spend shows the last seven days as small skies. The new icons, bundled type and lamps carry the look through all five views. Running now wraps long rows, and the header makes room for its buttons on narrow screens. A new browser starts with a short welcome that says what WAMT found and what it keeps.

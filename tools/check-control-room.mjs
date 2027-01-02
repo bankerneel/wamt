@@ -391,7 +391,13 @@ async function run(cdp, outputDir) {
 
   async function load(mode, route = '', theme = 'dark', query = {}) {
     const params = new URLSearchParams([[mode === 'real' ? 'snapshot' : 'demo', ''], ['theme', theme]]);
-    for (const [name, val] of Object.entries(query)) params.set(name, val);
+    // Keep software rendering out of unrelated interaction and timing checks.
+    // Pictures draw the final frame directly. Only the motion check needs the ease.
+    if (mode === 'demo') params.set('snapshot', docsRun || walkRun ? 'paper' : '');
+    for (const [name, val] of Object.entries(query)) {
+      if (val === null) params.delete(name);
+      else params.set(name, val);
+    }
     const url = `${origin}/?${params}${route ? `#/${route}` : ''}`;
     // Force a new document so that a direct route cannot pass as hash navigation.
     await send('Page.navigate', { url: 'about:blank' });
@@ -652,7 +658,7 @@ async function run(cdp, outputDir) {
   async function screenshot(name, viewport, { route = '', view, detail, theme = 'dark', crop, folders, rules } = {}) {
     const mode = demoRun ? 'demo' : 'real';
     await size(...viewport);
-    await load(mode, route, theme);
+    await load(mode, route, theme, mode === 'demo' ? { snapshot: 'paper' } : {});
     await routeReady(routeName(route), mode);
     if (route.startsWith('spend/')) await openSpendTab('#/' + route);
     if (view) await switchView(view);
@@ -663,9 +669,14 @@ async function run(cdp, outputDir) {
     await captureScreenshot(`${mode}-${name}`, viewport, crop);
   }
 
-  async function captureScreenshot(name, viewport, crop) {
+  async function pictureReady() {
     await evaluate('document.fonts.ready.then(() => true)');
     await frames();
+    await until(() => dom(() => !q('[data-paper="drawing"]')), 'the sky to settle', 4000);
+  }
+
+  async function captureScreenshot(name, viewport, crop) {
+    await pictureReady();
     const clip = crop ? await dom((selector) => {
       const { left, top, right, bottom } = q(selector).getBoundingClientRect();
       const x = Math.floor(left), y = Math.floor(top);
@@ -796,7 +807,37 @@ async function run(cdp, outputDir) {
     await frames();
   };
 
+  // Many pictures on one, small enough to look over in one go.
+  async function reviewSheet(name, shots, columns, width) {
+    const data = await dom(async (shots, columns, width) => {
+      const pictures = await Promise.all(shots.map((shot) =>
+        createImageBitmap(new Blob([Uint8Array.from(atob(shot), c => c.charCodeAt(0))], { type: 'image/webp' }))));
+      const height = Math.round(width * pictures[0].height / pictures[0].width);
+      const sheet = new OffscreenCanvas(columns * (width + 6), Math.ceil(shots.length / columns) * (height + 6));
+      const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      ctx.imageSmoothingQuality = 'high';
+      for (const [i, picture] of pictures.entries()) {
+        ctx.drawImage(picture, i % columns * (width + 6), Math.floor(i / columns) * (height + 6), width, height);
+      }
+      for (const quality of [.85, .75, .65, .55, .4, .25]) {
+        const blob = await sheet.convertToBlob({ type: 'image/webp', quality });
+        if (blob.type !== 'image/webp' || blob.size >= 650000) continue;
+        let text = '';
+        for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
+        return btoa(text);
+      }
+      throw Error('Could not encode the sheet under 650 KB');
+    }, shots, columns, width);
+    const path = join(outputDir, name + '.webp');
+    await writeFile(path, Buffer.from(data, 'base64'));
+    report.screenshots.push(path);
+  }
+
   async function walkViews() {
+    const shots = [];
+    const review = ['now', 'agents', 'spend-overview', 'prs', 'board'];
     // The page carries the chosen stage too, so name the button.
     const stage = (name) => () => click(`button[data-board-stage="${name}"]`,
       async () => (await attr(`button[data-board-stage="${name}"]`, 'aria-pressed')) === 'true', `${name} column`);
@@ -827,12 +868,12 @@ async function run(cdp, outputDir) {
             await load('demo', route, theme);
             await routeReady(routeName(route), 'demo');
             if (prepare) await prepare();
-            await evaluate('document.fonts.ready.then(() => true)');
-            await frames();
+            await pictureReady();
             const view = await readView();
             report.walk ??= {};
             report.walk[title] = view;
             const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true });
+            if (viewport === sizes[2] && review.includes(name)) shots.push(data);
             const path = join(outputDir, `${title.replaceAll(' ', '-')}.webp`);
             await writeFile(path, Buffer.from(data, 'base64'));
             report.screenshots.push(path);
@@ -844,8 +885,54 @@ async function run(cdp, outputDir) {
             for (const [key, found] of Object.entries(measures)) console.log(`  = ${key}: ${Array.isArray(found) ? found.join('; ') || 'none' : found}`);
           });
         }
+        if (viewport === sizes[2]) await check(`walk welcome 390 ${theme}`, async () => {
+          await load('demo', '', theme, { welcome: '' });
+          await waitVisible('#welcomeOpen');
+          await pictureReady();
+          const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true });
+          shots.push(data);
+        });
       }
     }
+    await check('Phone review sheet', () => {
+      assert.equal(shots.length, 12);
+      return reviewSheet('review-dash-phone', shots, 6, 260);
+    });
+    await check('Moments of the sky, on sample data', async () => {
+      const moments = [];
+      const take = async () => moments.push((await send('Page.captureScreenshot', { format: 'webp', quality: 80, fromSurface: true })).data);
+      for (const theme of ['light', 'dark']) {
+        await size(...sizes[0]);
+        await load('demo', 'now', theme, { snapshot: null });
+        await routeReady('now', 'demo');
+        await pictureReady();
+        await take();
+        const kinds = { 'Agent starts':'start', 'Agent finishes':'finish', 'Needs you':'waiting',
+          'A bite':'bite', 'Out of tokens':'out', 'Light returns':'light' };
+        const buttons = await dom(() => all('#trySky button').map((el) => el.textContent));
+        assert.deepEqual(buttons, Object.keys(kinds));
+        const original = await attr('#sky', 'data-kind');
+        for (const label of theme === 'light' ? buttons : ['Out of tokens']) {
+          const kind = kinds[label];
+          await dom((label) => all('#trySky button').find((el) => el.textContent === label).click(), label);
+          await until(async () => await attr('#skyPicture', 'data-moment') === kind, label, 3000);
+          await delay(kind === 'out' ? 600 : 800);
+          await take();
+          if (kind === 'out') {
+            await until(() => dom(() => !!q('#skyPicture[data-moment="out"][data-black]')), 'the blackout', 2000);
+            await take();
+          }
+          await until(() => dom(() => !SKY.preview && !!q('#skyPicture[data-paper="settled"]:not([data-moment]):not([data-black])')),
+            label + ' to finish and settle', 5000);
+          assert.equal(await attr('#sky', 'data-kind'), original);
+        }
+      }
+      await load('demo', '', 'light', { welcome: '' });
+      await waitVisible('#welcomeOpen');
+      await pictureReady();
+      await take();
+      await reviewSheet('review-dash-wide', moments, 3, 640);
+    });
   }
 
   const response = await fetch(origin + lineagePath, { signal: AbortSignal.timeout(10_000) });
@@ -881,8 +968,7 @@ async function run(cdp, outputDir) {
           await load('demo', route, theme);
           await routeReady(routeName(route), 'demo');
           assert.ok(await visible('#demoTag'), 'The Demo tag shows');
-          await evaluate('document.fonts.ready.then(() => true)');
-          await frames();
+          await pictureReady();
           const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 90, fromSurface: true });
           const picture = Buffer.from(data, 'base64');
           assert.equal(picture.toString('latin1', 8, 12), 'WEBP', 'Picture format');
@@ -2370,6 +2456,104 @@ async function run(cdp, outputDir) {
     assert.equal(planted, 2, 'A planted word and a planted chart are both caught');
   });
 
+  await check('The paper sky matches the strips, comes to rest and respects reduced motion', async () => {
+    const motion = (value) => send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }],
+    });
+    const paper = () => dom(() => visible(q('#sky canvas')) && !visible(q('#skyPicture svg'))
+      && q('#skyPicture').dataset.paper === 'settled');
+    try {
+      await motion('no-preference');
+      for (const viewport of [sizes[0], sizes[2]]) {
+        await size(...viewport);
+        for (const route of ['now', 'spend']) {
+          const what = route + ' at ' + viewport.join('x');
+          await load('demo', route, 'light', { snapshot: null });
+          await pictureReady();
+          await until(paper, 'settled canvas and hidden SVG on ' + what, 4000);
+          assert.equal(await dom(() => all('#trySky button').length), 6);
+          assert.equal(await visible('#trySky'), route === 'now');
+          assert.equal(await dom(() => all('#skyLinks a').length === 8 && all('#skyLinks a').every(a =>
+            a.tabIndex === -1 && a.getAttribute('aria-hidden') === 'true' && a.title && a.hash.startsWith('#/agents?')
+            && a.offsetWidth >= 24 && a.offsetHeight >= 24)), true, what);
+          assert.equal(await dom(() => all('#skyPicture [data-actor]').length), 8);
+          // Count callbacks as they run. Scroll stops have their own frame when
+          // a table changes. No polling or harness frames during this interval.
+          const runs = await dom(async () => {
+            const request = window.requestAnimationFrame;
+            let count = 0;
+            window.requestAnimationFrame = (callback) => {
+              const id = request((time) => {
+                if (id !== scrollStopsQueued) count++;
+                callback(time);
+              });
+              return id;
+            };
+            try {
+              await new Promise((resolve) => setTimeout(resolve, 500));
+              return count;
+            } finally {
+              window.requestAnimationFrame = request;
+            }
+          });
+          assert.equal(runs, 0, 'No frames at rest on ' + what);
+          // The top two pixels are above both toolbars and all scenery.
+          // Read the composited PNG, since WebGL can discard its drawing buffer.
+          const { data } = await send('Page.captureScreenshot', {
+            format: 'png', fromSurface: true, clip: { x: 0, y: 0, width: viewport[0], height: 2, scale: 1 },
+          });
+          const samples = await dom(async (png) => {
+            const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            ctx.drawImage(image, 0, 0);
+            image.close();
+            return all('#skyPicture [data-strip]').map((strip) => {
+              const box = strip.getBoundingClientRect(), x = Math.floor(box.left + box.width / 2);
+              const actual = [...ctx.getImageData(x, 1, 1, 1).data].slice(0, 3);
+              const expected = strip.getAttribute('fill').slice(1).match(/../g).map((v) => parseInt(v, 16));
+              return { x, actual, expected };
+            });
+          }, data);
+          assert.equal(samples.length, 25, 'All strips on ' + what);
+          for (const { x, actual, expected } of samples) {
+            assert.ok(actual.every((v, i) => Math.abs(v - expected[i]) <= 2),
+              `${what} at x=${x} has RGB ${actual}, expected ${expected} within 2`);
+          }
+          // The sun is whole: its rim shows on all four sides.
+          const sun = await dom(() => {
+            const rim = all('#skyPicture circle[fill="#fff6dd"]').at(-1).getBoundingClientRect();
+            return { x: rim.left, y: rim.top, size: rim.width };
+          });
+          const left = Math.floor(sun.x), high = Math.floor(sun.y), side = Math.ceil(sun.size) + 1;
+          const disc = await send('Page.captureScreenshot', {
+            format: 'png', fromSurface: true, clip: { x: left, y: high, width: side, height: side, scale: 1 },
+          });
+          const rim = await dom(async (png, x, y, r) => {
+            const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            ctx.drawImage(image, 0, 0);
+            return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) =>
+              [...ctx.getImageData(Math.floor(x + dx * r * 0.9), Math.floor(y + dy * r * 0.9), 1, 1).data].slice(0, 3));
+          }, disc.data, sun.x - left + sun.size / 2, sun.y - high + sun.size / 2, sun.size / 2);
+          // Hills may cover the lower side, and in the thin sky their shadow reaches the others.
+          for (const i of route === 'now' ? [0, 1, 3] : [0]) {
+            assert.ok(rim[i].every((v, k) => Math.abs(v - [255, 246, 221][k]) <= 12),
+              `${what} has RGB ${rim[i]} on side ${i} of the sun, expected its rim`);
+          }
+          await motion('reduce');
+          await until(() => dom(() => visible(q('#skyPicture svg')) && !all('#sky canvas').some(visible)),
+            'SVG alone with reduced motion on ' + what);
+          await motion('no-preference');
+          await until(paper, 'canvas back on ' + what);
+        }
+      }
+    } finally {
+      await send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
   await check('The sky says only what is known, in every state it can be in', async () => {
     const HOUR = 3_600_000;
     // Each state is set on the page the demo data drew, so nothing else changes.
@@ -2398,7 +2582,7 @@ async function run(cdp, outputDir) {
     for (const [viewport, theme] of [[sizes[0], 'light'], [sizes[2], 'dark'], [[1000, 800], 'light'], [[740, 800], 'light'], [[320, 700], 'light']]) {
       await size(...viewport);
       for (const route of ['now', 'spend']) {
-        await load('demo', route, theme);
+        await load('demo', route, theme, { snapshot: 'paper' });
         for (const [name, [kind, title, sub, change]] of Object.entries(states)) {
           await set(change);
           await frames();
@@ -2502,14 +2686,22 @@ async function run(cdp, outputDir) {
       await size(...viewport);
       await load('demo', '', theme);
       assert.ok(!(await visible('#welcome')), 'Demo mode opens straight on the dashboard');
-      await load('demo', '', theme, { welcome: '' });
+      await load('demo', '', theme, { welcome: '', snapshot: 'paper' });
       await waitVisible('#welcomeOpen');
       const found = () => dom(() => all('#welcomeSources dd').map((el) => el.textContent));
       await until(async () => (await found()).join() === 'Found,Found,Found', 'what was found');
       assert.deepEqual((await accessibilityProblems()).filter((problem) => !/scroll/.test(problem)), [], `First light at ${viewport.join('x')}, ${theme}`);
       assert.ok(await dom(() => q('#welcome').scrollWidth <= q('#welcome').clientWidth), 'nothing runs off the side');
       await captureScreenshot(`first-light-${viewport.join('x')}-${theme}`, viewport);
+      const reopen = viewport === sizes[0] && theme === 'light' && !await evaluate('paperMotion.matches');
+      if (reopen) assert.ok(await visible('#welcomeSky canvas'), 'The welcome sky draws on first opening');
       await click('#welcomeOpen', async () => !(await visible('#welcome')) && await visible('#nowPage'), 'the dashboard opens');
+      if (reopen) {
+        await evaluate('openWelcome()');
+        await pictureReady();
+        assert.ok(await visible('#welcomeSky canvas'), 'The welcome sky draws again in the same document');
+        await click('#welcomeOpen', async () => !(await visible('#welcome')), 'the welcome closes again');
+      }
     }
   });
 
@@ -4024,7 +4216,7 @@ async function main() {
   const profile = await mkdtemp(join(output, 'browser-profile-'));
   const started = performance.now();
   const browser = spawn(executable, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--headless=new', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check',
     // Without this, Edge on Windows can hand over to a second process and exit.
     ...(/msedge/i.test(executable) ? ['--edge-skip-compat-layer-relaunch'] : []), 'about:blank',

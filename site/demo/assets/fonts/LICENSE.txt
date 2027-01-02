@@ -1,0 +1,6 @@
+Marcellus (Copyright (c) 2012 Brian J. Bonislawsky DBA Astigmatic, with
+Reserved Font Name "Marcellus") and Figtree (Copyright 2022 The Figtree
+Project Authors) are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).
+Marcellus is the whole font, compressed to WOFF2 and otherwise unmodified.
+Figtree is a Latin subset of the variable font.

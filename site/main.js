@@ -531,7 +531,7 @@ async function start() {
     const idle = new Promise(resolve => { ready = resolve; });
     mouthfuls = BITES;
     biteOpen = opened;
-    const screen = name => '/img/screenshots/' + name + '.webp?v=daylight2';
+    const screen = name => '/img/screenshots/' + name + '.webp?v=daylight4';
     day = createDay(canvas, {
       stars,
       board: {dark: screen('now-dark'), light: screen('now-light')},
