@@ -97,12 +97,19 @@ for (const button of [minus, plus]) {
   });
 }
 
+// A browser that will not hand the pixels over gets a sky of loose stars.
+function loose(error) {
+  console.warn('The stars stay loose: ' + error.message);
+  return Float32Array.from({length: 840}, (_, i) => Math.abs(Math.sin(i * 127.1 + 3.7) * 43758.5) % 1);
+}
+
 async function word() {
   await document.fonts.load('200px Marcellus', 'wamt');
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  // Only ever read back, so it stays out of the graphics card.
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
   ctx.font = '340px Marcellus';
   ctx.textAlign = 'center';
   const metrics = ctx.measureText('wamt');
@@ -166,6 +173,8 @@ let samples = 0, total = 0, before = 0, fixedRatio = false;
 const fullRatio = () => Math.min(1.75, devicePixelRatio);
 const install = sections.find(s => s.el.id === 'install');
 const shortcut = find('.shortcut');
+const rail = matchMedia('(min-width: 56rem)');
+const cover = find('.book');
 let previousY = scrollY, peak = scrollY;
 let scrolled = scrollY > 0;
 const rises = new IntersectionObserver(entries => {
@@ -252,10 +261,12 @@ function update() {
   const y = scrollY;
   const between = y >= stages[0].bottom && y < install.top;
   if (!between || y > previousY) peak = y;
-  shortcut.hidden = !between || peak - y <= 60;
+  shortcut.hidden = !between || peak - y <= 60 ||
+    (!rail.matches && !stages.some(s => y >= s.top && y <= s.top + s.travel));
   previousY = y;
   active = stages.find(s => y + height > s.top && y < s.bottom);
-  next = active && stages.find(s => s.top === active.bottom && y + height > s.top);
+  // Whole pixels can leave two neighbours one apart.
+  next = active && stages.find(s => s !== active && Math.abs(s.top - active.bottom) < 2 && y + height > s.top);
   if (active) {
     pose(frame, active, y);
     if (next) pose(ahead, next, y);
@@ -284,6 +295,11 @@ function update() {
   fade(feast, arriving(fan));
   fade(example, Math.min(arriving(fan), leaving(fan)));
   const turn = clamp((y - book.top) / book.travel);
+  // The sticky book slides at either end. The canvas stays fixed.
+  if (active === book || next === book) {
+    const slide = Math.min(0, y - book.top) + Math.max(0, y - book.top - book.travel);
+    cover.style.setProperty('--slide', slide + 'px');
+  }
   const open = turn > .915 ? 5 : Math.min(4, Math.max(0, Math.floor((turn - .03) / .17)));
   const still = y > book.top - height * .06 && (open === 5 || turn - .03 - open * .17 < .14);
   for (let i = 0; i < 6; i++) pages[i].classList.toggle('open', i === open && still);
@@ -509,7 +525,7 @@ async function start() {
   if (reduced.matches || cramped || day) return;
   const id = ++generation;
   try {
-    const [{createDay, BITES, biteOpen: opened}, stars] = await Promise.all([import('/day.js'), word()]);
+    const [{createDay, BITES, biteOpen: opened}, stars] = await Promise.all([import('/day.js'), word().catch(loose)]);
     if (generation !== id) return;
     let ready;
     const idle = new Promise(resolve => { ready = resolve; });
@@ -519,7 +535,15 @@ async function start() {
     day = createDay(canvas, {
       stars,
       board: {dark: screen('now-dark'), light: screen('now-light')},
-      book: {pages: ['now', 'spend', 'agents', 'prs', 'board'].map(name => screen(name + '-light')), dark: screen('now-dark')},
+      book: {
+        pages: ['now', 'spend', 'agents', 'prs', 'board'].map(name => screen(name + '-light')),
+        dark: screen('now-dark'),
+        project(w, h, matrix) {
+          cover.style.setProperty('--card-width', w + 'px');
+          cover.style.setProperty('--card-height', h + 'px');
+          cover.style.setProperty('--card', 'matrix3d(' + matrix + ')');
+        },
+      },
       // The pictures in the book are over half as wide as the screen.
       async load(url, size = width * devicePixelRatio > 1200 ? 2048 : 1024) {
         await idle;

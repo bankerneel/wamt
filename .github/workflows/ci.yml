@@ -29,7 +29,7 @@ jobs:
   ui-acceptance:
     name: UI acceptance (demo)
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 28
     permissions:
       contents: read
     env:
@@ -77,7 +77,7 @@ jobs:
         run: node tools/check-control-room.mjs --walk --out "$WAMT_CHECK_ROOT/report/walk"
       - name: Landing page checks and pictures
         if: ${{ !cancelled() }}
-        timeout-minutes: 7
+        timeout-minutes: 16
         run: node tools/check-site.mjs --out "$WAMT_CHECK_ROOT/report/site"
       - name: Pictures for the README, guide and site
         timeout-minutes: 2
@@ -216,6 +216,7 @@ jobs:
           }
           if [ "$SAVE" = review ]; then
             for sheet in site/review-wide.webp site/review-phone.webp site/review-short.webp site/review-galaxy.webp \
+              site/review-laptop.webp site/review-hover.webp \
               site/review-steps-short.webp site/review-steps-galaxy.webp walk/review-dash-phone.webp \
               safari/review-safari.jpg safari/review-safari-dash.jpg safari/review-iphone.jpg; do
               if [ -e "$REPORT/$sheet" ]; then save "$REPORT/$sheet" docs/screenshots; fi
